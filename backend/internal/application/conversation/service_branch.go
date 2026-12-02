@@ -5,15 +5,10 @@ import (
 	"errors"
 	"strings"
 
-	appcompact "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/compact"
 	model "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/pkg/textutil"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/pkg/traceid"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/tokenestimate"
 	"go.uber.org/zap"
 )
-
-const estimatedConversationImageTokens int64 = 1024
 
 const (
 	defaultBranchPreviewDepth = 2000
@@ -143,7 +138,6 @@ func (s *Service) loadMessageBranchContext(
 	ctx context.Context,
 	conversationID uint,
 	branch *messageBranchState,
-	snapshot *model.ContextSnapshot,
 ) error {
 	if branch == nil || branch.ParentMessageID == nil || *branch.ParentMessageID == 0 {
 		return nil
@@ -153,7 +147,6 @@ func (s *Service) loadMessageBranchContext(
 	path := make([]model.Message, 0, contextAncestorPageSize)
 	loadedCount := 0
 	loadedBytes := 0
-	boundaryFound := false
 	for leafID > 0 {
 		page, err := s.repo.ListMessageAncestors(ctx, conversationID, leafID, contextAncestorPageSize)
 		if err != nil {
@@ -163,38 +156,18 @@ func (s *Service) loadMessageBranchContext(
 			break
 		}
 
-		pageStart := 0
-		if appcompact.SnapshotHasCoverage(snapshot) {
-			for index := range page {
-				if page[index].ID == snapshot.CoveredUntilMessageID &&
-					strings.TrimSpace(page[index].PublicID) == strings.TrimSpace(snapshot.CoveredUntilPublicID) {
-					pageStart = index
-					boundaryFound = true
-					break
-				}
-			}
-		}
-
-		segment := page[pageStart:]
-		loadedCount += len(segment)
-		loadedBytes += contextMessagesPayloadBytes(segment)
+		loadedCount += len(page)
+		loadedBytes += contextMessagesPayloadBytes(page)
 		if loadedCount > contextAncestorMaxCount || loadedBytes > contextAncestorMaxBytes {
 			return errContextAncestorSafetyLimit
 		}
-		path = append(append(make([]model.Message, 0, len(segment)+len(path)), segment...), path...)
-		if boundaryFound || len(page) < contextAncestorPageSize || page[0].ParentMessageID == nil {
+		path = append(append(make([]model.Message, 0, len(page)+len(path)), page...), path...)
+		if len(page) < contextAncestorPageSize || page[0].ParentMessageID == nil {
 			break
 		}
 		leafID = *page[0].ParentMessageID
 	}
 
-	if appcompact.SnapshotHasCoverage(snapshot) && !boundaryFound && s.logger != nil {
-		s.logger.Warn("context_snapshot_not_on_active_branch",
-			zap.String("trace_id", traceid.FromContext(ctx)),
-			zap.Uint("conversation_id", conversationID),
-			zap.Uint("snapshot_boundary_message_id", snapshot.CoveredUntilMessageID),
-		)
-	}
 	branch.ExistingMessages = path
 	return nil
 }
@@ -328,36 +301,6 @@ func filterDefaultBranchContextMessages(messages []model.Message, currentMessage
 		}
 	}
 	return filtered
-}
-
-func conversationImageTokenReserveByMessage(messages []model.Message) map[int]int64 {
-	reserve := make(map[int]int64)
-	remaining := maxConversationImageContextCount
-	for messageIndex := len(messages) - 1; messageIndex >= 0 && remaining > 0; messageIndex-- {
-		message := messages[messageIndex]
-		if !strings.EqualFold(strings.TrimSpace(message.Role), "user") {
-			continue
-		}
-		refs := parseAttachmentSnapshotRefs(message.Attachments)
-		for attachmentIndex := len(refs) - 1; attachmentIndex >= 0 && remaining > 0; attachmentIndex-- {
-			ref := refs[attachmentIndex]
-			mimeType := textutil.FirstNonEmpty(ref.DetectedMIME, ref.MimeType)
-			if normalizeAttachmentKind(ref.Kind, mimeType) != "image" {
-				continue
-			}
-			reserve[messageIndex] += estimatedConversationImageTokens
-			remaining--
-		}
-	}
-	return reserve
-}
-
-func estimateDomainMessageTokens(message model.Message, includeReasoningContent bool) int64 {
-	tokens := tokenestimate.Estimate(message.Content)
-	if includeReasoningContent && message.Role == "assistant" {
-		tokens += tokenestimate.Estimate(message.ReasoningContent)
-	}
-	return tokens
 }
 
 func buildMessagePath(messages []model.Message, leafID uint) []model.Message {

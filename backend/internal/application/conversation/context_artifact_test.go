@@ -138,34 +138,6 @@ func TestBuildToolContextArtifactsKeepsHeadAndTailForLargeResults(t *testing.T) 
 	}
 }
 
-func TestBuildSnapshotContextArtifactRecordsSummary(t *testing.T) {
-	item := buildSnapshotContextArtifact(snapshotContextArtifactInput{
-		ConversationID: 7,
-		UserID:         11,
-		MessageID:      14,
-		RunID:          "run_1",
-		Snapshot: &model.ContextSnapshot{
-			ID:            3,
-			RunID:         "run_1",
-			FromTurn:      1,
-			ToTurn:        6,
-			SourceTokens:  1000,
-			SummaryTokens: 120,
-			SummaryText:   "压缩摘要内容",
-			Strategy:      "token_cap",
-		},
-	})
-	if item == nil {
-		t.Fatal("expected snapshot artifact")
-	}
-	if item.Kind != model.ContextArtifactSummary || item.SourceID != "3" || item.MessageID != 14 {
-		t.Fatalf("unexpected snapshot artifact: %#v", item)
-	}
-	if item.TokenEstimate != 120 || item.ContentHash == "" || item.MetadataJSON == "" {
-		t.Fatalf("snapshot artifact missing fields: %#v", item)
-	}
-}
-
 func TestSelectHistoricalContextArtifactsUsesFollowUpAndDeduplicatesCurrentEvidence(t *testing.T) {
 	items := selectHistoricalContextArtifacts(historicalContextArtifactInput{
 		CurrentMessageID: 9,

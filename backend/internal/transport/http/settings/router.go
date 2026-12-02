@@ -9,7 +9,6 @@ func (m *Module) RegisterPublicRoutes(api *gin.RouterGroup) {
 
 func (m *Module) RegisterRoutes(api *gin.RouterGroup) {
 	api.GET("/settings/model-option-policy", m.Handler.GetModelOptionPolicy)
-	api.GET("/settings/chat-context-policy", m.Handler.GetChatContextPolicy)
 	api.GET("/settings/feature-policy", m.Handler.GetFeaturePolicy)
 }
 

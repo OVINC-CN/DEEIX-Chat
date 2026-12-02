@@ -3,20 +3,17 @@ package conversation
 import (
 	"context"
 	"errors"
-	"sync"
 	"time"
 
 	appaudit "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/audit"
 	appbilling "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/billing"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/channel"
-	appcompact "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/compact"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/extraction"
 	appstorage "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/objectstorage"
 	appprocessing "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/processing"
 	appupload "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/upload"
 	domainbilling "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/billing"
 	model "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
-	domainuicomponent "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/uicomponent"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/config"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/ports/llm"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/repository"
@@ -43,11 +40,6 @@ type activeModelCatalogResolver interface {
 	ListActiveModels(ctx context.Context, userID uint) ([]channel.ModelView, error)
 }
 
-// uiComponentResolver 按会话勾选的 ID 解析当前用户可用的交互式组件。
-type uiComponentResolver interface {
-	ResolveVisible(ctx context.Context, userID uint, ids []uint) ([]domainuicomponent.Component, error)
-}
-
 type auditWriter interface {
 	Write(ctx context.Context, input appaudit.WriteInput)
 }
@@ -69,13 +61,6 @@ func isMediaArtifactResponseTooLarge(err error) bool {
 	return errors.As(err, &target)
 }
 
-type basicServiceBillingContextKey struct{}
-
-type basicServiceBillingContext struct {
-	UserID         uint
-	ConversationID uint
-}
-
 // llmGateway 定义会话推理、媒体生成与后台响应管理所需的上游调用能力。
 type llmGateway interface {
 	Generate(ctx context.Context, route llm.RouteConfig, input llm.GenerateInput) (*llm.GenerateOutput, error)
@@ -95,16 +80,13 @@ type Service struct {
 	// untrustedMediaDownloader 下载用户自带 Key 端点返回的制品：始终只允许公网目标，端点不放宽出站策略。
 	untrustedMediaDownloader generatedMediaDownloader
 	uploadSvc                *appupload.Service
-	compactSvc               *appcompact.Service
 	processingSvc            *appprocessing.Service
 	extractSvc               *extraction.Service
-	uiComponentResolver      uiComponentResolver
 	billingSvc               *appbilling.Service
 	auditWriter              auditWriter
 	storeProvider            appstorage.Provider
 	logger                   *zap.Logger
 	generationStreams        *generationStreamRegistry
-	snapshotCache            sync.Map // conversationID (uint) → *cachedSnapshot
 	imageContextCache        *preparedConversationImageCache
 }
 
@@ -162,24 +144,14 @@ type SendMessageInput struct {
 	ClientRunID             string
 	FileIDs                 []string
 	HTMLVisualPromptEnabled bool
-	UIComponentIDs          []uint
-	// UIBlockVersion 是客户端能渲染的块格式版本；0 按静态格式处理。
-	UIBlockVersion int
-	// UIStates 是用户在当前分支的交互式组件里设定的状态；只用于本轮上下文，不落库。
-	UIStates              []MessageUIStateInput
-	ParentMessagePublicID string
-	SourceMessagePublicID string
-	BranchReason          string
-	Cancelable            bool
+	ParentMessagePublicID   string
+	SourceMessagePublicID   string
+	BranchReason            string
+	Cancelable              bool
 	// UsageAuthorization 是请求级计费授权；提示词形状确定后据此把预算预留抬高到预估成本。
 	UsageAuthorization *domainbilling.UsageAuthorization
 	// OnEvent 用于向调用方推送中间事件（如 rag_search），流式场景使用。
 	OnEvent func(eventType string, payload map[string]any) error
-}
-
-// SetUIComponentResolver 注入交互式组件解析器。
-func (s *Service) SetUIComponentResolver(resolver uiComponentResolver) {
-	s.uiComponentResolver = resolver
 }
 
 // SendMessageResult 返回用户消息与 AI 消息。
@@ -204,11 +176,10 @@ type SendMessageResult struct {
 	ServerSideToolUsage map[string]int64
 	// LLMCallCount 是本次运行成功返回的上游 LLM 调用数，工具循环的每次回灌都是一次独立调用；
 	// 按次计费按该计数结算，中断运行由计费层保底至少计 1 次。
-	LLMCallCount          int
-	LatencyMS             int64
-	DurationSeconds       int64
-	StartedAt             time.Time
-	postBillingCompaction *postBillingCompactionTask
+	LLMCallCount    int
+	LatencyMS       int64
+	DurationSeconds int64
+	StartedAt       time.Time
 }
 
 // MessageFeedbackResult 返回反馈后的当前状态（内部传输，不携带序列化标记）。
@@ -230,7 +201,6 @@ type Dependencies struct {
 	MediaDownloader generatedMediaDownloader
 	// UntrustedMediaDownloader 用于用户自带 Key 的路由，必须使用只允许公网目标的出站策略。
 	UntrustedMediaDownloader generatedMediaDownloader
-	CompactService           *appcompact.Service
 	ProcessingService        *appprocessing.Service
 	UploadService            *appupload.Service
 	ExtractService           *extraction.Service
@@ -248,7 +218,6 @@ func NewServiceWithRuntime(deps Dependencies) *Service {
 		llmClient:                deps.LLMClient,
 		mediaDownloader:          deps.MediaDownloader,
 		untrustedMediaDownloader: deps.UntrustedMediaDownloader,
-		compactSvc:               deps.CompactService,
 		processingSvc:            deps.ProcessingService,
 		uploadSvc:                deps.UploadService,
 		extractSvc:               deps.ExtractService,
@@ -257,7 +226,6 @@ func NewServiceWithRuntime(deps Dependencies) *Service {
 		imageContextCache:        defaultPreparedConversationImageCache(),
 	}
 	// 注入 LLM 语义压缩回调（在 svc 完全初始化后绑定）
-	svc.compactSvc.SetLLMSummarizer(svc.callCompactLLM)
 	return svc
 }
 

@@ -43,10 +43,6 @@ const (
 	// MinContextWindowFallbackTokens 与 MaxContextWindowFallbackTokens 限制管理员可配置的安全范围。
 	MinContextWindowFallbackTokens = 16_384
 	MaxContextWindowFallbackTokens = 16_000_000
-	// DefaultContextCompactTriggerPercent 在有效输入预算的 80% 处主动压缩。
-	DefaultContextCompactTriggerPercent = 80
-	MinContextCompactTriggerPercent     = 10
-	MaxContextCompactTriggerPercent     = 95
 )
 
 const defaultCORSAllowOrigin = "http://127.0.0.1:8080,http://localhost:8080"
@@ -427,21 +423,16 @@ type Config struct {
 	TurnstileSiteKey             string
 	TurnstileSecretKey           string
 	// 对话配置
-	MaxContextMessages           int
-	ContextMaxTurns              int
-	ContextCompactEnabled        bool
-	UIComponentsEnabled          bool // 是否向模型注入交互式组件目录
-	ContextWindowFallbackTokens  int
-	ContextCompactTriggerPercent int
-	ContextCompactPreserve       int
-	ConversationDefaultModel     string
-	ConversationTaskModel        string
-	ConversationTitlePrompt      string
-	ConversationLabelsPrompt     string
-	DefaultSystemPrompt          string
-	ModelOptionPolicyMode        string
-	ModelOptionAllowedPaths      string
-	ModelOptionDeniedPaths       string
+	MaxContextMessages          int
+	ContextWindowFallbackTokens int
+	ConversationDefaultModel    string
+	ConversationTaskModel       string
+	ConversationTitlePrompt     string
+	ConversationLabelsPrompt    string
+	DefaultSystemPrompt         string
+	ModelOptionPolicyMode       string
+	ModelOptionAllowedPaths     string
+	ModelOptionDeniedPaths      string
 	// 知识库配置
 	KnowledgeBaseEnabled bool
 	// 存储配置
@@ -450,7 +441,6 @@ type Config struct {
 	MaxMessageFiles       int
 	// 文件处理配置
 	ImageMaxDimension                 int    // 图片缩放最大边长（像素），0 = 不缩放
-	FileFullContextLimitEnabled       bool   // 是否启用全文注入阈值限制
 	FileFullContextMaxBytes           int64  // 文本文件全文注入阈值（字节），超出不注入
 	FileFullContextMaxTokens          int    // 文本文件全文注入阈值（token）
 	FileImageMaxBytes                 int64  // 图片单文件上限（字节）
@@ -518,23 +508,15 @@ type Config struct {
 	RAGTopK                           int    // RAG 检索返回片段数
 	RAGModel                          string // embedding 使用的模型名
 	// chat（补充）
-	RAGEnabled                      bool    // 全局开关：是否允许 RAG 功能
-	RAGMinSimilarity                float64 // RAG 最低相似度阈值
-	RAGTokenBudget                  int     // RAG 注入 token 预算
-	RAGFetchMultiplier              int     // 检索阶段额外抓取倍数，用于过滤后留足候选
-	RAGWaitReadyMS                  int     // 发送时等待 embedding 就绪的最长时间
-	RAGQueryHistoryTurns            int     // 构建 RAG 查询时带入的最近用户轮次
-	RAGRetrievalCacheTTL            int     // RAG 检索缓存 TTL(秒)
-	RAGHybridEnabled                bool    // 是否启用混合检索（BM25+向量）
-	ContextCompactHighlightsPerRole int     // 压缩摘要每个角色保留的亮点条数
-	ContextCompactSnippetChars      int     // 压缩摘要单条片段最大字符数
+	RAGEnabled           bool    // 全局开关：是否允许 RAG 功能
+	RAGMinSimilarity     float64 // RAG 最低相似度阈值
+	RAGTokenBudget       int     // RAG 注入 token 预算
+	RAGFetchMultiplier   int     // 检索阶段额外抓取倍数，用于过滤后留足候选
+	RAGWaitReadyMS       int     // 发送时等待 embedding 就绪的最长时间
+	RAGQueryHistoryTurns int     // 构建 RAG 查询时带入的最近用户轮次
+	RAGRetrievalCacheTTL int     // RAG 检索缓存 TTL(秒)
+	RAGHybridEnabled     bool    // 是否启用混合检索（BM25+向量）
 	// 上下文压缩增强选项
-	CompactLLMEnabled   bool // 是否启用 LLM 语义压缩（4级回退的 Level 2/3）
-	CompactTaskModel    string
-	CompactAsyncEnabled bool   // 是否将压缩移出响应关键路径（异步执行）
-	CompactMaxFailures  int    // LLM 压缩熔断阈值：连续失败次数上限
-	CompactSystemPrompt string // 全量摘要提示词（空串用内置默认值）；支持占位符 {{FROM_TURN}}、{{TO_TURN}}
-	CompactLightPrompt  string // 轻量摘要提示词（空串用内置默认值）；支持占位符 {{FROM_TURN}}、{{TO_TURN}}
 	// Token 预算感知上下文截断
 	ContextTokenBudgetEnabled bool // 是否按 Token 预算截断上下文（替代消息数截断）
 	// 消息历史 Embedding（语义上下文召回）
@@ -649,12 +631,7 @@ func Load() Config {
 		TurnstileSiteKey:                  "",
 		TurnstileSecretKey:                "",
 		MaxContextMessages:                20,
-		ContextMaxTurns:                   48,
-		ContextCompactEnabled:             false,
-		UIComponentsEnabled:               true,
 		ContextWindowFallbackTokens:       DefaultContextWindowFallbackTokens,
-		ContextCompactTriggerPercent:      DefaultContextCompactTriggerPercent,
-		ContextCompactPreserve:            8,
 		ConversationDefaultModel:          "",
 		ConversationTaskModel:             "follow",
 		ConversationTitlePrompt:           "",
@@ -668,7 +645,6 @@ func Load() Config {
 		MaxUploadFileBytes:                20971520,
 		MaxMessageFiles:                   10,
 		ImageMaxDimension:                 1024,
-		FileFullContextLimitEnabled:       true,
 		FileFullContextMaxBytes:           DefaultFileFullContextMaxBytes,
 		FileFullContextMaxTokens:          65536,
 		FileImageMaxBytes:                 0,
@@ -741,12 +717,6 @@ func Load() Config {
 		RAGWaitReadyMS:                    3000,
 		RAGQueryHistoryTurns:              0,
 		RAGRetrievalCacheTTL:              120,
-		ContextCompactHighlightsPerRole:   6,
-		ContextCompactSnippetChars:        140,
-		CompactLLMEnabled:                 true,
-		CompactTaskModel:                  "follow",
-		CompactAsyncEnabled:               true,
-		CompactMaxFailures:                3,
 		ContextTokenBudgetEnabled:         true,
 		MessageEmbeddingEnabled:           false, // 默认关闭，需要 embedding 服务就绪后开启
 		SemanticContextEnabled:            false,

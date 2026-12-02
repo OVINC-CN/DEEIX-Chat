@@ -1,6 +1,5 @@
 "use client";
 
-import { UI_BLOCK_FORMAT_VERSION } from "@deeix/core";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -29,9 +28,7 @@ import {
 import type { TemporaryChatRequestAttachment } from "@/shared/api/conversation";
 import type {
   ConversationOptions,
-  MessageUIStateInput,
   TemporaryChatHistoryMessage,
-  TemporaryChatUIStateInput,
 } from "@/shared/api/conversation-types";
 import type { FileContentLoader } from "@/entities/file";
 import type { ReasoningEffortLevel } from "@/entities/model";
@@ -67,7 +64,6 @@ type TemporaryChatRuntimeInput = {
   draft: string;
   model: string;
   options: ConversationOptions;
-  uiComponentIDs: number[];
   htmlVisualPromptEnabled: boolean;
   attachments: PendingAttachment[];
   onDraftChange: (value: string) => void;
@@ -75,7 +71,6 @@ type TemporaryChatRuntimeInput = {
   releaseAttachments: (items: PendingAttachment[]) => void;
   // Interactive component state of earlier replies, attached to the next turn.
   // Temporary chats are never stored, so this is the only place it goes.
-  collectUIStates?: (messages: readonly ChatAreaMessage[]) => MessageUIStateInput[];
 };
 
 type SubmitTemporaryTurnInput = {
@@ -134,28 +129,6 @@ function toAreaMessage(message: TemporaryMessage): ChatAreaMessage {
 // index of its reply in the request's `messages`. A reply sits right after its
 // user turn in the history; the request may drop the oldest entries, so indexes
 // shift by however many were dropped.
-function toTemporaryUIStates(
-  entries: readonly MessageUIStateInput[],
-  messages: readonly TemporaryMessage[],
-  fullHistory: readonly TemporaryHistoryMessage[],
-  requestLength: number,
-): TemporaryChatUIStateInput[] {
-  const dropped = fullHistory.length - requestLength;
-  const result: TemporaryChatUIStateInput[] = [];
-  for (const entry of entries) {
-    const message = messages.find((item) => item.id === entry.messagePublicID && item.role === "assistant");
-    if (!message) {
-      continue;
-    }
-    const historyIndex = message.historyOffset + 1;
-    const messageIndex = historyIndex - dropped;
-    if (messageIndex < 0 || messageIndex >= requestLength || fullHistory[historyIndex]?.role !== "assistant") {
-      continue;
-    }
-    result.push({ messageIndex, blockID: entry.blockID, title: entry.title, state: entry.state });
-  }
-  return result;
-}
 
 function isImageAttachment(item: PendingAttachment): boolean {
   return item.fileCategory === "image" || item.mimeType.startsWith("image/");
@@ -228,13 +201,11 @@ export function useChatTemporaryRuntime({
   draft,
   model,
   options,
-  uiComponentIDs,
   htmlVisualPromptEnabled,
   attachments,
   onDraftChange,
   onAttachmentsConsumed,
   releaseAttachments,
-  collectUIStates,
 }: TemporaryChatRuntimeInput) {
   const t = useTranslations("chat.temporary");
   const tSubmit = useTranslations("chat.submit");
@@ -455,14 +426,6 @@ export function useChatTemporaryRuntime({
     };
     const fullHistory = [...baseHistory, userHistory];
     const preparedRequest = prepareTemporaryRequestHistory(fullHistory);
-    const turnUIStates = collectUIStates
-      ? toTemporaryUIStates(
-          collectUIStates(currentMessages.slice(0, insertionIndex).map(toAreaMessage)),
-          currentMessages,
-          fullHistory,
-          preparedRequest.messages.length,
-        )
-      : [];
     let streamedAssistantText = "";
 
     try {
@@ -476,9 +439,6 @@ export function useChatTemporaryRuntime({
           options: requestOptions.options,
           controls: requestOptions.controls,
           htmlVisualPrompt: htmlVisualPromptEnabled || undefined,
-          uiComponentIDs: uiComponentIDs.length > 0 ? uiComponentIDs : undefined,
-          uiBlockVersion: uiComponentIDs.length > 0 ? UI_BLOCK_FORMAT_VERSION : undefined,
-          uiStates: turnUIStates.length > 0 ? turnUIStates : undefined,
           messages: preparedRequest.messages,
         },
         {
@@ -580,7 +540,6 @@ export function useChatTemporaryRuntime({
     return true;
   }, [
     active,
-    collectUIStates,
     finishSending,
     htmlVisualPromptEnabled,
     model,
@@ -589,7 +548,6 @@ export function useChatTemporaryRuntime({
     options,
     replaceMessageTail,
     replaceMessages,
-    uiComponentIDs,
     t,
     tSubmit,
     updateMessage,

@@ -130,18 +130,7 @@ func (r *RuntimeSettings) normalizeConfig(cfg *config.Config) {
 	if cfg.ContextWindowFallbackTokens < config.MinContextWindowFallbackTokens || cfg.ContextWindowFallbackTokens > config.MaxContextWindowFallbackTokens {
 		cfg.ContextWindowFallbackTokens = config.DefaultContextWindowFallbackTokens
 	}
-	if cfg.ContextCompactTriggerPercent < 0 ||
-		cfg.ContextCompactTriggerPercent > config.MaxContextCompactTriggerPercent ||
-		(cfg.ContextCompactTriggerPercent > 0 && cfg.ContextCompactTriggerPercent < config.MinContextCompactTriggerPercent) {
-		cfg.ContextCompactTriggerPercent = config.DefaultContextCompactTriggerPercent
-	}
 
-	// 下载页地址异常（如绕过校验直接改库）时回退默认地址，保证用户侧拿到的地址始终可安全展示。
-	if !cfg.FileFullContextLimitEnabled {
-		cfg.FileFullContextMaxBytes = 0
-		cfg.FileFullContextMaxTokens = 0
-		cfg.FileFullContextPDFMaxPages = 0
-	}
 }
 
 func toInt(s string, fallback int) int {
@@ -150,13 +139,6 @@ func toInt(s string, fallback int) int {
 		return fallback
 	}
 	return v
-}
-
-func toOptionalInt(s string, fallback int) int {
-	if strings.TrimSpace(s) == "" {
-		return 0
-	}
-	return toInt(s, fallback)
 }
 
 func toInt64(s string, fallback int64) int64 {

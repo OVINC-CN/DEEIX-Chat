@@ -2,15 +2,11 @@ package conversation
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"strings"
 	"time"
 
 	appbilling "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/billing"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/channel"
 	domainbilling "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/billing"
-	model "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/ports/llm"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/background"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/tokenestimate"
@@ -30,94 +26,6 @@ func reasoningPayload(delta *llm.ReasoningDelta) *tracePayload {
 		payload.Reasoning.EncryptedContent = strings.TrimSpace(delta.EncryptedContent)
 	}
 	return payload
-}
-
-// callCompactLLM 是注入到 compact.Service 的 LLM 摘要回调。
-// 通过当前路由解析选择上游，构造摘要请求并返回摘要文本。
-func (s *Service) callCompactLLM(ctx context.Context, platformModelName string, messages []model.Message, prompt string) (string, error) {
-	if s.routeResolver == nil || s.llmClient == nil {
-		return "", errors.New("llm not configured")
-	}
-
-	code := platformModelName
-	if strings.TrimSpace(code) == "" {
-		return "", errors.New("compact model not configured")
-	}
-
-	route, err := s.routeResolver.ResolveRoute(ctx, channel.ResolveRouteInput{
-		PlatformModelName: code,
-		TaskType:          channel.TaskTypeChat,
-		Scope:             channel.RouteScopeInternal,
-	})
-	if err != nil {
-		return "", fmt.Errorf("compact route resolve: %w", err)
-	}
-
-	// 构建摘要请求：系统提示 + 历史消息（内容截断防止超长）。
-	const maxContentRunes = 2000
-	llmMsgs := make([]llm.Message, 0, len(messages)+1)
-	llmMsgs = append(llmMsgs, llm.Message{Role: "system", Content: prompt})
-	for _, m := range messages {
-		if m.Role != "user" && m.Role != "assistant" {
-			continue
-		}
-		content := m.Content
-		runes := []rune(content)
-		if len(runes) > maxContentRunes {
-			content = string(runes[:maxContentRunes]) + "...[truncated]"
-		}
-		llmMsgs = append(llmMsgs, llm.Message{Role: m.Role, Content: content})
-	}
-
-	attributionReferer, attributionTitle := s.llmAttribution()
-	routeConfig := routeConfigFromResolved(route, llm.DefaultEndpointForAdapter(route.Protocol), attributionReferer, attributionTitle)
-	startedAt := time.Now()
-	generateInput := buildTextTaskGenerateInput(route, s.cfg.Snapshot(), llmMsgs)
-	var authorization *domainbilling.UsageAuthorization
-	billingCtx, hasBillingContext := ctx.Value(basicServiceBillingContextKey{}).(basicServiceBillingContext)
-	if hasBillingContext {
-		authorization, err = s.authorizeBasicServiceUsage(ctx, billingCtx.UserID, route.PlatformModelName, "compact")
-		if err != nil {
-			return "", fmt.Errorf("compact usage authorization: %w", err)
-		}
-	}
-	out, err := s.llmClient.Generate(ctx, routeConfig, generateInput)
-	if err != nil {
-		if releaseErr := s.releaseBasicServiceUsageAuthorization(ctx, authorization); releaseErr != nil {
-			return "", errors.Join(fmt.Errorf("compact llm generate: %w", err), fmt.Errorf("release compact usage authorization: %w", releaseErr))
-		}
-		return "", fmt.Errorf("compact llm generate: %w", err)
-	}
-	text := strings.TrimSpace(out.Text)
-	if hasBillingContext {
-		if err = s.recordBasicServiceUsage(ctx, basicServiceUsageInput{
-			Authorization:     authorization,
-			UserID:            billingCtx.UserID,
-			ConversationID:    billingCtx.ConversationID,
-			ServiceCode:       "compact",
-			ServiceName:       "上下文压缩",
-			PlatformModelName: route.PlatformModelName,
-			RoutedBindingCode: route.BindingCode,
-			ProviderProtocol:  route.Protocol,
-			UpstreamName:      route.UpstreamName,
-			UpstreamModelName: route.UpstreamModel,
-			CacheTimeout:      "5m",
-			Usage:             out.Usage,
-			FallbackMessages:  generateInput.Messages,
-			FallbackOutput:    text,
-			LatencyMS:         time.Since(startedAt).Milliseconds(),
-		}); err != nil {
-			return "", fmt.Errorf("compact usage settlement: %w", err)
-		}
-	}
-	return text, nil
-}
-
-func withBasicServiceBillingContext(ctx context.Context, userID uint, conversationID uint) context.Context {
-	return context.WithValue(ctx, basicServiceBillingContextKey{}, basicServiceBillingContext{
-		UserID:         userID,
-		ConversationID: conversationID,
-	})
 }
 
 // authorizeBasicServiceUsage 为标题、标签和压缩等内部模型调用分配独立预算。

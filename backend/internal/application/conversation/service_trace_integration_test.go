@@ -56,14 +56,6 @@ func (r *assistantEditTraceRepository) GetMessageFeedbackCounts(
 	return map[uint]map[string]int64{}, nil
 }
 
-func (r *assistantEditTraceRepository) GetMessageUIStateMap(
-	context.Context,
-	uint,
-	[]uint,
-) (map[uint]map[string]string, error) {
-	return map[uint]map[string]string{r.message.ID: {"loan": `{"amount":300}`}}, nil
-}
-
 func (r *assistantEditTraceRepository) ListConversationMessageTracesByMessageIDs(
 	context.Context,
 	[]uint,
@@ -129,9 +121,7 @@ func TestAssistantEditResponseRetainsProcessTrace(t *testing.T) {
 		t.Fatalf("edited response lost execution events: %#v", updated.ProcessTrace)
 	}
 	// 前端用编辑响应替换本地消息：组件状态必须一并返回，否则编辑一次正文就丢了界面状态。
-	if updated.UIState["loan"] != `{"amount":300}` {
-		t.Fatalf("edited response lost ui state: %#v", updated.UIState)
-	}
+
 }
 
 func TestCanceledTraceSettlementPersistsCompleteReasoningForReload(t *testing.T) {

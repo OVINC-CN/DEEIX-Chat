@@ -35,7 +35,6 @@ import {
 type ChatArtifactWorkspaceProps = {
   artifact: ChatArtifact | null;
   // An interactive block shown in the panel instead of a code artifact.
-  blockPanel?: React.ReactNode;
   artifacts: ChatArtifact[];
   isInlineViewport: boolean;
   onArtifactChange: (artifactID: string) => void;
@@ -316,7 +315,6 @@ function ChatArtifactPanel({
 
 export function ChatArtifactWorkspace({
   artifact,
-  blockPanel = null,
   artifacts,
   isInlineViewport,
   onArtifactChange,
@@ -325,7 +323,7 @@ export function ChatArtifactWorkspace({
   onResizeStart,
 }: ChatArtifactWorkspaceProps) {
   const t = useTranslations("chat.artifacts");
-  const open = Boolean(artifact || blockPanel);
+  const open = Boolean(artifact);
   const isDesktopOpen = open && isInlineViewport;
   const desktopBleedWidth = `calc(100% + ${DESKTOP_SHELL_GUTTER_PX}px)`;
 
@@ -366,7 +364,7 @@ export function ChatArtifactWorkspace({
               >
                 <span className="h-9 w-1 translate-x-2 rounded-full bg-foreground/20 opacity-0 transition-[background-color,opacity] group-hover:bg-foreground/32 group-hover:opacity-100 group-focus-visible:bg-foreground/32 group-focus-visible:opacity-100" />
               </button>
-              {blockPanel ?? (artifact ? (
+              {artifact ? (
                 <ChatArtifactPanel
                   artifact={artifact}
                   artifacts={artifacts}
@@ -374,7 +372,7 @@ export function ChatArtifactWorkspace({
                   onArtifactChange={onArtifactChange}
                   onClose={onClose}
                 />
-              ) : null)}
+              ) : null}
             </motion.div>
           ) : null}
         </AnimatePresence>
@@ -391,7 +389,7 @@ export function ChatArtifactWorkspace({
             transition={workspaceTransition}
             style={{ willChange: "transform, opacity" }}
           >
-            {blockPanel ?? (artifact ? (
+            {artifact ? (
               <ChatArtifactPanel
                 artifact={artifact}
                 artifacts={artifacts}
@@ -399,7 +397,7 @@ export function ChatArtifactWorkspace({
                 onArtifactChange={onArtifactChange}
                 onClose={onClose}
               />
-            ) : null)}
+            ) : null}
           </motion.div>
         ) : null}
       </AnimatePresence>

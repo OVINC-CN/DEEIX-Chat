@@ -80,10 +80,6 @@ export const OCR_ENGINES = {
 } as const;
 
 
-export const FULL_CONTEXT_LIMIT_MODES = {
-  OFF: "false",
-  ON: "true",
-} as const;
 
 export const MINERU_SERVICE_SOURCES = {
   CLOUD: "cloud",
@@ -692,48 +688,6 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       },
     ],
   },
-  {
-    key: "fullContext",
-    title: "Full-text injection",
-    description: "Controls whether extracted file text can be injected directly into context instead of using RAG.",
-    fields: [
-      {
-        namespace: "file",
-        key: "full_context_limit_enabled",
-        label: "Full-text injection limits",
-        description: "Enable byte, token, and PDF page limits for full-text injection.",
-        type: "bool",
-      },
-      {
-        namespace: "file",
-        key: "file_full_context_max_bytes",
-        label: "Full-text size limit",
-        description: "Maximum extracted text size allowed for full-context injection. The UI uses MB; leave empty or use 0 for no size limit.",
-        type: "int",
-        valueUnit: "mb",
-        placeholder: "Size limit (MB); empty or 0 means unlimited",
-        visibleWhen: { field: "file.full_context_limit_enabled", equals: FULL_CONTEXT_LIMIT_MODES.ON },
-      },
-      {
-        namespace: "file",
-        key: "full_context_max_tokens",
-        label: "Full-text token limit",
-        description: "Maximum token budget allowed for full-context injection. Leave empty or use 0 for no token limit.",
-        type: "int",
-        placeholder: "Empty or 0 means unlimited",
-        visibleWhen: { field: "file.full_context_limit_enabled", equals: FULL_CONTEXT_LIMIT_MODES.ON },
-      },
-      {
-        namespace: "file",
-        key: "full_context_pdf_max_pages",
-        label: "Full-text page limit",
-        description: "Maximum PDF pages allowed for full-context injection. Leave empty or use 0 for no page limit.",
-        type: "int",
-        placeholder: "Empty or 0 means unlimited",
-        visibleWhen: { field: "file.full_context_limit_enabled", equals: FULL_CONTEXT_LIMIT_MODES.ON },
-      },
-    ],
-  },
 
 ];
 
@@ -980,9 +934,6 @@ export function applySettingsDefaults(next: Record<string, string>): Record<stri
   }
   if (!["true", "false"].includes(result["extract.pdf_ocr_fallback_enabled"] ?? "")) {
     result["extract.pdf_ocr_fallback_enabled"] = "false";
-  }
-  if (!["true", "false"].includes(result["file.full_context_limit_enabled"] ?? "")) {
-    result["file.full_context_limit_enabled"] = FULL_CONTEXT_LIMIT_MODES.ON;
   }
   if (usesTika(result["extract.engine"] ?? "")) {
     if (!(result["extract.tika_timeout_seconds"] ?? "").trim()) {

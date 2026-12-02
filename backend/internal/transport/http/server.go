@@ -25,7 +25,6 @@ import (
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/middleware"
 	settingshttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/settings"
 	systemhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/system"
-	uicomponenthttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/uicomponent"
 	userhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/user"
 	usersettingshttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/usersettings"
 	"github.com/gin-gonic/gin"
@@ -55,7 +54,6 @@ type Modules struct {
 	Billing      *billinghttp.Module
 	Admin        *adminhttp.Module
 	Announcement *announcementhttp.Module
-	UIComponent  *uicomponenthttp.Module
 	Settings     *settingshttp.Module
 	User         *userhttp.Module
 	UserSettings *usersettingshttp.Module
@@ -73,8 +71,7 @@ func (m Modules) hasAdminRoutes() bool {
 		m.Billing != nil ||
 		m.Channel != nil ||
 		m.Settings != nil ||
-		m.Announcement != nil ||
-		m.UIComponent != nil
+		m.Announcement != nil
 }
 
 // NewEngine 创建并注册 API 路由。
@@ -199,9 +196,6 @@ func NewEngine(cfg *config.Runtime, log *zap.Logger, modules Modules, hc HealthC
 		modules.Announcement.RegisterRoutes(authRequired, gate)
 	}
 
-	if modules.UIComponent != nil {
-		modules.UIComponent.RegisterRoutes(authRequired)
-	}
 	if modules.UserSettings != nil {
 		modules.UserSettings.RegisterRoutes(authRequired)
 	}
@@ -234,10 +228,6 @@ func NewEngine(cfg *config.Runtime, log *zap.Logger, modules Modules, hc HealthC
 		}
 		if modules.Announcement != nil {
 			modules.Announcement.RegisterAdminRoutes(adminGroup, gate)
-		}
-
-		if modules.UIComponent != nil {
-			modules.UIComponent.RegisterAdminRoutes(adminGroup)
 		}
 
 	}

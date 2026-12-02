@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/channel"
-	appcompact "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/compact"
 	model "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
 	platformtracing "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/observability/tracing"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/pkg/traceid"
@@ -282,7 +281,6 @@ func (s *Service) sendMessageInternal(
 		return nil, retErr
 	}
 	runState.route = route
-	reasoningContentPassback := s.reasoningContentPassbackEnabled(ctx, input.UserID, route)
 	if modelChanged || strings.TrimSpace(conversation.Model) != strings.TrimSpace(route.PlatformModelName) {
 		conversation.Model = strings.TrimSpace(route.PlatformModelName)
 		conversation.Provider = inferProvider(conversation.Model)
@@ -297,18 +295,11 @@ func (s *Service) sendMessageInternal(
 	}
 
 	cfg := s.cfg.Snapshot()
-	compactPolicy := s.resolveContextCompactionPolicy(ctx, cfg, input.UserID)
-
-	var snapshot *model.ContextSnapshot
-	if compactPolicy.EffectiveEnabled() {
-		snapshot, _ = s.getCachedSnapshot(ctx, input.ConversationID)
-	}
-	fileMode, _ := s.getUserSettingCached(ctx, input.UserID, "chat.file_mode")
+	const fileMode = "full_context"
 	if err = s.loadMessageBranchContext(
 		ctx,
 		input.ConversationID,
 		branchState,
-		snapshot,
 	); err != nil {
 		if s.logger != nil {
 			s.logger.Warn("conversation_context_load_failed",
@@ -326,57 +317,8 @@ func (s *Service) sendMessageInternal(
 	// 避免默认分支定位和 Prompt 规划分别水合同一批附件与引用。
 	contextMessages := buildModelContextMessages(branchState, userMessage, normalizedBranchReason)
 
-	// 软阈值压缩仍可按配置在响应后异步执行；只有当前请求已经越过所选模型的
-	// 有效输入预算时，才同步生成滚动快照，避免本轮先被静默截断、下一轮才补摘要。
-	preflightCompactInput := appcompact.MaybeCompactConversationInput{
-		ConversationID:   input.ConversationID,
-		UserID:           input.UserID,
-		RunID:            runID,
-		Messages:         contextMessages,
-		ExistingSnapshot: snapshot,
-		PromptTokenEstimate: estimatePromptScopeTokens(
-			contextMessages,
-			snapshot,
-			compactPolicy,
-			reasoningContentPassback,
-		),
-		ContextModelName: route.UpstreamModel,
-		CapabilitiesJSON: route.ModelCapabilitiesJSON,
-		PlatformModelName: s.resolveTextTaskModel(ctx, textTaskRouteInput{
-			ConfiguredModel:   cfg.CompactTaskModel,
-			ConversationModel: conversation.Model,
-			UserID:            input.UserID,
-			ConversationID:    input.ConversationID,
-			RequestID:         input.RequestID,
-		}),
-		Force: true,
-	}
-	if compactPolicy.EffectiveEnabled() && s.compactSvc.ContextBudgetExceeded(preflightCompactInput) {
-		preflightSnapshot, compactErr := s.compactSvc.MaybeCompactConversation(ctx, preflightCompactInput)
-		if compactErr != nil {
-			retErr = compactErr
-			return nil, compactErr
-		}
-		if preflightSnapshot != nil {
-			snapshot = preflightSnapshot
-			s.invalidateSnapshotCache(input.ConversationID)
-			_ = s.repo.UpdateConversationLastResponseID(ctx, input.ConversationID, "")
-			s.persistSnapshotContextArtifact(ctx, snapshotContextArtifactInput{
-				ConversationID: input.ConversationID,
-				UserID:         input.UserID,
-				MessageID:      assistantMessage.ID,
-				RunID:          runID,
-				Snapshot:       preflightSnapshot,
-			})
-			if traceRecorder != nil {
-				summary, markdown, payload := buildCompactionProcessTrace(preflightSnapshot)
-				traceRecorder.appendProcessSection(summary, markdown, payload, messageTraceStatusStreaming)
-			}
-		}
-	}
-	promptScope := buildPromptScope(contextMessages, snapshot, compactPolicy)
-	promptMessages := promptScope.activeMessages()
-	historicalScope := promptScope.historicalMessageScope(input.ConversationID, input.UserID, userMessage.ID)
+	promptMessages := contextMessages
+	historicalScope := historicalMessageScope(promptMessages, input.ConversationID, input.UserID, userMessage.ID)
 
 	conversationFileIDs := collectConversationFileIDs(promptMessages, input.FileIDs)
 	conversationAttachments, err := s.resolveConversationFileContext(ctx, input.UserID, conversationFileIDs, input.FileIDs)
@@ -396,18 +338,7 @@ func (s *Service) sendMessageInternal(
 	fileContextPlan := buildConversationFileContextPlan(conversationAttachments, cfg)
 
 	userCtx := userContextInput{}
-	// 组件状态只认本轮实际发送的历史：被压缩快照覆盖的消息已不在提示词里，其上的组件状态不再注入。
-	userCtx.UIStates = resolveBranchUIStates(cfg, promptMessages, input.UIStates)
-	if promptScope.Snapshot != nil {
-		if snapshotSummary := strings.TrimSpace(promptScope.Snapshot.SummaryText); snapshotSummary != "" {
-			userCtx.Snapshot = &snapshotContext{
-				Summary:  snapshotSummary,
-				FromTurn: promptScope.Snapshot.FromTurn,
-				ToTurn:   promptScope.Snapshot.ToTurn,
-				Strategy: promptScope.Snapshot.Strategy,
-			}
-		}
-	}
+
 	// 文件上下文展示按本次路由的最终决定呈现（原生 PDF、模型不支持的图片），而不只是路由无关的文件规划；
 	// 原生文档在这里读取一次，路由提示词与故障转移共用同一份缓存，展示与实际请求一致。
 	nativeInputCache := newNativeInputCache()
@@ -419,22 +350,14 @@ func (s *Service) sendMessageInternal(
 
 	userCtx.Attachments = imageAttachmentsForCurrentUser(fileContextPlan.FullAttachments)
 	userCtx.HistoricalArtifacts = s.recallHistoricalContextArtifacts(ctx, historicalContextRecallInput{
-		Scope:              historicalScope,
-		HasCurrentSnapshot: promptScope.Snapshot != nil,
-		Query:              input.Content,
-		CurrentRecall:      userCtx.RecallChunks,
+		Scope:         historicalScope,
+		Query:         input.Content,
+		CurrentRecall: userCtx.RecallChunks,
 	})
-	uiComponents, err := s.resolveUIComponents(ctx, input.UserID, input.UIComponentIDs)
-	if err != nil {
-		retErr = err
-		return nil, err
-	}
 	routePromptInput := messageRoutePromptInput{
 		UserContent:             input.Content,
 		HTMLVisualPromptEnabled: input.HTMLVisualPromptEnabled,
-		UIComponents:            uiComponents,
-		UIBlockVersion:          input.UIBlockVersion,
-		DomainMessages:          promptScope.activeMessages(),
+		DomainMessages:          promptMessages,
 		ConversationFiles:       fileContextPlan.Attachments,
 		NativeInputs:            nativeInputCache,
 		DynamicContext:          userCtx,
@@ -693,55 +616,9 @@ func (s *Service) sendMessageInternal(
 		return nil, err
 	}
 
-	compactMessages := append([]model.Message(nil), contextMessages...)
-	compactMessages[len(compactMessages)-1] = *userMessage
-	compactMessages = append(compactMessages, *assistantMessage)
-	compactCfg := s.cfg.Snapshot()
-	compactPolicy = s.resolveContextCompactionPolicy(ctx, compactCfg, input.UserID)
-	compactInput := appcompact.MaybeCompactConversationInput{
-		ConversationID:      input.ConversationID,
-		UserID:              input.UserID,
-		RunID:               runID,
-		Messages:            compactMessages,
-		ExistingSnapshot:    snapshot,
-		PromptTokenEstimate: plan.fullContextPromptTokens + effectiveOutputTokens,
-		ContextModelName:    route.UpstreamModel,
-		CapabilitiesJSON:    route.ModelCapabilitiesJSON,
-	}
-	var postBillingCompaction *postBillingCompactionTask
-	if !compactPolicy.EffectiveEnabled() || !s.compactSvc.ShouldCompactConversation(compactInput) {
-		// 用户已关闭自动压缩，仅完成 trace 记录
-		if traceRecorder != nil {
-			traceRecorder.complete()
-			traceRecorder.attachToMessage(assistantMessage)
-		}
-	} else {
-		compactPlatformModelName := s.resolveTextTaskModel(ctx, textTaskRouteInput{
-			ConfiguredModel:   compactCfg.CompactTaskModel,
-			ConversationModel: conversation.Model,
-			UserID:            input.UserID,
-			ConversationID:    input.ConversationID,
-			RequestID:         input.RequestID,
-		})
-		compactInput.PlatformModelName = compactPlatformModelName
-		postBillingCompaction = &postBillingCompactionTask{
-			Async:          compactCfg.CompactAsyncEnabled,
-			Input:          compactInput,
-			ConversationID: input.ConversationID,
-			UserID:         input.UserID,
-			MessageID:      assistantMessage.ID,
-			RunID:          runID,
-			PreserveTurns:  compactCfg.ContextCompactPreserve,
-			OnEvent:        input.OnEvent,
-			TraceRecorder:  traceRecorder,
-		}
-		if compactCfg.CompactAsyncEnabled && traceRecorder != nil {
-			summary, payload := buildPendingCompactionProcessTrace()
-			traceRecorder.setCompactionProcessStage(summary, "", payload)
-			traceRecorder.completeForBackgroundContinuation()
-			traceRecorder.attachToMessage(assistantMessage)
-			postBillingCompaction.OnEvent = nil
-		}
+	if traceRecorder != nil {
+		traceRecorder.complete()
+		traceRecorder.attachToMessage(assistantMessage)
 	}
 
 	// 流式路径：trace 已由 traceRecorder.attachToMessage 从内存填充；
@@ -756,27 +633,26 @@ func (s *Service) sendMessageInternal(
 	}
 
 	result = &SendMessageResult{
-		UserMessage:           *userMessage,
-		AssistantMessage:      *assistantMessage,
-		MetadataRefreshHint:   s.resolveConversationMetadataRefreshHint(ctx, *conversation, *userMessage),
-		Billable:              true,
-		UpstreamID:            run.UpstreamID,
-		UpstreamName:          run.UpstreamName,
-		PlatformModelName:     route.PlatformModelName,
-		RoutedBindingCode:     route.BindingCode,
-		UpstreamModelName:     route.UpstreamModel,
-		UpstreamProtocol:      route.Protocol,
-		EffectiveOptions:      filteredOptions,
-		UsageSpeed:            totalUsage.Speed,
-		UsageServiceTier:      totalUsage.ServiceTier,
-		RawUsageJSON:          totalUsage.RawUsageJSON,
-		CacheWrite5mTokens:    totalUsage.CacheWrite5mTokens,
-		CacheWrite1hTokens:    totalUsage.CacheWrite1hTokens,
-		ServerSideToolUsage:   totalServerSideToolUsage,
-		LLMCallCount:          runner.completedLLMCallCount,
-		LatencyMS:             time.Since(startedAt).Milliseconds(),
-		StartedAt:             startedAt,
-		postBillingCompaction: postBillingCompaction,
+		UserMessage:         *userMessage,
+		AssistantMessage:    *assistantMessage,
+		MetadataRefreshHint: s.resolveConversationMetadataRefreshHint(ctx, *conversation, *userMessage),
+		Billable:            true,
+		UpstreamID:          run.UpstreamID,
+		UpstreamName:        run.UpstreamName,
+		PlatformModelName:   route.PlatformModelName,
+		RoutedBindingCode:   route.BindingCode,
+		UpstreamModelName:   route.UpstreamModel,
+		UpstreamProtocol:    route.Protocol,
+		EffectiveOptions:    filteredOptions,
+		UsageSpeed:          totalUsage.Speed,
+		UsageServiceTier:    totalUsage.ServiceTier,
+		RawUsageJSON:        totalUsage.RawUsageJSON,
+		CacheWrite5mTokens:  totalUsage.CacheWrite5mTokens,
+		CacheWrite1hTokens:  totalUsage.CacheWrite1hTokens,
+		ServerSideToolUsage: totalServerSideToolUsage,
+		LLMCallCount:        runner.completedLLMCallCount,
+		LatencyMS:           time.Since(startedAt).Milliseconds(),
+		StartedAt:           startedAt,
 	}
 	return result, nil
 }

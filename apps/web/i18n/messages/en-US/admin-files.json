@@ -8,10 +8,6 @@
       "title": "Content extraction",
       "description": "Controls the primary extraction pipeline, shared OCR engine, and OCR activation scope."
     },
-    "fullContext": {
-      "title": "Full-text injection",
-      "description": "Controls whether extracted file text can be injected directly into context instead of using RAG."
-    },
     "embedding": {
       "title": "Vector retrieval",
       "description": "Configures whether the external Embedding service is enabled. Changing the model marks old vectors stale."

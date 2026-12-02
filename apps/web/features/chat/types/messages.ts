@@ -1,5 +1,4 @@
 import type { UpstreamDebugInfo } from "@/shared/api/conversation-types";
-import type { UIBlockState } from "@/shared/components/markdown/ui-blocks/ui-block-state";
 import type { ReasoningEffortLevel } from "@/entities/model";
 
 export type MessageAttachment = {
@@ -160,7 +159,6 @@ export type ChatAreaMessage = {
   myFeedback?: "up" | "down" | null;
   // Persisted per-block state of the interactive components in this message,
   // only the keys the user changed; absent when nothing was changed.
-  uiState?: UIBlockState;
   thumbsUpCount?: number;
   thumbsDownCount?: number;
   branchNavigator?: ChatMessageBranchNavigator;
@@ -178,5 +176,4 @@ export type ChatAreaMessage = {
   knowledgeSources?: RAGCitation[];
   processTrace?: ChatMessageProcessTrace;
   inlineAlert?: ChatInlineAlert;
-  compactDone?: { method: string; freed_tokens: number; summary_preview: string };
 };

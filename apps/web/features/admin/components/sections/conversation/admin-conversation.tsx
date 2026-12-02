@@ -382,10 +382,6 @@ export function AdminConversationPage() {
     () => visibleConversationSettingsFields.filter((field) => field.section === "conversation"),
     [visibleConversationSettingsFields],
   );
-  const contextManagementFields = React.useMemo(
-    () => visibleConversationSettingsFields.filter((field) => field.section === "contextManagement"),
-    [visibleConversationSettingsFields],
-  );
   const modelOptionFields = React.useMemo(
     () => visibleConversationSettingsFields.filter(isModelOptionPolicyField),
     [visibleConversationSettingsFields],
@@ -423,7 +419,6 @@ export function AdminConversationPage() {
     [commonT, handleSave, hasDirtyField, loading, saving],
   );
   const modelOptionActions = renderSaveAction(modelOptionFields);
-  const contextManagementActions = renderSaveAction(contextManagementFields);
   const conversationActions = renderSaveAction(conversationFields);
 
   function renderField(
@@ -460,7 +455,7 @@ export function AdminConversationPage() {
         modelOptions={defaultModelOptions}
         onChange={(value) => setSettingsMap((prev) => ({ ...prev, [id]: value }))}
       />
-    ) : id === "chat.conversation_task_model" || id === "chat.compact_task_model" ? (
+    ) : id === "chat.conversation_task_model" ? (
       <TaskModelField
         id={id}
         label={field.label}
@@ -502,13 +497,6 @@ export function AdminConversationPage() {
 
       <SettingsSectionSeparator />
 
-      <SettingsSection title={t("sections.contextManagement")} actions={contextManagementActions}>
-        <SettingsFieldList>
-          {contextManagementFields.map((field, index) => renderField(field, index, { inset: Boolean(field.subgroupKey) }))}
-        </SettingsFieldList>
-      </SettingsSection>
-
-      <SettingsSectionSeparator />
 
 
 

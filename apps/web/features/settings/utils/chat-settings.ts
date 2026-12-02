@@ -19,14 +19,12 @@ export const DEFAULT_CHAT_SETTINGS: ChatSettings = {
   autoGenerateTitle: true,
   autoGenerateLabels: true,
   deleteFilesByDefault: false,
-  contextCompactAuto: false,
   restoreDraftOnFailure: true,
   preserveConversationDrafts: true,
   reuseModelOptions: false,
   reasoningContentPassback: true,
   inputHeight: "standard",
   contentWidth: "compact",
-  fileMode: "full_context",
 };
 
 export function parseChatSettings(map: UserSettingsMap): ChatSettings {
@@ -46,14 +44,12 @@ export function parseChatSettings(map: UserSettingsMap): ChatSettings {
     autoGenerateTitle: true,
     autoGenerateLabels: true,
     deleteFilesByDefault: map["chat.delete_conversation_files_by_default"] === "true",
-    contextCompactAuto: false,
     restoreDraftOnFailure: map["chat.restore_draft_on_failure"] !== "false",
     preserveConversationDrafts: map["chat.preserve_conversation_drafts"] !== "false",
     reuseModelOptions: false,
     reasoningContentPassback: true,
     inputHeight: "standard",
     contentWidth: "compact",
-    fileMode: "full_context",
   };
 }
 

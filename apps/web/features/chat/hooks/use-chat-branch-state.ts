@@ -118,7 +118,6 @@ function appendPendingExchangeMessages({
       reasoningTokens: pendingExchange.assistantReasoningTokens,
       reasoningEffort: pendingExchange.assistantReasoningEffort,
       latencyMS: pendingExchange.assistantLatencyMS,
-      compactDone: pendingExchange.compactDone,
       attachments: assistantAttachments,
     });
   }
@@ -193,7 +192,6 @@ function mergePendingAssistantState(messages: ChatAreaMessage[], pendingExchange
       reasoningTokens: pendingExchange.assistantReasoningTokens ?? item.reasoningTokens,
       reasoningEffort: pendingExchange.assistantReasoningEffort ?? item.reasoningEffort,
       latencyMS: pendingExchange.assistantLatencyMS ?? item.latencyMS,
-      compactDone: pendingExchange.compactDone ?? item.compactDone,
       platformModelName: pendingExchange.platformModelName ?? item.platformModelName,
       attachments:
         pendingExchange.assistantAttachments && pendingExchange.assistantAttachments.length > 0

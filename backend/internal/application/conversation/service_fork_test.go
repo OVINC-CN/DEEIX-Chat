@@ -102,8 +102,8 @@ func TestForkConversationFromMessageBuildsAtomicFork(t *testing.T) {
 	if created.PublicID == "" || created.PublicID == repo.conversation.PublicID || created.SessionKey == "" {
 		t.Fatalf("fork identifiers were not regenerated: publicID=%q sessionKey=%q", created.PublicID, created.SessionKey)
 	}
-	if created.LastResponseID != "" || created.LastCompactedAt != nil {
-		t.Fatalf("fork retained upstream state: lastResponseID=%q lastCompactedAt=%v", created.LastResponseID, created.LastCompactedAt)
+	if created.LastResponseID != "" {
+		t.Fatalf("fork retained upstream state: lastResponseID=%q", created.LastResponseID)
 	}
 	if len(repo.createInput.Messages) != 2 {
 		t.Fatalf("len(createInput.Messages) = %d, want 2", len(repo.createInput.Messages))

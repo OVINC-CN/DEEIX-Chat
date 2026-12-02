@@ -2,7 +2,6 @@ package usersettings
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -13,7 +12,6 @@ import (
 
 // allowedKeys 是用户可配置的 key 集合及其默认值。
 var allowedKeys = map[string]string{
-	"chat.file_mode":                            "full_context",
 	"chat.send_on_enter":                        "ctrl_enter",
 	"chat.show_token_usage":                     "true",
 	"chat.show_model_info":                      "true",
@@ -24,7 +22,6 @@ var allowedKeys = map[string]string{
 	"chat.auto_generate_title":                  "true",
 	"chat.auto_generate_labels":                 "true",
 	"chat.delete_conversation_files_by_default": "false",
-	"chat.context_compact_auto":                 "false",
 	"chat.markdown_render":                      "true",
 	"chat.auto_expand_thinking":                 "false",
 	"chat.auto_expand_tool_calls":               "false",
@@ -34,20 +31,17 @@ var allowedKeys = map[string]string{
 	"chat.reasoning_content_passback":           "true",
 	"chat.input_height":                         "standard",
 	"chat.content_width":                        "compact",
-	"chat.model_control_placements":             "{}",
 }
 
 // FixedValue keeps legacy setting keys compatible without allowing persisted
 // values or stale caches to override the application's fixed chat behavior.
 func FixedValue(key string) (string, bool) {
 	switch key {
-	case "chat.file_mode":
-		return "full_context", true
 	case "chat.show_token_usage", "chat.show_model_info", "chat.show_latency",
 		"chat.show_billing_cost", "chat.auto_generate_title", "chat.markdown_render",
 		"chat.reasoning_content_passback", "chat.auto_generate_labels":
 		return "true", true
-	case "chat.context_compact_auto", "chat.reuse_model_options",
+	case "chat.reuse_model_options",
 		"chat.auto_expand_thinking", "chat.auto_expand_tool_calls":
 		return "false", true
 	case "chat.input_height":
@@ -69,7 +63,6 @@ var boolKeys = map[string]bool{
 	"chat.auto_generate_title":                  true,
 	"chat.auto_generate_labels":                 true,
 	"chat.delete_conversation_files_by_default": true,
-	"chat.context_compact_auto":                 true,
 	"chat.markdown_render":                      true,
 	"chat.auto_expand_thinking":                 true,
 	"chat.auto_expand_tool_calls":               true,
@@ -81,7 +74,6 @@ var boolKeys = map[string]bool{
 
 // enumKeys 枚举 key 的合法值集合。
 var enumKeys = map[string]map[string]bool{
-	"chat.file_mode":     {"auto": true, "full_context": true, "rag": true},
 	"chat.send_on_enter": {"enter": true, "ctrl_enter": true, "meta_enter": true},
 	"chat.input_height":  {"compact": true, "standard": true, "loose": true},
 	"chat.content_width": {"compact": true, "standard": true, "wide": true},
@@ -90,9 +82,6 @@ var enumKeys = map[string]map[string]bool{
 // validateValue 校验 key 对应 value 的合法性。
 func validateValue(key, value string) error {
 
-	if key == modelControlPlacementsKey {
-		return validateModelControlPlacements(value, key)
-	}
 	if boolKeys[key] {
 		if value != "true" && value != "false" {
 			return settingValidationError(ErrInvalidSettingValue, fmt.Sprintf("invalid value for %s: must be 'true' or 'false'", key))
@@ -106,42 +95,6 @@ func validateValue(key, value string) error {
 			}
 			return settingValidationError(ErrInvalidSettingValue, fmt.Sprintf("invalid value for %s: must be one of %s", key, strings.Join(valid, ", ")))
 		}
-	}
-	return nil
-}
-
-// modelControlPlacementsKey 保存用户对模型控件位置的调整：{控件 id: "toolbar" | "menu"}，
-// 未出现的控件使用管理员配置的默认位置。按控件 id 跨模型生效，与模型无关。
-const modelControlPlacementsKey = "chat.model_control_placements"
-
-// maxPinnedModelControls 是用户可固定到输入框工具栏的控件上限。
-const maxPinnedModelControls = 6
-
-const maxModelControlPlacementEntries = 128
-
-func validateModelControlPlacements(value string, key string) error {
-	var placements map[string]string
-	if err := json.Unmarshal([]byte(strings.TrimSpace(value)), &placements); err != nil {
-		return settingValidationError(ErrInvalidSettingValue, fmt.Sprintf("invalid value for %s: must be a JSON object of control placements", key))
-	}
-	if len(placements) > maxModelControlPlacementEntries {
-		return settingValidationError(ErrInvalidSettingValue, fmt.Sprintf("invalid value for %s: must contain at most %d controls", key, maxModelControlPlacementEntries))
-	}
-	pinned := 0
-	for id, placement := range placements {
-		if strings.TrimSpace(id) == "" || len(id) > 96 {
-			return settingValidationError(ErrInvalidSettingValue, fmt.Sprintf("invalid value for %s: control ids must be 1-96 characters", key))
-		}
-		switch placement {
-		case "toolbar":
-			pinned++
-		case "menu":
-		default:
-			return settingValidationError(ErrInvalidSettingValue, fmt.Sprintf("invalid value for %s: placement must be 'toolbar' or 'menu'", key))
-		}
-	}
-	if pinned > maxPinnedModelControls {
-		return settingValidationError(ErrInvalidSettingValue, fmt.Sprintf("invalid value for %s: at most %d controls can be pinned", key, maxPinnedModelControls))
 	}
 	return nil
 }

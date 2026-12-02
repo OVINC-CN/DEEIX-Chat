@@ -52,20 +52,6 @@ func intRange(min int, max int) settingValidator {
 	}
 }
 
-// optionalIntZeroOrRange 接受空值、0 或区间内的整数：空与 0 都表示关闭该限制。
-func optionalIntZeroOrRange(min int, max int) settingValidator {
-	return func(value string, key string) error {
-		if value == "" {
-			return nil
-		}
-		v, err := strconv.Atoi(value)
-		if err != nil || v < 0 || (v > 0 && (v < min || v > max)) {
-			return settingRule("optional_integer_range", fmt.Sprintf("%d,%d", min, max))
-		}
-		return nil
-	}
-}
-
 func int64Min(min int64) settingValidator {
 	return func(value string, key string) error {
 		v, err := strconv.ParseInt(value, 10, 64)

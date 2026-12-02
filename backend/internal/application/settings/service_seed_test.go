@@ -3,7 +3,6 @@ package settings
 import (
 	"context"
 	"encoding/json"
-	"strconv"
 	"testing"
 
 	domainsettings "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/settings"
@@ -101,53 +100,6 @@ func TestSeedKeepsCustomAllowedMIMETypes(t *testing.T) {
 	}
 }
 
-func TestSeedUsesDefaultFullContextMaxBytesForMissingSetting(t *testing.T) {
-	repo := newSettingsSeedRepo()
-	service := NewService(repo, nil)
-
-	if err := service.Seed(context.Background()); err != nil {
-		t.Fatalf("seed settings: %v", err)
-	}
-	want := strconv.FormatInt(config.DefaultFileFullContextMaxBytes, 10)
-	if got := repo.items["file:file_full_context_max_bytes"].Value; got != want {
-		t.Fatalf("expected default full-context size %q, got %q", want, got)
-	}
-}
-
-func TestSeedReplacesLegacyCompactTokenThresholdWithModelAwareDefaults(t *testing.T) {
-	repo := newSettingsSeedRepo(
-		domainsettings.SystemSetting{
-			Namespace: "chat",
-			Key:       "context_compact_trigger_tokens",
-			Value:     "65536",
-			ValueType: "int",
-		},
-		domainsettings.SystemSetting{
-			Namespace: "chat",
-			Key:       "context_max_input_tokens",
-			Value:     "32000",
-			ValueType: "int",
-		},
-	)
-	service := NewService(repo, nil)
-
-	if err := service.Seed(context.Background()); err != nil {
-		t.Fatalf("seed settings: %v", err)
-	}
-	if _, exists := repo.items["chat:context_compact_trigger_tokens"]; exists {
-		t.Fatal("expected obsolete fixed token threshold to be removed")
-	}
-	if _, exists := repo.items["chat:context_max_input_tokens"]; exists {
-		t.Fatal("expected obsolete fixed input cap to be removed")
-	}
-	if got := repo.items["chat:context_window_fallback_tokens"].Value; got != strconv.Itoa(config.DefaultContextWindowFallbackTokens) {
-		t.Fatalf("fallback window = %q, want %d", got, config.DefaultContextWindowFallbackTokens)
-	}
-	if got := repo.items["chat:context_compact_trigger_percent"].Value; got != strconv.Itoa(config.DefaultContextCompactTriggerPercent) {
-		t.Fatalf("trigger percent = %q, want %d", got, config.DefaultContextCompactTriggerPercent)
-	}
-}
-
 func TestSeedAddsMistralOCRDefaults(t *testing.T) {
 	repo := newSettingsSeedRepo()
 	service := NewService(repo, testKeyring())
@@ -167,24 +119,6 @@ func TestSeedAddsMistralOCRDefaults(t *testing.T) {
 	}
 	if got := repo.items["extract:mistral_ocr_auth_token"]; got.Value != "" {
 		t.Fatalf("Mistral OCR auth token = %q, want empty", got.Value)
-	}
-}
-
-func TestSeedKeepsExistingFullContextMaxBytes(t *testing.T) {
-	const existingValue = "65536"
-	repo := newSettingsSeedRepo(domainsettings.SystemSetting{
-		Namespace: "file",
-		Key:       "file_full_context_max_bytes",
-		Value:     existingValue,
-		ValueType: "int",
-	})
-	service := NewService(repo, nil)
-
-	if err := service.Seed(context.Background()); err != nil {
-		t.Fatalf("seed settings: %v", err)
-	}
-	if got := repo.items["file:file_full_context_max_bytes"].Value; got != existingValue {
-		t.Fatalf("expected existing full-context size to remain %q, got %q", existingValue, got)
 	}
 }
 
@@ -378,5 +312,24 @@ func TestSeedKeepsCustomModelOptionAllowedPaths(t *testing.T) {
 	got := repo.items["chat:model_option_allowed_paths"].Value
 	if got != custom {
 		t.Fatalf("expected custom model option defaults to stay unchanged, got %q", got)
+	}
+}
+
+func TestSeedRemovesRetiredChatAndFileSettings(t *testing.T) {
+	repo := &settingsSeedRepo{items: map[string]domainsettings.SystemSetting{}}
+	for _, item := range []domainsettings.SystemSetting{
+		{Namespace: "chat", Key: "ui_components_enabled", Value: "true"},
+		{Namespace: "chat", Key: "context_compact_enabled", Value: "true"},
+		{Namespace: "file", Key: "full_context_limit_enabled", Value: "false"},
+	} {
+		repo.items[item.Namespace+":"+item.Key] = item
+	}
+	if err := NewService(repo, nil).Seed(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"chat:ui_components_enabled", "chat:context_compact_enabled", "file:full_context_limit_enabled"} {
+		if _, ok := repo.items[key]; ok {
+			t.Fatalf("retired setting %s was seeded", key)
+		}
 	}
 }

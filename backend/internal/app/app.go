@@ -16,7 +16,6 @@ import (
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/auth"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/billing"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/channel"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/compact"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/conversation"
 	apperrorlog "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/errorlog"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/extraction"
@@ -26,7 +25,6 @@ import (
 	appruntime "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/runtime"
 	appsecretrotation "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/secretrotation"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/settings"
-	appuicomponent "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/uicomponent"
 	appupload "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/upload"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/user"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/usersettings"
@@ -58,7 +56,6 @@ import (
 	logcleanuprepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/logcleanup"
 	secretrotationrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/secretrotation"
 	settingsrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/settings"
-	uicomponentrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/uicomponent"
 	userrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/user"
 	usersettingsrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/usersettings"
 	platformruntime "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/runtime"
@@ -73,7 +70,6 @@ import (
 	channelhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/channel"
 	conversationhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/conversation"
 	settingshttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/settings"
-	uicomponenthttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/uicomponent"
 	userhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/user"
 	usersettingshttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/usersettings"
 	"github.com/gin-gonic/gin"
@@ -318,7 +314,6 @@ func NewApp() (*App, error) {
 	channelModule := channelhttp.NewModule(channelHandler)
 	conversationRepo := conversationrepo.NewRepo(db)
 	conversationCache := cacheBackend.Conversation()
-	compactService := compact.NewServiceWithRuntime(runtimeCfg, conversationRepo, log)
 	extractionService := extraction.NewServiceWithRuntime(runtimeCfg, extractionFactories)
 	extractionService.SetObjectStoreProvider(objectStoreProvider)
 	processingService := appprocessing.NewServiceWithRuntime(appprocessing.Dependencies{
@@ -347,7 +342,6 @@ func NewApp() (*App, error) {
 		LLMClient:                llmClient,
 		MediaDownloader:          mediaArtifactClient,
 		UntrustedMediaDownloader: untrustedMediaArtifactClient,
-		CompactService:           compactService,
 		ProcessingService:        processingService,
 		UploadService:            uploadService,
 		ExtractService:           extractionService,
@@ -390,11 +384,6 @@ func NewApp() (*App, error) {
 	announcementService := announcement.NewService(announcementRepo)
 	announcementHandler := announcementhttp.NewHandler(announcementService)
 	announcementModule := announcementhttp.NewModule(announcementHandler)
-	uiComponentService := appuicomponent.NewService(uicomponentrepo.NewRepo(db))
-	uiComponentService.SetFeatureEnabled(func() bool { return runtimeCfg.Snapshot().UIComponentsEnabled })
-	uiComponentService.SetAuditWriter(auditService)
-	conversationService.SetUIComponentResolver(uiComponentService)
-	uiComponentModule := uicomponenthttp.NewModule(uicomponenthttp.NewHandler(uiComponentService))
 	hc := newHealthChecker(db, cacheBackend)
 	rateLimiter := cacheBackend.RateLimiter()
 	engine, err := platformhttp.NewEngine(runtimeCfg, log, platformhttp.Modules{
@@ -405,7 +394,6 @@ func NewApp() (*App, error) {
 		Billing:       billingModule,
 		Admin:         adminModule,
 		Announcement:  announcementModule,
-		UIComponent:   uiComponentModule,
 		Settings:      settingsModule,
 		UserSettings:  userSettingsModule,
 		User:          userModule,

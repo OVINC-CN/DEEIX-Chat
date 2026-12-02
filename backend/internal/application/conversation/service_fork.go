@@ -76,8 +76,6 @@ func (s *Service) ForkConversationFromMessage(ctx context.Context, userID uint, 
 		SessionKey:            uuid.NewString(),
 		MessageCount:          len(path),
 		Status:                "active",
-		ContextPolicy:         buildContextPolicyJSON(s.cfg.Snapshot()),
-		LastCompactedAt:       nil,
 		LastResponseID:        "",
 	}
 	messages := make([]repository.ForkConversationMessage, 0, len(path))

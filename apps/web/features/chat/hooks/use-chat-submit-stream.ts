@@ -14,7 +14,6 @@ import type {
   ConversationDTO,
   ConversationOptions,
   MessageDTO,
-  MessageUIStateInput,
 } from "@/shared/api/conversation-types";
 
 export function useChatSubmitStream({
@@ -23,7 +22,6 @@ export function useChatSubmitStream({
   activeConversation,
   selectedPlatformModelName,
   modelOptions,
-  uiComponentIDs,
   htmlVisualPromptEnabled,
   options,
   draft,
@@ -60,14 +58,12 @@ export function useChatSubmitStream({
   onConversationRunFinished,
   onConversationRunStarted,
   resumeGenerationActive,
-  collectUIStates,
 }: {
   conversationID: string | null;
   conversationScopeKey: string;
   activeConversation: ConversationDTO | null;
   selectedPlatformModelName: string;
   modelOptions: ChatModelOption[];
-  uiComponentIDs: number[];
   htmlVisualPromptEnabled: boolean;
   options: ConversationOptions;
   draft: string;
@@ -104,7 +100,6 @@ export function useChatSubmitStream({
   onConversationRunFinished?: (runID: string) => void;
   onConversationRunStarted?: (runID: string, conversationPublicID: string) => void;
   resumeGenerationActive?: boolean;
-  collectUIStates?: (messages: readonly ChatAreaMessage[]) => MessageUIStateInput[];
 }) {
   const streamBuffer = useChatStreamBuffer({
     setPendingExchanges,
@@ -116,7 +111,6 @@ export function useChatSubmitStream({
     activeConversation,
     selectedPlatformModelName,
     modelOptions,
-    uiComponentIDs,
     htmlVisualPromptEnabled,
     options,
     draft,
@@ -160,7 +154,6 @@ export function useChatSubmitStream({
     onConversationRunFinished,
     onConversationRunStarted,
     resumeGenerationActive,
-    collectUIStates,
   });
 
   return messageSubmit;

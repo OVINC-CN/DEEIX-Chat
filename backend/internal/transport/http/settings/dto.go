@@ -92,11 +92,6 @@ type NativeToolDefinitionResponse struct {
 	UsageAliases   []string       `json:"usageAliases"`
 }
 
-// ChatContextPolicyResponse 返回聊天侧上下文能力策略。
-type ChatContextPolicyResponse struct {
-	ContextCompactEnabled bool `json:"contextCompactEnabled"`
-}
-
 // FeaturePolicyResponse 返回用户侧功能开关策略。
 type FeaturePolicyResponse struct {
 	ProcessTraceEnabled bool `json:"processTraceEnabled"`

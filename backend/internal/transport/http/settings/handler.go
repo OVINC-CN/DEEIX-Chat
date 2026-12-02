@@ -180,18 +180,6 @@ func (h *Handler) GetModelOptionPolicy(c *gin.Context) {
 	})
 }
 
-// GetChatContextPolicy godoc
-// @Summary 查询聊天上下文策略
-// @Tags settings
-// @Produce json
-// @Security BearerAuth
-// @Success 200 {object} response.Envelope
-// @Router /settings/chat-context-policy [get]
-func (h *Handler) GetChatContextPolicy(c *gin.Context) {
-	cfg := h.runtime.Snapshot()
-	response.Success(c, ChatContextPolicyResponse{ContextCompactEnabled: cfg.ContextCompactEnabled})
-}
-
 // GetFeaturePolicy godoc
 // @Summary 查询用户侧功能开关策略
 // @Description 返回管理员配置的用户侧功能开关，包括处理轨迹显示策略

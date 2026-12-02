@@ -4,12 +4,10 @@ import * as React from "react";
 import { useChatBranchState } from "@/features/chat/hooks/use-chat-branch-state";
 import { useChatSubmitStream } from "@/features/chat/hooks/use-chat-submit-stream";
 import type { ChatModelOption, PendingAttachment, PendingExchangeMap } from "@/features/chat/types/chat-runtime";
-import type { ChatAreaMessage } from "@/features/chat/types/messages";
 import type {
   ConversationDTO,
   ConversationOptions,
   MessageDTO,
-  MessageUIStateInput,
 } from "@/shared/api/conversation-types";
 
 function selectPendingExchangesByScope(
@@ -92,7 +90,6 @@ export function useChatRuntime({
   activeConversation,
   selectedPlatformModelName,
   modelOptions,
-  uiComponentIDs,
   htmlVisualPromptEnabled,
   options,
   draft,
@@ -119,7 +116,6 @@ export function useChatRuntime({
   onConversationRunStarted,
   resumingRunID = "",
   resumingActivityLabel = "",
-  collectUIStates,
 }: {
   conversationID: string | null;
   resetToken: number;
@@ -127,7 +123,6 @@ export function useChatRuntime({
   activeConversation: ConversationDTO | null;
   selectedPlatformModelName: string;
   modelOptions: ChatModelOption[];
-  uiComponentIDs: number[];
   htmlVisualPromptEnabled: boolean;
   options: ConversationOptions;
   draft: string;
@@ -154,8 +149,6 @@ export function useChatRuntime({
   onConversationRunStarted?: (runID: string, conversationPublicID: string) => void;
   resumingRunID?: string;
   resumingActivityLabel?: string;
-  // Interactive component state on the branch being continued, attached to chat turns.
-  collectUIStates?: (messages: readonly ChatAreaMessage[]) => MessageUIStateInput[];
 }) {
   const [showConversationLayout, setShowConversationLayout] = React.useState(false);
   const previousResetTokenRef = React.useRef(resetToken);
@@ -205,7 +198,6 @@ export function useChatRuntime({
     activeConversation,
     selectedPlatformModelName,
     modelOptions,
-    uiComponentIDs,
     htmlVisualPromptEnabled,
     options,
     draft,
@@ -242,7 +234,6 @@ export function useChatRuntime({
     onConversationRunFinished,
     onConversationRunStarted,
     resumeGenerationActive: visibleResumeGenerationActive,
-    collectUIStates,
   });
 
   React.useEffect(() => {

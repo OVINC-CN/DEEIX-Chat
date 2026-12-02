@@ -169,13 +169,13 @@ func TestValidatePatchItemUsesRegistry(t *testing.T) {
 		{name: "clear sensitive", item: PatchItem{Namespace: "auth", Key: "smtp_password", Clear: true}},
 		{name: "int out of range", item: PatchItem{Namespace: "auth", Key: "token_ttl_hours", Value: "0"}, wantCode: settingCodeInvalidValue, wantRule: "integer_range"},
 		{name: "int trimmed", item: PatchItem{Namespace: "auth", Key: "token_ttl_hours", Value: " 24 "}},
-		{name: "bool garbage", item: PatchItem{Namespace: "chat", Key: "context_compact_enabled", Value: "yes"}, wantCode: settingCodeInvalidValue, wantRule: "bool"},
+		{name: "bool garbage", item: PatchItem{Namespace: "chat", Key: "process_trace_enabled", Value: "yes"}, wantCode: settingCodeInvalidValue, wantRule: "bool"},
 		{name: "enum", item: PatchItem{Namespace: "billing", Key: "mode", Value: "free"}, wantCode: settingCodeInvalidValue, wantRule: "enum"},
 		{name: "optional empty int64", item: PatchItem{Namespace: "file", Key: "image_max_bytes", Value: ""}},
 		{name: "optional int64 below min", item: PatchItem{Namespace: "file", Key: "image_max_bytes", Value: "0"}, wantCode: settingCodeInvalidValue, wantRule: "optional_integer_min"},
 		{name: "epay gateway", item: PatchItem{Namespace: "billing", Key: "epay_gateway_url", Value: "ftp://pay.example.com"}, wantCode: settingCodeBillingPaymentInvalid, wantRule: "epay_url"},
 		{name: "login path", item: PatchItem{Namespace: "auth", Key: "login_default_next_path", Value: "//evil"}, wantCode: settingCodeInvalidValue, wantRule: "local_path"},
-		{name: "unvalidated text", item: PatchItem{Namespace: "chat", Key: "compact_system_prompt", Value: strings.Repeat("x", 50000)}},
+		{name: "unvalidated text", item: PatchItem{Namespace: "chat", Key: "conversation_title_prompt", Value: strings.Repeat("x", 50000)}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

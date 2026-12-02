@@ -10,9 +10,6 @@ type ModelOptionPolicyResponse = {
 };
 
 
-export type ChatContextPolicy = {
-  contextCompactEnabled: boolean;
-};
 
 
 export type FeaturePolicy = {
@@ -35,13 +32,6 @@ export async function getModelOptionPolicy(accessToken: string): Promise<ModelOp
 }
 
 
-export async function getChatContextPolicy(accessToken: string): Promise<ChatContextPolicy> {
-  return authedRequest<ChatContextPolicy>(
-    "/api/v1/settings/chat-context-policy",
-    { accessToken },
-    true,
-  );
-}
 
 /**
  * Reads the feature policy. Only fields present with the expected type are returned, so an

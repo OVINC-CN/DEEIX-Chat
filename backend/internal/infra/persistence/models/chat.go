@@ -17,8 +17,6 @@ type Conversation struct {
 	StarredAt             *time.Time `gorm:"index:idx_chat_conversations_starred_at;comment:最近星标时间"`
 	MessageCount          int        `gorm:"not null;default:0;comment:消息计数"`
 	Status                string     `gorm:"size:32;not null;default:'';index:idx_chat_conversations_status;comment:会话状态"`
-	ContextPolicy         string     `gorm:"type:longtext;not null;default:('');comment:上下文策略快照JSON"`
-	LastCompactedAt       *time.Time `gorm:"comment:最近上下文压缩时间"`
 	LastResponseID        string     `gorm:"size:128;not null;default:'';index:idx_chat_conversations_last_response_id;comment:最新响应ID"`
 	LastPromptFingerprint string     `gorm:"size:64;not null;default:'';index:idx_chat_conversations_last_prompt_fingerprint;comment:最新上游状态指纹"`
 }

@@ -478,11 +478,6 @@ func TestInjectUserContextCombinesDataContexts(t *testing.T) {
 
 func TestFixedFileModeUsesFullAttachments(t *testing.T) {
 	cfg := config.Config{FileFullContextMaxTokens: 1000}
-	service := &Service{cfg: config.NewRuntime(cfg)}
-	mode, err := service.getUserSettingCached(context.Background(), 1, "chat.file_mode")
-	if err != nil || mode != fileContextModeFull {
-		t.Fatalf("file mode %q, error %v", mode, err)
-	}
 	plan := buildConversationFileContextPlan([]AttachmentInput{{FileID: "uploaded", FileName: "policy.md", FileCategory: "document", ExtractedText: "Entire uploaded document", EmbedStatus: "ready", ChunkCount: 2}}, cfg)
 	if len(plan.FullAttachments) != 1 || plan.FullAttachments[0].ContextMode != fileContextModeFull {
 		t.Fatalf("uploaded document was not kept in full context: %+v", plan)

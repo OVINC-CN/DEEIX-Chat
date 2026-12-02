@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Square, CircleAlert, CornerDownRight, Eye, EyeOff, HatGlasses, LoaderCircle, PencilLine, TextQuote, Trash2 } from "lucide-react";
+import { CodeXml, ArrowUp, Square, CircleAlert, CornerDownRight, Eye, EyeOff, HatGlasses, LoaderCircle, PencilLine, TextQuote, Trash2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -33,11 +33,9 @@ import {
 } from "@/components/ui/input-group";
 import { Plus as PlusIcon } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { ChatUIComponents } from "@/features/chat/components/sections/chat-ui-components";
 import { ChatModelConfig } from "@/features/chat/components/sections/chat-model-config";
 import { ChatModelPicker } from "@/features/chat/components/sections/chat-model-picker";
 import { ChatModelControls } from "@/features/chat/components/sections/chat-model-controls";
-import { useChatModelControlPlacements } from "@/features/chat/hooks/use-chat-model-control-placements";
 import type { ChatModelControlSelections } from "@/features/chat/model/chat-model-controls";
 import {
   applyOptionControlValue,
@@ -69,7 +67,6 @@ import type { SendShortcut } from "@/features/settings";
 import { cn } from "@/lib/utils";
 import type { ConversationOptions } from "@/shared/api/conversation-types";
 import type { FileObjectDTO } from "@/shared/api/file-types";
-import type { UIComponentDTO } from "@/shared/api/ui-components-types";
 import { StreamdownRender } from "@/shared/components/markdown/streamdown-render";
 import { useDialogSnapshot } from "@/shared/hooks/use-dialog-snapshot";
 import { useScrollFadeFallbackRef } from "@/shared/hooks/use-scroll-fade-fallback-ref";
@@ -111,10 +108,6 @@ type ChatInputProps = {
   billingDisplayCurrency: BillingDisplayCurrency;
   billingDisplayUsdToCnyRate: number | null;
   selectedPlatformModelName: string;
-  uiComponents: UIComponentDTO[];
-  uiComponentsLoading: boolean;
-  selectedUIComponentIDs: number[];
-  defaultUIComponentIDs: number[];
   queuedMessages: QueuedComposerMessage[];
   htmlVisualPromptEnabled: boolean;
   options: ConversationOptions;
@@ -128,7 +121,6 @@ type ChatInputProps = {
   onDraftChange: (value: string) => void;
   onModelChange: (platformModelName: string) => void;
   onModelCatalogRefresh?: () => void | Promise<void>;
-  onSelectedUIComponentsChange: (ids: number[]) => void;
   onHTMLVisualPromptChange: (enabled: boolean) => void;
   onOptionsChange: React.Dispatch<React.SetStateAction<ConversationOptions>>;
   // Model control selections of the selected model (remembered per model by the caller).
@@ -193,10 +185,6 @@ function ChatInputComponent({
   billingDisplayCurrency,
   billingDisplayUsdToCnyRate,
   selectedPlatformModelName,
-  uiComponents,
-  uiComponentsLoading,
-  selectedUIComponentIDs,
-  defaultUIComponentIDs,
   queuedMessages,
   htmlVisualPromptEnabled,
   options,
@@ -210,7 +198,6 @@ function ChatInputComponent({
   onDraftChange,
   onModelChange,
   onModelCatalogRefresh,
-  onSelectedUIComponentsChange,
   onHTMLVisualPromptChange,
   onOptionsChange,
   controlSelections,
@@ -408,7 +395,6 @@ function ChatInputComponent({
     }
   }, [mediaControls, onOptionsChange, taskDefaultOptions]);
   const mediaParametersLabel = isMediaMode ? tComposer(`mediaMode.parameters.${submitTask}`) : "";
-  const { placements: controlPlacements, setPlacements: setControlPlacements } = useChatModelControlPlacements();
   const nativeToolOptions = React.useMemo(
     () => (isMediaMode || !selectedModel
       ? []
@@ -427,7 +413,6 @@ function ChatInputComponent({
   const handleNativeToolChange = React.useCallback((tool: NativeToolVisualOption, enabled: boolean) => {
     onOptionsChange((current) => setProviderToolEnabled(current, tool.variants, enabled));
   }, [onOptionsChange]);
-  const showHTMLVisualPromptButton = !isMediaMode;
   const hasComposerAttachments = attachments.length > 0 || uploadingAttachments.length > 0;
   const {
     activeRowKey: mentionActiveRowKey,
@@ -1006,24 +991,42 @@ function ChatInputComponent({
                     </DropdownMenuItem>
                   </DropdownMenuContent>
               </DropdownMenu>
-
-
-
-
-
-              {!isMediaMode ? (
-                <ChatUIComponents
-                  components={uiComponents}
-                  selectedIDs={selectedUIComponentIDs}
-                  defaultIDs={defaultUIComponentIDs}
-                  loading={uiComponentsLoading}
+              {!isMediaMode && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <InputGroupButton
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      disabled={loading || uploading}
+                      aria-label={tComposer("htmlLayout")}
+                      aria-pressed={htmlVisualPromptEnabled}
+                      onClick={() => onHTMLVisualPromptChange(!htmlVisualPromptEnabled)}
+                      className={cn(
+                        "size-7 shrink-0 rounded-md text-muted-foreground hover:text-foreground sm:size-8",
+                        htmlVisualPromptEnabled && "bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary",
+                      )}
+                    >
+                      <CodeXml className="size-4" />
+                    </InputGroupButton>
+                  </TooltipTrigger>
+                  <TooltipContent side="top">{tComposer("htmlLayout")}</TooltipContent>
+                </Tooltip>
+              )}
+              {selectedModel ? (
+                <ChatModelControls
+                  controls={isMediaMode ? mediaControls : selectedModel.controls}
+                  selections={isMediaMode ? mediaControlSelections : controlSelections}
+                  nativeTools={nativeToolOptions}
+                  isNativeToolEnabled={isNativeToolEnabled}
+                  disabled={loading || uploading || modelLoading}
                   placementPreference={isConversationMode ? "top" : "bottom"}
-                  disabled={loading || uploading}
-                  onChange={onSelectedUIComponentsChange}
-                  htmlVisual={showHTMLVisualPromptButton ? { enabled: htmlVisualPromptEnabled, onChange: onHTMLVisualPromptChange } : undefined}
+                  onControlChange={isMediaMode ? handleMediaControlChange : onControlChange}
+                  onNativeToolChange={handleNativeToolChange}
+                  advancedOptions={showAdvancedOptions ? { label: tComposer("advancedOptions"), onOpen: () => setAdvancedOptionsOpen(true) } : undefined}
+                  labels={isMediaMode ? { title: mediaParametersLabel, more: mediaParametersLabel } : undefined}
                 />
               ) : null}
-
               {hasDraftText ? (
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -1054,22 +1057,6 @@ function ChatInputComponent({
             </div>
 
             <div className="flex min-w-0 flex-1 items-center justify-end gap-1 overflow-hidden sm:gap-1.5">
-              {selectedModel ? (
-                <ChatModelControls
-                  controls={isMediaMode ? mediaControls : selectedModel.controls}
-                  selections={isMediaMode ? mediaControlSelections : controlSelections}
-                  nativeTools={nativeToolOptions}
-                  isNativeToolEnabled={isNativeToolEnabled}
-                  placements={controlPlacements}
-                  disabled={loading || uploading || modelLoading}
-                  placementPreference={isConversationMode ? "top" : "bottom"}
-                  onControlChange={isMediaMode ? handleMediaControlChange : onControlChange}
-                  onNativeToolChange={handleNativeToolChange}
-                  onPlacementsChange={(next) => void setControlPlacements(next)}
-                  advancedOptions={showAdvancedOptions ? { label: tComposer("advancedOptions"), onOpen: () => setAdvancedOptionsOpen(true) } : undefined}
-                  labels={isMediaMode ? { title: mediaParametersLabel, more: mediaParametersLabel } : undefined}
-                />
-              ) : null}
               {showAdvancedOptions ? (
                 <ChatModelConfig
                   open={advancedOptionsOpen}

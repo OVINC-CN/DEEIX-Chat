@@ -19,8 +19,6 @@ type Conversation struct {
 	StarredAt             *time.Time
 	MessageCount          int
 	Status                string
-	ContextPolicy         string
-	LastCompactedAt       *time.Time
 	LastResponseID        string
 	LastPromptFingerprint string
 	ShareStatus           string
@@ -171,25 +169,11 @@ type Message struct {
 	SourcePublicID   string
 	MyFeedback       string
 	ThumbsUpCount    int64
-	// UIState 按组件块 id 保存该消息里持久化的交互状态 JSON；只在所有者读取路径填充。
-	UIState         map[string]string
-	ThumbsDownCount int64
-	ProcessTrace    *MessageProcessTrace
-	EditedAt        *time.Time
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
-}
-
-// MessageUIState 表示一条助手消息内单个交互式组件块的状态快照。
-type MessageUIState struct {
-	ID             uint
-	UserID         uint
-	ConversationID uint
-	MessageID      uint
-	BlockID        string
-	StateJSON      string
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	ThumbsDownCount  int64
+	ProcessTrace     *MessageProcessTrace
+	EditedAt         *time.Time
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
 }
 
 // MessageFeedback 表示消息反馈。
@@ -526,27 +510,6 @@ type ToolCall struct {
 	ErrorJSON     string
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
-}
-
-// ContextSnapshot 表示上下文压缩快照。
-type ContextSnapshot struct {
-	ID                    uint
-	ConversationID        uint
-	MessageID             uint
-	UserID                uint
-	RunID                 string
-	FromTurn              int
-	ToTurn                int
-	CoveredUntilMessageID uint
-	CoveredUntilPublicID  string
-	CoveragePathHash      string
-	CoveredMessageCount   int
-	SourceTokens          int64
-	SummaryTokens         int64
-	SummaryText           string
-	Strategy              string
-	CreatedAt             time.Time
-	UpdatedAt             time.Time
 }
 
 // RAGChunk 单个 RAG 检索到的文本片段及其来源信息。

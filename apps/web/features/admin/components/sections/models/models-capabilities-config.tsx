@@ -1107,7 +1107,6 @@ export function ModelCapabilitiesGuideButton({ t }: { t: (key: string, values?: 
     "controls": [
       {
         "kind": "reasoning",
-        "placement": "toolbar",
         "label": "Thinking"
       },
       {
@@ -1115,7 +1114,6 @@ export function ModelCapabilitiesGuideButton({ t }: { t: (key: string, values?: 
         "type": "select",
         "label": "Reply length",
         "icon": "ruler",
-        "placement": "toolbar",
         "default": "normal",
         "options": [
           { "value": "short", "label": "Short", "patch": { "max_tokens": 2048 } },

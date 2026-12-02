@@ -452,12 +452,6 @@
   "skillTrigger": {
     "alreadyExists": "Skill trigger already exists."
   },
-  "uiComponent": {
-    "invalidId": "Invalid component ID.",
-    "notFound": "Component not found.",
-    "alreadyExists": "A component with this name already exists in this scope.",
-    "builtinProtected": "Built-in components cannot be deleted or have their contract changed."
-  },
   "toolCall": {
     "invalidId": "Invalid tool call ID.",
     "notFound": "Tool call not found."

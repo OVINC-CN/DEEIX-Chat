@@ -699,17 +699,6 @@ func (r *Repo) IncrementMessageCount(ctx context.Context, conversationID uint, d
 		Error)
 }
 
-// UpdateConversationCompactedAt 更新会话最近压缩时间。
-func (r *Repo) UpdateConversationCompactedAt(ctx context.Context, conversationID uint, compactedAt time.Time) error {
-	return dberror.Translate(r.db.WithContext(ctx).
-		Model(&models.Conversation{}).
-		Where("id = ?", conversationID).
-		Updates(map[string]any{
-			"last_compacted_at": compactedAt,
-		}).
-		Error)
-}
-
 // UpdateConversationLastResponseID 更新会话最近响应 ID。
 func (r *Repo) UpdateConversationLastResponseID(ctx context.Context, conversationID uint, responseID string) error {
 	updates := map[string]any{"last_response_id": responseID}
@@ -2256,44 +2245,6 @@ func (r *Repo) ListRecentMessages(ctx context.Context, conversationID uint, limi
 	return toMessageDomains(items), total, nil
 }
 
-// CreateContextSnapshot 写入上下文压缩快照。
-func (r *Repo) CreateContextSnapshot(ctx context.Context, item *domainconversation.ContextSnapshot) error {
-	entity := toContextSnapshotModel(item)
-	if err := r.db.WithContext(ctx).Create(&entity).Error; err != nil {
-		return dberror.Translate(err)
-	}
-	*item = toContextSnapshotDomain(entity)
-	return nil
-}
-
-// GetContextSnapshotByRunID 按运行 ID 查询上下文压缩快照。
-func (r *Repo) GetContextSnapshotByRunID(ctx context.Context, runID string) (*domainconversation.ContextSnapshot, error) {
-	var item models.ChatContextRecord
-	if err := r.db.WithContext(ctx).
-		Where("record_type = ? AND run_id = ?", chatContextRecordSnapshot, runID).
-		Order("id DESC").
-		Limit(1).
-		First(&item).Error; err != nil {
-		return nil, dberror.Translate(err)
-	}
-	result := toContextSnapshotDomain(item)
-	return &result, nil
-}
-
-// GetLatestContextSnapshot 查询最近一次上下文压缩快照。
-func (r *Repo) GetLatestContextSnapshot(ctx context.Context, conversationID uint) (*domainconversation.ContextSnapshot, error) {
-	var item models.ChatContextRecord
-	if err := r.db.WithContext(ctx).
-		Where("record_type = ? AND conversation_id = ?", chatContextRecordSnapshot, conversationID).
-		Order("id DESC").
-		Limit(1).
-		First(&item).Error; err != nil {
-		return nil, dberror.Translate(err)
-	}
-	result := toContextSnapshotDomain(item)
-	return &result, nil
-}
-
 // ListFileObjectsByUser 分页查询用户文件。
 func (r *Repo) ListFileObjectsByUser(ctx context.Context, userID uint, offset int, limit int) ([]domainconversation.FileObject, int64, error) {
 	return r.ListFileObjectsByUserWithFilter(ctx, repository.ListFileObjectsInput{
@@ -3056,8 +3007,6 @@ func toConversationDomain(item models.Conversation) domainconversation.Conversat
 		StarredAt:             item.StarredAt,
 		MessageCount:          item.MessageCount,
 		Status:                item.Status,
-		ContextPolicy:         item.ContextPolicy,
-		LastCompactedAt:       item.LastCompactedAt,
 		LastResponseID:        item.LastResponseID,
 		LastPromptFingerprint: item.LastPromptFingerprint,
 		CreatedAt:             item.CreatedAt,
@@ -3113,8 +3062,6 @@ func toConversationModel(item *domainconversation.Conversation) models.Conversat
 		StarredAt:             item.StarredAt,
 		MessageCount:          item.MessageCount,
 		Status:                item.Status,
-		ContextPolicy:         item.ContextPolicy,
-		LastCompactedAt:       item.LastCompactedAt,
 		LastResponseID:        item.LastResponseID,
 		LastPromptFingerprint: item.LastPromptFingerprint,
 	}
@@ -3605,51 +3552,6 @@ func toConversationToolCallModel(item *domainconversation.ToolCall) models.ChatR
 		OutputJSON:     item.OutputJSON,
 		ErrorJSON:      item.ErrorJSON,
 		StartedAt:      startedAt,
-	}
-}
-
-func toContextSnapshotDomain(item models.ChatContextRecord) domainconversation.ContextSnapshot {
-	return domainconversation.ContextSnapshot{
-		ID:                    item.ID,
-		ConversationID:        item.ConversationID,
-		MessageID:             item.MessageID,
-		UserID:                item.UserID,
-		RunID:                 item.RunID,
-		FromTurn:              item.FromTurn,
-		ToTurn:                item.ToTurn,
-		CoveredUntilMessageID: item.CoveredUntilMessageID,
-		CoveredUntilPublicID:  item.CoveredUntilPublicID,
-		CoveragePathHash:      item.CoveragePathHash,
-		CoveredMessageCount:   item.CoveredMessageCount,
-		SourceTokens:          item.SourceTokens,
-		SummaryTokens:         item.SummaryTokens,
-		SummaryText:           item.SummaryText,
-		Strategy:              item.Strategy,
-		CreatedAt:             item.CreatedAt,
-		UpdatedAt:             item.UpdatedAt,
-	}
-}
-
-func toContextSnapshotModel(item *domainconversation.ContextSnapshot) models.ChatContextRecord {
-	if item == nil {
-		return models.ChatContextRecord{}
-	}
-	return models.ChatContextRecord{
-		RecordType:            chatContextRecordSnapshot,
-		ConversationID:        item.ConversationID,
-		MessageID:             item.MessageID,
-		UserID:                item.UserID,
-		RunID:                 item.RunID,
-		FromTurn:              item.FromTurn,
-		ToTurn:                item.ToTurn,
-		CoveredUntilMessageID: item.CoveredUntilMessageID,
-		CoveredUntilPublicID:  item.CoveredUntilPublicID,
-		CoveragePathHash:      item.CoveragePathHash,
-		CoveredMessageCount:   item.CoveredMessageCount,
-		SourceTokens:          item.SourceTokens,
-		SummaryTokens:         item.SummaryTokens,
-		SummaryText:           item.SummaryText,
-		Strategy:              item.Strategy,
 	}
 }
 

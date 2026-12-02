@@ -8,10 +8,6 @@
       "title": "内容提取",
       "description": "控制文件内容提取主链路、共享 OCR 引擎和 OCR 启用范围。"
     },
-    "fullContext": {
-      "title": "全文注入",
-      "description": "控制提取后的文件文本是否可以直接注入上下文，而不是走 RAG。"
-    },
     "embedding": {
       "title": "向量化检索",
       "description": "配置外部 Embedding 服务是否启用；变更模型会将旧向量标记为失效。"

@@ -63,7 +63,6 @@ import type {
   ConversationDTO,
   ConversationOptions,
   MessageDTO,
-  MessageUIStateInput,
   SendMessageResult,
   StreamMessageEvent,
 } from "@/shared/api/conversation-types";
@@ -76,7 +75,6 @@ export function useChatMessageSubmit({
   activeConversation,
   selectedPlatformModelName,
   modelOptions,
-  uiComponentIDs,
   htmlVisualPromptEnabled,
   options,
   draft,
@@ -120,14 +118,12 @@ export function useChatMessageSubmit({
   onConversationRunFinished,
   onConversationRunStarted,
   resumeGenerationActive = false,
-  collectUIStates,
 }: {
   conversationID: string | null;
   conversationScopeKey: string;
   activeConversation: ConversationDTO | null;
   selectedPlatformModelName: string;
   modelOptions: ChatModelOption[];
-  uiComponentIDs: number[];
   htmlVisualPromptEnabled: boolean;
   options: ConversationOptions;
   draft: string;
@@ -172,7 +168,6 @@ export function useChatMessageSubmit({
   onConversationRunStarted?: (runID: string, conversationPublicID: string) => void;
   resumeGenerationActive?: boolean;
   // Interactive component state on the branch being continued, attached to chat turns.
-  collectUIStates?: (messages: readonly ChatAreaMessage[]) => MessageUIStateInput[];
 }) {
   const t = useTranslations("chat.submit");
   const activeStreamsRef = React.useRef(new Map<string, ActiveStream>());
@@ -308,7 +303,6 @@ export function useChatMessageSubmit({
         modelOptions,
         selectedPlatformModelName,
         options,
-        uiComponentIDs,
         htmlVisualPromptEnabled,
         visibleConversationScopeKey: conversationScopeKeyRef.current,
         visibleBranchScopePath: visibleBranchScopePathRef.current,
@@ -338,7 +332,6 @@ export function useChatMessageSubmit({
       // Snapshot before the optimistic exchange joins the branch: the server keeps
       // only blocks on the new message's own ancestor chain, so retries and edits
       // can send the whole visible branch.
-      const turnUIStates = plan.submitTask === "chat" ? collectUIStates?.(visibleMessagesRef.current) : undefined;
       const {
         payloadContent,
         platformModelName,
@@ -544,8 +537,6 @@ export function useChatMessageSubmit({
           options: plan.sanitizedOptions,
           effectiveAttachments,
           platformModelName,
-          uiComponentIDs: plan.uiComponentIDs,
-          uiStates: turnUIStates,
           htmlVisualPromptEnabled: plan.htmlVisualPromptEnabled,
           parentMessagePublicID: resolvedParentPublicID,
           sourceMessagePublicID: plan.resolvedSourcePublicID,
@@ -759,7 +750,6 @@ export function useChatMessageSubmit({
     [
       activeGenerationRunsRef,
       autoGenerateLabels,
-      collectUIStates,
       combinedMessages,
       flushStreamTextNow,
       flushUpstreamThinkNow,
@@ -777,7 +767,6 @@ export function useChatMessageSubmit({
       resetStreamBuffer,
       restoreDraftOnFailure,
       runStream,
-      uiComponentIDs,
       selectedPlatformModelName,
       sendQueuedAfterCurrentRef,
       setAttachments,
@@ -866,7 +855,6 @@ export function useChatMessageSubmit({
           attachments: currentAttachments,
           platformModelName: selectedPlatformModelName,
           options: sanitizeConversationOptions(options),
-          uiComponentIDs: uiComponentIDs.slice(),
           htmlVisualPromptEnabled,
         },
       ];
@@ -886,7 +874,6 @@ export function useChatMessageSubmit({
     htmlVisualPromptEnabled,
     options,
     selectedPlatformModelName,
-    uiComponentIDs,
     setAttachments,
     setDraft,
     transferAttachments,

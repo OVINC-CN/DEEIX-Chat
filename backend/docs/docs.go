@@ -5638,254 +5638,6 @@ const docTemplate = `{
                 ]
             }
         },
-        "/admin/ui-components": {
-            "get": {
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "admin/ui-components"
-                ],
-                "summary": "查询内置与平台组件",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "搜索关键词",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "作用域：builtin 或 platform，留空为全部",
-                        "name": "scope",
-                        "in": "query"
-                    },
-                    {
-                        "type": "boolean",
-                        "description": "是否启用",
-                        "name": "enabled",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "页码（从 1 开始，默认 1）",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "每页数量（1-1000，默认 20）",
-                        "name": "page_size",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/UIComponentPageResponseDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/UicomponentErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/UicomponentErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            },
-            "post": {
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "admin/ui-components"
-                ],
-                "summary": "创建平台组件",
-                "parameters": [
-                    {
-                        "description": "组件内容",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/WriteUIComponentRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/UIComponentResponseDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/UicomponentErrorDoc"
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "$ref": "#/definitions/UicomponentErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/UicomponentErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/admin/ui-components/{id}": {
-            "delete": {
-                "description": "内置组件受保护，不允许删除",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "admin/ui-components"
-                ],
-                "summary": "删除平台组件",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "组件ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/UIComponentDeleteResponseDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/UicomponentErrorDoc"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/UicomponentErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/UicomponentErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            },
-            "patch": {
-                "description": "内置组件只允许修改启用状态、描述与排序",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "admin/ui-components"
-                ],
-                "summary": "更新内置或平台组件",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "组件ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "更新字段",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/PatchUIComponentRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/UIComponentResponseDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/UicomponentErrorDoc"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/UicomponentErrorDoc"
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "$ref": "#/definitions/UicomponentErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/UicomponentErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            }
-        },
         "/admin/usage-statistics": {
             "get": {
                 "description": "管理员按日期、统计对象、平台模型和计费范围查看全局费用、Token、调用次数及排名；用户与权限组筛选互斥",
@@ -9923,83 +9675,6 @@ const docTemplate = `{
                 ]
             }
         },
-        "/conversations/{id}/messages/{message_id}/ui-state": {
-            "put": {
-                "description": "按块保存 assistant 消息里交互式组件的当前状态快照（只保存与块初始值不同的键）。blocks 以块 id 为键：出现的块整块替换，值为 null 或空对象表示清除，没出现的块保持不变",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "chat"
-                ],
-                "summary": "保存消息内交互式组件的状态",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "会话 public_id",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "消息 public_id",
-                        "name": "message_id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "组件状态",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/SetMessageUIStateRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/MessageUIStateResponseDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/ConversationErrorDoc"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/ConversationErrorDoc"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/ConversationErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/ConversationErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            }
-        },
         "/conversations/{id}/runs": {
             "get": {
                 "description": "查询会话内模型调用运行日志（tokens/时长/错误）",
@@ -12452,30 +12127,6 @@ const docTemplate = `{
                 ]
             }
         },
-        "/settings/chat-context-policy": {
-            "get": {
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "settings"
-                ],
-                "summary": "查询聊天上下文策略",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/Envelope"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            }
-        },
         "/settings/feature-policy": {
             "get": {
                 "description": "返回管理员配置的用户侧功能开关，包括处理轨迹显示策略",
@@ -12761,294 +12412,6 @@ const docTemplate = `{
                 ]
             }
         },
-        "/ui-components": {
-            "get": {
-                "description": "返回已启用的内置、平台组件与当前用户自定义组件，含渲染源，用于会话勾选与消息渲染",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "ui-components"
-                ],
-                "summary": "查询当前用户可用的交互式组件",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "搜索关键词",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "页码（从 1 开始，默认 1）",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "每页数量（1-1000，默认 20）",
-                        "name": "page_size",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/UIComponentPageResponseDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/UicomponentErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/ui-components/mine": {
-            "get": {
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "ui-components"
-                ],
-                "summary": "查询我的自定义组件",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "搜索关键词",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "boolean",
-                        "description": "是否启用",
-                        "name": "enabled",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "页码（从 1 开始，默认 1）",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "每页数量（1-1000，默认 20）",
-                        "name": "page_size",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/UIComponentPageResponseDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/UicomponentErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            },
-            "post": {
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "ui-components"
-                ],
-                "summary": "创建我的自定义组件",
-                "parameters": [
-                    {
-                        "description": "组件内容",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/WriteUIComponentRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/UIComponentResponseDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/UicomponentErrorDoc"
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "$ref": "#/definitions/UicomponentErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/UicomponentErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/ui-components/mine/{id}": {
-            "delete": {
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "ui-components"
-                ],
-                "summary": "删除我的自定义组件",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "组件ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/UIComponentDeleteResponseDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/UicomponentErrorDoc"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/UicomponentErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/UicomponentErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            },
-            "patch": {
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "ui-components"
-                ],
-                "summary": "更新我的自定义组件",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "组件ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "更新字段",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/PatchUIComponentRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/UIComponentResponseDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/UicomponentErrorDoc"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/UicomponentErrorDoc"
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "$ref": "#/definitions/UicomponentErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/UicomponentErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            }
-        },
         "/user/settings": {
             "get": {
                 "description": "返回个人偏好配置；旧设置键保持兼容，固定聊天策略覆盖历史值",
@@ -13080,7 +12443,7 @@ const docTemplate = `{
                 ]
             },
             "patch": {
-                "description": "批量更新个人偏好；固定设置的合法写入会规范为固定值：file_mode=full_context、input_height=standard、content_width=compact、context_compact_auto/reuse_model_options/auto_expand_thinking/auto_expand_tool_calls=false，显示信息、Markdown、自动标题与标签、推理回传=true",
+                "description": "批量更新个人偏好；固定设置的合法写入会规范为固定值：input_height=standard、content_width=compact、reuse_model_options/auto_expand_thinking/auto_expand_tool_calls=false，显示信息、Markdown、自动标题与标签、推理回传=true",
                 "consumes": [
                     "application/json"
                 ],
@@ -15871,11 +15234,9 @@ const docTemplate = `{
         "ConversationResponse": {
             "type": "object",
             "required": [
-                "contextPolicyJSON",
                 "createdAt",
                 "isStarred",
                 "labelsJSON",
-                "lastCompactedAt",
                 "lastResponseID",
                 "lastShareAccessedAt",
                 "messageCount",
@@ -15893,9 +15254,6 @@ const docTemplate = `{
                 "userID"
             ],
             "properties": {
-                "contextPolicyJSON": {
-                    "type": "string"
-                },
                 "createdAt": {
                     "type": "string"
                 },
@@ -15904,11 +15262,6 @@ const docTemplate = `{
                 },
                 "labelsJSON": {
                     "type": "string"
-                },
-                "lastCompactedAt": {
-                    "type": "string",
-                    "x-nullable": true,
-                    "x-omitempty": false
                 },
                 "lastResponseID": {
                     "type": "string"
@@ -18827,10 +18180,6 @@ const docTemplate = `{
                 "tokenUsage": {
                     "type": "integer"
                 },
-                "uiState": {
-                    "description": "UIState 是交互式组件块已保存的状态快照，键为块 id、值为该块的差量状态；没有状态时省略。",
-                    "type": "object"
-                },
                 "updatedAt": {
                     "type": "string"
                 },
@@ -18957,66 +18306,6 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "updatedAt": {
-                    "type": "string"
-                }
-            }
-        },
-        "MessageUIStateInputRequest": {
-            "type": "object",
-            "required": [
-                "blockID",
-                "messagePublicID"
-            ],
-            "properties": {
-                "blockID": {
-                    "type": "string",
-                    "maxLength": 128
-                },
-                "messagePublicID": {
-                    "description": "MessagePublicID 是组件所在 assistant 消息的 public_id。",
-                    "type": "string",
-                    "maxLength": 64
-                },
-                "state": {
-                    "type": "object"
-                },
-                "title": {
-                    "description": "Title 是组件标题，帮助模型对应到具体组件；超过 40 个字符的部分被截断。",
-                    "type": "string",
-                    "maxLength": 200
-                }
-            }
-        },
-        "MessageUIStateResponse": {
-            "type": "object",
-            "required": [
-                "messageID",
-                "messagePublicID",
-                "uiState"
-            ],
-            "properties": {
-                "messageID": {
-                    "type": "integer"
-                },
-                "messagePublicID": {
-                    "type": "string"
-                },
-                "uiState": {
-                    "type": "object"
-                }
-            }
-        },
-        "MessageUIStateResponseDoc": {
-            "type": "object",
-            "required": [
-                "data",
-                "errorMsg"
-            ],
-            "properties": {
-                "data": {
-                    "$ref": "#/definitions/MessageUIStateResponse"
-                },
-                "errorMsg": {
                     "type": "string"
                 }
             }
@@ -20877,41 +20166,6 @@ const docTemplate = `{
                 }
             }
         },
-        "PatchUIComponentRequest": {
-            "type": "object",
-            "properties": {
-                "description": {
-                    "type": "string",
-                    "maxLength": 256
-                },
-                "enabled": {
-                    "type": "boolean"
-                },
-                "name": {
-                    "type": "string",
-                    "maxLength": 64
-                },
-                "propsSchema": {
-                    "type": "string",
-                    "maxLength": 16384
-                },
-                "propsSummary": {
-                    "type": "string",
-                    "maxLength": 1024
-                },
-                "rendererSource": {
-                    "type": "string",
-                    "maxLength": 262144
-                },
-                "sortOrder": {
-                    "type": "integer"
-                },
-                "version": {
-                    "type": "integer",
-                    "minimum": 1
-                }
-            }
-        },
         "PatchUserRequest": {
             "type": "object",
             "properties": {
@@ -21936,8 +21190,7 @@ const docTemplate = `{
                 "messages",
                 "model",
                 "shareID",
-                "title",
-                "uiComponentsEnabled"
+                "title"
             ],
             "properties": {
                 "createdAt": {
@@ -21968,10 +21221,6 @@ const docTemplate = `{
                 },
                 "title": {
                     "type": "string"
-                },
-                "uiComponentsEnabled": {
-                    "description": "UIComponentsEnabled 为 false 时，分享页不渲染 deeix-ui 组件块。",
-                    "type": "boolean"
                 }
             }
         },
@@ -23016,28 +22265,6 @@ const docTemplate = `{
                 "sourceMessagePublicID": {
                     "type": "string",
                     "maxLength": 32
-                },
-                "uiBlockVersion": {
-                    "description": "UIBlockVersion 是客户端能渲染的 deeix-ui 块格式版本：缺省或 1 只用静态组件，2 允许可交互块（state、computed、原语）。",
-                    "type": "integer",
-                    "maximum": 2,
-                    "minimum": 1
-                },
-                "uiComponentIDs": {
-                    "description": "UIComponentIDs 是本次会话勾选的交互式组件；后端据此注入组件目录提示词，不可见的 ID 被忽略。",
-                    "type": "array",
-                    "maxItems": 32,
-                    "items": {
-                        "type": "integer"
-                    }
-                },
-                "uiStates": {
-                    "description": "UIStates 是用户在当前分支的交互式组件里设定的状态（只含与初始值不同的键），作为本轮上下文发给模型，不落库。\n条数与字段长度超过这里声明的上限时按请求体不合法拒绝；除此之外，不在当前分支上的消息、\n状态内容不合法或超出注入预算的条目只是被忽略，不会让发送失败。",
-                    "type": "array",
-                    "maxItems": 32,
-                    "items": {
-                        "$ref": "#/definitions/MessageUIStateInputRequest"
-                    }
                 }
             }
         },
@@ -23133,18 +22360,6 @@ const docTemplate = `{
                         "up",
                         "down"
                     ]
-                }
-            }
-        },
-        "SetMessageUIStateRequest": {
-            "type": "object",
-            "required": [
-                "blocks"
-            ],
-            "properties": {
-                "blocks": {
-                    "description": "Blocks 以组件块 id 为键、该块的状态对象为值（只含与初始值不同的键）。\n出现的块整块替换；值为 null 或空对象表示清除该块；没出现的块保持不变。",
-                    "type": "object"
                 }
             }
         },
@@ -23575,53 +22790,6 @@ const docTemplate = `{
                 "sessionID": {
                     "type": "string",
                     "maxLength": 64
-                },
-                "uiBlockVersion": {
-                    "description": "UIBlockVersion 语义同 SendMessageRequest.uiBlockVersion。",
-                    "type": "integer",
-                    "maximum": 2,
-                    "minimum": 1
-                },
-                "uiComponentIDs": {
-                    "description": "UIComponentIDs 是本次会话勾选的交互式组件。",
-                    "type": "array",
-                    "maxItems": 32,
-                    "items": {
-                        "type": "integer"
-                    }
-                },
-                "uiStates": {
-                    "description": "UIStates 是用户在本次临时对话的交互式组件里设定的状态；语义同 SendMessageRequest.uiStates。",
-                    "type": "array",
-                    "maxItems": 32,
-                    "items": {
-                        "$ref": "#/definitions/TemporaryChatUIStateRequest"
-                    }
-                }
-            }
-        },
-        "TemporaryChatUIStateRequest": {
-            "type": "object",
-            "required": [
-                "blockID",
-                "messageIndex"
-            ],
-            "properties": {
-                "blockID": {
-                    "type": "string",
-                    "maxLength": 128
-                },
-                "messageIndex": {
-                    "type": "integer",
-                    "maximum": 99,
-                    "minimum": 0
-                },
-                "state": {
-                    "type": "object"
-                },
-                "title": {
-                    "type": "string",
-                    "maxLength": 200
                 }
             }
         },
@@ -23837,166 +23005,6 @@ const docTemplate = `{
                         "two_factor",
                         "email"
                     ]
-                }
-            }
-        },
-        "UIComponentDataResponse": {
-            "type": "object",
-            "required": [
-                "component"
-            ],
-            "properties": {
-                "component": {
-                    "$ref": "#/definitions/UIComponentResponse"
-                }
-            }
-        },
-        "UIComponentDeleteDataResponse": {
-            "type": "object",
-            "required": [
-                "deleted"
-            ],
-            "properties": {
-                "deleted": {
-                    "type": "boolean"
-                }
-            }
-        },
-        "UIComponentDeleteResponseDoc": {
-            "type": "object",
-            "required": [
-                "data",
-                "errorMsg"
-            ],
-            "properties": {
-                "data": {
-                    "$ref": "#/definitions/UIComponentDeleteDataResponse"
-                },
-                "errorMsg": {
-                    "type": "string"
-                }
-            }
-        },
-        "UIComponentPageResponseDoc": {
-            "type": "object",
-            "required": [
-                "data",
-                "errorMsg"
-            ],
-            "properties": {
-                "data": {
-                    "type": "object",
-                    "required": [
-                        "results",
-                        "total"
-                    ],
-                    "properties": {
-                        "results": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/UIComponentResponse"
-                            }
-                        },
-                        "total": {
-                            "type": "integer"
-                        }
-                    }
-                },
-                "errorMsg": {
-                    "type": "string"
-                }
-            }
-        },
-        "UIComponentResponse": {
-            "type": "object",
-            "required": [
-                "createdAt",
-                "createdByUserID",
-                "description",
-                "enabled",
-                "id",
-                "name",
-                "propsSchema",
-                "propsSummary",
-                "rendererKind",
-                "rendererSource",
-                "scope",
-                "sortOrder",
-                "updatedAt",
-                "updatedByUserID",
-                "version"
-            ],
-            "properties": {
-                "createdAt": {
-                    "type": "string"
-                },
-                "createdByUserID": {
-                    "type": "integer"
-                },
-                "description": {
-                    "type": "string"
-                },
-                "enabled": {
-                    "type": "boolean"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "name": {
-                    "type": "string"
-                },
-                "propsSchema": {
-                    "type": "string"
-                },
-                "propsSummary": {
-                    "type": "string"
-                },
-                "rendererKind": {
-                    "type": "string"
-                },
-                "rendererSource": {
-                    "type": "string"
-                },
-                "scope": {
-                    "type": "string"
-                },
-                "sortOrder": {
-                    "type": "integer"
-                },
-                "updatedAt": {
-                    "type": "string"
-                },
-                "updatedByUserID": {
-                    "type": "integer"
-                },
-                "version": {
-                    "type": "integer"
-                }
-            }
-        },
-        "UIComponentResponseDoc": {
-            "type": "object",
-            "required": [
-                "data",
-                "errorMsg"
-            ],
-            "properties": {
-                "data": {
-                    "$ref": "#/definitions/UIComponentDataResponse"
-                },
-                "errorMsg": {
-                    "type": "string"
-                }
-            }
-        },
-        "UicomponentErrorDoc": {
-            "type": "object",
-            "required": [
-                "errorMsg"
-            ],
-            "properties": {
-                "errorMsg": {
-                    "type": "string"
                 }
             }
         },
@@ -26403,47 +25411,6 @@ const docTemplate = `{
                 },
                 "errorMsg": {
                     "type": "string"
-                }
-            }
-        },
-        "WriteUIComponentRequest": {
-            "type": "object",
-            "required": [
-                "description",
-                "name",
-                "propsSummary",
-                "rendererSource"
-            ],
-            "properties": {
-                "description": {
-                    "type": "string",
-                    "maxLength": 256
-                },
-                "enabled": {
-                    "type": "boolean"
-                },
-                "name": {
-                    "type": "string",
-                    "maxLength": 64
-                },
-                "propsSchema": {
-                    "type": "string",
-                    "maxLength": 16384
-                },
-                "propsSummary": {
-                    "type": "string",
-                    "maxLength": 1024
-                },
-                "rendererSource": {
-                    "type": "string",
-                    "maxLength": 262144
-                },
-                "sortOrder": {
-                    "type": "integer"
-                },
-                "version": {
-                    "type": "integer",
-                    "minimum": 1
                 }
             }
         }

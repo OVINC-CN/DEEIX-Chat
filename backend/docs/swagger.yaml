@@ -1878,18 +1878,12 @@ definitions:
     type: object
   ConversationResponse:
     properties:
-      contextPolicyJSON:
-        type: string
       createdAt:
         type: string
       isStarred:
         type: boolean
       labelsJSON:
         type: string
-      lastCompactedAt:
-        type: string
-        x-nullable: true
-        x-omitempty: false
       lastResponseID:
         type: string
       lastShareAccessedAt:
@@ -1927,11 +1921,9 @@ definitions:
       userID:
         type: integer
     required:
-    - contextPolicyJSON
     - createdAt
     - isStarred
     - labelsJSON
-    - lastCompactedAt
     - lastResponseID
     - lastShareAccessedAt
     - messageCount
@@ -3934,9 +3926,6 @@ definitions:
         type: integer
       tokenUsage:
         type: integer
-      uiState:
-        description: UIState 是交互式组件块已保存的状态快照，键为块 id、值为该块的差量状态；没有状态时省略。
-        type: object
       updatedAt:
         type: string
       upstreamModelName:
@@ -4063,48 +4052,6 @@ definitions:
     - summary
     - title
     - updatedAt
-    type: object
-  MessageUIStateInputRequest:
-    properties:
-      blockID:
-        maxLength: 128
-        type: string
-      messagePublicID:
-        description: MessagePublicID 是组件所在 assistant 消息的 public_id。
-        maxLength: 64
-        type: string
-      state:
-        type: object
-      title:
-        description: Title 是组件标题，帮助模型对应到具体组件；超过 40 个字符的部分被截断。
-        maxLength: 200
-        type: string
-    required:
-    - blockID
-    - messagePublicID
-    type: object
-  MessageUIStateResponse:
-    properties:
-      messageID:
-        type: integer
-      messagePublicID:
-        type: string
-      uiState:
-        type: object
-    required:
-    - messageID
-    - messagePublicID
-    - uiState
-    type: object
-  MessageUIStateResponseDoc:
-    properties:
-      data:
-        $ref: '#/definitions/MessageUIStateResponse'
-      errorMsg:
-        type: string
-    required:
-    - data
-    - errorMsg
     type: object
   ModelCatalogReasoningResponse:
     properties:
@@ -5423,31 +5370,6 @@ definitions:
         - inactive
         type: string
     type: object
-  PatchUIComponentRequest:
-    properties:
-      description:
-        maxLength: 256
-        type: string
-      enabled:
-        type: boolean
-      name:
-        maxLength: 64
-        type: string
-      propsSchema:
-        maxLength: 16384
-        type: string
-      propsSummary:
-        maxLength: 1024
-        type: string
-      rendererSource:
-        maxLength: 262144
-        type: string
-      sortOrder:
-        type: integer
-      version:
-        minimum: 1
-        type: integer
-    type: object
   PatchUserRequest:
     properties:
       avatarURL:
@@ -6215,9 +6137,6 @@ definitions:
         type: string
       title:
         type: string
-      uiComponentsEnabled:
-        description: UIComponentsEnabled 为 false 时，分享页不渲染 deeix-ui 组件块。
-        type: boolean
     required:
     - createdAt
     - defaultMessagePublicIDs
@@ -6226,7 +6145,6 @@ definitions:
     - model
     - shareID
     - title
-    - uiComponentsEnabled
     type: object
   PublicSharedConversationResponseDoc:
     properties:
@@ -6972,26 +6890,6 @@ definitions:
       sourceMessagePublicID:
         maxLength: 32
         type: string
-      uiBlockVersion:
-        description: UIBlockVersion 是客户端能渲染的 deeix-ui 块格式版本：缺省或 1 只用静态组件，2 允许可交互块（state、computed、原语）。
-        maximum: 2
-        minimum: 1
-        type: integer
-      uiComponentIDs:
-        description: UIComponentIDs 是本次会话勾选的交互式组件；后端据此注入组件目录提示词，不可见的 ID 被忽略。
-        items:
-          type: integer
-        maxItems: 32
-        type: array
-      uiStates:
-        description: |-
-          UIStates 是用户在当前分支的交互式组件里设定的状态（只含与初始值不同的键），作为本轮上下文发给模型，不落库。
-          条数与字段长度超过这里声明的上限时按请求体不合法拒绝；除此之外，不在当前分支上的消息、
-          状态内容不合法或超出注入预算的条目只是被忽略，不会让发送失败。
-        items:
-          $ref: '#/definitions/MessageUIStateInputRequest'
-        maxItems: 32
-        type: array
     required:
     - content
     - contentType
@@ -7057,16 +6955,6 @@ definitions:
         - up
         - down
         type: string
-    type: object
-  SetMessageUIStateRequest:
-    properties:
-      blocks:
-        description: |-
-          Blocks 以组件块 id 为键、该块的状态对象为值（只含与初始值不同的键）。
-          出现的块整块替换；值为 null 或空对象表示清除该块；没出现的块保持不变。
-        type: object
-    required:
-    - blocks
     type: object
   SetModelPermissionGroupsRequest:
     properties:
@@ -7369,46 +7257,11 @@ definitions:
       sessionID:
         maxLength: 64
         type: string
-      uiBlockVersion:
-        description: UIBlockVersion 语义同 SendMessageRequest.uiBlockVersion。
-        maximum: 2
-        minimum: 1
-        type: integer
-      uiComponentIDs:
-        description: UIComponentIDs 是本次会话勾选的交互式组件。
-        items:
-          type: integer
-        maxItems: 32
-        type: array
-      uiStates:
-        description: UIStates 是用户在本次临时对话的交互式组件里设定的状态；语义同 SendMessageRequest.uiStates。
-        items:
-          $ref: '#/definitions/TemporaryChatUIStateRequest'
-        maxItems: 32
-        type: array
     required:
     - clientRunID
     - messages
     - model
     - sessionID
-    type: object
-  TemporaryChatUIStateRequest:
-    properties:
-      blockID:
-        maxLength: 128
-        type: string
-      messageIndex:
-        maximum: 99
-        minimum: 0
-        type: integer
-      state:
-        type: object
-      title:
-        maxLength: 200
-        type: string
-    required:
-    - blockID
-    - messageIndex
     type: object
   TwoFactorCodeRequest:
     properties:
@@ -7556,116 +7409,6 @@ definitions:
     required:
     - challengeToken
     - code
-    type: object
-  UIComponentDataResponse:
-    properties:
-      component:
-        $ref: '#/definitions/UIComponentResponse'
-    required:
-    - component
-    type: object
-  UIComponentDeleteDataResponse:
-    properties:
-      deleted:
-        type: boolean
-    required:
-    - deleted
-    type: object
-  UIComponentDeleteResponseDoc:
-    properties:
-      data:
-        $ref: '#/definitions/UIComponentDeleteDataResponse'
-      errorMsg:
-        type: string
-    required:
-    - data
-    - errorMsg
-    type: object
-  UIComponentPageResponseDoc:
-    properties:
-      data:
-        properties:
-          results:
-            items:
-              $ref: '#/definitions/UIComponentResponse'
-            type: array
-          total:
-            type: integer
-        required:
-        - results
-        - total
-        type: object
-      errorMsg:
-        type: string
-    required:
-    - data
-    - errorMsg
-    type: object
-  UIComponentResponse:
-    properties:
-      createdAt:
-        type: string
-      createdByUserID:
-        type: integer
-      description:
-        type: string
-      enabled:
-        type: boolean
-      id:
-        type: integer
-      name:
-        type: string
-      propsSchema:
-        type: string
-      propsSummary:
-        type: string
-      rendererKind:
-        type: string
-      rendererSource:
-        type: string
-      scope:
-        type: string
-      sortOrder:
-        type: integer
-      updatedAt:
-        type: string
-      updatedByUserID:
-        type: integer
-      version:
-        type: integer
-    required:
-    - createdAt
-    - createdByUserID
-    - description
-    - enabled
-    - id
-    - name
-    - propsSchema
-    - propsSummary
-    - rendererKind
-    - rendererSource
-    - scope
-    - sortOrder
-    - updatedAt
-    - updatedByUserID
-    - version
-    type: object
-  UIComponentResponseDoc:
-    properties:
-      data:
-        $ref: '#/definitions/UIComponentDataResponse'
-      errorMsg:
-        type: string
-    required:
-    - data
-    - errorMsg
-    type: object
-  UicomponentErrorDoc:
-    properties:
-      errorMsg:
-        type: string
-    required:
-    - errorMsg
     type: object
   UpdateBillingAccountBalanceRequest:
     properties:
@@ -9387,36 +9130,6 @@ definitions:
     required:
     - data
     - errorMsg
-    type: object
-  WriteUIComponentRequest:
-    properties:
-      description:
-        maxLength: 256
-        type: string
-      enabled:
-        type: boolean
-      name:
-        maxLength: 64
-        type: string
-      propsSchema:
-        maxLength: 16384
-        type: string
-      propsSummary:
-        maxLength: 1024
-        type: string
-      rendererSource:
-        maxLength: 262144
-        type: string
-      sortOrder:
-        type: integer
-      version:
-        minimum: 1
-        type: integer
-    required:
-    - description
-    - name
-    - propsSummary
-    - rendererSource
     type: object
 info:
   contact: {}
@@ -12998,164 +12711,6 @@ paths:
       summary: 停止托管 Tika
       tags:
       - admin/settings
-  /admin/ui-components:
-    get:
-      consumes:
-      - application/json
-      parameters:
-      - description: 搜索关键词
-        in: query
-        name: q
-        type: string
-      - description: 作用域：builtin 或 platform，留空为全部
-        in: query
-        name: scope
-        type: string
-      - description: 是否启用
-        in: query
-        name: enabled
-        type: boolean
-      - description: 页码（从 1 开始，默认 1）
-        in: query
-        name: page
-        type: integer
-      - description: 每页数量（1-1000，默认 20）
-        in: query
-        name: page_size
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/UIComponentPageResponseDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/UicomponentErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/UicomponentErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 查询内置与平台组件
-      tags:
-      - admin/ui-components
-    post:
-      consumes:
-      - application/json
-      parameters:
-      - description: 组件内容
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/WriteUIComponentRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/UIComponentResponseDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/UicomponentErrorDoc'
-        "409":
-          description: Conflict
-          schema:
-            $ref: '#/definitions/UicomponentErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/UicomponentErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 创建平台组件
-      tags:
-      - admin/ui-components
-  /admin/ui-components/{id}:
-    delete:
-      consumes:
-      - application/json
-      description: 内置组件受保护，不允许删除
-      parameters:
-      - description: 组件ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/UIComponentDeleteResponseDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/UicomponentErrorDoc'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/UicomponentErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/UicomponentErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 删除平台组件
-      tags:
-      - admin/ui-components
-    patch:
-      consumes:
-      - application/json
-      description: 内置组件只允许修改启用状态、描述与排序
-      parameters:
-      - description: 组件ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      - description: 更新字段
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/PatchUIComponentRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/UIComponentResponseDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/UicomponentErrorDoc'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/UicomponentErrorDoc'
-        "409":
-          description: Conflict
-          schema:
-            $ref: '#/definitions/UicomponentErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/UicomponentErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 更新内置或平台组件
-      tags:
-      - admin/ui-components
   /admin/usage-statistics:
     get:
       consumes:
@@ -15550,57 +15105,6 @@ paths:
       summary: 从指定消息 fork 新会话
       tags:
       - chat
-  /conversations/{id}/messages/{message_id}/ui-state:
-    put:
-      consumes:
-      - application/json
-      description: 按块保存 assistant 消息里交互式组件的当前状态快照（只保存与块初始值不同的键）。blocks 以块 id 为键：出现的块整块替换，值为
-        null 或空对象表示清除，没出现的块保持不变
-      parameters:
-      - description: 会话 public_id
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: 消息 public_id
-        in: path
-        name: message_id
-        required: true
-        type: string
-      - description: 组件状态
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/SetMessageUIStateRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/MessageUIStateResponseDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/ConversationErrorDoc'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/ConversationErrorDoc'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/ConversationErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/ConversationErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 保存消息内交互式组件的状态
-      tags:
-      - chat
   /conversations/{id}/messages/preview:
     get:
       consumes:
@@ -17352,20 +16856,6 @@ paths:
       summary: 获取聊天文件策略
       tags:
       - chat
-  /settings/chat-context-policy:
-    get:
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/Envelope'
-      security:
-      - BearerAuth: []
-      summary: 查询聊天上下文策略
-      tags:
-      - settings
   /settings/feature-policy:
     get:
       description: 返回管理员配置的用户侧功能开关，包括处理轨迹显示策略
@@ -17548,188 +17038,6 @@ paths:
       summary: 流式发送临时对话消息
       tags:
       - chat
-  /ui-components:
-    get:
-      consumes:
-      - application/json
-      description: 返回已启用的内置、平台组件与当前用户自定义组件，含渲染源，用于会话勾选与消息渲染
-      parameters:
-      - description: 搜索关键词
-        in: query
-        name: q
-        type: string
-      - description: 页码（从 1 开始，默认 1）
-        in: query
-        name: page
-        type: integer
-      - description: 每页数量（1-1000，默认 20）
-        in: query
-        name: page_size
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/UIComponentPageResponseDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/UicomponentErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 查询当前用户可用的交互式组件
-      tags:
-      - ui-components
-  /ui-components/mine:
-    get:
-      consumes:
-      - application/json
-      parameters:
-      - description: 搜索关键词
-        in: query
-        name: q
-        type: string
-      - description: 是否启用
-        in: query
-        name: enabled
-        type: boolean
-      - description: 页码（从 1 开始，默认 1）
-        in: query
-        name: page
-        type: integer
-      - description: 每页数量（1-1000，默认 20）
-        in: query
-        name: page_size
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/UIComponentPageResponseDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/UicomponentErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 查询我的自定义组件
-      tags:
-      - ui-components
-    post:
-      consumes:
-      - application/json
-      parameters:
-      - description: 组件内容
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/WriteUIComponentRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/UIComponentResponseDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/UicomponentErrorDoc'
-        "409":
-          description: Conflict
-          schema:
-            $ref: '#/definitions/UicomponentErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/UicomponentErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 创建我的自定义组件
-      tags:
-      - ui-components
-  /ui-components/mine/{id}:
-    delete:
-      consumes:
-      - application/json
-      parameters:
-      - description: 组件ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/UIComponentDeleteResponseDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/UicomponentErrorDoc'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/UicomponentErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/UicomponentErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 删除我的自定义组件
-      tags:
-      - ui-components
-    patch:
-      consumes:
-      - application/json
-      parameters:
-      - description: 组件ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      - description: 更新字段
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/PatchUIComponentRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/UIComponentResponseDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/UicomponentErrorDoc'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/UicomponentErrorDoc'
-        "409":
-          description: Conflict
-          schema:
-            $ref: '#/definitions/UicomponentErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/UicomponentErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 更新我的自定义组件
-      tags:
-      - ui-components
   /user/settings:
     get:
       description: 返回个人偏好配置；旧设置键保持兼容，固定聊天策略覆盖历史值
@@ -17752,7 +17060,7 @@ paths:
     patch:
       consumes:
       - application/json
-      description: 批量更新个人偏好；固定设置的合法写入会规范为固定值：file_mode=full_context、input_height=standard、content_width=compact、context_compact_auto/reuse_model_options/auto_expand_thinking/auto_expand_tool_calls=false，显示信息、Markdown、自动标题与标签、推理回传=true
+      description: 批量更新个人偏好；固定设置的合法写入会规范为固定值：input_height=standard、content_width=compact、reuse_model_options/auto_expand_thinking/auto_expand_tool_calls=false，显示信息、Markdown、自动标题与标签、推理回传=true
       parameters:
       - description: 更新项
         in: body

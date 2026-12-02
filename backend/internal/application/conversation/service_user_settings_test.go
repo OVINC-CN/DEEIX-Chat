@@ -7,7 +7,6 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/channel"
 	appusersettings "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/usersettings"
 	domainusersettings "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/usersettings"
 	memorycache "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/cache/memory"
@@ -90,88 +89,6 @@ func newUserSettingTestServices(repo userSettingTestRepository, runtimeCfg *conf
 	settingsService := appusersettings.NewService(repo)
 	settingsService.SetCacheRefresher(conversationService.RefreshUserSettingCache)
 	return conversationService, settingsService, cache
-}
-
-func TestFixedChatSettingsOverrideHistoricalRowsAndSharedCache(t *testing.T) {
-	const userID uint = 17
-	ctx := context.Background()
-	historical := map[string]string{
-		"chat.reasoning_content_passback": "false", "chat.context_compact_auto": "true", "chat.file_mode": "rag",
-		"chat.show_token_usage": "false", "chat.show_model_info": "false", "chat.show_latency": "false",
-		"chat.show_billing_cost": "false", "chat.auto_generate_title": "false", "chat.markdown_render": "false",
-		"chat.reuse_model_options": "true", "chat.input_height": "loose", "chat.content_width": "wide",
-		"chat.auto_generate_labels": "false", "chat.auto_expand_thinking": "true", "chat.auto_expand_tool_calls": "true",
-	}
-	want := map[string]string{
-		"chat.reasoning_content_passback": "true", "chat.context_compact_auto": "false", "chat.file_mode": "full_context",
-		"chat.show_token_usage": "true", "chat.show_model_info": "true", "chat.show_latency": "true",
-		"chat.show_billing_cost": "true", "chat.auto_generate_title": "true", "chat.markdown_render": "true",
-		"chat.reuse_model_options": "false", "chat.input_height": "standard", "chat.content_width": "compact",
-		"chat.auto_generate_labels": "true", "chat.auto_expand_thinking": "false", "chat.auto_expand_tool_calls": "false",
-	}
-	repo := &mutableUserSettingsRepository{values: map[uint]map[string]string{userID: historical}}
-	runtimeCfg := config.NewRuntime(config.Config{ContextCompactEnabled: true})
-	conversationService, settingsService, cache := newUserSettingTestServices(repo, runtimeCfg)
-	for key, value := range historical {
-		version, err := cache.GetUserSettingCacheVersion(ctx, userID, key, userSettingCacheTTL)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := cache.SetUserSettingCache(ctx, userID, key, version, value, userSettingCacheTTL); err != nil {
-			t.Fatal(err)
-		}
-	}
-	listed, err := settingsService.ListSettings(ctx, userID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for key, value := range want {
-		got, err := conversationService.getUserSettingCached(ctx, userID, key)
-		if err != nil || got != value || listed[key] != value {
-			t.Fatalf("%s: runtime=%q listed=%q error=%v, want %q", key, got, listed[key], err, value)
-		}
-	}
-	if !conversationService.reasoningContentPassbackEnabled(ctx, userID, &channel.ResolvedRoute{ReasoningContentPassback: true}) {
-		t.Fatal("historical preference disabled reasoning passback")
-	}
-	if conversationService.resolveContextCompactionPolicy(ctx, runtimeCfg.Snapshot(), userID).EffectiveEnabled() {
-		t.Fatal("historical preference enabled automatic compaction")
-	}
-	if !conversationService.autoGenerateConversationTitleEnabled(ctx, userID) {
-		t.Fatal("historical preference disabled automatic titles")
-	}
-	if !conversationService.autoGenerateConversationLabelsEnabled(ctx, userID) {
-		t.Fatal("historical preference disabled automatic labels")
-	}
-	policy, err := conversationService.GetChatFilePolicy(ctx, userID)
-	if err != nil || policy.FileMode != "full_context" {
-		t.Fatalf("file policy = %+v, error = %v", policy, err)
-	}
-	if _, err := settingsService.PatchSettings(ctx, userID, historical); err != nil {
-		t.Fatal(err)
-	}
-	for key, value := range want {
-		if historical[key] != value {
-			t.Fatalf("%s: persisted %q, want %q", key, historical[key], value)
-		}
-		version, err := cache.GetUserSettingCacheVersion(ctx, userID, key, userSettingCacheTTL)
-		if err != nil {
-			t.Fatal(err)
-		}
-		got, ok, err := cache.GetUserSettingCache(ctx, userID, key, version)
-		if err != nil || !ok || got != value {
-			t.Fatalf("%s: refreshed cache=%q present=%v error=%v, want %q", key, got, ok, err, value)
-		}
-	}
-	if _, err := settingsService.PatchSettings(ctx, userID, map[string]string{"chat.send_on_enter": "enter", "chat.restore_draft_on_failure": "false"}); err != nil {
-		t.Fatal(err)
-	}
-	if historical["chat.send_on_enter"] != "enter" || historical["chat.restore_draft_on_failure"] != "false" {
-		t.Fatal("configurable preferences were not preserved")
-	}
-	if _, err := settingsService.PatchSettings(ctx, userID, map[string]string{"chat.file_mode": "invalid"}); !errors.Is(err, appusersettings.ErrInvalidSettingValue) {
-		t.Fatalf("invalid fixed setting was accepted: %v", err)
-	}
 }
 
 func TestConversationSettingsCacheDoesNotRepopulateAfterRefresh(t *testing.T) {

@@ -42,7 +42,6 @@ export {
   resolveNativeToolIcon,
 } from "@/entities/model/lib/model-control-icons";
 export {
-  MAX_PINNED_MODEL_CONTROLS,
   MODEL_CONTROL_REASONING_AUTO,
   MODEL_CONTROL_REASONING_ID,
   MODEL_CONTROL_TOGGLE_OFF,

@@ -32,7 +32,7 @@ export type ChatFilePolicyDTO = {
   fullContextMaxTokens: number;
   fullContextPDFMaxPages: number;
   capabilityMode: "full_context_only" | "full_context_and_rag";
-  fileMode: "auto" | "full_context" | "rag";
+  fileMode: "full_context";
 };
 
 export type UserStorageQuotaDTO = Omit<StorageQuotaResponse, "id">;

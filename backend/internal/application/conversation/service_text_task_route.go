@@ -20,19 +20,6 @@ type textTaskRouteInput struct {
 	RequestID         string
 }
 
-// resolveTextTaskRoute 解析标题、标签、压缩等内部文本任务使用的聊天路由。
-// follow 优先复用当前会话模型；当前模型不是聊天模型时，回退到系统默认聊天路由。
-func (s *Service) resolveTextTaskRoute(ctx context.Context, input textTaskRouteInput) (*channel.ResolvedRoute, error) {
-	routes, err := s.resolveTextTaskRouteCandidates(ctx, input)
-	if err != nil {
-		return nil, err
-	}
-	if len(routes) == 0 {
-		return nil, ErrModelRouteNotConfigured
-	}
-	return routes[0], nil
-}
-
 // resolveTextTaskRouteCandidates 返回内部文本任务的候选路由。
 // 指定模型只使用指定路由；follow 先使用当前会话模型，再使用默认聊天路由作为任务兜底。
 func (s *Service) resolveTextTaskRouteCandidates(ctx context.Context, input textTaskRouteInput) ([]*channel.ResolvedRoute, error) {
@@ -120,16 +107,6 @@ func textTaskRouteExists(routes []*channel.ResolvedRoute, route *channel.Resolve
 		}
 	}
 	return false
-}
-
-// resolveTextTaskModel 返回内部文本任务实际使用的平台模型名。
-// 压缩服务拿到空模型时会走模板摘要回退，因此这里不把兜底失败升级为主流程错误。
-func (s *Service) resolveTextTaskModel(ctx context.Context, input textTaskRouteInput) string {
-	route, err := s.resolveTextTaskRoute(ctx, input)
-	if err != nil || route == nil {
-		return ""
-	}
-	return strings.TrimSpace(route.PlatformModelName)
 }
 
 // buildTextTaskGenerateInput 为标题、标签、压缩等内部文本任务统一应用模型能力策略。

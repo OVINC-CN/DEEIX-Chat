@@ -2,7 +2,6 @@ package settings
 
 import (
 	"errors"
-	"strconv"
 	"strings"
 
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/extraction"
@@ -127,20 +126,6 @@ var settingSpecs = []settingSpec{
 		Validate: maxLength(512)},
 
 	// 对话配置
-	{Namespace: "chat", Key: "max_context_messages", ValueType: "int", Default: "20", Description: "上下文消息数",
-		Validate: integerValue(), Apply: applyField(func(c *config.Config) *int { return &c.MaxContextMessages }, toInt)},
-	{Namespace: "chat", Key: "context_max_turns", ValueType: "int", Default: "48", Description: "最大对话轮次",
-		Validate: integerValue(), Apply: applyField(func(c *config.Config) *int { return &c.ContextMaxTurns }, toInt)},
-	{Namespace: "chat", Key: "ui_components_enabled", ValueType: "bool", Default: "true", Description: "是否向模型注入交互式组件目录（deeix-ui 卡片、对比表、图表）",
-		Validate: boolValue(), Apply: applyField(func(c *config.Config) *bool { return &c.UIComponentsEnabled }, toBool)},
-	{Namespace: "chat", Key: "context_compact_enabled", ValueType: "bool", Default: "false", Description: "是否允许上下文压缩功能",
-		Validate: boolValue(), Apply: applyField(func(c *config.Config) *bool { return &c.ContextCompactEnabled }, toBool)},
-	{Namespace: "chat", Key: "context_window_fallback_tokens", ValueType: "int", Default: strconv.Itoa(config.DefaultContextWindowFallbackTokens), Description: "无法识别模型上下文窗口时使用的默认 Token 数",
-		Validate: intRange(config.MinContextWindowFallbackTokens, config.MaxContextWindowFallbackTokens), Apply: applyField(func(c *config.Config) *int { return &c.ContextWindowFallbackTokens }, toInt)},
-	{Namespace: "chat", Key: "context_compact_trigger_percent", ValueType: "int", Default: strconv.Itoa(config.DefaultContextCompactTriggerPercent), Description: "达到当前模型有效上下文预算的指定百分比时触发压缩；0 表示关闭按 Token 触发",
-		Validate: optionalIntZeroOrRange(config.MinContextCompactTriggerPercent, config.MaxContextCompactTriggerPercent), Apply: applyField(func(c *config.Config) *int { return &c.ContextCompactTriggerPercent }, toInt)},
-	{Namespace: "chat", Key: "context_compact_preserve_recent_turns", ValueType: "int", Default: "8", Description: "压缩保留轮次",
-		Validate: integerValue(), Apply: applyField(func(c *config.Config) *int { return &c.ContextCompactPreserve }, toInt)},
 	{Namespace: "chat", Key: "conversation_default_model", ValueType: "string", Default: "", Description: "新会话系统推荐模型；留空时回退到第一个可用模型",
 		Validate: maxLength(255), Apply: applyField(func(c *config.Config) *string { return &c.ConversationDefaultModel }, trimmedText)},
 	{Namespace: "chat", Key: "conversation_task_model", ValueType: "string", Default: "follow", Description: "会话标题/标签生成任务使用的聊天模型，follow 表示跟随当前会话模型；图片模型不会用于标题/标签生成",
@@ -173,18 +158,10 @@ var settingSpecs = []settingSpec{
 	// 文件处理配置
 	{Namespace: "file", Key: "image_max_dimension", ValueType: "int", Default: "1024", Description: "图片发送前缩放最大边长(px)，0=不缩放",
 		Validate: intRange(0, 8192), Apply: applyField(func(c *config.Config) *int { return &c.ImageMaxDimension }, toInt)},
-	{Namespace: "file", Key: "full_context_limit_enabled", ValueType: "bool", Default: "true", Description: "是否启用全文注入大小、Token、PDF页数限制",
-		Validate: boolValue(), Apply: applyField(func(c *config.Config) *bool { return &c.FileFullContextLimitEnabled }, toBool)},
-	{Namespace: "file", Key: "file_full_context_max_bytes", ValueType: "int", Default: strconv.FormatInt(config.DefaultFileFullContextMaxBytes, 10), Description: "文本文件全文注入最大大小（管理页面按 MB 输入，内部以字节保存，默认2MB），留空或0表示不限制",
-		Validate: optionalInt64Min(0), Apply: applyField(func(c *config.Config) *int64 { return &c.FileFullContextMaxBytes }, toOptionalInt64)},
-	{Namespace: "file", Key: "full_context_max_tokens", ValueType: "int", Default: "65536", Description: "全文注入最大token预算，留空或0表示不限制",
-		Validate: optionalIntZeroOrRange(128, 1000000), Apply: applyField(func(c *config.Config) *int { return &c.FileFullContextMaxTokens }, toOptionalInt)},
 	{Namespace: "file", Key: "image_max_bytes", ValueType: "int", Default: "", Description: "图片单文件大小上限（管理页面按 MB 输入，内部以字节保存），留空则回退默认附件大小上限",
 		Validate: optionalInt64Min(1), Apply: applyField(func(c *config.Config) *int64 { return &c.FileImageMaxBytes }, toOptionalInt64)},
 	{Namespace: "file", Key: "doc_max_bytes", ValueType: "int", Default: "", Description: "文档单文件大小上限（管理页面按 MB 输入，内部以字节保存），留空则回退默认附件大小上限",
 		Validate: optionalInt64Min(1), Apply: applyField(func(c *config.Config) *int64 { return &c.FileDocMaxBytes }, toOptionalInt64)},
-	{Namespace: "file", Key: "full_context_pdf_max_pages", ValueType: "int", Default: "20", Description: "PDF Full Context最大页数，留空或0表示不限制",
-		Validate: optionalIntZeroOrRange(1, 500), Apply: applyField(func(c *config.Config) *int { return &c.FileFullContextPDFMaxPages }, toOptionalInt)},
 	{Namespace: "file", Key: "allowed_mime_types", ValueType: "string", Default: defaultAllowedMIMETypes, Description: "白名单MIME类型(逗号分隔)",
 		Validate: validateAllowedMIMETypes, Apply: applyField(func(c *config.Config) *string { return &c.FileAllowedMIMETypes }, rawText)},
 
@@ -280,31 +257,10 @@ var settingSpecs = []settingSpec{
 	{Namespace: "extract", Key: "llm_ocr_prompt", ValueType: "string", Default: "", Description: "LLM OCR 系统提示词",
 		Apply: applyField(func(c *config.Config) *string { return &c.ExtractLLMOCRPrompt }, rawText)},
 
-	// 上下文压缩与语义增强
-	{Namespace: "chat", Key: "context_compact_highlights_per_role", ValueType: "int", Default: "6", Description: "上下文压缩每个角色保留亮点数",
-		Validate: integerValue(), Apply: applyField(func(c *config.Config) *int { return &c.ContextCompactHighlightsPerRole }, toInt)},
-	{Namespace: "chat", Key: "context_compact_snippet_chars", ValueType: "int", Default: "140", Description: "上下文压缩片段最大字符数",
-		Validate: integerValue(), Apply: applyField(func(c *config.Config) *int { return &c.ContextCompactSnippetChars }, toInt)},
-	{Namespace: "chat", Key: "compact_llm_enabled", ValueType: "bool", Default: "true", Description: "启用 LLM 语义压缩（4级回退中的 Level 2/3），关闭后仅使用模板摘要",
-		Validate: boolValue(), Apply: applyField(func(c *config.Config) *bool { return &c.CompactLLMEnabled }, toBool)},
-	{Namespace: "chat", Key: "compact_task_model", ValueType: "string", Default: "follow", Description: "上下文压缩任务使用的聊天模型，follow 表示跟随当前会话模型；非聊天模型会回退到默认聊天模型",
-		Apply: applyField(func(c *config.Config) *string { return &c.CompactTaskModel }, rawText)},
-	{Namespace: "chat", Key: "compact_async_enabled", ValueType: "bool", Default: "true", Description: "将压缩移出响应关键路径，异步执行，减少用户等待",
-		Validate: boolValue(), Apply: applyField(func(c *config.Config) *bool { return &c.CompactAsyncEnabled }, toBool)},
-	{Namespace: "chat", Key: "compact_max_failures", ValueType: "int", Default: "3", Description: "LLM 压缩熔断阈值：连续失败次数超出后自动降级为模板压缩",
-		Validate: integerValue(), Apply: applyField(func(c *config.Config) *int { return &c.CompactMaxFailures }, toInt)},
-	{Namespace: "chat", Key: "compact_system_prompt", ValueType: "string", Default: "", Description: "全量摘要提示词，支持 {{FROM_TURN}}、{{TO_TURN}} 占位符；空串使用内置默认值",
-		Apply: applyField(func(c *config.Config) *string { return &c.CompactSystemPrompt }, rawText)},
-	{Namespace: "chat", Key: "compact_light_prompt", ValueType: "string", Default: "", Description: "轻量摘要提示词，支持 {{FROM_TURN}}、{{TO_TURN}} 占位符；空串使用内置默认值",
-		Apply: applyField(func(c *config.Config) *string { return &c.CompactLightPrompt }, rawText)},
-	{Namespace: "chat", Key: "context_token_budget_enabled", ValueType: "bool", Default: "true", Description: "按模型 Token 预算截断上下文（替代消息数截断），更精准地利用上下文窗口",
-		Validate: boolValue(), Apply: applyField(func(c *config.Config) *bool { return &c.ContextTokenBudgetEnabled }, toBool)},
 	{Namespace: "chat", Key: "process_trace_enabled", ValueType: "bool", Default: "true", Description: "启用聊天页处理轨迹",
 		Validate: boolValue(), Apply: applyField(func(c *config.Config) *bool { return &c.ProcessTraceEnabled }, toBool)},
 	{Namespace: "chat", Key: "process_trace_persist_inflight", ValueType: "bool", Default: "true", Description: "流式阶段增量持久化处理轨迹",
 		Validate: boolValue(), Apply: applyField(func(c *config.Config) *bool { return &c.ProcessTracePersistInflight }, toBool)},
-	{Namespace: "chat", Key: "context_artifact_retention_days", ValueType: "int", Default: "90", Description: "上下文证据保留天数，<=0 表示不自动过期",
-		Validate: intRange(0, 3650), Apply: applyField(func(c *config.Config) *int { return &c.ContextArtifactRetentionDays }, toInt)},
 
 	// 熔断配置：由渠道模块在运行时按 namespace 读取，不进入 config.Config。
 	{Namespace: "circuit", Key: "channel_failure_threshold", ValueType: "int", Default: "3", Description: "熔断触发次数",

@@ -57,18 +57,16 @@ func (s *Service) CreateConversation(ctx context.Context, userID uint, title str
 
 	normalizedModel := strings.TrimSpace(modelName)
 	item := &model.Conversation{
-		UserID:          userID,
-		PublicID:        normalizePublicID(uuid.NewString()),
-		Title:           normalizedTitle,
-		LabelsJSON:      "[]",
-		Model:           normalizedModel,
-		Provider:        inferProvider(normalizedModel),
-		SessionKey:      uuid.NewString(),
-		MessageCount:    0,
-		Status:          "active",
-		ContextPolicy:   buildContextPolicyJSON(s.cfg.Snapshot()),
-		LastCompactedAt: nil,
-		LastResponseID:  "",
+		UserID:         userID,
+		PublicID:       normalizePublicID(uuid.NewString()),
+		Title:          normalizedTitle,
+		LabelsJSON:     "[]",
+		Model:          normalizedModel,
+		Provider:       inferProvider(normalizedModel),
+		SessionKey:     uuid.NewString(),
+		MessageCount:   0,
+		Status:         "active",
+		LastResponseID: "",
 	}
 	if err := s.repo.CreateConversation(ctx, item); err != nil {
 		return nil, err
@@ -141,9 +139,7 @@ func (s *Service) ListMessages(ctx context.Context, userID uint, conversationID 
 	if err = s.hydrateMessageProcessTraces(ctx, items); err != nil {
 		return nil, 0, err
 	}
-	if err = s.hydrateMessageUIStates(ctx, userID, items); err != nil {
-		return nil, 0, err
-	}
+
 	return items, total, nil
 }
 
@@ -167,9 +163,7 @@ func (s *Service) ListMessagesBeforeID(ctx context.Context, userID uint, convers
 	if err = s.hydrateMessageProcessTraces(ctx, items); err != nil {
 		return nil, 0, err
 	}
-	if err = s.hydrateMessageUIStates(ctx, userID, items); err != nil {
-		return nil, 0, err
-	}
+
 	return items, total, nil
 }
 
@@ -188,9 +182,6 @@ func (s *Service) ExportConversation(ctx context.Context, userID uint, publicID 
 		return nil, err
 	}
 	if err = s.hydrateMessageProcessTraces(ctx, items); err != nil {
-		return nil, err
-	}
-	if err = s.hydrateMessageUIStates(ctx, userID, items); err != nil {
 		return nil, err
 	}
 
@@ -284,9 +275,7 @@ func (s *Service) ListRecentMessages(ctx context.Context, userID uint, conversat
 	if err = s.hydrateMessageProcessTraces(ctx, items); err != nil {
 		return nil, 0, err
 	}
-	if err = s.hydrateMessageUIStates(ctx, userID, items); err != nil {
-		return nil, 0, err
-	}
+
 	return items, total, nil
 }
 
@@ -415,9 +404,7 @@ func (s *Service) UpdateMessageContent(
 	if err = s.hydrateMessageProcessTraces(ctx, items); err != nil {
 		return nil, err
 	}
-	if err = s.hydrateMessageUIStates(ctx, userID, items); err != nil {
-		return nil, err
-	}
+
 	updated = &items[0]
 	return updated, nil
 }

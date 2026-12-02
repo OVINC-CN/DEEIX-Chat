@@ -26,7 +26,6 @@ import type {
   MessageDeleteDTO,
   MessageDTO,
   MessageFeedbackResult,
-  MessageUIStateResult,
   MessageProcessTraceDTO,
   PromptTraceBlockDTO,
   PromptTraceDTO,
@@ -40,7 +39,6 @@ import type {
   SetConversationArchiveRequest,
   SetConversationStarRequest,
   SetMessageFeedbackRequest,
-  SetMessageUIStateRequest,
   StreamMessageEvent,
   TemporaryChatMessageRequest,
   TraceBlockDTO,
@@ -175,7 +173,6 @@ const STREAM_MESSAGE_EVENT_TYPES = [
   "media_status",
   "media_image_delta",
   "completed",
-  "compact_done",
   "error",
 ] as const satisfies readonly StreamMessageEvent["type"][];
 
@@ -322,15 +319,6 @@ function handleStreamEvent(event: ParsedStreamEvent, options: ConversationStream
     return null;
   }
 
-  if (event.type === "compact_done") {
-    options.onCompactDone?.({
-      method: event.method,
-      freed_tokens: event.freed_tokens,
-      kept_turns: event.kept_turns,
-      summary_preview: event.summary_preview,
-    });
-    return null;
-  }
 
   if (event.type === "process_update") {
     options.onProcessUpdate?.(event);
@@ -1084,31 +1072,7 @@ export async function deleteConversationMessage(
 
 // Saves the interactive component state of one assistant message. Blocks in the
 // map replace their stored state, `null` clears one, absent blocks are untouched.
-export async function setMessageUIState(
-  accessToken: string,
-  conversationPublicID: string,
-  messagePublicID: string,
-  payload: SetMessageUIStateRequest,
-  { keepalive = false }: { keepalive?: boolean } = {},
-): Promise<MessageUIStateResult> {
-  return authedRequest<MessageUIStateResult>(
-    `/api/v1/conversations/${pathParam(conversationPublicID)}/messages/${pathParam(messagePublicID)}/ui-state`,
-    {
-      method: "PUT",
-      accessToken,
-      body: payload,
-      keepalive,
-    },
-    true,
-  );
-}
 
-export type CompactDoneEvent = {
-  method: string;
-  freed_tokens: number;
-  kept_turns: number;
-  summary_preview: string;
-};
 
 export type ConversationStreamOptions = {
   signal?: AbortSignal;
@@ -1120,7 +1084,6 @@ export type ConversationStreamOptions = {
   onRagSearch?: (message: string) => void;
   onMediaStatus?: (event: Extract<StreamMessageEvent, { type: "media_status" }>) => void;
   onMediaImageDelta?: (event: Extract<StreamMessageEvent, { type: "media_image_delta" }>) => void;
-  onCompactDone?: (event: CompactDoneEvent) => void;
   onProcessUpdate?: (event: Extract<StreamMessageEvent, { type: "process_update" }>) => void;
   onUpstreamThinkDelta?: (event: Extract<StreamMessageEvent, { type: "upstream_think_delta" }>) => void;
   onUsage?: (event: Extract<StreamMessageEvent, { type: "usage" }>) => void;

@@ -304,20 +304,3 @@ func effectiveContextBudget(caps ModelCaps) int {
 	}
 	return budget
 }
-
-// CompactionThresholdFromCapabilitiesWithFallback 按有效输入预算的比例计算主动压缩阈值。
-// 0 表示关闭按 Token 触发；超过 100 的值按 100 处理，避免越过硬预算。
-func CompactionThresholdFromCapabilitiesWithFallback(modelName string, capabilitiesJSON string, fallbackContextWindow int, triggerPercent int) int64 {
-	if triggerPercent <= 0 {
-		return 0
-	}
-	if triggerPercent > 100 {
-		triggerPercent = 100
-	}
-	budget := int64(EffectiveContextBudgetFromCapabilitiesWithFallback(modelName, capabilitiesJSON, fallbackContextWindow))
-	threshold := budget * int64(triggerPercent) / 100
-	if threshold < 4_000 {
-		return 4_000
-	}
-	return threshold
-}

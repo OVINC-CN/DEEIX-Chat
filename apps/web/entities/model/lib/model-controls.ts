@@ -16,7 +16,6 @@ export const MODEL_CONTROL_REASONING_ID = "reasoning";
 export const MODEL_CONTROL_REASONING_AUTO = "auto";
 
 // Users can pin at most this many controls to the composer toolbar (mirrors the backend setting validation).
-export const MAX_PINNED_MODEL_CONTROLS = 6;
 
 const isModelControlType = isOneOf(["select", "toggle", "number"] as const satisfies readonly ModelControlType[]);
 const isModelControlPlacement = isOneOf(["toolbar", "menu"] as const satisfies readonly ModelControlPlacement[]);

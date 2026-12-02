@@ -136,7 +136,6 @@ export type PendingExchange = {
   assistantReasoningTokens?: number;
   assistantReasoningEffort?: ReasoningEffortLevel | null;
   assistantLatencyMS?: number;
-  compactDone?: { method: string; freed_tokens: number; summary_preview: string };
 };
 
 export type PendingExchangeMap = Record<string, PendingExchange>;

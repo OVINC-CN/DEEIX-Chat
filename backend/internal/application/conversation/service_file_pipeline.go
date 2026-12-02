@@ -30,7 +30,6 @@ func (s *Service) StartBackgroundWorkers(ctx context.Context) {
 	if s.processingSvc != nil {
 		s.processingSvc.StartBackgroundWorkers(ctx)
 	}
-	s.startInMemoryCacheCleanupWorker(ctx)
 	s.startContextArtifactCleanupWorker(ctx)
 }
 

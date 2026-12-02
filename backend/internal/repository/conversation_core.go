@@ -134,15 +134,6 @@ type MessageFeedbackRepository interface {
 	GetMessageFeedbackCounts(ctx context.Context, messageIDs []uint) (map[uint]map[string]int64, error)
 }
 
-// MessageUIStateRepository 封装交互式组件状态的持久化能力。
-type MessageUIStateRepository interface {
-	// UpsertMessageUIStates 按块写入状态快照；值为空串的块表示删除该块的状态。
-	// 写入后单条消息的块数超过上限时返回 ErrMessageUIStateLimitExceeded，且不落任何行。
-	UpsertMessageUIStates(ctx context.Context, userID uint, conversationID uint, messageID uint, blocks map[string]string) error
-	// GetMessageUIStateMap 批量读取消息的组件状态，按消息 ID 聚合块状态。
-	GetMessageUIStateMap(ctx context.Context, userID uint, messageIDs []uint) (map[uint]map[string]string, error)
-}
-
 // ConversationTraceRepository 封装附件、运行轨迹与工具调用能力。
 type ConversationTraceRepository interface {
 	CreateAttachments(ctx context.Context, items []domainconversation.Attachment) error
@@ -189,12 +180,4 @@ type HistoricalMessageScope struct {
 // Valid 表示分支范围包含可验证的会话和叶消息锚点。
 func (scope HistoricalMessageScope) Valid() bool {
 	return scope.ConversationID > 0 && scope.UserID > 0 && scope.LeafMessageID > 0
-}
-
-// CompactRepository 封装上下文压缩快照能力。
-type CompactRepository interface {
-	CreateContextSnapshot(ctx context.Context, item *domainconversation.ContextSnapshot) error
-	GetContextSnapshotByRunID(ctx context.Context, runID string) (*domainconversation.ContextSnapshot, error)
-	GetLatestContextSnapshot(ctx context.Context, conversationID uint) (*domainconversation.ContextSnapshot, error)
-	UpdateConversationCompactedAt(ctx context.Context, conversationID uint, compactedAt time.Time) error
 }

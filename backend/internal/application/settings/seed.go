@@ -21,6 +21,28 @@ var legacyDefaultAllowedMIMETypes = []string{
 // obsoleteSettings 列出已从注册表移除、启动时需要从数据库清理的历史配置项。
 func obsoleteSettings() []domainsettings.SystemSetting {
 	return []domainsettings.SystemSetting{
+		{Namespace: "chat", Key: "context_max_turns"},
+		{Namespace: "chat", Key: "max_context_messages"},
+		{Namespace: "chat", Key: "ui_components_enabled"},
+		{Namespace: "chat", Key: "context_compact_enabled"},
+		{Namespace: "chat", Key: "context_window_fallback_tokens"},
+		{Namespace: "chat", Key: "context_compact_trigger_percent"},
+		{Namespace: "chat", Key: "context_compact_preserve_recent_turns"},
+		{Namespace: "file", Key: "full_context_limit_enabled"},
+		{Namespace: "file", Key: "file_full_context_max_bytes"},
+		{Namespace: "file", Key: "full_context_max_tokens"},
+		{Namespace: "file", Key: "full_context_pdf_max_pages"},
+		{Namespace: "chat", Key: "context_compact_highlights_per_role"},
+		{Namespace: "chat", Key: "context_compact_snippet_chars"},
+		{Namespace: "chat", Key: "compact_llm_enabled"},
+		{Namespace: "chat", Key: "compact_task_model"},
+		{Namespace: "chat", Key: "compact_async_enabled"},
+		{Namespace: "chat", Key: "compact_max_failures"},
+		{Namespace: "chat", Key: "compact_system_prompt"},
+		{Namespace: "chat", Key: "compact_light_prompt"},
+		{Namespace: "chat", Key: "context_token_budget_enabled"},
+		{Namespace: "chat", Key: "context_artifact_retention_days"},
+
 		{Namespace: "chat", Key: "skills_prompt"},
 		{Namespace: "personal_provider", Key: "enabled"},
 		{Namespace: "personal_provider", Key: "max_per_user"},

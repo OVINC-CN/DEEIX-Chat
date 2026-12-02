@@ -220,7 +220,7 @@ func (s *Service) RecordSendMessageBilling(
 		return nil, nil
 	}
 	if s.billingSvc == nil {
-		s.runPostBillingTasks(ctx, input)
+		s.scheduleConversationMetadataAfterBilling(ctx, input)
 		return nil, nil
 	}
 	var usageLedger *domainbilling.UsageLedger
@@ -230,23 +230,20 @@ func (s *Service) RecordSendMessageBilling(
 		return buildErr
 	})
 	if err != nil {
-		s.discardPostBillingCompaction(input.Result)
 		return nil, s.markUsageAuthorizationForReconciliation(ctx, authorization, usageReconciliationBuildLedger, err)
 	}
 	if usageLedger == nil {
 		return nil, nil
 	}
 	if err = s.recordUsageWithRetry(ctx, usageLedger, authorization); err != nil {
-		s.discardPostBillingCompaction(input.Result)
 		return nil, s.markUsageAuthorizationForReconciliation(ctx, authorization, usageReconciliationSettlement, err)
 	}
 	if err = retryUsageBillingOperation(ctx, func() error {
 		return s.UpdateMessageBilling(ctx, input.Result.AssistantMessage.ID, usageLedger)
 	}); err != nil {
-		s.discardPostBillingCompaction(input.Result)
 		return nil, err
 	}
-	s.runPostBillingTasks(ctx, input)
+	s.scheduleConversationMetadataAfterBilling(ctx, input)
 	return usageLedger, nil
 }
 

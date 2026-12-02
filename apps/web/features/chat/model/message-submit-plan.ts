@@ -33,7 +33,6 @@ export type ChatSubmissionBlock =
 export type ChatSubmissionPlan = {
   payloadContent: string;
   platformModelName: string;
-  uiComponentIDs: number[];
   htmlVisualPromptEnabled: boolean;
   sanitizedOptions: ConversationOptions;
   submitTask: ChatSubmitTask;
@@ -74,7 +73,6 @@ export function planChatSubmission(input: {
   modelOptions: ChatModelOption[];
   selectedPlatformModelName: string;
   options: ConversationOptions;
-  uiComponentIDs: number[];
   htmlVisualPromptEnabled: boolean;
   visibleConversationScopeKey: string;
   visibleBranchScopePath: readonly string[];
@@ -87,7 +85,6 @@ export function planChatSubmission(input: {
   const platformModelName = (queuedSubmission?.platformModelName ?? input.selectedPlatformModelName).trim();
   const baseRequestOptions = queuedSubmission?.options ?? input.options;
   const requestOptions = mergeChatOptionsOverride(baseRequestOptions, input.optionsOverride);
-  const uiComponentIDs = queuedSubmission?.uiComponentIDs ?? input.uiComponentIDs;
   const htmlVisualPromptEnabled = queuedSubmission?.htmlVisualPromptEnabled ?? input.htmlVisualPromptEnabled;
   const targetConversationScopeKey = queuedSubmission?.conversationScopeKey ?? input.visibleConversationScopeKey;
   const resolvedParentPublicID = resolvePersistedPublicID(input.parentMessagePublicID);
@@ -199,7 +196,6 @@ export function planChatSubmission(input: {
     plan: {
       payloadContent,
       platformModelName,
-      uiComponentIDs,
       htmlVisualPromptEnabled,
       sanitizedOptions,
       submitTask,

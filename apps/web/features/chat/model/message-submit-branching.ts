@@ -32,7 +32,6 @@ export type QueuedChatSubmission = BranchScope & {
   attachments: PendingAttachment[];
   platformModelName: string;
   options: ConversationOptions;
-  uiComponentIDs: number[];
   htmlVisualPromptEnabled: boolean;
 };
 

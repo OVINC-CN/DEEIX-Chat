@@ -475,7 +475,7 @@ func TestPromptStateFingerprintChangesWhenContextConfigChanges(t *testing.T) {
 		EmbeddingNormalize:        true,
 	}
 	changedCfg := baseCfg
-	changedCfg.ContextCompactEnabled = !baseCfg.ContextCompactEnabled
+	changedCfg.ContextWindowFallbackTokens = baseCfg.ContextWindowFallbackTokens + 1024
 
 	first := buildPromptStateFingerprint(promptStateFingerprintInput{
 		Protocol:          llm.AdapterOpenAIResponses,

@@ -166,10 +166,6 @@ const SETTINGS_FIELD_LABELS: Record<AppLocale, Record<string, string>> = {
     "chat:model_option_denied_paths": "Model option denylist",
     "chat:model_option_policy_mode": "Model option policy",
     "file:embedding_enabled": "Embedding",
-    "file:full_context_limit_enabled": "Full-text injection limits",
-    "file:file_full_context_max_bytes": "Full-text size limit",
-    "file:full_context_max_tokens": "Full-text token limit",
-    "file:full_context_pdf_max_pages": "Full-text page limit",
   },
   "zh-CN": {
     "auth:auto_link_verified_email": "同邮箱自动绑定",
@@ -213,10 +209,6 @@ const SETTINGS_FIELD_LABELS: Record<AppLocale, Record<string, string>> = {
     "chat:model_option_denied_paths": "模型参数黑名单",
     "chat:model_option_policy_mode": "模型参数透传策略",
     "file:embedding_enabled": "向量服务",
-    "file:full_context_limit_enabled": "全文注入限制",
-    "file:file_full_context_max_bytes": "全文大小上限",
-    "file:full_context_max_tokens": "全文 Token 上限",
-    "file:full_context_pdf_max_pages": "全文页数上限",
   },
 };
 

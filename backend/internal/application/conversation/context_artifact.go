@@ -33,14 +33,6 @@ type toolContextArtifactInput struct {
 	Rows           []domainconversation.ToolCall
 }
 
-type snapshotContextArtifactInput struct {
-	ConversationID uint
-	UserID         uint
-	MessageID      uint
-	RunID          string
-	Snapshot       *domainconversation.ContextSnapshot
-}
-
 type historicalContextArtifactInput struct {
 	CurrentMessageID   uint
 	HasCurrentSnapshot bool
@@ -92,24 +84,6 @@ func (s *Service) persistToolContextArtifacts(ctx context.Context, input toolCon
 	s.applyContextArtifactRetention(items)
 	if err := s.repo.CreateContextArtifacts(ctx, items); err != nil && s.logger != nil {
 		s.logger.Warn("tool_context_artifact_persist_failed",
-			zap.String("trace_id", traceid.FromContext(ctx)),
-			zap.Uint("conversation_id", input.ConversationID),
-			zap.Uint("message_id", input.MessageID),
-			zap.Error(err),
-		)
-	}
-}
-
-// persistSnapshotContextArtifact 保存压缩摘要证据，供未来 PromptPlan 解释和召回。
-func (s *Service) persistSnapshotContextArtifact(ctx context.Context, input snapshotContextArtifactInput) {
-	item := buildSnapshotContextArtifact(input)
-	if item == nil {
-		return
-	}
-	items := []domainconversation.ContextArtifact{*item}
-	s.applyContextArtifactRetention(items)
-	if err := s.repo.CreateContextArtifacts(ctx, items); err != nil && s.logger != nil {
-		s.logger.Warn("snapshot_context_artifact_persist_failed",
 			zap.String("trace_id", traceid.FromContext(ctx)),
 			zap.Uint("conversation_id", input.ConversationID),
 			zap.Uint("message_id", input.MessageID),
@@ -216,47 +190,6 @@ func buildToolContextArtifacts(input toolContextArtifactInput) []domainconversat
 	return items
 }
 
-// buildSnapshotContextArtifact 将压缩快照转换为历史 evidence。
-func buildSnapshotContextArtifact(input snapshotContextArtifactInput) *domainconversation.ContextArtifact {
-	if input.Snapshot == nil || strings.TrimSpace(input.Snapshot.SummaryText) == "" {
-		return nil
-	}
-	sourceID := fmt.Sprintf("%d", input.Snapshot.ID)
-	if input.Snapshot.ID == 0 {
-		sourceID = strings.TrimSpace(input.Snapshot.RunID)
-	}
-	if sourceID == "" {
-		sourceID = strings.TrimSpace(input.RunID)
-	}
-	title := fmt.Sprintf("上下文摘要 %d-%d", input.Snapshot.FromTurn, input.Snapshot.ToTurn)
-	content := strings.TrimSpace(input.Snapshot.SummaryText)
-	tokenEstimate := input.Snapshot.SummaryTokens
-	if tokenEstimate <= 0 {
-		tokenEstimate = tokenestimate.Estimate(content)
-	}
-	return &domainconversation.ContextArtifact{
-		ConversationID: input.ConversationID,
-		MessageID:      input.MessageID,
-		UserID:         input.UserID,
-		RunID:          textutil.FirstNonEmpty(input.Snapshot.RunID, input.RunID),
-		Kind:           domainconversation.ContextArtifactSummary,
-		SourceType:     "context_snapshot",
-		SourceID:       sourceID,
-		SourceTitle:    title,
-		Content:        contextArtifactExcerpt(content, contextArtifactExcerptChars),
-		ContentHash:    contextArtifactHash(domainconversation.ContextArtifactSummary, sourceID, content),
-		TokenEstimate:  tokenEstimate,
-		Score:          1,
-		MetadataJSON: contextArtifactMetadata(map[string]any{
-			"from_turn":      input.Snapshot.FromTurn,
-			"to_turn":        input.Snapshot.ToTurn,
-			"source_tokens":  input.Snapshot.SourceTokens,
-			"summary_tokens": input.Snapshot.SummaryTokens,
-			"strategy":       strings.TrimSpace(input.Snapshot.Strategy),
-		}),
-	}
-}
-
 // selectHistoricalContextArtifacts 从近期证据中选择与当前问题相关的少量历史证据。
 func selectHistoricalContextArtifacts(input historicalContextArtifactInput) []domainconversation.ContextArtifact {
 	if len(input.Candidates) == 0 {
@@ -339,17 +272,6 @@ func contextArtifactMetadata(value map[string]any) string {
 		return "{}"
 	}
 	return string(payload)
-}
-
-func contextArtifactExcerpt(content string, maxChars int) string {
-	if maxChars <= 0 {
-		return content
-	}
-	runes := []rune(content)
-	if len(runes) <= maxChars {
-		return content
-	}
-	return string(runes[:maxChars])
 }
 
 func fileRAGChunkSourceID(chunk domainconversation.RAGChunk) string {

@@ -92,10 +92,7 @@ func buildPromptContextConfigSignature(cfg config.Config) string {
 		"rag_min_similarity":          cfg.RAGMinSimilarity,
 		"rag_token_budget":            cfg.RAGTokenBudget,
 		"rag_query_history_turns":     cfg.RAGQueryHistoryTurns,
-		"context_compact_enabled":     cfg.ContextCompactEnabled,
 		"context_window_fallback":     cfg.ContextWindowFallbackTokens,
-		"context_compact_percent":     cfg.ContextCompactTriggerPercent,
-		"context_compact_preserve":    cfg.ContextCompactPreserve,
 		"message_embedding_enabled":   cfg.MessageEmbeddingEnabled,
 		"semantic_context_enabled":    cfg.SemanticContextEnabled,
 	}
