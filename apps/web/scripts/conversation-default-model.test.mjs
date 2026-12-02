@@ -42,8 +42,8 @@ test("an unavailable explicit model falls back to the recent manual choice", asy
   assert.deepEqual(calls, ["settings"]);
 });
 
-test("an unavailable manual choice uses the system default and ignores legacy project defaults", async () => {
-  const { resolve } = await resolver({ manual: "deleted" });
+test("a saved BYOK model falls back to the system default and ignores legacy project defaults", async () => {
+  const { resolve } = await resolver({ manual: "personal:legacy123/model" });
   assert.deepEqual(await resolve({ accessToken: "session", projectDefaultModel: "first" }), {
     platformModelName: "system", source: "system_default",
   });

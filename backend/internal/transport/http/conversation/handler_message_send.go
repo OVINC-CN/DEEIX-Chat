@@ -130,7 +130,6 @@ func (h *Handler) parseSendMessageInput(c *gin.Context) (appconversation.SendMes
 		AllowRawOptions:         requestAllowsRawOptions(c),
 		ClientRunID:             req.ClientRunID,
 		FileIDs:                 req.FileIDs,
-		SkillIDs:                req.SkillIDs,
 		HTMLVisualPromptEnabled: req.HTMLVisualPromptEnabled,
 		UIComponentIDs:          req.UIComponentIDs,
 		UIBlockVersion:          req.UIBlockVersion,

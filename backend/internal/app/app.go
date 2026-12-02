@@ -23,13 +23,10 @@ import (
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/extraction"
 	applogcleanup "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/logcleanup"
 	appstorage "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/objectstorage"
-	apppersonalprovider "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/personalprovider"
 	appprocessing "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/processing"
-	apppromptpreset "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/promptpreset"
 	appruntime "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/runtime"
 	appsecretrotation "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/secretrotation"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/settings"
-	appskill "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/skill"
 	appuicomponent "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/uicomponent"
 	appupload "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/upload"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/user"
@@ -62,11 +59,8 @@ import (
 	conversationrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/conversation"
 	errorlogrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/errorlog"
 	logcleanuprepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/logcleanup"
-	personalproviderrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/personalprovider"
-	promptpresetrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/promptpreset"
 	secretrotationrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/secretrotation"
 	settingsrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/settings"
-	skillrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/skill"
 	uicomponentrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/uicomponent"
 	userrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/user"
 	usersettingsrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/usersettings"
@@ -82,10 +76,7 @@ import (
 	channelhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/channel"
 	contentmoderationhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/contentmoderation"
 	conversationhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/conversation"
-	personalproviderhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/personalprovider"
-	promptpresethttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/promptpreset"
 	settingshttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/settings"
-	skillhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/skill"
 	uicomponenthttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/uicomponent"
 	userhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/user"
 	usersettingshttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/usersettings"
@@ -354,16 +345,11 @@ func NewApp() (*App, error) {
 	)
 	uploadService.SetObjectStoreProvider(objectStoreProvider)
 	// 用户自带 Key：组合路由在平台路由前识别 personal: 引用，其余原样交给平台。
-	personalProviderService := apppersonalprovider.NewService(runtimeCfg, personalproviderrepo.NewRepo(db), llmClient)
-	personalProviderService.SetAuditWriter(auditService)
-	personalProviderService.SetLogger(log)
-	personalRouteResolver := apppersonalprovider.NewRouteResolver(channelService, personalProviderService)
-	channelHandler.SetPersonalModelSource(personalProviderService)
 	conversationService := conversation.NewServiceWithRuntime(conversation.Dependencies{
 		Config:                   runtimeCfg,
 		Repository:               conversationRepo,
 		Cache:                    conversationCache,
-		RouteResolver:            personalRouteResolver,
+		RouteResolver:            channelService,
 		LLMClient:                llmClient,
 		MediaDownloader:          mediaArtifactClient,
 		UntrustedMediaDownloader: untrustedMediaArtifactClient,
@@ -419,17 +405,6 @@ func NewApp() (*App, error) {
 	announcementService := announcement.NewService(announcementRepo)
 	announcementHandler := announcementhttp.NewHandler(announcementService)
 	announcementModule := announcementhttp.NewModule(announcementHandler)
-	promptPresetRepo := promptpresetrepo.NewRepo(db)
-	promptPresetService := apppromptpreset.NewService(promptPresetRepo)
-	promptPresetService.SetAuditWriter(auditService)
-	promptPresetHandler := promptpresethttp.NewHandler(promptPresetService)
-	promptPresetModule := promptpresethttp.NewModule(promptPresetHandler)
-	skillRepo := skillrepo.NewRepo(db)
-	skillService := appskill.NewService(skillRepo)
-	skillService.SetAuditWriter(auditService)
-	conversationService.SetSkillResolver(skillService)
-	skillHandler := skillhttp.NewHandler(skillService)
-	skillModule := skillhttp.NewModule(skillHandler)
 	uiComponentService := appuicomponent.NewService(uicomponentrepo.NewRepo(db))
 	uiComponentService.SetFeatureEnabled(func() bool { return runtimeCfg.Snapshot().UIComponentsEnabled })
 	uiComponentService.SetAuditWriter(auditService)
@@ -437,9 +412,6 @@ func NewApp() (*App, error) {
 	uiComponentModule := uicomponenthttp.NewModule(uicomponenthttp.NewHandler(uiComponentService))
 	hc := newHealthChecker(db, cacheBackend)
 	rateLimiter := cacheBackend.RateLimiter()
-	personalProviderHandler := personalproviderhttp.NewHandler(personalProviderService)
-	personalProviderHandler.SetUserLabelResolver(adminService)
-	personalProviderModule := personalproviderhttp.NewModule(personalProviderHandler, rateLimiter)
 	engine, err := platformhttp.NewEngine(runtimeCfg, log, platformhttp.Modules{
 		Auth:              authModule,
 		AuthService:       authService,
@@ -449,13 +421,10 @@ func NewApp() (*App, error) {
 		Admin:             adminModule,
 		ContentModeration: contentModerationModule,
 		Announcement:      announcementModule,
-		PromptPreset:      promptPresetModule,
-		Skill:             skillModule,
 		UIComponent:       uiComponentModule,
 		Settings:          settingsModule,
 		UserSettings:      userSettingsModule,
 		User:              userModule,
-		PersonalProvider:  personalProviderModule,
 		Shutdown:          shutdownSignal,
 		ErrorRecorder:     errorLogService,
 		StartupLog: func(log *zap.Logger) {

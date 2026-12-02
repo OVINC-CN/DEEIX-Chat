@@ -17,7 +17,6 @@ import (
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/pkg/textutil"
 
 	domainbilling "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/billing"
-	domainpersonalprovider "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/personalprovider"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/pkg/secretbox"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/repository"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/nativetool"
@@ -1248,15 +1247,11 @@ func (s *Service) AuthorizeUsage(ctx context.Context, userID uint, platformModel
 	if mode != "usage" && mode != "period" {
 		return authorization, nil
 	}
-	// 用户自带 Key 的模型由用户自己向上游付费：不查平台价格，但仍按常规预留预算，
-	// 让同一请求里由平台付费的服务照常受余额约束。
-	if !domainpersonalprovider.IsModelRef(platformModelName) {
-		if err := s.ensureModelPricingAuthorizable(ctx, platformModelName); err != nil {
-			if errors.Is(err, errModelPricingFree) {
-				return authorization, nil
-			}
-			return nil, err
+	if err := s.ensureModelPricingAuthorizable(ctx, platformModelName); err != nil {
+		if errors.Is(err, errModelPricingFree) {
+			return authorization, nil
 		}
+		return nil, err
 	}
 	reservationNanousd, err := s.repo.GetBillingPrepaidAmountNanousd(ctx)
 	if err != nil {
@@ -1713,10 +1708,7 @@ func subscriptionEndSortTime(subscription domainbilling.Subscription) time.Time 
 // BuildUsageLedger 根据模型单价与用量构建账本记录。
 func (s *Service) BuildUsageLedger(ctx context.Context, input UsagePricingInput) (*domainbilling.UsageLedger, error) {
 	platformModelName := strings.TrimSpace(input.PlatformModelName)
-	// 用户自带 Key 的模型 Token 由用户自己向上游付费，只计平台侧服务费，用量照常入账。
-	if domainpersonalprovider.IsModelRef(platformModelName) {
-		input.ServiceOnly = true
-	}
+
 	providerProtocol := strings.TrimSpace(input.ProviderProtocol)
 	usageSpeed := normalizeUsageSpeed(input.UsageSpeed)
 	requestSpeed := normalizeUsageSpeed(input.RequestSpeed)
@@ -2472,10 +2464,7 @@ func (s *Service) buildUsageServiceItem(ctx context.Context, input ServiceUsageI
 	if item.CallCount <= 0 {
 		item.CallCount = 1
 	}
-	// 用户自带 Key 的模型执行的内部任务（如跟随会话模型生成标题）由用户自己向上游付费，只记用量不计费。
-	if domainpersonalprovider.IsModelRef(item.PlatformModelName) {
-		return item, nil
-	}
+
 	identity, err := s.resolvePlatformModelIdentity(ctx, item.PlatformModelName)
 	if err != nil && !errors.Is(err, repository.ErrNotFound) {
 		return item, err

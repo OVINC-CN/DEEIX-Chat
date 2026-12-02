@@ -24,7 +24,7 @@ import { StreamdownRender } from "@/shared/components/markdown/streamdown-render
 
 // Long user messages collapse to this many lines (leading-6 → 24px each).
 const USER_MESSAGE_COLLAPSED_LINES = 6;
-const EDIT_MESSAGE_MENTION_KINDS: readonly ChatMentionMenuKind[] = ["model", "prompt"];
+const EDIT_MESSAGE_MENTION_KINDS: readonly ChatMentionMenuKind[] = ["model"];
 const EDIT_MESSAGE_EMPTY_ATTACHMENTS: PendingAttachment[] = [];
 
 type ChatMessageUserProps = {
@@ -170,9 +170,7 @@ export function ChatMessageUser({
     disabled: readOnly || !isEditing,
     draft: editingValue,
     enabledKinds: EDIT_MESSAGE_MENTION_KINDS,
-    maxSelectedSkills: 0,
     modelOptions,
-    selectedSkills: [],
     selectedPlatformModelName,
     anchorRef: editInputGroupRef,
     textareaRef: editTextareaRef,

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/schema"
 	"reflect"
 	"strings"
 	"testing"
@@ -288,59 +289,6 @@ func TestListRecentContextArtifactsFiltersBranchBeforeLimit(t *testing.T) {
 	}
 	if len(artifacts) != 1 || artifacts[0].MessageID != activeOwnerID {
 		t.Fatalf("expected active branch evidence before limit, got %#v", artifacts)
-	}
-}
-
-func TestConversationProjectDefaultsRoundTripAndDelete(t *testing.T) {
-	db := openConversationRepositoryTestDB(t)
-	repo := NewRepo(db)
-	ctx := context.Background()
-	project := domainconversation.ConversationProject{
-		UserID:          1,
-		PublicID:        "project_defaults",
-		Name:            "Project defaults",
-		DefaultModel:    "model-a",
-		DefaultSkillIDs: []uint{11, 5},
-		Status:          "active",
-	}
-	if err := repo.CreateConversationProject(ctx, &project); err != nil {
-		t.Fatalf("CreateConversationProject() error = %v", err)
-	}
-	if !reflect.DeepEqual(project.DefaultSkillIDs, []uint{11, 5}) {
-		t.Fatalf("created skills = %v", project.DefaultSkillIDs)
-	}
-
-	loaded, err := repo.GetConversationProjectByPublicID(ctx, 1, project.PublicID)
-	if err != nil {
-		t.Fatalf("GetConversationProjectByPublicID() error = %v", err)
-	}
-	if loaded.DefaultModel != "model-a" ||
-		!reflect.DeepEqual(loaded.DefaultSkillIDs, []uint{11, 5}) {
-		t.Fatalf("loaded project defaults = %#v", loaded)
-	}
-	nextSkillIDs := []uint{5}
-	nextDefaultModel := "model-b"
-	updated, err := repo.UpdateConversationProjectMetadataByPublicID(ctx, 1, project.PublicID, domainconversation.ConversationProjectPatch{
-		DefaultModel:    &nextDefaultModel,
-		DefaultSkillIDs: &nextSkillIDs,
-	})
-	if err != nil {
-		t.Fatalf("UpdateConversationProjectMetadataByPublicID() error = %v", err)
-	}
-	if updated.DefaultModel != nextDefaultModel ||
-		!reflect.DeepEqual(updated.DefaultSkillIDs, nextSkillIDs) {
-		t.Fatalf("updated project defaults = %#v", updated)
-	}
-
-	if _, err = repo.DeleteConversationProjectByPublicID(ctx, 1, project.PublicID, repository.DeleteConversationProjectOptions{}); err != nil {
-		t.Fatalf("DeleteConversationProjectByPublicID() error = %v", err)
-	}
-	var associationCount int64
-	if err = db.Model(&models.ConversationProjectSkill{}).Where("project_id = ?", project.ID).Count(&associationCount).Error; err != nil {
-		t.Fatalf("count project Skill associations: %v", err)
-	}
-	if associationCount != 0 {
-		t.Fatalf("project Skill association count = %d, want 0", associationCount)
 	}
 }
 
@@ -1174,33 +1122,44 @@ func TestUpdateConversationMetadataCanReplaceAutomaticFallbackTitle(t *testing.T
 	}
 }
 
-func TestListConversationsByUserSearchesMetadataProjectsAndMessages(t *testing.T) {
+func TestListConversationsIncludesLegacyProjectChats(t *testing.T) {
+	db, err := mysqltest.Open(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AutoMigrate(schema.Models()...); err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range []string{"chat_conversation_projects", "chat_conversation_project_skills", "skills", "prompt_presets", "llm_user_providers"} {
+		if db.Migrator().HasTable(table) {
+			t.Fatalf("new schema created obsolete table %s", table)
+		}
+	}
+	// Upgraded installations can still have a populated project_id on existing chats.
+	if err := db.Exec("ALTER TABLE chat_conversations ADD COLUMN project_id BIGINT UNSIGNED NULL").Error; err != nil {
+		t.Fatal(err)
+	}
+	item := models.Conversation{UserID: 7, PublicID: "legacy_project_chat", SessionKey: "legacy_project_session", Title: "Archived design notes", Status: "active", LabelsJSON: "[]"}
+	if err := db.Create(&item).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Exec("UPDATE chat_conversations SET project_id = 41 WHERE id = ?", item.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	repo := NewRepo(db)
+	for _, search := range []string{"", "design"} {
+		items, total, err := repo.ListConversationsByUser(context.Background(), repository.ConversationListInput{UserID: 7, Limit: 10, SearchQuery: search})
+		if err != nil || total != 1 || len(items) != 1 || items[0].PublicID != item.PublicID {
+			t.Fatalf("list legacy project chat, query %q: items=%v total=%d err=%v", search, items, total, err)
+		}
+	}
+}
+
+func TestListConversationsByUserSearchesMetadataAndMessages(t *testing.T) {
 	db := openConversationRepositoryTestDB(t)
 	repo := NewRepo(db)
 	ctx := context.Background()
 
-	project := models.ConversationProject{
-		UserID:      1,
-		PublicID:    "proj_research",
-		Name:        "Research Notes",
-		Description: "knowledge base",
-		Status:      "active",
-	}
-	if err := db.Create(&project).Error; err != nil {
-		t.Fatalf("create project: %v", err)
-	}
-
-	projectConversation := models.Conversation{
-		UserID:     1,
-		ProjectID:  &project.ID,
-		PublicID:   "conv_project_search",
-		Title:      "Project conversation",
-		LabelsJSON: "[]",
-		Model:      "gpt-test",
-		Provider:   "openai",
-		SessionKey: "session_project_search",
-		Status:     "active",
-	}
 	titleConversation := models.Conversation{
 		UserID:     1,
 		PublicID:   "conv_title_search",
@@ -1252,7 +1211,6 @@ func TestListConversationsByUserSearchesMetadataProjectsAndMessages(t *testing.T
 		Status:     "active",
 	}
 	for _, conversation := range []models.Conversation{
-		projectConversation,
 		titleConversation,
 		messageConversation,
 		toolOnlyConversation,
@@ -1303,7 +1261,6 @@ func TestListConversationsByUserSearchesMetadataProjectsAndMessages(t *testing.T
 		wantID string
 	}{
 		{name: "title", query: "budget", wantID: "conv_title_search"},
-		{name: "project", query: "research", wantID: "conv_project_search"},
 		{name: "message", query: "aurorakeyword", wantID: "conv_message_search"},
 		{name: "literal wildcard", query: "%", wantID: "conv_literal_wildcard_search"},
 		{name: "tool messages are excluded", query: "internaltoolonlykeyword", wantID: ""},
@@ -1318,7 +1275,6 @@ func TestListConversationsByUserSearchesMetadataProjectsAndMessages(t *testing.T
 				StatusFilter:  "active",
 				StarredFilter: "all",
 				ShareFilter:   "all",
-				ProjectFilter: "all",
 				SearchQuery:   tt.query,
 			})
 			if err != nil {
@@ -1478,7 +1434,7 @@ func openConversationRepositoryTestDB(t *testing.T) *gorm.DB {
 			_ = sqlDB.Close()
 		}
 	})
-	if err := db.AutoMigrate(&models.Conversation{}, &models.ConversationProject{}, &models.ConversationProjectSkill{}, &models.ConversationShare{}, &models.Message{}, &models.ConversationMessageUIState{}, &models.Attachment{}, &models.FileObject{}, &models.ConversationRun{}, &models.ChatRunEvent{}); err != nil {
+	if err := db.AutoMigrate(&models.Conversation{}, &models.ConversationShare{}, &models.Message{}, &models.ConversationMessageUIState{}, &models.Attachment{}, &models.FileObject{}, &models.ConversationRun{}, &models.ChatRunEvent{}); err != nil {
 		t.Fatalf("migrate models: %v", err)
 	}
 	return db

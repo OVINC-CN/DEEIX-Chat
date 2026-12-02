@@ -454,20 +454,13 @@ func (s *Service) sendMessageInternal(
 		Query:              input.Content,
 		CurrentRecall:      userCtx.RecallChunks,
 	})
-	skillPrompts, err := s.resolveSkillPrompts(ctx, input)
-	if err != nil {
-		retErr = err
-		return nil, err
-	}
 	uiComponents, err := s.resolveUIComponents(ctx, input.UserID, input.UIComponentIDs)
 	if err != nil {
 		retErr = err
 		return nil, err
 	}
-	recordSkillPromptTrace(traceRecorder, skillPrompts)
 	routePromptInput := messageRoutePromptInput{
 		UserContent:             input.Content,
-		ProjectSystemPrompt:     conversation.ProjectSystemPrompt,
 		HTMLVisualPromptEnabled: input.HTMLVisualPromptEnabled,
 		UIComponents:            uiComponents,
 		UIBlockVersion:          input.UIBlockVersion,
@@ -475,7 +468,6 @@ func (s *Service) sendMessageInternal(
 		ConversationFiles:       fileContextPlan.Attachments,
 		NativeInputs:            nativeInputCache,
 		DynamicContext:          userCtx,
-		SkillPrompts:            skillPrompts,
 		Config:                  cfg,
 	}
 	promptPlan, reasoningContentPassback, err := s.planRoutePrompt(ctx, input.UserID, routePromptInput, route)

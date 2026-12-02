@@ -16,7 +16,6 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ConversationPromptPresetsSection } from "@/features/admin/components/sections/conversation/conversation-prompt-presets";
 import { useAdminConversationExport } from "@/features/admin/hooks/use-admin-conversation-export";
 import { useAdminConversationSettings } from "@/features/admin/hooks/use-admin-conversation-settings";
 import {
@@ -512,9 +511,7 @@ export function AdminConversationPage() {
 
       <SettingsSectionSeparator />
 
-      <ConversationPromptPresetsSection />
 
-      <SettingsSectionSeparator />
 
       <SettingsSection title={t("sections.optionPassthrough")} actions={modelOptionActions}>
         <SettingsFieldList>

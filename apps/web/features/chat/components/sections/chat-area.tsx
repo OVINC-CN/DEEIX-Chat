@@ -130,7 +130,6 @@ type ChatAreaProps = {
   onAutoRename?: () => void | Promise<void>;
   labels?: string[];
   onUpdateLabels?: (labels: string[]) => void | Promise<void>;
-  projectMenu?: React.ComponentProps<typeof ChatLabel>["projectMenu"];
   onShare?: () => void;
   shareActive?: boolean;
   onExport?: () => void | Promise<void>;
@@ -559,7 +558,6 @@ export function ChatArea({
   onAutoRename,
   labels,
   onUpdateLabels,
-  projectMenu,
   onShare,
   shareActive = false,
   onExport,
@@ -655,7 +653,6 @@ export function ChatArea({
             onAutoRename={canOperateConversation ? onAutoRename : undefined}
             labels={labels}
             onUpdateLabels={canOperateConversation ? onUpdateLabels : undefined}
-            projectMenu={canOperateConversation ? projectMenu : undefined}
             onShare={canOperateConversation ? onShare : undefined}
             shareActive={shareActive}
             onExport={canOperateConversation ? onExport : undefined}

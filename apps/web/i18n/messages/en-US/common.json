@@ -50,7 +50,7 @@
     "knowledgeBases": "Knowledge bases",
     "library": "提示词",
     "searchTitle": "Search",
-    "searchDescription": "Search conversation titles, labels, projects, and message content",
+    "searchDescription": "Search conversation titles, labels, and message content",
     "searchPlaceholder": "Search conversations or message content",
     "searchLoading": "Searching...",
     "searchLoadingMore": "Loading more conversations...",
@@ -81,8 +81,7 @@
     "fallbackUser": "User",
     "today": "Today",
     "archived": "Archived",
-    "yesterday": "Yesterday",
-    "skillsPrompt": "提示词"
+    "yesterday": "Yesterday"
   },
   "time": {
     "todayTime": "{time}",

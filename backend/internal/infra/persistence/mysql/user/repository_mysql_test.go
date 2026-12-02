@@ -157,6 +157,10 @@ func TestDeleteAccountHardRemovesUserScopedAssociations(t *testing.T) {
 	}).Error; err != nil {
 		t.Fatalf("seed permission group user access: %v", err)
 	}
+	// Simulate legacy tables that are present on an upgraded installation.
+	if err := db.AutoMigrate(&models.ConversationProject{}, &models.Skill{}, &models.ConversationProjectSkill{}, &models.LLMUserProvider{}); err != nil {
+		t.Fatal(err)
+	}
 	project := models.ConversationProject{UserID: user.ID, PublicID: "project_delete_user", Name: "Delete user project"}
 	if err = db.Create(&project).Error; err != nil {
 		t.Fatalf("seed conversation project: %v", err)

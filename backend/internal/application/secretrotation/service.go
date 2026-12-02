@@ -6,9 +6,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
-	domainpersonalprovider "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/personalprovider"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/pkg/secretbox"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/repository"
 	"go.uber.org/zap"
@@ -32,7 +33,7 @@ var secretFields = []repository.SecretField{
 // secretBindings 给出密文绑定到记录的字段的绑定上下文；这些字段必须用同一上下文重新加密。
 var secretBindings = map[repository.SecretField]func(item repository.StoredSecret) string{
 	repository.SecretFieldPersonalProviderAPIKey: func(item repository.StoredSecret) string {
-		return domainpersonalprovider.APIKeyBinding(item.OwnerUserID, item.PublicID)
+		return "personal_provider.api_key:" + strconv.FormatUint(uint64(item.OwnerUserID), 10) + ":" + strings.TrimSpace(item.PublicID)
 	},
 }
 

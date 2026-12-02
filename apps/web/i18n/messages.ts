@@ -8,10 +8,8 @@ import enAdminGroups from "@/i18n/messages/zh-CN/admin-groups.json";
 import enAdminLogin from "@/i18n/messages/zh-CN/admin-login.json";
 import enAdminLogs from "@/i18n/messages/zh-CN/admin-logs.json";
 import enAdminModels from "@/i18n/messages/zh-CN/admin-models.json";
-import enAdminLibrary from "@/i18n/messages/zh-CN/admin-library.json";
 import enAdminStatistics from "@/i18n/messages/zh-CN/admin-statistics.json";
 import enAdminUpstreams from "@/i18n/messages/zh-CN/admin-upstreams.json";
-import enAdminUserKeys from "@/i18n/messages/zh-CN/admin-user-keys.json";
 import enAdminUsers from "@/i18n/messages/zh-CN/admin-users.json";
 import enAnnouncements from "@/i18n/messages/zh-CN/announcements.json";
 import enChat from "@/i18n/messages/zh-CN/chat.json";
@@ -21,7 +19,6 @@ import enErrors from "@/i18n/messages/zh-CN/errors.json";
 import enFiles from "@/i18n/messages/zh-CN/files.json";
 import enGuide from "@/i18n/messages/zh-CN/guide.json";
 import enLogin from "@/i18n/messages/zh-CN/login.json";
-import enLibrary from "@/i18n/messages/zh-CN/library.json";
 import enUIComponents from "@/i18n/messages/zh-CN/ui-components.json";
 import enRecent from "@/i18n/messages/zh-CN/recent.json";
 import enSettings from "@/i18n/messages/zh-CN/settings.json";
@@ -33,7 +30,6 @@ const CHINESE_MESSAGES = {
   conversation: enConversation,
   errors: enErrors,
   login: enLogin,
-  library: enLibrary,
   uiComponents: enUIComponents,
   guide: enGuide,
   chat: enChat,
@@ -50,10 +46,8 @@ const CHINESE_MESSAGES = {
   adminLogin: enAdminLogin,
   adminLogs: enAdminLogs,
   adminModels: enAdminModels,
-  adminLibrary: enAdminLibrary,
   adminStatistics: enAdminStatistics,
   adminUpstreams: enAdminUpstreams,
-  adminUserKeys: enAdminUserKeys,
   adminUsers: enAdminUsers,
   adminContentModeration: enAdminContentModeration,
 };

@@ -2,7 +2,6 @@ import { Layers } from "lucide-react";
 import { MessageCircleMore } from "lucide-react";
 import { Plus as PlusIcon } from "lucide-react";
 import { Search } from "lucide-react";
-import { Blend } from "lucide-react";
 import type { NavigationItem } from "@/features/shell/types/navigation";
 
 export const NAVIGATION_ITEMS = [
@@ -33,13 +32,6 @@ export const NAVIGATION_ITEMS = [
     kind: "link",
     href: "/files",
     icon: Layers,
-    group: "secondary",
-  },
-  {
-    id: "skillsPrompt",
-    kind: "link",
-    href: "/skills-prompt",
-    icon: Blend,
     group: "secondary",
   },
 ] as const satisfies readonly NavigationItem[];

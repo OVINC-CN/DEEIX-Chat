@@ -151,8 +151,6 @@ var settingSpecs = []settingSpec{
 		Apply: applyField(func(c *config.Config) *string { return &c.ConversationLabelsPrompt }, rawText)},
 	{Namespace: "chat", Key: "default_system_prompt", ValueType: "string", Default: "", Description: "全局默认系统提示词，仅对聊天任务生效；空串表示不注入",
 		Validate: maxLength(20000), Apply: applyField(func(c *config.Config) *string { return &c.DefaultSystemPrompt }, rawText)},
-	{Namespace: "chat", Key: "skills_prompt", ValueType: "string", Default: "", Description: "Skills 调用提示词；空串使用内置默认值",
-		Validate: maxLength(20000), Apply: applyField(func(c *config.Config) *string { return &c.SkillsPrompt }, rawText)},
 	{Namespace: "chat", Key: "model_option_policy_mode", ValueType: "string", Default: "allowlist", Description: "模型 options 透传策略：allowlist=仅白名单，denylist=黑名单拦截，disabled=禁止透传",
 		Validate: oneOf("allowlist", "denylist", "disabled"), Apply: applyField(func(c *config.Config) *string { return &c.ModelOptionPolicyMode }, trimmedText)},
 	{Namespace: "chat", Key: "model_option_allowed_paths", ValueType: "json", Default: config.DefaultModelOptionAllowedPathsJSON(), Description: "模型 options 白名单路径 JSON，default 对所有协议生效",
@@ -163,12 +161,6 @@ var settingSpecs = []settingSpec{
 	// 知识库配置
 
 	// 用户自带 Key：默认关闭。开启后符合条件的用户可添加自己的模型服务，只对本人生效、不扣平台余额。
-	{Namespace: "personal_provider", Key: "enabled", ValueType: "bool", Default: "false", Description: "是否允许用户接入自己的模型服务；关闭后已添加的服务立即停止使用",
-		Validate: boolValue(), Apply: applyField(func(c *config.Config) *bool { return &c.PersonalProvidersEnabled }, toBool)},
-	{Namespace: "personal_provider", Key: "max_per_user", ValueType: "int", Default: strconv.Itoa(config.DefaultPersonalProvidersMaxPerUser), Description: "每个用户最多可添加的模型服务数",
-		Validate: intRange(1, config.MaxPersonalProvidersMaxPerUser), Apply: applyField(func(c *config.Config) *int { return &c.PersonalProvidersMaxPerUser }, toInt)},
-	{Namespace: "personal_provider", Key: "blocked_hosts", ValueType: "string", Default: "", Description: "域名黑名单，逗号或换行分隔；精确匹配域名，*.example.com 匹配其子域名。内网、回环与云元数据地址始终禁止，无需在此配置",
-		Validate: validateHostList, Apply: applyField(func(c *config.Config) *string { return &c.PersonalProvidersBlockedHosts }, trimmedText)},
 
 	// 存储配置
 	{Namespace: "storage", Key: "user_storage_quota_bytes", ValueType: "int", Default: "104857600", Description: "用户总存储配额（管理页面按 MB 输入，内部以字节保存），0表示不限制",

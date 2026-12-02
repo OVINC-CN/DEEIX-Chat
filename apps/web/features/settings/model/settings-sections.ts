@@ -5,8 +5,6 @@ import type { Feature } from "@deeix/core";
 export const SETTINGS_SECTIONS = [
   { id: "general", labelKey: "general", href: "/general" },
   { id: "chat", labelKey: "chat", href: "/chat" },
-  // Shown only when the admin lets this user bring their own keys; see usePersonalProviderAccess.
-  { id: "models", labelKey: "models", href: "/models", feature: "multiUser" },
   { id: "subscription", labelKey: "subscription", href: "/subscription", feature: "billingGating" },
   { id: "account", labelKey: "account", href: "/account" },
   { id: "about", labelKey: "about", href: "/about" },

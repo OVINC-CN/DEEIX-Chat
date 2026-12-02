@@ -1,10 +1,9 @@
 "use client";
 
-import { ArrowUp, Square, Box, CircleAlert, CornerDownRight, Eye, EyeOff, HatGlasses, LoaderCircle, PencilLine, TextQuote, Trash2 } from "lucide-react";
+import { ArrowUp, Square, CircleAlert, CornerDownRight, Eye, EyeOff, HatGlasses, LoaderCircle, PencilLine, TextQuote, Trash2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { toast } from "sonner";
 
 import { Crop } from "lucide-react";
 import { Link as LinkIcon } from "lucide-react";
@@ -70,7 +69,6 @@ import type { SendShortcut } from "@/features/settings";
 import { cn } from "@/lib/utils";
 import type { ConversationOptions } from "@/shared/api/conversation-types";
 import type { FileObjectDTO } from "@/shared/api/file-types";
-import type { SkillSummaryDTO } from "@/shared/api/skills-types";
 import type { UIComponentDTO } from "@/shared/api/ui-components-types";
 import { StreamdownRender } from "@/shared/components/markdown/streamdown-render";
 import { useDialogSnapshot } from "@/shared/hooks/use-dialog-snapshot";
@@ -91,7 +89,7 @@ const TEMPORARY_NOTICE_TRANSITION = {
   duration: 0.22,
   ease: [0.16, 1, 0.3, 1] as const,
 };
-const TEMPORARY_MENTION_KINDS = ["model", "skill", "prompt"] as const;
+const TEMPORARY_MENTION_KINDS = ["model"] as const;
 
 type QueuedComposerMessage = {
   id: string;
@@ -112,16 +110,13 @@ type ChatInputProps = {
   modelOptions: ChatModelOption[];
   billingDisplayCurrency: BillingDisplayCurrency;
   billingDisplayUsdToCnyRate: number | null;
-  billingEnabled: boolean;
   selectedPlatformModelName: string;
-  selectedSkills: SkillSummaryDTO[];
   uiComponents: UIComponentDTO[];
   uiComponentsLoading: boolean;
   selectedUIComponentIDs: number[];
   defaultUIComponentIDs: number[];
   queuedMessages: QueuedComposerMessage[];
   htmlVisualPromptEnabled: boolean;
-  maxSelectedSkills: number;
   options: ConversationOptions;
   defaultOptions: ConversationOptions;
   modelOptionPolicy: ModelOptionPolicy | null;
@@ -133,7 +128,6 @@ type ChatInputProps = {
   onDraftChange: (value: string) => void;
   onModelChange: (platformModelName: string) => void;
   onModelCatalogRefresh?: () => void | Promise<void>;
-  onSelectedSkillsChange: (skills: SkillSummaryDTO[]) => void;
   onSelectedUIComponentsChange: (ids: number[]) => void;
   onHTMLVisualPromptChange: (enabled: boolean) => void;
   onOptionsChange: React.Dispatch<React.SetStateAction<ConversationOptions>>;
@@ -198,16 +192,13 @@ function ChatInputComponent({
   modelOptions,
   billingDisplayCurrency,
   billingDisplayUsdToCnyRate,
-  billingEnabled,
   selectedPlatformModelName,
-  selectedSkills,
   uiComponents,
   uiComponentsLoading,
   selectedUIComponentIDs,
   defaultUIComponentIDs,
   queuedMessages,
   htmlVisualPromptEnabled,
-  maxSelectedSkills,
   options,
   defaultOptions,
   modelOptionPolicy,
@@ -219,7 +210,6 @@ function ChatInputComponent({
   onDraftChange,
   onModelChange,
   onModelCatalogRefresh,
-  onSelectedSkillsChange,
   onSelectedUIComponentsChange,
   onHTMLVisualPromptChange,
   onOptionsChange,
@@ -439,7 +429,6 @@ function ChatInputComponent({
   }, [onOptionsChange]);
   const showHTMLVisualPromptButton = !isMediaMode;
   const hasComposerAttachments = attachments.length > 0 || uploadingAttachments.length > 0;
-  const showSelectedSkills = selectedSkills.length > 0 && !isMediaMode;
   const {
     activeRowKey: mentionActiveRowKey,
     activeTab: mentionActiveTab,
@@ -464,9 +453,7 @@ function ChatInputComponent({
     defaultFileLabel: tComposer("mention.fileFallback"),
     disabled: loading || uploading || modelLoading || modelDisabled,
     draft,
-    maxSelectedSkills,
     modelOptions,
-    selectedSkills,
     selectedPlatformModelName,
     anchorRef: inputGroupRef,
     textareaRef,
@@ -475,14 +462,8 @@ function ChatInputComponent({
     onFileSelect: onAttachExistingFile,
     onModelCatalogRefresh,
     onModelChange,
-    onSelectedSkillsChange,
     placementAnchor: "container",
     placementPreference: isConversationMode ? "top" : "bottom",
-    onSkillLimitReached: () => {
-      toast.error(tComposer("skillLimitTitle"), {
-        description: tComposer("skillLimitDescription", { limit: maxSelectedSkills }),
-      });
-    },
 
   });
   // Forget pasted texts whose attachment left the composer (removed, sent, or another conversation).
@@ -731,28 +712,6 @@ function ChatInputComponent({
         style={inputGroupHeight === null ? undefined : { height: inputGroupHeight }}
       >
         <div ref={inputGroupMeasureRef} className="flex w-full flex-col">
-          {showSelectedSkills ? (
-            <div className="flex w-full max-h-14 flex-wrap items-center justify-start gap-x-3 gap-y-1 overflow-y-auto px-5 pt-3">
-              {selectedSkills.map((skill) => (
-                <button
-                  key={skill.id}
-                  type="button"
-                  className="group inline-flex h-6 max-w-48 items-center gap-1.5 text-sm font-medium text-primary transition-colors hover:text-primary/85 disabled:opacity-60"
-                  disabled={loading || uploading}
-                  onClick={() => onSelectedSkillsChange(selectedSkills.filter((item) => item.id !== skill.id))}
-                  aria-label={skill.title}
-                >
-                  <Box className="size-4 shrink-0" strokeWidth={1.7} />
-                  <span className="min-w-0 truncate">{skill.trigger || skill.title}</span>
-                  <XIcon
-                    size={12}
-                    strokeWidth={1.7}
-                    className="shrink-0 opacity-45 transition-opacity group-hover:opacity-80"
-                  />
-                </button>
-              ))}
-            </div>
-          ) : null}
 
           {blockedNotice ? (
             <div className="flex w-full items-center gap-1.5 px-5 pt-3 text-[11px] leading-4 text-destructive">
@@ -914,7 +873,7 @@ function ChatInputComponent({
             style={{ fontFamily: "var(--font-chat)", fontWeight: "var(--font-chat-weight)" }}
             className={cn(
               "rounded-3xl min-h-12 overflow-y-auto px-5 text-[15px] leading-6 placeholder:text-muted-foreground placeholder:font-[inherit] placeholder:leading-[inherit]",
-              showSelectedSkills || hasComposerAttachments ? "pt-2" : "pt-4",
+              hasComposerAttachments ? "pt-2" : "pt-4",
               inputHeightClassName,
             )}
             onFocus={handleMentionFocus}
@@ -1133,7 +1092,6 @@ function ChatInputComponent({
                 modelOptions={modelOptions}
                 billingDisplayCurrency={billingDisplayCurrency}
                 billingDisplayUsdToCnyRate={billingDisplayUsdToCnyRate}
-                billingEnabled={billingEnabled}
                 selectedPlatformModelName={selectedPlatformModelName}
                 loading={modelLoading}
                 disabled={modelDisabled}

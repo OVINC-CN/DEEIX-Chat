@@ -38,3 +38,9 @@ func Translate(err error) error {
 	}
 	return err
 }
+
+// IsMissingTable reports a MySQL missing-table error for legacy data cleanup.
+func IsMissingTable(err error) bool {
+	var mysqlErr *mysql.MySQLError
+	return errors.As(err, &mysqlErr) && mysqlErr.Number == 1146
+}

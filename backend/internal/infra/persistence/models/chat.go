@@ -6,7 +6,6 @@ import "time"
 type Conversation struct {
 	BaseModel
 	UserID                uint       `gorm:"not null;index:idx_chat_conversations_user_id;comment:用户ID"`
-	ProjectID             *uint      `gorm:"index:idx_chat_conversations_project_id;comment:项目分组ID"`
 	PublicID              string     `gorm:"size:32;not null;default:'';index:idx_chat_conversations_public_id;comment:公开会话ID"`
 	Title                 string     `gorm:"size:255;not null;default:'';comment:会话标题"`
 	LabelsJSON            string     `gorm:"type:longtext;not null;default:('[]');comment:会话标签JSON"`

@@ -965,6 +965,12 @@ func (r *Repo) DeleteAccountHard(ctx context.Context, userID uint) error {
 				},
 			},
 			{
+				label: "prompt_presets",
+				run: func(db *gorm.DB) error {
+					return db.Exec("DELETE FROM prompt_presets WHERE owner_user_id = ?", userID).Error
+				},
+			},
+			{
 				label: "skills",
 				run: func(db *gorm.DB) error {
 					return db.Where("scope = ? AND owner_user_id = ?", domainskill.ScopeUser, userID).Delete(&models.Skill{}).Error
@@ -1026,6 +1032,12 @@ func (r *Repo) DeleteAccountHard(ctx context.Context, userID uint) error {
 
 		for _, step := range steps {
 			if err := step.run(tx); err != nil {
+				switch step.label {
+				case "chat_conversation_project_skills", "chat_conversation_projects", "skills", "llm_user_providers", "prompt_presets":
+					if dberror.IsMissingTable(err) {
+						continue
+					}
+				}
 				return fmt.Errorf("delete %s: %w", step.label, err)
 			}
 		}

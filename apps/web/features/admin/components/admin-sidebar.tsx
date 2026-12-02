@@ -37,11 +37,10 @@ const ADMIN_SECTION_LABEL_KEYS: Record<AdminSection, string> = {
   login: "sections.loginSettings",
   conversation: "sections.conversationSettings",
   files: "sections.chatFiles",
-  "user-keys": "sections.userKeys",
   about: "sections.about",
 };
 
-const HIDDEN_ADMIN_SECTIONS = new Set<AdminSection>(["announcements", "user-keys"]);
+const HIDDEN_ADMIN_SECTIONS = new Set<AdminSection>(["announcements"]);
 
 export function AdminSidebar({
   basePath,

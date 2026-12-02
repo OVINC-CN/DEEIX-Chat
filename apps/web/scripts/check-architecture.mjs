@@ -21,7 +21,6 @@ const FEATURE_DOMAINS = {
   auth: "auth",
   chat: "chat",
   files: "file",
-  library: "library",
   recent: "recent",
   settings: "settings",
   share: "share",

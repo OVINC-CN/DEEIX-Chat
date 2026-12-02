@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -28,7 +28,6 @@ import {
 } from "@/shared/api/conversation";
 import type {
   ConversationDTO,
-  ConversationProjectFilter,
   ConversationShareDTO,
   ConversationShareFilter,
   ConversationStarredFilter,
@@ -61,7 +60,6 @@ function conversationMatchesRecentFilters(
   statusFilter: ConversationStatusFilter,
   starredFilter: ConversationStarredFilter,
   shareFilter: ConversationShareFilter,
-  projectFilter: ConversationProjectFilter,
 ): boolean {
   if (statusFilter === "archived" && !isArchivedConversation(item)) {
     return false;
@@ -77,12 +75,6 @@ function conversationMatchesRecentFilters(
   }
   if (!conversationMatchesShareFilter(item, shareFilter)) {
     return false;
-  }
-  if (projectFilter === "unassigned") {
-    return !item.projectID;
-  }
-  if (projectFilter !== "all") {
-    return item.projectID === projectFilter;
   }
   return true;
 }
@@ -108,9 +100,6 @@ export function useRecentPage() {
   const setStarByPublicID = useSidebarConversationField("setStarByPublicID");
   const archiveByPublicID = useSidebarConversationField("archiveByPublicID");
   const deleteByPublicID = useSidebarConversationField("deleteByPublicID");
-  const projects = useSidebarConversationField("projects");
-  const setProjectByPublicID = useSidebarConversationField("setProjectByPublicID");
-  const batchSetProjectByPublicIDs = useSidebarConversationField("batchSetProjectByPublicIDs");
   const touchByPublicID = useSidebarConversationField("touchByPublicID");
   const lastChange = useSidebarConversationField("lastChange");
   const [items, setItems] = React.useState<ConversationDTO[]>([]);
@@ -121,8 +110,6 @@ export function useRecentPage() {
   const [statusFilter, setStatusFilter] = React.useState<ConversationStatusFilter>("all");
   const [starredFilter, setStarredFilter] = React.useState<ConversationStarredFilter>("all");
   const [shareFilter, setShareFilter] = React.useState<ConversationShareFilter>("all");
-  const searchParams = useSearchParams();
-  const [projectFilter, setProjectFilter] = React.useState<ConversationProjectFilter>(() => searchParams.get("project") || "all");
   const [query, setQuery] = React.useState("");
   const debouncedQuery = useDebouncedValue(query, RECENT_SEARCH_DEBOUNCE_MS);
   const [selectionMode, setSelectionMode] = React.useState(false);
@@ -137,16 +124,13 @@ export function useRecentPage() {
   const { deleteFilesByDefault } = useSettingsChatPreferences();
   const [shareTarget, setShareTarget] = React.useState<ConversationDTO | null>(null);
   const [exportingAll, setExportingAll] = React.useState(false);
-  const [movingSelectedToProject, setMovingSelectedToProject] = React.useState(false);
   const pageRef = React.useRef(1);
   const requestVersionRef = React.useRef(0);
   const loadingMoreRef = React.useRef(false);
   const loadMoreFailedRef = React.useRef(false);
   const isSelectionMode = selectionMode || selectedConversationIDs.length > 0;
 
-  React.useEffect(() => {
-    setProjectFilter(searchParams.get("project") || "all");
-  }, [searchParams]);
+
 
   React.useEffect(() => {
     loadingMoreRef.current = loadingMore;
@@ -177,7 +161,7 @@ export function useRecentPage() {
       setItems((current) =>
         current
           .map((item) => (item.publicID === lastChange.publicID ? { ...item, ...lastChange.patch } : item))
-          .filter((item) => conversationMatchesRecentFilters(item, statusFilter, starredFilter, shareFilter, projectFilter)),
+          .filter((item) => conversationMatchesRecentFilters(item, statusFilter, starredFilter, shareFilter)),
       );
       return;
     }
@@ -187,7 +171,7 @@ export function useRecentPage() {
       return;
     }
 
-    if (!conversationMatchesRecentFilters(changedItem, statusFilter, starredFilter, shareFilter, projectFilter)) {
+    if (!conversationMatchesRecentFilters(changedItem, statusFilter, starredFilter, shareFilter)) {
       setItems((current) => removeByPublicID(current, lastChange.publicID));
       setSelectedConversationIDs((current) => current.filter((item) => item !== lastChange.publicID));
       return;
@@ -198,7 +182,7 @@ export function useRecentPage() {
     }
 
     setItems((current) => upsertByPublicID(current, changedItem));
-  }, [items, lastChange, normalizedQuery, projectFilter, shareFilter, starredFilter, statusFilter]);
+  }, [items, lastChange, normalizedQuery, shareFilter, starredFilter, statusFilter]);
 
   const loadPage = React.useCallback(
     async (page: number, options?: { replace?: boolean; version?: number }) => {
@@ -218,7 +202,6 @@ export function useRecentPage() {
         status: statusFilter,
         starred: starredFilter,
         share: shareFilter,
-        project: projectFilter,
         query: normalizedQuery,
       });
       if (requestVersion !== requestVersionRef.current) {
@@ -238,7 +221,7 @@ export function useRecentPage() {
       loadMoreFailedRef.current = false;
       pageRef.current = page;
     },
-    [normalizedQuery, projectFilter, shareFilter, starredFilter, statusFilter],
+    [normalizedQuery, shareFilter, starredFilter, statusFilter],
   );
 
   React.useEffect(() => {
@@ -331,19 +314,9 @@ export function useRecentPage() {
   }, [exportingAll, t]);
 
   const onCreateConversation = React.useCallback(() => {
-    const currentProjectID = projectFilter !== "all" && projectFilter !== "unassigned" ? projectFilter : "";
-    requestNewConversation({ projectID: currentProjectID });
-    router.push(currentProjectID ? `/chat?project_id=${encodeURIComponent(currentProjectID)}` : "/chat");
-  }, [projectFilter, requestNewConversation, router]);
-
-  const onProjectFilterChange = React.useCallback(
-    (value: ConversationProjectFilter) => {
-      setProjectFilter(value);
-      const href = value === "all" ? "/recent" : `/recent?project=${encodeURIComponent(value)}`;
-      router.replace(href);
-    },
-    [router],
-  );
+    requestNewConversation();
+    router.push("/chat");
+  }, [requestNewConversation, router]);
 
   const onToggleSelected = React.useCallback((publicID: string) => {
     setSelectionMode(true);
@@ -359,12 +332,12 @@ export function useRecentPage() {
         return;
       }
       setItems((current) => (
-        conversationMatchesRecentFilters(updated, statusFilter, starredFilter, shareFilter, projectFilter)
+        conversationMatchesRecentFilters(updated, statusFilter, starredFilter, shareFilter)
           ? upsertByPublicID(current, updated)
           : removeByPublicID(current, publicID)
       ));
     },
-    [projectFilter, setStarByPublicID, shareFilter, starredFilter, statusFilter],
+    [setStarByPublicID, shareFilter, starredFilter, statusFilter],
   );
 
   const onRename = React.useCallback((item: ConversationDTO) => {
@@ -397,13 +370,13 @@ export function useRecentPage() {
       }
 
       setItems((current) => {
-        if (!conversationMatchesRecentFilters(updated, statusFilter, starredFilter, shareFilter, projectFilter)) {
+        if (!conversationMatchesRecentFilters(updated, statusFilter, starredFilter, shareFilter)) {
           return removeByPublicID(current, publicID);
         }
         return upsertByPublicID(current, updated);
       });
     },
-    [archiveByPublicID, projectFilter, shareFilter, starredFilter, statusFilter],
+    [archiveByPublicID, shareFilter, starredFilter, statusFilter],
   );
 
   const patchConversationShare = React.useCallback(
@@ -411,7 +384,7 @@ export function useRecentPage() {
       setItems((current) =>
         current
           .map((item) => (item.publicID === publicID ? { ...item, ...patch } : item))
-          .filter((item) => conversationMatchesRecentFilters(item, statusFilter, starredFilter, shareFilter, projectFilter)),
+          .filter((item) => conversationMatchesRecentFilters(item, statusFilter, starredFilter, shareFilter)),
       );
       const activeAfterPatch = patch.shareStatus === "active" && Boolean(patch.shareID?.trim());
       const keepSelected =
@@ -424,32 +397,12 @@ export function useRecentPage() {
       touchByPublicID(publicID, patch);
       setShareTarget((current) => (current?.publicID === publicID ? { ...current, ...patch } : current));
     },
-    [projectFilter, shareFilter, starredFilter, statusFilter, touchByPublicID],
+    [shareFilter, starredFilter, statusFilter, touchByPublicID],
   );
 
   const onShare = React.useCallback((item: ConversationDTO) => {
     setShareTarget(item);
   }, []);
-
-  const onSetProject = React.useCallback(
-    async (publicID: string, projectID?: string) => {
-      const updated = await setProjectByPublicID(publicID, projectID);
-      if (!updated) {
-        return;
-      }
-      setItems((current) =>
-        conversationMatchesRecentFilters(updated, statusFilter, starredFilter, shareFilter, projectFilter)
-          ? upsertByPublicID(current, updated)
-          : removeByPublicID(current, publicID),
-      );
-      setSelectedConversationIDs((current) => (
-        conversationMatchesRecentFilters(updated, statusFilter, starredFilter, shareFilter, projectFilter)
-          ? current
-          : current.filter((item) => item !== publicID)
-      ));
-    },
-    [projectFilter, setProjectByPublicID, shareFilter, starredFilter, statusFilter],
-  );
 
   const closeShareDialog = React.useCallback(() => {
     setShareTarget(null);
@@ -591,61 +544,6 @@ export function useRecentPage() {
     [items, selectedConversationIDs],
   );
 
-  const selectedProjectID = React.useMemo<string | null>(() => {
-    if (selectedItems.length === 0) {
-      return null;
-    }
-    const firstProjectID = selectedItems[0]?.projectID ?? "";
-    return selectedItems.every((item) => (item.projectID ?? "") === firstProjectID) ? firstProjectID : null;
-  }, [selectedItems]);
-
-  const moveSelectedToProject = React.useCallback(async (projectID?: string) => {
-    if (selectedConversationIDs.length === 0 || movingSelectedToProject) {
-      return;
-    }
-
-    const targetIDs = [...selectedConversationIDs];
-    const targetIDSet = new Set(targetIDs);
-    const targetProject = projects.find((project) => project.publicID === projectID);
-    const patch: Partial<ConversationDTO> = {
-      projectID: targetProject?.publicID ?? "",
-      projectName: targetProject?.name ?? "",
-    };
-    setMovingSelectedToProject(true);
-    try {
-      const updated = await batchSetProjectByPublicIDs(targetIDs, projectID);
-      if (updated !== targetIDs.length) {
-        throw new Error("not all selected conversations were moved");
-      }
-      setItems((current) => current
-        .map((item) => (targetIDSet.has(item.publicID) ? { ...item, ...patch } : item))
-        .filter((item) => conversationMatchesRecentFilters(item, statusFilter, starredFilter, shareFilter, projectFilter)));
-      setSelectedConversationIDs([]);
-      setSelectionMode(false);
-      toast.success(t("moveSelectedSuccess", {
-        count: updated,
-        project: targetProject?.name ?? t("projects.unassigned"),
-      }));
-    } catch (error) {
-      toast.error(t("moveSelectedFailed"), {
-        description: resolveErrorMessage(error, t("moveSelectedFailed")),
-      });
-    } finally {
-      setMovingSelectedToProject(false);
-    }
-  }, [
-    batchSetProjectByPublicIDs,
-    movingSelectedToProject,
-    projectFilter,
-    projects,
-    resolveErrorMessage,
-    selectedConversationIDs,
-    shareFilter,
-    starredFilter,
-    statusFilter,
-    t,
-  ]);
-
   const selectedSharedItems = React.useMemo(
     () => selectedItems.filter(isSharedConversation),
     [selectedItems],
@@ -688,7 +586,7 @@ export function useRecentPage() {
           next = removeByPublicID(next, target.publicID);
           continue;
         }
-        next = conversationMatchesRecentFilters(updated, statusFilter, starredFilter, shareFilter, projectFilter)
+        next = conversationMatchesRecentFilters(updated, statusFilter, starredFilter, shareFilter)
           ? upsertByPublicID(next, updated)
           : removeByPublicID(next, target.publicID);
       }
@@ -696,7 +594,7 @@ export function useRecentPage() {
     });
     setSelectedConversationIDs([]);
     setSelectionMode(false);
-  }, [allSelectedArchived, archiveByPublicID, projectFilter, selectedItems, shareFilter, starredFilter, statusFilter, t]);
+  }, [allSelectedArchived, archiveByPublicID, selectedItems, shareFilter, starredFilter, statusFilter, t]);
 
   const revokeSelectedShares = React.useCallback(async () => {
     if (selectedSharedItems.length === 0) {
@@ -721,7 +619,7 @@ export function useRecentPage() {
     setItems((current) =>
       current
         .map((item) => (ids.includes(item.publicID) ? { ...item, ...patch } : item))
-        .filter((item) => conversationMatchesRecentFilters(item, statusFilter, starredFilter, shareFilter, projectFilter)),
+        .filter((item) => conversationMatchesRecentFilters(item, statusFilter, starredFilter, shareFilter)),
     );
     for (const id of ids) {
       touchByPublicID(id, patch);
@@ -729,7 +627,7 @@ export function useRecentPage() {
     setSelectedConversationIDs([]);
     setSelectionMode(false);
     toast.success(t("shareClosed"));
-  }, [projectFilter, selectedSharedItems, shareFilter, starredFilter, statusFilter, t, touchByPublicID]);
+  }, [selectedSharedItems, shareFilter, starredFilter, statusFilter, t, touchByPublicID]);
 
   const requestDeleteSelected = React.useCallback(() => {
     if (selectedConversationIDs.length === 0) {
@@ -786,13 +684,9 @@ export function useRecentPage() {
     statusFilter,
     starredFilter,
     shareFilter,
-    projectFilter,
-    projects,
     query,
     isSelectionMode,
     selectedConversationIDs,
-    selectedProjectID,
-    movingSelectedToProject,
     hoveredConversationID,
     renameTarget,
     renameValue,
@@ -811,7 +705,6 @@ export function useRecentPage() {
     setStatusFilter,
     setStarredFilter,
     setShareFilter,
-    setProjectFilter: onProjectFilterChange,
     setHoveredConversationID,
     onToggleSelected,
     onToggleStar,
@@ -820,7 +713,6 @@ export function useRecentPage() {
     onUpdateLabels,
     onArchive,
     onShare,
-    onSetProject,
     onExport,
     onDelete,
     setRenameValue,
@@ -838,7 +730,6 @@ export function useRecentPage() {
     onShareChange,
     toggleSelectionMode,
     archiveSelected,
-    moveSelectedToProject,
     revokeSelectedShares,
     requestDeleteSelected,
     exitSelectionMode,

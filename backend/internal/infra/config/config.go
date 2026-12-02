@@ -35,10 +35,6 @@ const (
 	// defaultHTTPShutdownTimeoutSeconds 是优雅关停排空 in-flight 请求的默认窗口。
 	// 容器编排下应小于 terminationGracePeriodSeconds，为强断兜底与资源释放留余量。
 	defaultHTTPShutdownTimeoutSeconds = 10
-	// DefaultPersonalProvidersMaxPerUser 是每个用户可添加的个人模型服务默认上限。
-	DefaultPersonalProvidersMaxPerUser = 10
-	// MaxPersonalProvidersMaxPerUser 是管理员可配置的上限。
-	MaxPersonalProvidersMaxPerUser = 50
 	// DefaultFileFullContextMaxBytes 是全文注入的默认提取文本大小上限（2 MiB）。
 	DefaultFileFullContextMaxBytes int64 = 2 * 1024 * 1024
 
@@ -58,10 +54,6 @@ const defaultCORSAllowOrigin = "http://127.0.0.1:8080,http://localhost:8080"
 const (
 	// DefaultTurnstileSiteverifyURL 是 Cloudflare Turnstile 默认校验端点。
 	DefaultTurnstileSiteverifyURL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
-
-	DefaultMaxSelectedSkillsPerMessage = 32
-	// MaxSelectedSkillsPerMessage 是运行时配置允许的安全上限，防止一次请求暴露过多工具 schema。
-	MaxSelectedSkillsPerMessage = 128
 
 	// EmbeddingDimensionsPolicySend 在 Embedding 请求中携带 dimensions 参数。
 	EmbeddingDimensionsPolicySend = "send"
@@ -448,16 +440,11 @@ type Config struct {
 	ConversationTitlePrompt      string
 	ConversationLabelsPrompt     string
 	DefaultSystemPrompt          string
-	SkillsPrompt                 string
 	ModelOptionPolicyMode        string
 	ModelOptionAllowedPaths      string
 	ModelOptionDeniedPaths       string
 	// 知识库配置
 	KnowledgeBaseEnabled bool
-	// 用户自带 Key（个人模型服务）配置
-	PersonalProvidersEnabled      bool   // 是否允许用户添加自己的模型服务
-	PersonalProvidersMaxPerUser   int    // 每个用户最多可添加的服务数
-	PersonalProvidersBlockedHosts string // 禁止接入的域名（逗号或换行分隔；精确匹配，*.example.com 匹配子域名）
 	// 存储配置
 	UserStorageQuotaBytes int64
 	MaxUploadFileBytes    int64
@@ -557,7 +544,6 @@ type Config struct {
 	ProcessTraceEnabled          bool // 是否启用消息处理轨迹
 	ProcessTracePersistInflight  bool // 是否在流式阶段持久化轨迹
 	ContextArtifactRetentionDays int  // 上下文证据保留天数，<=0 表示不自动过期
-	MaxSelectedSkillsPerMessage  int
 	MaxLLMCallsPerRun            int
 }
 
@@ -675,12 +661,10 @@ func Load() Config {
 		ConversationTitlePrompt:           "",
 		ConversationLabelsPrompt:          "",
 		DefaultSystemPrompt:               "",
-		SkillsPrompt:                      "",
 		ModelOptionPolicyMode:             "allowlist",
 		ModelOptionAllowedPaths:           DefaultModelOptionAllowedPathsJSON(),
 		ModelOptionDeniedPaths:            DefaultModelOptionDeniedPathsJSON(),
 		KnowledgeBaseEnabled:              false,
-		PersonalProvidersMaxPerUser:       DefaultPersonalProvidersMaxPerUser,
 		UserStorageQuotaBytes:             104857600,
 		MaxUploadFileBytes:                20971520,
 		MaxMessageFiles:                   10,
@@ -770,7 +754,6 @@ func Load() Config {
 		ProcessTraceEnabled:               true,
 		ProcessTracePersistInflight:       true,
 		ContextArtifactRetentionDays:      90,
-		MaxSelectedSkillsPerMessage:       DefaultMaxSelectedSkillsPerMessage,
 		MaxLLMCallsPerRun:                 5,
 	}
 }

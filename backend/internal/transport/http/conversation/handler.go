@@ -9,7 +9,6 @@ import (
 
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/billing"
 	appconversation "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/conversation"
-	apppersonalprovider "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/personalprovider"
 	appprocessing "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/processing"
 	appupload "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/upload"
 	domainbilling "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/billing"
@@ -104,9 +103,6 @@ var sendMessageErrorStatuses = []sendMessageErrorStatus{
 	{err: appconversation.ErrFileTooLarge, status: http.StatusRequestEntityTooLarge},
 	{err: appconversation.ErrInvalidMessageBranch, status: http.StatusBadRequest},
 	{err: appconversation.ErrTooManyMessageFiles, status: http.StatusBadRequest},
-	{err: appconversation.ErrTooManySelectedSkills, status: http.StatusBadRequest},
-	{err: appconversation.ErrSkillNotFound, status: http.StatusNotFound},
-	{err: appconversation.ErrInvalidSkillUse, status: http.StatusBadRequest},
 	{err: appconversation.ErrFileProcessingNotReady, status: http.StatusBadRequest},
 	{err: appconversation.ErrFileTooLargeForFullContext, status: http.StatusBadRequest},
 	{err: appconversation.ErrEmbeddingUnavailable, status: http.StatusBadRequest},
@@ -115,7 +111,6 @@ var sendMessageErrorStatuses = []sendMessageErrorStatus{
 	{err: appconversation.ErrKnowledgeBaseNotReady, status: http.StatusConflict},
 	{err: appconversation.ErrModelRouteNotConfigured, status: http.StatusServiceUnavailable},
 	{err: appconversation.ErrModelAccessDenied, status: http.StatusForbidden},
-	{err: apppersonalprovider.ErrModelUnavailable, status: http.StatusServiceUnavailable},
 	{err: appconversation.ErrStorageQuotaExceeded, status: http.StatusConflict},
 	{err: appconversation.ErrGeneratedMediaArtifactUnavailable, status: http.StatusBadGateway},
 	{err: appconversation.ErrUpstreamEmptyResponse, status: http.StatusBadGateway},

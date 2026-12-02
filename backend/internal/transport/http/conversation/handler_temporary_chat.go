@@ -50,7 +50,6 @@ func (h *Handler) StreamTemporaryChatMessage(c *gin.Context) {
 		Options:                  req.Options,
 		Controls:                 req.Controls,
 		AllowRawOptions:          requestAllowsRawOptions(c),
-		SkillIDs:                 append([]uint(nil), req.SkillIDs...),
 		HTMLVisualPromptEnabled:  req.HTMLVisualPrompt,
 		UIComponentIDs:           req.UIComponentIDs,
 		UIBlockVersion:           req.UIBlockVersion,
@@ -292,12 +291,11 @@ func (h *Handler) recordTemporaryChatAuditAsync(c *gin.Context, req TemporaryCha
 			IP:          clientIP,
 			UserAgent:   userAgent,
 			Detail: map[string]any{
-				"status":               strings.TrimSpace(status),
-				"message_count":        messageCount,
-				"character_count":      characterCount,
-				"selected_skill_count": len(req.SkillIDs),
-				"attachment_count":     attachmentCount,
-				"content_stored":       false,
+				"status":           strings.TrimSpace(status),
+				"message_count":    messageCount,
+				"character_count":  characterCount,
+				"attachment_count": attachmentCount,
+				"content_stored":   false,
 			},
 		})
 	}()

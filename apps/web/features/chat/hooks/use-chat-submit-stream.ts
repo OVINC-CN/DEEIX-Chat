@@ -16,7 +16,6 @@ import type {
   MessageDTO,
   MessageUIStateInput,
 } from "@/shared/api/conversation-types";
-import type { SkillSummaryDTO } from "@/shared/api/skills-types";
 
 export function useChatSubmitStream({
   conversationID,
@@ -24,7 +23,6 @@ export function useChatSubmitStream({
   activeConversation,
   selectedPlatformModelName,
   modelOptions,
-  selectedSkills,
   uiComponentIDs,
   htmlVisualPromptEnabled,
   options,
@@ -69,7 +67,6 @@ export function useChatSubmitStream({
   activeConversation: ConversationDTO | null;
   selectedPlatformModelName: string;
   modelOptions: ChatModelOption[];
-  selectedSkills: SkillSummaryDTO[];
   uiComponentIDs: number[];
   htmlVisualPromptEnabled: boolean;
   options: ConversationOptions;
@@ -119,7 +116,6 @@ export function useChatSubmitStream({
     activeConversation,
     selectedPlatformModelName,
     modelOptions,
-    selectedSkills,
     uiComponentIDs,
     htmlVisualPromptEnabled,
     options,

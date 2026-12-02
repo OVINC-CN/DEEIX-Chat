@@ -27,7 +27,6 @@ import { useChatSession } from "@/features/chat/context/chat-session-context";
 import { useChatArtifactResize } from "@/features/chat/hooks/use-chat-artifact-resize";
 import { useChatArtifacts } from "@/features/chat/hooks/use-chat-artifacts";
 import { useChatAttachments } from "@/features/chat/hooks/use-chat-attachments";
-import { useChatComposerSelection } from "@/features/chat/hooks/use-chat-composer-selection";
 import { useChatConversationActions } from "@/features/chat/hooks/use-chat-conversation-actions";
 import { useChatFileDrag } from "@/features/chat/hooks/use-chat-file-drag";
 import { useChatUIComponents } from "@/features/chat/hooks/use-chat-ui-components";
@@ -38,7 +37,6 @@ import { useChatModelOptionState } from "@/features/chat/hooks/use-chat-model-op
 import { withControlSelections } from "@/features/chat/model/chat-model-controls";
 import { useChatScreenshotPreview } from "@/features/chat/hooks/use-chat-screenshot-preview";
 import {
-  resolveConversationComposerKey,
   useChatComposerState,
 } from "@/features/chat/hooks/use-chat-composer-state";
 import { useChatData } from "@/features/chat/hooks/use-chat-data";
@@ -48,13 +46,12 @@ import { useChatScreenshot } from "@/features/chat/hooks/use-chat-screenshot";
 import { useChatLoadedConversation } from "@/features/chat/hooks/use-chat-loaded-conversation";
 import { useChatViewerProfile } from "@/features/chat/hooks/use-chat-viewer-profile";
 import { useChatVisualPrompt } from "@/features/chat/hooks/use-chat-visual-prompt";
-import { useChatConversationDefaults } from "@/features/chat/hooks/use-chat-conversation-defaults";
 import { useChatTemporaryRuntime } from "@/features/chat/hooks/use-chat-temporary-runtime";
 import { useChatUIBlockStateRuntime } from "@/features/chat/hooks/use-chat-ui-block-state";
 import type {
   ChatRegenerateReasoningOptions,
 } from "@/features/chat/model/chat-reasoning-effort";
-import type { ChatAreaMessage, } from "@/features/chat/types/messages";
+import type { ChatAreaMessage } from "@/features/chat/types/messages";
 import { useSettingsChatPreferences } from "@/features/settings";
 import { cn } from "@/lib/utils";
 import type { ConversationDTO, ConversationOptions } from "@/shared/api/conversation-types";
@@ -75,12 +72,10 @@ export function AppChatArea() {
   const { user } = useAuthSession();
   const temporaryMode = searchParams.get("temporary") === "true";
   const routeConversationID = temporaryMode ? null : searchParams.get("conversation_id")?.trim() || null;
-  const routeProjectID = temporaryMode ? null : searchParams.get("project_id")?.trim() || null;
   const {
     detachConversationRun,
     finishConversationRun,
     newConversationRevision,
-    newConversationProjectID: requestedNewConversationProjectID,
     registerConversationRun,
     requestNewConversation,
   } = useChatSession();
@@ -121,10 +116,9 @@ export function AppChatArea() {
       ? null
       : resolvedRouteConversationID;
   const onNewConversationFromLoadError = React.useCallback(() => {
-    const projectID = routeProjectID ?? "";
-    requestNewConversation({ projectID });
-    router.push(projectID ? `/chat?project_id=${encodeURIComponent(projectID)}` : "/chat");
-  }, [requestNewConversation, routeProjectID, router]);
+    requestNewConversation();
+    router.push("/chat");
+  }, [requestNewConversation, router]);
   const activeGenerationRunsRef = React.useRef<Set<string>>(new Set());
   // In-place Set mutations don't trigger effects; revision keeps the stream-resume check in sync.
   const [activeGenerationRunsRevision, setActiveGenerationRunsRevision] = React.useState(0);
@@ -140,8 +134,6 @@ export function AppChatArea() {
     reuseModelOptions,
   } = useSettingsChatPreferences();
   const items = useSidebarConversationField("items");
-  const projects = useSidebarConversationField("projects");
-  const projectsLoading = useSidebarConversationField("projectsLoading");
   const prependNewConversation = useSidebarConversationField("prependNewConversation");
   const touchByPublicID = useSidebarConversationField("touchByPublicID");
   const renameByPublicID = useSidebarConversationField("renameByPublicID");
@@ -172,22 +164,6 @@ export function AppChatArea() {
     return items.find((item) => item.publicID === conversationID) ?? null;
   }, [conversationID, items]);
   const currentConversation = useChatLoadedConversation(conversationID, activeConversation);
-  const activeRouteProject = React.useMemo(() => {
-    if (!routeProjectID || conversationID) {
-      return null;
-    }
-    return projects.find((item) => item.publicID === routeProjectID) ?? null;
-  }, [conversationID, projects, routeProjectID]);
-  const newConversationProjectID = !conversationID ? routeProjectID ?? requestedNewConversationProjectID : "";
-  const newConversationProject = React.useMemo(
-    () => projects.find((item) => item.publicID === newConversationProjectID) ?? null,
-    [newConversationProjectID, projects],
-  );
-  const newConversationDefaultsPending = Boolean(newConversationProjectID && projectsLoading);
-  const prependNewConversationInContext = React.useCallback(
-    (platformModelName?: string) => prependNewConversation(platformModelName, newConversationProjectID || undefined),
-    [newConversationProjectID, prependNewConversation],
-  );
 
   const handleConversationForked = React.useCallback(
     async (forked: ConversationDTO) => {
@@ -231,7 +207,6 @@ export function AppChatArea() {
     showProcessTrace,
     billingDisplayCurrency,
     billingDisplayUsdToCnyRate,
-    billingEnabled,
     modelOptionPolicy,
     selectedPlatformModelName,
     setSelectedPlatformModelName,
@@ -239,7 +214,6 @@ export function AppChatArea() {
   } = useChatModelOptions({
     conversationPublicID: conversationID,
     conversationModel: currentConversation?.model ?? null,
-    newConversationDefaultsPending,
     resetToken: newConversationRevision,
   });
   const {
@@ -254,7 +228,6 @@ export function AppChatArea() {
     storageScope: user?.publicID ?? "",
     transient: temporaryMode,
   });
-  const selectionConversationKey = resolveConversationComposerKey(conversationID);
   const selectedModel = React.useMemo(
     () => modelOptions.find((item) => item.platformModelName === selectedPlatformModelName) ?? null,
     [modelOptions, selectedPlatformModelName],
@@ -295,34 +268,12 @@ export function AppChatArea() {
     [modelOptionPolicyDisabled, options, requestControls],
   );
   const {
-    selectedSkills,
-    setSelectedSkills,
-  } = useChatComposerSelection({
-    conversationKey: selectionConversationKey,
-    createdConversationID: locallyCreatedConversationID,
-    resetToken: newConversationRevision,
-    hasConversation: Boolean(conversationID),
-    storageScope: user?.publicID ?? "",
-  });
-  const {
     uiComponents,
     uiComponentsLoading,
     defaultUIComponentIDs,
     effectiveUIComponentIDs,
     setSelectedUIComponents,
   } = useChatUIComponents();
-  const newConversationSelectionKey = `${newConversationRevision}:${newConversationProjectID || "unassigned"}`;
-  const newConversationDefaultSkillIDs = React.useMemo(
-    () => (newConversationProject?.defaultSkillIDs ?? []).slice(0, 32),
-    [newConversationProject],
-  );
-  const { onSelectedSkillsChange } = useChatConversationDefaults({
-    conversationID,
-    contextKey: newConversationSelectionKey,
-    defaultsPending: newConversationDefaultsPending,
-    defaultSkillIDs: newConversationDefaultSkillIDs,
-    setSelectedSkills,
-  });
   const htmlVisualPrompt = useChatVisualPrompt();
   const {
     uploading,
@@ -379,7 +330,6 @@ export function AppChatArea() {
     activeConversation: currentConversation,
     selectedPlatformModelName,
     modelOptions,
-    selectedSkills,
     uiComponentIDs: effectiveUIComponentIDs,
     htmlVisualPromptEnabled: htmlVisualPrompt.enabled,
     options: requestOptions,
@@ -389,7 +339,7 @@ export function AppChatArea() {
     uploading,
     restoreDraftOnFailure,
     autoGenerateLabels,
-    prependNewConversation: prependNewConversationInContext,
+    prependNewConversation,
     onConversationCreated: setLocallyCreatedConversationID,
     onConversationForked: handleConversationForked,
     touchByPublicID,
@@ -488,7 +438,6 @@ export function AppChatArea() {
     onUpdateActiveConversationLabels,
     onRequestDeleteActiveConversation,
     onConfirmDeleteActiveConversation,
-    onSetActiveConversationProject,
     onShareActiveConversation,
     onExportActiveConversation,
   } = useChatConversationActions({
@@ -566,13 +515,11 @@ export function AppChatArea() {
   }, [conversationID, modelsErrorMsg, t, visibleMessages]);
 
   const effectiveOptions = modelOptionPolicyDisabled ? EMPTY_CONVERSATION_OPTIONS : options;
-  const temporarySelectedSkillIDs = React.useMemo(() => selectedSkills.map((skill) => skill.id), [selectedSkills]);
   const temporaryRuntime = useChatTemporaryRuntime({
     active: temporaryMode,
     draft,
     model: selectedPlatformModelName,
     options: requestOptions,
-    selectedSkillIDs: temporarySelectedSkillIDs,
     uiComponentIDs: effectiveUIComponentIDs,
     htmlVisualPromptEnabled: htmlVisualPrompt.enabled,
     attachments,
@@ -670,9 +617,7 @@ export function AppChatArea() {
     modelOptions,
     billingDisplayCurrency,
     billingDisplayUsdToCnyRate,
-    billingEnabled,
     selectedPlatformModelName,
-    selectedSkills,
     uiComponents: uiComponents ?? EMPTY_LIST,
     uiComponentsLoading,
     selectedUIComponentIDs: effectiveUIComponentIDs,
@@ -690,8 +635,6 @@ export function AppChatArea() {
     onDraftChange: setDraft,
     onModelChange: setSelectedPlatformModelName,
     onModelCatalogRefresh: refreshModelCatalogForComposer,
-    maxSelectedSkills: 32,
-    onSelectedSkillsChange,
     onHTMLVisualPromptChange: htmlVisualPrompt.setEnabled,
     onOptionsChange: setModelOptions,
     controlSelections,
@@ -733,9 +676,7 @@ export function AppChatArea() {
       {shouldUseCenteredComposer ? (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <ChatEmptyState
-            greetingTitle={activeRouteProject?.name || greetingTitle}
-            badgeLabel={activeRouteProject ? t("projectMode") : undefined}
-            badgeTooltip={activeRouteProject ? t("projectModeTooltip") : undefined}
+            greetingTitle={greetingTitle}
             titleAdornment={temporaryMode ? (
               <Glasses
                 aria-hidden
@@ -801,13 +742,6 @@ export function AppChatArea() {
                   onAutoRename={temporaryMode ? undefined : onAutoRenameActiveConversation}
                   labels={temporaryMode ? EMPTY_LIST : activeConversationLabels}
                   onUpdateLabels={temporaryMode ? undefined : onUpdateActiveConversationLabels}
-                  projectMenu={temporaryMode ? undefined : {
-                    label: t("labelMenu.moveToProject"),
-                    unassignedLabel: t("labelMenu.unassignedProject"),
-                    currentProjectID: currentConversation?.projectID,
-                    projects,
-                    onSelect: onSetActiveConversationProject,
-                  }}
                   onShare={temporaryMode ? undefined : onShareActiveConversation}
                   shareActive={activeConversationShared}
                   onExport={temporaryMode ? undefined : onExportActiveConversation}

@@ -58,6 +58,9 @@ func (r *Repo) ListSecrets(ctx context.Context, field repository.SecretField, af
 		Order("id ASC").
 		Limit(limit).
 		Scan(&rows).Error
+	if field == repository.SecretFieldPersonalProviderAPIKey && dberror.IsMissingTable(err) {
+		return nil, nil
+	}
 	return rows, dberror.Translate(err)
 }
 

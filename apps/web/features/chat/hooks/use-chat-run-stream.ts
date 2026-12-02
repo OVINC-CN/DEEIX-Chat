@@ -32,7 +32,6 @@ import type {
   SendMessageResult,
   StreamMessageEvent,
 } from "@/shared/api/conversation-types";
-import type { SkillSummaryDTO } from "@/shared/api/skills-types";
 
 // Streaming execution of a single generation: register stream event callbacks, dispatch the request by task type, and settle the exchange on completion.
 export function useChatRunStream({
@@ -73,7 +72,6 @@ export function useChatRunStream({
       options,
       effectiveAttachments,
       platformModelName,
-      selectedSkills,
       uiComponentIDs,
       uiStates,
       htmlVisualPromptEnabled,
@@ -92,7 +90,6 @@ export function useChatRunStream({
       options: ConversationOptions;
       effectiveAttachments: PendingAttachment[];
       platformModelName: string;
-      selectedSkills: SkillSummaryDTO[];
       uiComponentIDs: number[];
       uiStates?: MessageUIStateInput[];
       htmlVisualPromptEnabled: boolean;
@@ -254,7 +251,6 @@ export function useChatRunStream({
           contentType: effectiveAttachments.length > 0 ? "mixed" : "text",
           content,
           controls,
-          skillIDs: selectedSkills.length > 0 ? selectedSkills.map((skill) => skill.id) : undefined,
           htmlVisualPrompt: htmlVisualPromptEnabled || undefined,
           uiComponentIDs: uiComponentIDs.length > 0 ? uiComponentIDs : undefined,
           uiBlockVersion: uiComponentIDs.length > 0 ? UI_BLOCK_FORMAT_VERSION : undefined,

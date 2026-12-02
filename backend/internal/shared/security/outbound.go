@@ -591,11 +591,6 @@ func (p OutboundPolicy) allowsIP(ip net.IP) bool {
 	return false
 }
 
-// IsValidHostname 报告 host 是否为合法的 DNS 主机名（不含协议、端口、路径，也不是 IP）。
-func IsValidHostname(host string) bool {
-	return isValidAllowlistedHostname(normalizeURLHostname(host))
-}
-
 func isValidAllowlistedHostname(host string) bool {
 	if host == "" || len(host) > 253 || net.ParseIP(host) != nil || strings.ContainsAny(host, "/:@?#[]%") {
 		return false

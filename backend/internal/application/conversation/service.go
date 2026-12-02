@@ -14,11 +14,9 @@ import (
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/extraction"
 	appstorage "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/objectstorage"
 	appprocessing "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/processing"
-	appskill "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/skill"
 	appupload "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/upload"
 	domainbilling "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/billing"
 	model "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
-	domainskill "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/skill"
 	domainuicomponent "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/uicomponent"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/config"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/ports/llm"
@@ -44,11 +42,6 @@ type defaultRouteResolver interface {
 // 项目默认模型校验不应依赖瞬时路由健康或熔断状态。
 type activeModelCatalogResolver interface {
 	ListActiveModels(ctx context.Context, userID uint) ([]channel.ModelView, error)
-}
-
-type skillResolver interface {
-	ResolveAvailable(ctx context.Context, userID uint, id uint) (*domainskill.Skill, error)
-	ListVisible(ctx context.Context, userID uint, input appskill.ListInput) ([]domainskill.Skill, int64, error)
 }
 
 // uiComponentResolver 按会话勾选的 ID 解析当前用户可用的交互式组件。
@@ -106,7 +99,6 @@ type Service struct {
 	compactSvc               *appcompact.Service
 	processingSvc            *appprocessing.Service
 	extractSvc               *extraction.Service
-	skillResolver            skillResolver
 	uiComponentResolver      uiComponentResolver
 	billingSvc               *appbilling.Service
 	auditWriter              auditWriter
@@ -171,7 +163,6 @@ type SendMessageInput struct {
 	AllowRawOptions         bool
 	ClientRunID             string
 	FileIDs                 []string
-	SkillIDs                []uint
 	HTMLVisualPromptEnabled bool
 	UIComponentIDs          []uint
 	// UIBlockVersion 是客户端能渲染的块格式版本；0 按静态格式处理。
@@ -186,11 +177,6 @@ type SendMessageInput struct {
 	UsageAuthorization *domainbilling.UsageAuthorization
 	// OnEvent 用于向调用方推送中间事件（如 rag_search），流式场景使用。
 	OnEvent func(eventType string, payload map[string]any) error
-}
-
-// SetSkillResolver 注入会话技能解析器。
-func (s *Service) SetSkillResolver(resolver skillResolver) {
-	s.skillResolver = resolver
 }
 
 // SetUIComponentResolver 注入交互式组件解析器。

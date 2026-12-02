@@ -141,6 +141,10 @@ func TestRemovedIntegrationRoutesReturnNotFound(t *testing.T) {
 	engine := gatedEngine(t, config.Config{})
 	for _, route := range []struct{ method, path string }{
 		{"GET", "/mcp/tools"}, {"POST", "/admin/mcp/servers"}, {"POST", "/admin/mcp/servers/1/sync"}, {"POST", "/auth/local/exchange"},
+		{"GET", "/skills"}, {"GET", "/admin/skills"},
+		{"GET", "/prompt-presets"}, {"GET", "/admin/prompt-presets"},
+		{"GET", "/conversation-projects"}, {"PATCH", "/conversations/1/project"},
+		{"POST", "/me/model-providers/probe"}, {"GET", "/admin/model-providers"},
 	} {
 		recorder := httptest.NewRecorder()
 		engine.ServeHTTP(recorder, adminRequest(t, route.method, route.path))

@@ -1,31 +1,24 @@
 import type {
-  BatchSetConversationProjectResponse,
   ContextArtifactResponse,
-  BatchSetConversationProjectRequest as ContractBatchSetConversationProjectRequest,
-  CreateConversationProjectRequest as ContractCreateConversationProjectRequest,
   CreateConversationRequest as ContractCreateConversationRequest,
   CreateConversationShareRequest as ContractCreateConversationShareRequest,
   MediaVideoExtensionRequest as ContractMediaVideoExtensionRequest,
   RenameConversationRequest as ContractRenameConversationRequest,
-  ReorderConversationProjectsRequest as ContractReorderConversationProjectsRequest,
   RevokeConversationSharesRequest as ContractRevokeConversationSharesRequest,
   SendMessageRequest as ContractSendMessageRequest,
   TemporaryChatHistoryMessage as ContractTemporaryChatHistoryMessage,
   TemporaryChatMessageRequest as ContractTemporaryChatMessageRequest,
   SetConversationArchiveRequest as ContractSetConversationArchiveRequest,
-  SetConversationProjectRequest as ContractSetConversationProjectRequest,
   SetConversationStarRequest as ContractSetConversationStarRequest,
   SetMessageFeedbackRequest as ContractSetMessageFeedbackRequest,
   MessageUIStateInputRequest as ContractMessageUIStateInputRequest,
   TemporaryChatUIStateRequest as ContractTemporaryChatUIStateRequest,
   UpdateConversationLabelsRequest as ContractUpdateConversationLabelsRequest,
-  UpdateConversationProjectRequest as ContractUpdateConversationProjectRequest,
   UpdateMessageRequest as ContractUpdateMessageRequest,
   ConversationDefaultModelCandidateResponse,
   ConversationDeleteResponse,
   ConversationExportResponse,
   ConversationPreviewMessageResponse,
-  ConversationProjectResponse,
   ConversationResponse,
   ConversationSearchPageResponse,
   ConversationSearchResultResponse,
@@ -78,10 +71,7 @@ export type ConversationDefaultModelCandidateDTO = ConversationDefaultModelCandi
 export type ConversationStatusFilter = "active" | "archived" | "all";
 export type ConversationStarredFilter = "all" | "starred" | "unstarred";
 export type ConversationShareFilter = "all" | "shared" | "unshared";
-export type ConversationProjectFilter = "all" | "unassigned" | string;
-export type ConversationProjectStatusFilter = "active" | "archived" | "all";
 
-export type ConversationProjectDTO = ConversationProjectResponse;
 
 export type MessageDTO = Omit<
   MessageResponse,
@@ -158,17 +148,11 @@ export type TraceEventDTO = MessageTraceEventResponse;
 
 export type CreateConversationRequest = ContractCreateConversationRequest;
 
-export type CreateConversationProjectRequest = ContractCreateConversationProjectRequest;
 
-export type UpdateConversationProjectRequest = ContractUpdateConversationProjectRequest;
 
-export type ReorderConversationProjectsRequest = ContractReorderConversationProjectsRequest;
 
-export type SetConversationProjectRequest = ContractSetConversationProjectRequest;
 
-export type BatchSetConversationProjectRequest = ContractBatchSetConversationProjectRequest;
 
-export type BatchSetConversationProjectResult = BatchSetConversationProjectResponse;
 
 export type ConversationOptions = Record<string, unknown>;
 

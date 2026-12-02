@@ -11,7 +11,6 @@ import type {
   MessageDTO,
   MessageUIStateInput,
 } from "@/shared/api/conversation-types";
-import type { SkillSummaryDTO } from "@/shared/api/skills-types";
 
 function selectPendingExchangesByScope(
   exchanges: PendingExchangeMap,
@@ -93,7 +92,6 @@ export function useChatRuntime({
   activeConversation,
   selectedPlatformModelName,
   modelOptions,
-  selectedSkills,
   uiComponentIDs,
   htmlVisualPromptEnabled,
   options,
@@ -129,7 +127,6 @@ export function useChatRuntime({
   activeConversation: ConversationDTO | null;
   selectedPlatformModelName: string;
   modelOptions: ChatModelOption[];
-  selectedSkills: SkillSummaryDTO[];
   uiComponentIDs: number[];
   htmlVisualPromptEnabled: boolean;
   options: ConversationOptions;
@@ -208,7 +205,6 @@ export function useChatRuntime({
     activeConversation,
     selectedPlatformModelName,
     modelOptions,
-    selectedSkills,
     uiComponentIDs,
     htmlVisualPromptEnabled,
     options,

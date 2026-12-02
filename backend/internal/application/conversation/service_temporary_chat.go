@@ -33,7 +33,6 @@ type TemporaryChatInput struct {
 	Options                 map[string]any
 	Controls                map[string]any
 	AllowRawOptions         bool
-	SkillIDs                []uint
 	HTMLVisualPromptEnabled bool
 	UIComponentIDs          []uint
 	// UIBlockVersion 是客户端能渲染的块格式版本；0 按静态格式处理。
@@ -107,7 +106,7 @@ func (s *Service) StreamTemporaryChat(
 	if err != nil {
 		return nil, err
 	}
-	systemPrompt := resolveMessageSystemPromptInjection(cfg, route, "", requestPromptOptions{HTMLVisual: input.HTMLVisualPromptEnabled, UIComponents: uiComponents, UIBlockVersion: input.UIBlockVersion})
+	systemPrompt := resolveMessageSystemPromptInjection(cfg, route, requestPromptOptions{HTMLVisual: input.HTMLVisualPromptEnabled, UIComponents: uiComponents, UIBlockVersion: input.UIBlockVersion})
 	if systemPrompt.Content != "" {
 		if systemPrompt.InlineToUser {
 			messages = inlineSystemPromptIntoLatestUserMessage(messages, systemPrompt.Content)
@@ -116,22 +115,12 @@ func (s *Service) StreamTemporaryChat(
 		}
 	}
 
-	skillPrompts, err := s.resolveSkillPrompts(ctx, SendMessageInput{
-		UserID:   input.UserID,
-		SkillIDs: input.SkillIDs,
-	})
-	if err != nil {
-		traceRecorder.fail(err)
-		return nil, err
-	}
-	recordSkillPromptTrace(traceRecorder, skillPrompts)
 	var userContext userContextInput
 	userContext.UIStates = resolveTemporaryUIStates(cfg, input.Messages, input.UIStates)
 	promptPlan := buildPromptPlan(ctx, promptPlanInput{
 		BaseMessages:   messages,
 		TurnDocuments:  attachmentContext.documents,
 		DynamicContext: userContext,
-		SkillPrompts:   skillPrompts,
 		Config:         cfg,
 	})
 	messages = stripTemporaryMessageCacheControls(promptPlan.Messages)

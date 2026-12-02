@@ -21,7 +21,6 @@ import { resolveImageLoadingAspectRatio } from "@/features/chat/model/message-su
 import type { ChatModelOption, PendingAttachment } from "@/features/chat/types/chat-runtime";
 import type { ChatAreaMessage, ImageLoadingAspectRatio } from "@/features/chat/types/messages";
 import type { ConversationOptions } from "@/shared/api/conversation-types";
-import type { SkillSummaryDTO } from "@/shared/api/skills-types";
 
 export type ChatSubmissionBranchReason = "default" | "retry" | "edit";
 
@@ -34,7 +33,6 @@ export type ChatSubmissionBlock =
 export type ChatSubmissionPlan = {
   payloadContent: string;
   platformModelName: string;
-  selectedSkills: SkillSummaryDTO[];
   uiComponentIDs: number[];
   htmlVisualPromptEnabled: boolean;
   sanitizedOptions: ConversationOptions;
@@ -76,7 +74,6 @@ export function planChatSubmission(input: {
   modelOptions: ChatModelOption[];
   selectedPlatformModelName: string;
   options: ConversationOptions;
-  selectedSkills: SkillSummaryDTO[];
   uiComponentIDs: number[];
   htmlVisualPromptEnabled: boolean;
   visibleConversationScopeKey: string;
@@ -90,7 +87,6 @@ export function planChatSubmission(input: {
   const platformModelName = (queuedSubmission?.platformModelName ?? input.selectedPlatformModelName).trim();
   const baseRequestOptions = queuedSubmission?.options ?? input.options;
   const requestOptions = mergeChatOptionsOverride(baseRequestOptions, input.optionsOverride);
-  const selectedSkills = queuedSubmission?.selectedSkills ?? input.selectedSkills;
   const uiComponentIDs = queuedSubmission?.uiComponentIDs ?? input.uiComponentIDs;
   const htmlVisualPromptEnabled = queuedSubmission?.htmlVisualPromptEnabled ?? input.htmlVisualPromptEnabled;
   const targetConversationScopeKey = queuedSubmission?.conversationScopeKey ?? input.visibleConversationScopeKey;
@@ -203,7 +199,6 @@ export function planChatSubmission(input: {
     plan: {
       payloadContent,
       platformModelName,
-      selectedSkills,
       uiComponentIDs,
       htmlVisualPromptEnabled,
       sanitizedOptions,

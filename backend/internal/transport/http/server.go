@@ -24,10 +24,7 @@ import (
 	contentmoderationhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/contentmoderation"
 	conversationhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/conversation"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/middleware"
-	personalproviderhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/personalprovider"
-	promptpresethttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/promptpreset"
 	settingshttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/settings"
-	skillhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/skill"
 	systemhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/system"
 	uicomponenthttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/uicomponent"
 	userhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/user"
@@ -60,13 +57,10 @@ type Modules struct {
 	Admin             *adminhttp.Module
 	ContentModeration *contentmoderationhttp.Module
 	Announcement      *announcementhttp.Module
-	PromptPreset      *promptpresethttp.Module
-	Skill             *skillhttp.Module
 	UIComponent       *uicomponenthttp.Module
 	Settings          *settingshttp.Module
 	User              *userhttp.Module
 	UserSettings      *usersettingshttp.Module
-	PersonalProvider  *personalproviderhttp.Module
 	StartupLog        func(*zap.Logger)
 	// Shutdown 是进程关停排空信号；排空期间就绪探针返回 503，引导负载均衡摘除流量。
 	Shutdown *lifecycle.Shutdown
@@ -82,11 +76,8 @@ func (m Modules) hasAdminRoutes() bool {
 		m.Channel != nil ||
 		m.Settings != nil ||
 		m.Announcement != nil ||
-		m.PromptPreset != nil ||
-		m.Skill != nil ||
 		m.UIComponent != nil ||
-		m.ContentModeration != nil ||
-		m.PersonalProvider != nil
+		m.ContentModeration != nil
 }
 
 // NewEngine 创建并注册 API 路由。
@@ -210,21 +201,14 @@ func NewEngine(cfg *config.Runtime, log *zap.Logger, modules Modules, hc HealthC
 	if modules.Announcement != nil {
 		modules.Announcement.RegisterRoutes(authRequired, gate)
 	}
-	if modules.PromptPreset != nil {
-		modules.PromptPreset.RegisterRoutes(authRequired)
-	}
-	if modules.Skill != nil {
-		modules.Skill.RegisterRoutes(authRequired)
-	}
+
 	if modules.UIComponent != nil {
 		modules.UIComponent.RegisterRoutes(authRequired)
 	}
 	if modules.UserSettings != nil {
 		modules.UserSettings.RegisterRoutes(authRequired)
 	}
-	if modules.PersonalProvider != nil {
-		modules.PersonalProvider.RegisterRoutes(authRequired)
-	}
+
 	if modules.Settings != nil {
 		modules.Settings.RegisterRoutes(authRequired)
 	}
@@ -256,18 +240,11 @@ func NewEngine(cfg *config.Runtime, log *zap.Logger, modules Modules, hc HealthC
 		if modules.Announcement != nil {
 			modules.Announcement.RegisterAdminRoutes(adminGroup, gate)
 		}
-		if modules.PromptPreset != nil {
-			modules.PromptPreset.RegisterAdminRoutes(adminGroup)
-		}
-		if modules.Skill != nil {
-			modules.Skill.RegisterAdminRoutes(adminGroup)
-		}
+
 		if modules.UIComponent != nil {
 			modules.UIComponent.RegisterAdminRoutes(adminGroup)
 		}
-		if modules.PersonalProvider != nil {
-			modules.PersonalProvider.RegisterAdminRoutes(adminGroup)
-		}
+
 	}
 
 	if modules.StartupLog != nil {

@@ -23,7 +23,6 @@ import { SIDEBAR_TRANSFER_TRANSITION } from "@/features/shell/model/sidebar-moti
 import { useConversationRunning } from "@/features/chat";
 import {
   ConversationLabelsMenuItem,
-  ConversationProjectSubmenu,
   ConversationShareExportSubmenu,
   parseConversationLabelsJSON,
 } from "@/entities/conversation";
@@ -43,16 +42,7 @@ type SidebarConversationStarAction = {
   onSelect: (publicID: string) => void;
 };
 
-type SidebarConversationProjectMenu = {
-  label: string;
-  unassignedLabel: string;
-  currentProjectID?: string;
-  projects: Array<{
-    publicID: string;
-    name: string;
-  }>;
-  onSelect: (publicID: string, projectID?: string) => void;
-};
+
 
 type SidebarConversationItemProps = {
   item: SidebarConversationViewModel;
@@ -62,7 +52,6 @@ type SidebarConversationItemProps = {
   renameValue: string;
   menuTriggerID: string;
   starAction: SidebarConversationStarAction;
-  projectMenu?: SidebarConversationProjectMenu;
   rowClassName?: string;
   linkClassName?: string;
   onRenameValueChange: (value: string) => void;
@@ -116,7 +105,6 @@ export function SidebarConversationItem({
   renameValue,
   menuTriggerID,
   starAction,
-  projectMenu,
   rowClassName,
   linkClassName,
   onRenameValueChange,
@@ -272,15 +260,6 @@ export function SidebarConversationItem({
               requestAnimationFrame(() => onManageLabels?.());
             }}
           />
-          {projectMenu ? (
-            <ConversationProjectSubmenu
-              label={projectMenu.label}
-              unassignedLabel={projectMenu.unassignedLabel}
-              currentProjectID={projectMenu.currentProjectID}
-              projects={projectMenu.projects}
-              onSelect={(projectID) => projectMenu.onSelect(item.publicID, projectID)}
-            />
-          ) : null}
           <ConversationShareExportSubmenu
             label={t("shareAndExport")}
             shareLabel={item.shareActive ? t("manageShare") : t("share")}

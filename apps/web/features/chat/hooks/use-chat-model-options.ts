@@ -31,7 +31,6 @@ import {
   parseModelControls,
   parseModelReasoningCapability,
   parseProtocolsJSON,
-  resolveModelProviderIcon,
 } from "@/entities/model";
 import { type ChatContentWidth, updateUserSettings, useUserSettings } from "@/entities/user-settings";
 import { resolveConversationDefaultModel } from "@/entities/conversation";
@@ -353,9 +352,6 @@ function toChatModelOption(
     displayGroupID: item.displayGroupID,
     displayGroupName: item.displayGroupName,
     displayGroupIcon: item.displayGroupIcon,
-    // Older servers omit the field; anything not marked personal is a platform model.
-    personalProviderName: item.source === "personal" ? item.providerName || "" : null,
-    personalProviderIcon: item.source === "personal" ? resolveModelProviderIcon(item.providerIcon, item.providerHost) : "",
     kinds: parseKindsJSON(item.kindsJSON),
     protocols,
     defaultOptions: resolveDefaultOptions(item.capabilitiesJSON, nativeTools, nativeToolCatalog, protocols),
@@ -386,12 +382,10 @@ function parseModalities(value: unknown): ModelModality[] {
 export function useChatModelOptions({
   conversationPublicID,
   conversationModel,
-  newConversationDefaultsPending = false,
   resetToken,
 }: {
   conversationPublicID: string | null;
   conversationModel?: string | null;
-  newConversationDefaultsPending?: boolean;
   resetToken?: number;
 }) {
   const t = useTranslations("chat.models");
@@ -602,10 +596,6 @@ export function useChatModelOptions({
       return;
     }
     if (!selectionAvailable) userSelectedModelRef.current = false;
-    if (newConversationDefaultsPending) {
-      setDefaultModelResolving(true);
-      return;
-    }
 
     // A new chat or default setting shows the skeleton until the default is known, so the
     // previous conversation's model never flashes first. When only the catalog changed (the picker
@@ -642,7 +632,7 @@ export function useChatModelOptions({
     return () => {
       cancelled = true;
     };
-  }, [availableModels, conversationPublicID, newConversationDefaultsPending, resetToken, selectedPlatformModelName, userDefaultModel]);
+  }, [availableModels, conversationPublicID, resetToken, selectedPlatformModelName, userDefaultModel]);
 
   const modelOptions = React.useMemo<ChatModelOption[]>(
     () =>
@@ -654,7 +644,7 @@ export function useChatModelOptions({
     modelOptions,
     refreshModelCatalog,
     refreshModelOption,
-    modelsLoading: modelsLoading || newConversationDefaultsPending || defaultModelResolving,
+    modelsLoading: modelsLoading || defaultModelResolving,
     modelsErrorMsg,
     sendShortcut,
     restoreDraftOnFailure,
@@ -669,7 +659,6 @@ export function useChatModelOptions({
     showProcessTrace,
     billingDisplayCurrency,
     billingDisplayUsdToCnyRate,
-    billingEnabled: billingCostAvailable,
     modelOptionPolicy,
     selectedPlatformModelName,
     setSelectedPlatformModelName: selectPlatformModelName,

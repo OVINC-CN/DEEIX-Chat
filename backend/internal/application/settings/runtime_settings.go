@@ -135,12 +135,6 @@ func (r *RuntimeSettings) normalizeConfig(cfg *config.Config) {
 		(cfg.ContextCompactTriggerPercent > 0 && cfg.ContextCompactTriggerPercent < config.MinContextCompactTriggerPercent) {
 		cfg.ContextCompactTriggerPercent = config.DefaultContextCompactTriggerPercent
 	}
-	if cfg.MaxSelectedSkillsPerMessage <= 0 {
-		cfg.MaxSelectedSkillsPerMessage = config.DefaultMaxSelectedSkillsPerMessage
-	}
-	if cfg.MaxSelectedSkillsPerMessage > config.MaxSelectedSkillsPerMessage {
-		cfg.MaxSelectedSkillsPerMessage = config.MaxSelectedSkillsPerMessage
-	}
 
 	// 下载页地址异常（如绕过校验直接改库）时回退默认地址，保证用户侧拿到的地址始终可安全展示。
 	if !cfg.FileFullContextLimitEnabled {

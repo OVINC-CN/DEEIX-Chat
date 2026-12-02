@@ -68,7 +68,6 @@ import type {
   StreamMessageEvent,
 } from "@/shared/api/conversation-types";
 import { ApiError } from "@/shared/api/http-client";
-import type { SkillSummaryDTO } from "@/shared/api/skills-types";
 import { resolveAccessToken } from "@/shared/auth/resolve-access-token";
 import { notifyResponseCompletion } from "@/shared/lib/browser-notifications";
 
@@ -78,7 +77,6 @@ export function useChatMessageSubmit({
   activeConversation,
   selectedPlatformModelName,
   modelOptions,
-  selectedSkills,
   uiComponentIDs,
   htmlVisualPromptEnabled,
   options,
@@ -130,7 +128,6 @@ export function useChatMessageSubmit({
   activeConversation: ConversationDTO | null;
   selectedPlatformModelName: string;
   modelOptions: ChatModelOption[];
-  selectedSkills: SkillSummaryDTO[];
   uiComponentIDs: number[];
   htmlVisualPromptEnabled: boolean;
   options: ConversationOptions;
@@ -312,7 +309,6 @@ export function useChatMessageSubmit({
         modelOptions,
         selectedPlatformModelName,
         options,
-        selectedSkills,
         uiComponentIDs,
         htmlVisualPromptEnabled,
         visibleConversationScopeKey: conversationScopeKeyRef.current,
@@ -549,7 +545,6 @@ export function useChatMessageSubmit({
           options: plan.sanitizedOptions,
           effectiveAttachments,
           platformModelName,
-          selectedSkills: plan.selectedSkills,
           uiComponentIDs: plan.uiComponentIDs,
           uiStates: turnUIStates,
           htmlVisualPromptEnabled: plan.htmlVisualPromptEnabled,
@@ -794,7 +789,6 @@ export function useChatMessageSubmit({
       runStream,
       uiComponentIDs,
       selectedPlatformModelName,
-      selectedSkills,
       sendQueuedAfterCurrentRef,
       setAttachments,
       setBranchSelections,
@@ -882,7 +876,6 @@ export function useChatMessageSubmit({
           attachments: currentAttachments,
           platformModelName: selectedPlatformModelName,
           options: sanitizeConversationOptions(options),
-          selectedSkills: selectedSkills.slice(),
           uiComponentIDs: uiComponentIDs.slice(),
           htmlVisualPromptEnabled,
         },
@@ -903,7 +896,6 @@ export function useChatMessageSubmit({
     htmlVisualPromptEnabled,
     options,
     selectedPlatformModelName,
-    selectedSkills,
     uiComponentIDs,
     setAttachments,
     setDraft,

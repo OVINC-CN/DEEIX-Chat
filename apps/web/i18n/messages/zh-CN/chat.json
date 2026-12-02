@@ -2,10 +2,7 @@
   "newChat": "新对话",
   "untitledConversation": "新对话",
   "modelListLoadFailed": "模型列表加载失败",
-  "projectDefaultModelUnavailable": "项目默认模型「{model}」当前不可用，将按全局默认规则选择模型。",
   "placeholder": "发送消息给 OVINC Chat",
-  "projectMode": "项目模式",
-  "projectModeTooltip": "在此模式下，新会话会创建到当前项目。项目提示词仅对聊天模型请求生效；图像生成、图像编辑等非聊天能力不会应用。",
   "send": "发送",
   "stop": "停止",
   "shareConversation": "分享此对话",
@@ -96,8 +93,6 @@
     "renamePlaceholder": "请输入新的会话名称",
     "autoRename": "自动命名",
     "autoRenameFailed": "自动命名失败",
-    "moveToProject": "移至项目",
-    "unassignedProject": "默认",
     "shareAndExport": "分享 & 导出",
     "share": "分享",
     "manageShare": "管理分享",
@@ -568,9 +563,6 @@
     "noToolDescription": "暂无简介",
     "viewToolDescription": "查看工具简介",
     "noMatchingTools": "没有匹配的工具",
-    "skillLimitTitle": "技能数量已达上限",
-    "skillLimitDescription": "单次消息最多加载 {limit} 个技能，请移除一个后再继续。",
-    "selectedSkillsLabel": "已加载技能",
     "htmlVisualPrompt": "视觉排版提示",
     "htmlVisualPromptEnabled": "已启用视觉排版提示，本轮会在适合时注入安全内联 HTML 表达规范。",
     "htmlVisualPromptDisabled": "启用视觉排版提示，在复杂结构中引导模型使用安全内联 HTML。",
@@ -609,17 +601,13 @@
       "sections": {
         "file": "文件",
         "knowledge": "知识库",
-        "model": "模型",
-        "skill": "技能",
-        "prompt": "提示词"
+        "model": "模型"
       },
       "tabs": {
         "all": "全部",
         "file": "文件",
         "knowledge": "知识库",
-        "model": "模型",
-        "skill": "技能",
-        "prompt": "提示词"
+        "model": "模型"
       },
       "recent": "最近使用",
       "groups": {
@@ -632,9 +620,7 @@
         "file": "没有匹配的文件",
         "knowledge": "没有匹配的知识库",
         "tool": "没有匹配的工具",
-        "model": "没有匹配的模型",
-        "skill": "没有匹配的技能",
-        "prompt": "没有匹配的提示词"
+        "model": "没有匹配的模型"
       }
     },
     "mediaMode": {
