@@ -76,7 +76,7 @@ apps/web/
 - `app/` 路由一律经 `@/features/<x>` 挂载入口组件，不深入 feature 内部路径（`pnpm check:arch` 强制）。`package.json` 声明了 `sideEffects`，未使用的 re-export 会被 tree-shake，每个路由只打包自己挂载的入口。
 - entity 内部结构与 feature 相同（`components/`、`context/`、`events/`、`hooks/`、`lib/`、`model/`、`types/`，按需创建），hook 命名为 `use-<entity>-<purpose>.ts`。每个 entity 都有 `index.ts`，且只有这一个公共入口：entity 之外（`app/`、`features/`、其他 entity）一律经 `@/entities/<x>` 引用，不设 `components` / `lib` 等子路径入口；entity 内部文件按路径互相引用，不经自身 `index.ts`。entity 之间可以相互依赖，但不得成环。
 - 懒加载的 entity 组件由 entity 自己导出已包装好的版本（如 `LazyFilePreviewDialog`）；不要写 `dynamic(() => import("@/entities/<x>"))`，那会把整个 entity 打进懒加载 chunk。
-- `shared/` 不引用 `entities/` 或 `features/`；通用组件需要业务能力时由调用方通过 props 注入（如 `AboutSettingsContent` 的 `brandIcon`）。
+- `shared/` 不引用 `entities/` 或 `features/`；通用组件需要业务能力时由调用方通过 props 注入。
 - `package.json` 声明 `"sideEffects": ["*.css", "./instrumentation-client.ts"]`：只有样式表和列出的入口文件有导入副作用，打包器因此能裁剪 `index.ts` 中未被使用的再导出，单一入口不会让路由打包整个 entity / feature。新增有顶层副作用的模块时必须列入该字段；脚本导入不得写成无绑定的 `import "..."`。
 - 文件名使用 kebab-case，除 `*.test.ts(x)`、`*.spec.ts(x)`、`*.config.ts` 外不带额外点号段。
 - `components/ui` 不引用 `features/` 或 `entities/`。
@@ -115,20 +115,18 @@ Next.js 的 route group（`(app)`、`(auth)`、`(project)`、`(shell)`）只用�
 | `/settings/chat` | 对话偏好 |
 | `/settings/subscription` | 订阅与用量 |
 | `/settings/account` | 账户与身份源 |
-| `/settings/about` | 产品信息 |
 | `/admin` | 管理后台首页 |
-| `/admin/about` | 版本信息和更新检查 |
 | `/admin/announcements` | 公告管理 |
 | `/admin/billing` | 计费与支付 |
-| `/admin/conversation` | 会话配置与参数策略 |
-| `/admin/files` | 文件、提取、OCR、RAG 和存储配额 |
-| `/admin/groups` | 权限组 |
+| `/admin/conversation` | 会话配置、参数策略和文件设置 |
+| `/admin/files` | 跳转到会话页的文件设置 |
+| `/admin/groups` | 跳转到账户页的权限组 |
 | `/admin/login` | 管理员登录与登录策略 |
 | `/admin/logs` | 日志与审计信息 |
 | `/admin/models` | 模型、路由、能力和官方原生工具 |
 | `/admin/statistics` | 统计信息 |
 | `/admin/upstreams` | 上游渠道 |
-| `/admin/users` | 用户与账户 |
+| `/admin/users` | 用户与权限组 |
 
 新增管理后台页面时，必须同时在 `features/admin/model/admin-sections.ts` 的 `ADMIN_SECTIONS` 中登记，且路由段、`ADMIN_SECTIONS` 的 `id` 与 `features/admin/components/sections/<section>/` 目录同名，否则 `pnpm check:arch` 会失败。
 

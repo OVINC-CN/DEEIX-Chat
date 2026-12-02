@@ -1,5 +1,12 @@
-import { AdminConversationPage } from "@/features/admin";
+import { AdminConversationPage, AdminFilesPage } from "@/features/admin";
 
 export default function Page() {
-  return <AdminConversationPage />;
+  return (
+    <>
+      <AdminConversationPage />
+      <div id="files">
+        <AdminFilesPage />
+      </div>
+    </>
+  );
 }

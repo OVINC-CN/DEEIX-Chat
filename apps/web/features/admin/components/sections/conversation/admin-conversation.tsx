@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleHelp, Download, Save } from "lucide-react";
+import { CircleHelp, Save } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,6 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useAdminConversationExport } from "@/features/admin/hooks/use-admin-conversation-export";
 import { useAdminConversationSettings } from "@/features/admin/hooks/use-admin-conversation-settings";
 import {
   buildConversationSettingsFields,
@@ -31,7 +30,6 @@ import {
   SettingsFieldInset,
   SettingsFieldItem,
   SettingsFieldList,
-  SettingsFieldRow,
   SettingsPage,
   SettingsSection,
   SettingsSectionSeparator,
@@ -372,7 +370,6 @@ export function AdminConversationPage() {
     dirtyFieldIDs,
     handleSave,
   } = useAdminConversationSettings(conversationSettingsFields);
-  const { exporting, handleExportConversations } = useAdminConversationExport();
 
   const visibleConversationSettingsFields = React.useMemo(
     () => resolveVisibleConversationFields(conversationSettingsFields, settingsMap),
@@ -508,29 +505,6 @@ export function AdminConversationPage() {
               animateLayout: false,
             })
             : null}
-        </SettingsFieldList>
-      </SettingsSection>
-
-      <SettingsSectionSeparator />
-
-      <SettingsSection title={t("sections.dataExport")}>
-        <SettingsFieldList>
-          <SettingsFieldItem>
-            <SettingsFieldRow
-              title={t("dataExport.title")}
-              description={t("dataExport.description")}
-            >
-              <Button
-                variant="default"
-                size="sm"
-                disabled={exporting}
-                onClick={handleExportConversations}
-              >
-                <Download className="size-3.5" />
-                {t("dataExport.exportButton")}
-              </Button>
-            </SettingsFieldRow>
-          </SettingsFieldItem>
         </SettingsFieldList>
       </SettingsSection>
     </SettingsPage>

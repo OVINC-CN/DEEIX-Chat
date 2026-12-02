@@ -5,7 +5,6 @@ export { useSettingsChatPreferences } from "@/features/settings/hooks/use-settin
 export { parseSendShortcut } from "@/features/settings/utils/chat-settings";
 export type { SendShortcut } from "@/features/settings/types/settings";
 export { AppSettingsPanel } from "@/features/settings/components/app-settings-panel";
-export { SettingsAbout } from "@/features/settings/components/sections/about/settings-about";
 export { SettingsAccount } from "@/features/settings/components/sections/account/settings-account";
 export { SettingsChat } from "@/features/settings/components/sections/chat/settings-chat";
 // The import-link format is documented for administrators too, so New API / One API sites can be set up.

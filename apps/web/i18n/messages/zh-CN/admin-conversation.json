@@ -1,8 +1,7 @@
 {
   "sections": {
     "conversation": "会话配置",
-    "optionPassthrough": "参数透传",
-    "dataExport": "数据导出"
+    "optionPassthrough": "参数透传"
   },
   "defaultModel": {
     "systemRecommended": "系统推荐"
@@ -90,13 +89,5 @@
     "loadFailed": "加载会话配置失败",
     "saveFailed": "保存失败",
     "updated": "会话配置已更新"
-  },
-  "dataExport": {
-    "title": "全部对话",
-    "description": "导出所有对话、消息和元数据为 JSONL 文件。",
-    "exportButton": "导出",
-    "success": "已导出 {count} 个对话",
-    "partial": "已导出 {exported} 个对话，{failed} 个失败",
-    "failed": "导出失败，请重试。"
   }
 }

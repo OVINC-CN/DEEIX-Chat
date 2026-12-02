@@ -142,11 +142,6 @@ func toConversationPreviewMessageResponse(item model.Message) ConversationPrevie
 }
 
 func toConversationExportResponse(item *appconversation.ConversationExportResult) ConversationExportResponse {
-	return ToConversationExportResponse(item)
-}
-
-// ToConversationExportResponse 转换导出结果为响应 DTO（供跨包复用）。
-func ToConversationExportResponse(item *appconversation.ConversationExportResult) ConversationExportResponse {
 	if item == nil {
 		return ConversationExportResponse{}
 	}

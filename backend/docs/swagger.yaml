@@ -10099,25 +10099,6 @@ paths:
       summary: 管理员查询对话事件详情
       tags:
       - admin
-  /admin/conversations/export:
-    get:
-      description: 流式导出全量会话及消息为 NDJSON 文件，最后一行为 export_manifest 元数据
-      produces:
-      - application/x-ndjson
-      responses:
-        "200":
-          description: NDJSON stream
-          schema:
-            type: string
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 管理员导出全量对话数据
-      tags:
-      - admin
   /admin/error-logs:
     get:
       consumes:

@@ -4,7 +4,6 @@
 // route does not bundle the other sections.
 export { AdminAccessGate } from "@/features/admin/components/admin-access-gate";
 export { AdminShell } from "@/features/admin/components/admin-shell";
-export { AdminAboutPage } from "@/features/admin/components/sections/about/admin-about";
 export { AdminAnnouncementsPage } from "@/features/admin/components/sections/announcements/admin-announcements";
 export { AdminBillingPage } from "@/features/admin/components/sections/billing/admin-billing";
 export { AdminConversationPage } from "@/features/admin/components/sections/conversation/admin-conversation";

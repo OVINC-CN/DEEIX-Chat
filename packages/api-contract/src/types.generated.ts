@@ -4617,22 +4617,6 @@ export namespace Admin {
   }
 
   /**
-   * @description 流式导出全量会话及消息为 NDJSON 文件，最后一行为 export_manifest 元数据
-   * @tags admin
-   * @name ConversationsExportList
-   * @summary 管理员导出全量对话数据
-   * @request GET:/admin/conversations/export
-   * @secure
-   */
-  export namespace ConversationsExportList {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = string;
-  }
-
-  /**
    * @description 分页查看失败请求（5xx 与以错误结束的流式请求）的原始原因；按错误 ID（request_id）精确检索
    * @tags admin
    * @name ErrorLogsList

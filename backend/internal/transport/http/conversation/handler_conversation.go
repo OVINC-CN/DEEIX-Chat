@@ -303,7 +303,7 @@ func (h *Handler) ExportAllConversations(c *gin.Context) {
 				failedIDs = append(failedIDs, conversations[i].ID)
 				continue
 			}
-			if err := encoder.Encode(ToConversationExportResponse(result)); err != nil {
+			if err := encoder.Encode(toConversationExportResponse(result)); err != nil {
 				return
 			}
 			exported++

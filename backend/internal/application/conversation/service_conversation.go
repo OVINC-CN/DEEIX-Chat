@@ -203,11 +203,6 @@ func (s *Service) ExportConversation(ctx context.Context, userID uint, publicID 
 	}, nil
 }
 
-// ListAllConversationsAfterID 按主键游标分页列出会话（管理员导出用）。
-func (s *Service) ListAllConversationsAfterID(ctx context.Context, afterID uint, limit int) ([]model.Conversation, error) {
-	return s.repo.ListAllConversationsAfterID(ctx, afterID, limit)
-}
-
 // ListUserConversationsAfterID 按主键游标分页列出指定用户的会话。
 func (s *Service) ListUserConversationsAfterID(ctx context.Context, userID uint, afterID uint, limit int) ([]model.Conversation, error) {
 	return s.repo.ListUserConversationsAfterID(ctx, userID, afterID, limit)
@@ -218,11 +213,6 @@ func (s *Service) ExportUserConversationData(ctx context.Context, userID uint, c
 	if conversation.UserID != userID {
 		return nil, ErrConversationNotFound
 	}
-	return s.ExportConversationData(ctx, conversation)
-}
-
-// ExportConversationData 导出单会话完整数据，不做用户归属校验（管理员用）。
-func (s *Service) ExportConversationData(ctx context.Context, conversation *model.Conversation) (*ConversationExportResult, error) {
 	items, err := s.repo.ListAllMessages(ctx, conversation.ID)
 	if err != nil {
 		return nil, err

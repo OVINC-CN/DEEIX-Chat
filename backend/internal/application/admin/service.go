@@ -1210,8 +1210,3 @@ func (s *Service) DeleteUserByAdmin(
 func (s *Service) ListUserAuthEventsByAdmin(ctx context.Context, input userapp.AuthEventListInput) ([]domainuser.AuthEvent, int64, error) {
 	return s.userService.ListAuthEvents(ctx, input)
 }
-
-// WriteAuditLog 写通用审计日志。
-func (s *Service) WriteAuditLog(ctx context.Context, input auditapp.WriteInput) {
-	s.auditService.Write(ctx, input)
-}

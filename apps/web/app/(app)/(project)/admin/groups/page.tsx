@@ -1,5 +1,5 @@
-import { AdminGroupsPage } from "@/features/admin";
+import { redirect } from "next/navigation";
 
 export default function Page() {
-  return <AdminGroupsPage />;
+  redirect("/admin/users#groups");
 }

@@ -7,7 +7,6 @@ export const SETTINGS_SECTIONS = [
   { id: "chat", labelKey: "chat", href: "/chat" },
   { id: "subscription", labelKey: "subscription", href: "/subscription", feature: "billingGating" },
   { id: "account", labelKey: "account", href: "/account" },
-  { id: "about", labelKey: "about", href: "/about" },
 ] as const satisfies readonly { id: string; labelKey: string; href: string; feature?: Feature }[];
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]["id"];

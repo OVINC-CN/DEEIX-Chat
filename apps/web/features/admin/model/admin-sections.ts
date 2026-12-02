@@ -1,24 +1,22 @@
 import type { Feature } from "@deeix/core";
 
-// Which server capability a section depends on, if any. The sidebar and the
-// route guard both read this table, so a hidden entry is never reachable by URL
-// either (docs/ARCHITECTURE.md §4). Each id equals its route segment and its
-// sections/<id>/ component directory.
+export type AdminNavGroup = "dashboard" | "configuration";
+
+// All routes participate in capability checks. Grouped entries appear in the
+// second level of navigation in this order.
 export const ADMIN_SECTIONS = [
-  { id: "statistics", label: "Statistics", href: "/statistics" },
-  { id: "users", label: "Accounts", href: "/users", feature: "multiUser" },
-  { id: "groups", label: "Permission Groups", href: "/groups", feature: "multiUser" },
-  { id: "upstreams", label: "Upstreams", href: "/upstreams" },
-  { id: "models", label: "Models", href: "/models" },
-  { id: "billing", label: "Billing", href: "/billing" },
-  { id: "announcements", label: "Announcements", href: "/announcements", feature: "announcements" },
-  { id: "logs", label: "Logs", href: "/logs" },
-  { id: "login", label: "Login & auth", href: "/login", feature: "identityProviders" },
-  { id: "conversation", label: "Conversation", href: "/conversation" },
-  { id: "files", label: "Files & retrieval", href: "/files" },
-  // Users' own API keys: there is no other account to own one in single-user (local) mode.
-  { id: "about", label: "About", href: "/about" },
-] as const satisfies readonly { id: string; label: string; href: string; feature?: Feature }[];
+  { id: "statistics", label: "statistics", href: "/statistics", group: "dashboard" },
+  { id: "logs", label: "logs", href: "/logs", group: "dashboard" },
+  { id: "users", label: "accounts", href: "/users", group: "configuration", feature: "multiUser" },
+  { id: "upstreams", label: "upstreams", href: "/upstreams", group: "configuration" },
+  { id: "models", label: "models", href: "/models", group: "configuration" },
+  { id: "billing", label: "billing", href: "/billing", group: "configuration" },
+  { id: "login", label: "loginSettings", href: "/login", group: "configuration", feature: "identityProviders" },
+  { id: "conversation", label: "conversationSettings", href: "/conversation", group: "configuration" },
+  { id: "groups", href: "/groups", feature: "multiUser" },
+  { id: "files", href: "/files" },
+  { id: "announcements", href: "/announcements", feature: "announcements" },
+] as const satisfies readonly { id: string; label?: string; href: string; group?: AdminNavGroup; feature?: Feature }[];
 
 export type AdminSection = (typeof ADMIN_SECTIONS)[number]["id"];
 type AdminSectionEntry = (typeof ADMIN_SECTIONS)[number];
