@@ -290,14 +290,6 @@ redis.call("DEL", KEYS[1], KEYS[2], KEYS[4], KEYS[5], KEYS[6], KEYS[7], KEYS[8],
 return 1
 `)
 
-var resetGenerationStreamEventsScript = goredis.NewScript(`
-if redis.call("GET", KEYS[1]) ~= ARGV[1] then
-	return 0
-end
-redis.call("DEL", KEYS[2], KEYS[3], KEYS[4], KEYS[5], KEYS[6])
-return 1
-`)
-
 // conversationCache 实现 repository.ConversationCacheRepository。
 type conversationCache struct {
 	client *goredis.Client
@@ -1267,31 +1259,6 @@ func (c *conversationCache) ReadGenerationStreamEvents(ctx context.Context, runI
 		results = append(results, parseGenerationStreamMessages(stream.Messages)...)
 	}
 	return results, nil
-}
-
-// ResetGenerationStreamEvents 仅清空当前执行保留的输出事件。
-func (c *conversationCache) ResetGenerationStreamEvents(ctx context.Context, lease repository.GenerationStreamLease) (bool, error) {
-	if c.client == nil {
-		return true, nil
-	}
-	lease.RunID = strings.TrimSpace(lease.RunID)
-	lease.ExecutionID = strings.TrimSpace(lease.ExecutionID)
-	if lease.RunID == "" || lease.ExecutionID == "" {
-		return false, nil
-	}
-	// 保留 seq key，使后续追加对重连游标保持单调递增。
-	reset, err := resetGenerationStreamEventsScript.Run(ctx, c.client, []string{
-		generationStreamActiveKey(lease.RunID),
-		generationStreamEventsKey(lease.RunID),
-		generationStreamTextKey(lease.RunID),
-		generationStreamTextSeqKey(lease.RunID),
-		generationStreamUpstreamThinkContentKey(lease.RunID),
-		generationStreamUpstreamThinkMetaKey(lease.RunID),
-	}, lease.ExecutionID).Int()
-	if err != nil {
-		return false, err
-	}
-	return reset == 1, nil
 }
 
 func parseGenerationStreamMessages(items []goredis.XMessage) []repository.GenerationStreamMessage {

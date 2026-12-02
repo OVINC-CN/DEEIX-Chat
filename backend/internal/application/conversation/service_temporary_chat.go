@@ -8,7 +8,6 @@ import (
 
 	appbilling "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/billing"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/channel"
-	appcm "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/contentmoderation"
 	domainbilling "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/billing"
 	model "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/ports/llm"
@@ -134,22 +133,7 @@ func (s *Service) StreamTemporaryChat(
 		Controls:              input.Controls,
 	})
 	filteredOptions = stripTemporaryChatProviderStateOptions(filteredOptions)
-	var moderationCoord *appcm.RunCoordinator
-	if s.moderationSvc != nil {
-		moderationCoord = s.moderationSvc.BeginRun(ctx, appcm.RunMeta{
-			UserID:          input.UserID,
-			RunID:           strings.TrimSpace(input.ClientRunID),
-			MessagePublicID: uuid.NewString(),
-			Ephemeral:       true,
-		})
-		if moderationCoord != nil {
-			if input.OnEvent != nil {
-				moderationCoord.SetLiveEmitter(moderationLiveEmitter(input.OnEvent, input.UsageAuthorization))
-			}
-			moderationCoord.EnqueueInputText(lastUser.Content)
-			moderationCoord.EnqueueInputImageSources(attachmentContext.moderationImages)
-		}
-	}
+
 	generateInput := llm.GenerateInput{
 		RequestID: strings.TrimSpace(input.RequestID),
 		Messages:  messages,
@@ -178,9 +162,7 @@ func (s *Service) StreamTemporaryChat(
 		InputTokens:  estimateGenerateInputTokens(generateInput),
 		OutputTokens: messageRequestMaxOutputTokens(filteredOptions),
 	}); err != nil {
-		if moderationCoord != nil {
-			moderationCoord.WaitInputOnly(ctx)
-		}
+
 		traceRecorder.fail(err)
 		return nil, err
 	}
@@ -197,25 +179,16 @@ func (s *Service) StreamTemporaryChat(
 	output := generation.Output
 	if generateErr != nil {
 		if output == nil || output.Text == "" && generation.Usage == (llm.Usage{}) {
-			if moderationCoord != nil {
-				moderationCoord.WaitInputOnly(ctx)
-			}
 			traceRecorder.fail(generateErr)
 			return nil, wrapTemporaryGenerationError(generateErr)
 		}
 	}
 	if output == nil {
-		if moderationCoord != nil {
-			moderationCoord.WaitInputOnly(ctx)
-		}
 		traceRecorder.fail(ErrUpstreamEmptyResponse)
 		return nil, ErrUpstreamEmptyResponse
 	}
 	assistantText := output.Text
 	if generateErr == nil && strings.TrimSpace(assistantText) == "" {
-		if moderationCoord != nil {
-			moderationCoord.WaitInputOnly(ctx)
-		}
 		traceRecorder.fail(ErrUpstreamEmptyResponse)
 		return nil, ErrUpstreamEmptyResponse
 	}
@@ -290,9 +263,7 @@ func (s *Service) StreamTemporaryChat(
 		LatencyMS:           time.Since(startedAt).Milliseconds(),
 		StartedAt:           startedAt,
 	}
-	if moderationCoord != nil {
-		applyBarrierOutcome(result, moderationCoord.AfterGeneration(ctx, assistantText, nil))
-	}
+
 	if generateErr != nil {
 		return result, wrapTemporaryGenerationError(generateErr)
 	}

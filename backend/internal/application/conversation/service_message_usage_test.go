@@ -160,65 +160,6 @@ func TestUsageRecordIsIdempotent(t *testing.T) {
 	}
 }
 
-func TestModerationBlockedBilledReason(t *testing.T) {
-	paid := &domainbilling.UsageAuthorization{Mode: "usage", RefNo: "run_1", Reservation: &domainbilling.UsageBalanceReservation{RefNo: "run_1"}}
-	selfHosted := &domainbilling.UsageAuthorization{Mode: "self", RefNo: "run_1"}
-	blocked := func(billable bool) *SendMessageResult {
-		return &SendMessageResult{Billable: billable, Moderation: &MessageModerationOutcome{Blocked: true, Direction: "input"}}
-	}
-
-	if got := ModerationBlockedBilledReason(blocked(true), paid); got != appbilling.BilledReasonModerationBlockedUpstreamUsage {
-		t.Fatalf("expected billable blocked run with reservation to be annotated, got %q", got)
-	}
-	if got := ModerationBlockedBilledReason(blocked(false), paid); got != "" {
-		t.Fatalf("expected blocked run without billable usage to stay unannotated, got %q", got)
-	}
-	if got := ModerationBlockedBilledReason(blocked(true), selfHosted); got != "" {
-		t.Fatalf("expected self-hosted run to stay unannotated, got %q", got)
-	}
-	if got := ModerationBlockedBilledReason(&SendMessageResult{Billable: true}, paid); got != "" {
-		t.Fatalf("expected non-blocked run to stay unannotated, got %q", got)
-	}
-	if got := ModerationBlockedBilledReason(nil, paid); got != "" {
-		t.Fatalf("expected nil result to stay unannotated, got %q", got)
-	}
-}
-
-func TestModerationLiveEmitterAnnotatesOutputBlocksOnly(t *testing.T) {
-	paid := &domainbilling.UsageAuthorization{Mode: "usage", RefNo: "run_1", Reservation: &domainbilling.UsageBalanceReservation{RefNo: "run_1"}}
-	var emitted []map[string]any
-	emit := moderationLiveEmitter(func(_ string, payload map[string]any) error {
-		emitted = append(emitted, payload)
-		return nil
-	}, paid)
-
-	emit("moderation_blocked", map[string]any{"direction": "output"})
-	emit("moderation_blocked", map[string]any{"direction": "input"})
-	emit("moderation_checking", map[string]any{})
-
-	if len(emitted) != 3 {
-		t.Fatalf("expected every event to be forwarded, got %d", len(emitted))
-	}
-	if got := emitted[0]["billedReason"]; got != appbilling.BilledReasonModerationBlockedUpstreamUsage {
-		t.Fatalf("expected output block to carry billed reason, got %v", got)
-	}
-	if _, ok := emitted[1]["billedReason"]; ok {
-		t.Fatal("expected input block to defer the billing note to settlement")
-	}
-	if _, ok := emitted[2]["billedReason"]; ok {
-		t.Fatal("expected non-block events to stay untouched")
-	}
-
-	var unpaid []map[string]any
-	moderationLiveEmitter(func(_ string, payload map[string]any) error {
-		unpaid = append(unpaid, payload)
-		return nil
-	}, &domainbilling.UsageAuthorization{Mode: "self"})("moderation_blocked", map[string]any{"direction": "output"})
-	if _, ok := unpaid[0]["billedReason"]; ok {
-		t.Fatal("expected self-hosted output block to stay unannotated")
-	}
-}
-
 func TestSendMessageBillingCallCount(t *testing.T) {
 	if got := sendMessageBillingCallCount(nil); got != 1 {
 		t.Fatalf("expected nil result to bill a single call, got %d", got)

@@ -30,8 +30,6 @@ export type BillingSnapshot = {
   cache_write_5m_tokens?: number;
   cache_write_1h_tokens?: number;
   is_free_model?: boolean;
-  /** Reason for billing outside normal settlement, e.g. upstream usage still settled after a moderation block (see MODERATION_BLOCKED_BILLED_REASON). */
-  billed_reason?: string;
   input_nanousd_per_m_tokens?: number;
   cache_read_nanousd_per_m_tokens?: number;
   cache_write_nanousd_per_m_tokens?: number;
@@ -48,8 +46,6 @@ export type BillingSnapshot = {
   tiered_up_to_tokens?: number | null;
 };
 
-/** Matches backend `billing.BilledReasonModerationBlockedUpstreamUsage`: a block only retracts content, not upstream usage already incurred. */
-export const MODERATION_BLOCKED_BILLED_REASON = "moderation_blocked_upstream_usage";
 
 export function parseBillingSnapshot(value: string | undefined): BillingSnapshot {
   if (!value?.trim()) {
@@ -65,7 +61,6 @@ const BILLING_SNAPSHOT_STRING_KEYS = [
   "cache_timeout",
   "billing_speed",
   "billing_service_tier",
-  "billed_reason",
 ] as const satisfies readonly (keyof BillingSnapshot)[];
 
 const BILLING_SNAPSHOT_NUMBER_KEYS = [

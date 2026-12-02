@@ -20,7 +20,7 @@ func TestMySQLBaseline(t *testing.T) {
 			}
 		}
 	}
-	for _, table := range []string{"file_chunks", "chat_message_chunks", "user_memories", "knowledge_bases"} {
+	for _, table := range []string{"file_chunks", "chat_message_chunks", "user_memories", "knowledge_bases", "content_moderation_events", "content_moderation_daily_stats"} {
 		if db.Migrator().HasTable(table) {
 			t.Errorf("unexpected table %s", table)
 		}

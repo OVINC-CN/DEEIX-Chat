@@ -21,7 +21,6 @@ import (
 	authhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/auth"
 	billinghttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/billing"
 	channelhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/channel"
-	contentmoderationhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/contentmoderation"
 	conversationhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/conversation"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/middleware"
 	settingshttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/settings"
@@ -49,19 +48,18 @@ type HealthChecker interface {
 
 // Modules 聚合可注册的业务模块。
 type Modules struct {
-	Auth              *authhttp.Module
-	AuthService       middleware.SessionValidator
-	Channel           *channelhttp.Module
-	Conversation      *conversationhttp.Module
-	Billing           *billinghttp.Module
-	Admin             *adminhttp.Module
-	ContentModeration *contentmoderationhttp.Module
-	Announcement      *announcementhttp.Module
-	UIComponent       *uicomponenthttp.Module
-	Settings          *settingshttp.Module
-	User              *userhttp.Module
-	UserSettings      *usersettingshttp.Module
-	StartupLog        func(*zap.Logger)
+	Auth         *authhttp.Module
+	AuthService  middleware.SessionValidator
+	Channel      *channelhttp.Module
+	Conversation *conversationhttp.Module
+	Billing      *billinghttp.Module
+	Admin        *adminhttp.Module
+	Announcement *announcementhttp.Module
+	UIComponent  *uicomponenthttp.Module
+	Settings     *settingshttp.Module
+	User         *userhttp.Module
+	UserSettings *usersettingshttp.Module
+	StartupLog   func(*zap.Logger)
 	// Shutdown 是进程关停排空信号；排空期间就绪探针返回 503，引导负载均衡摘除流量。
 	Shutdown *lifecycle.Shutdown
 	// ErrorRecorder 持久化失败请求供管理员按错误 ID 检索；nil 时只写进程日志。
@@ -76,8 +74,7 @@ func (m Modules) hasAdminRoutes() bool {
 		m.Channel != nil ||
 		m.Settings != nil ||
 		m.Announcement != nil ||
-		m.UIComponent != nil ||
-		m.ContentModeration != nil
+		m.UIComponent != nil
 }
 
 // NewEngine 创建并注册 API 路由。
@@ -224,9 +221,7 @@ func NewEngine(cfg *config.Runtime, log *zap.Logger, modules Modules, hc HealthC
 		if modules.Admin != nil {
 			modules.Admin.RegisterRoutes(adminGroup, gate)
 		}
-		if modules.ContentModeration != nil {
-			modules.ContentModeration.RegisterRoutes(adminGroup, gate)
-		}
+
 		if modules.Billing != nil {
 			modules.Billing.RegisterAdminRoutes(adminGroup, gate)
 		}

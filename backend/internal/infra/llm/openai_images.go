@@ -549,7 +549,7 @@ func applyOpenAIImageGenerationParams(payload map[string]any, model string, opti
 		payload["n"] = value
 	}
 	if openAIImageGenerationModelSupportsGPTImageParams(model) {
-		for _, key := range []string{"background", "moderation", "output_format"} {
+		for _, key := range []string{"background", "output_format"} {
 			if value := modelParamString(options, key); value != "" {
 				payload[key] = value
 			}

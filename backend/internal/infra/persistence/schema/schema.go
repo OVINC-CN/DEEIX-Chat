@@ -38,8 +38,6 @@ func Models() []any {
 		&models.FileObject{},
 		&models.UserStorageQuota{},
 		&models.ConversationRun{},
-		&models.ContentModerationEvent{},
-		&models.ContentModerationDailyStat{},
 		&models.ChatRunEvent{},
 		&models.ChatContextRecord{},
 		&models.BillingPlan{},

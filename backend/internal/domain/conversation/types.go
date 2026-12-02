@@ -157,22 +157,20 @@ type Message struct {
 	CacheWriteTokens int64
 	ReasoningTokens  int64
 	// ReasoningEffort 是生成该 assistant 消息时生效的规范推理档位；模型无推理能力时为 nil。
-	ReasoningEffort          *string
-	LatencyMS                int64
-	BilledCurrency           string
-	BilledNanousd            int64
-	PricingSnapshot          string
-	Status                   string
-	ErrorCode                string
-	ErrorMessage             string
-	ModerationEventID        string
-	ModerationCategoriesJSON string
-	KnowledgeSources         []MessageKnowledgeSource
-	Attachments              string
-	ParentPublicID           string
-	SourcePublicID           string
-	MyFeedback               string
-	ThumbsUpCount            int64
+	ReasoningEffort  *string
+	LatencyMS        int64
+	BilledCurrency   string
+	BilledNanousd    int64
+	PricingSnapshot  string
+	Status           string
+	ErrorCode        string
+	ErrorMessage     string
+	KnowledgeSources []MessageKnowledgeSource
+	Attachments      string
+	ParentPublicID   string
+	SourcePublicID   string
+	MyFeedback       string
+	ThumbsUpCount    int64
 	// UIState 按组件块 id 保存该消息里持久化的交互状态 JSON；只在所有者读取路径填充。
 	UIState         map[string]string
 	ThumbsDownCount int64
@@ -379,20 +377,17 @@ type Run struct {
 	CacheWriteTokens   int64
 	ReasoningTokens    int64
 	// ReasoningEffort 是本次运行最终路由上生效的规范推理档位；模型无推理能力时为 nil。
-	ReasoningEffort          *string
-	ToolCallsCount           int
-	FirstTokenLatencyMS      int64
-	TotalLatencyMS           int64
-	Status                   string
-	ErrorCode                string
-	ErrorMessage             string
-	ModerationState          string
-	ModerationEventID        string
-	ModerationCategoriesJSON string
-	StartedAt                time.Time
-	EndedAt                  *time.Time
-	CreatedAt                time.Time
-	UpdatedAt                time.Time
+	ReasoningEffort     *string
+	ToolCallsCount      int
+	FirstTokenLatencyMS int64
+	TotalLatencyMS      int64
+	Status              string
+	ErrorCode           string
+	ErrorMessage        string
+	StartedAt           time.Time
+	EndedAt             *time.Time
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
 }
 
 // RunStatus 表示用于状态同步的最小运行快照。

@@ -4,7 +4,6 @@ import { UI_BLOCK_FORMAT_VERSION } from "@deeix/core";
 import { splitControlSelections } from "@/features/chat/model/chat-model-controls";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { toast } from "sonner";
 import type { ChatSubmitTask } from "@/features/chat/model/chat-task";
 import { buildMediaImagePreviewMarkdown } from "@/features/chat/model/media-image-preview";
 import { mergeProcessTraceSnapshot, toPendingProcessTrace } from "@/features/chat/model/message-submit";
@@ -191,43 +190,6 @@ export function useChatRunStream({
             assistantReasoningTokens:
               event.reasoning_tokens > 0 ? event.reasoning_tokens : current.assistantReasoningTokens,
           }));
-        },
-        onModerationChecking: () => {
-          updatePendingExchange(exchangeKey, (current) => ({
-            ...current,
-            assistantFileProc: true,
-            assistantActivityLabel: t("moderationChecking"),
-          }));
-        },
-        onModerationBlocked: (event) => {
-          const categories = Array.isArray(event.categories) ? event.categories : [];
-          updatePendingExchange(exchangeKey, (current) => ({
-            ...current,
-            assistantPending: false,
-            assistantStreaming: false,
-            assistantFileProc: false,
-            assistantActivityLabel: undefined,
-            assistantText: "",
-            assistantAttachments: [],
-            assistantProcessTrace: undefined,
-            assistantStatus: "blocked",
-            assistantErrorCode: "content_moderation.blocked",
-            assistantErrorMessage: t("moderationBlocked"),
-            assistantInlineAlert: {
-              title: t("moderationBlocked"),
-              message: [
-                t("moderationBlockedDescription"),
-                event.eventID ? t("moderationEventId", { id: event.eventID }) : "",
-                categories.length > 0 ? t("moderationCategories", { categories: categories.join(", ") }) : "",
-                event.billedReason ? t("moderationBlockedBilled") : "",
-              ]
-                .filter(Boolean)
-                .join("\n"),
-            },
-          }));
-          toast.error(t("moderationBlocked"), {
-            description: t("moderationBlockedDescription"),
-          });
         },
       };
 

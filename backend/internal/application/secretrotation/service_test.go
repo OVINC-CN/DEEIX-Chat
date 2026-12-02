@@ -22,12 +22,11 @@ const (
 )
 
 type memoryRepo struct {
-	mu          sync.Mutex
-	secrets     map[repository.SecretField]map[uint]string
-	settings    []repository.StoredSettingSecret
-	codes       map[uint]repository.StoredRedemptionCode
-	imageExpiry *time.Time
-	listErr     map[repository.SecretField]error
+	mu       sync.Mutex
+	secrets  map[repository.SecretField]map[uint]string
+	settings []repository.StoredSettingSecret
+	codes    map[uint]repository.StoredRedemptionCode
+	listErr  map[repository.SecretField]error
 	// conflict 让对应字段的条件替换总是失败，模拟其他实例已改写该记录。
 	conflict map[repository.SecretField]bool
 	// owners 与 publicIDs 是密文绑定到记录的字段所需的上下文（按记录 ID）。
@@ -115,10 +114,6 @@ func (r *memoryRepo) ReplaceRedemptionCode(_ context.Context, id uint, previous 
 	}
 	r.codes[id] = repository.StoredRedemptionCode{ID: id, CodeHash: nextHash, CodeEncrypted: nextEncrypted}
 	return true, nil
-}
-
-func (r *memoryRepo) LatestIsolatedImageExpiry(context.Context, time.Time) (*time.Time, error) {
-	return r.imageExpiry, nil
 }
 
 func keyring(t *testing.T, active string, previous ...string) *secretbox.Keyring {
@@ -246,8 +241,6 @@ func TestRunLeavesUndecryptableDataAndReportsWhyThePreviousKeyIsStillNeeded(t *t
 	foreign := encrypt(t, "unrelated-data-encryption-key-0123456789", "lost")
 	repo.secrets[repository.SecretFieldIdentityProviderSecret] = map[uint]string{5: foreign}
 	repo.codes[3] = repository.StoredRedemptionCode{ID: 3, CodeHash: "legacy-index"}
-	expiry := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
-	repo.imageExpiry = &expiry
 
 	service, logs := newObservedService(t, repo)
 	service.Run(context.Background())
@@ -264,7 +257,7 @@ func TestRunLeavesUndecryptableDataAndReportsWhyThePreviousKeyIsStillNeeded(t *t
 		t.Fatalf("level = %s", entry.Level)
 	}
 	reasons := strings.Join(entryStrings(entry, "reasons"), "\n")
-	for _, want := range []string{"1 record(s) could not be decrypted", "1 redemption code(s) were created before", "expires at 2026-11-01T00:00:00Z"} {
+	for _, want := range []string{"1 record(s) could not be decrypted", "1 redemption code(s) were created before"} {
 		if !strings.Contains(reasons, want) {
 			t.Fatalf("reasons %q lack %q", reasons, want)
 		}

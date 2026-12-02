@@ -331,14 +331,6 @@ func (h *Handler) streamMediaTask(
 		return flushErr
 	})
 
-	if err == nil && result != nil && result.IsModerationBlocked() {
-		if !result.ModerationTerminalEmitted() {
-			_, _ = flushStreamEvent(moderationBlockedStreamPayload(result, session.Authorization()))
-		}
-		// 终态事件已发出，结算/释放失败由应用层记日志并标记对账，不能再向流推送第二个终态事件。
-		_ = session.Finish(c.Request.Context(), result)
-		return
-	}
 	if billingErr := session.Finish(c.Request.Context(), result); billingErr != nil {
 		payload := streamErrorPayloadWithResult(c, billingErr, result)
 		if owned, _ := flushStreamEvent(payload); !owned {

@@ -7,7 +7,6 @@ export { AdminShell } from "@/features/admin/components/admin-shell";
 export { AdminAboutPage } from "@/features/admin/components/sections/about/admin-about";
 export { AdminAnnouncementsPage } from "@/features/admin/components/sections/announcements/admin-announcements";
 export { AdminBillingPage } from "@/features/admin/components/sections/billing/admin-billing";
-export { AdminContentModerationPage } from "@/features/admin/components/sections/content-moderation/admin-content-moderation";
 export { AdminConversationPage } from "@/features/admin/components/sections/conversation/admin-conversation";
 export { AdminFilesPage } from "@/features/admin/components/sections/files/admin-files";
 export { AdminGroupsPage } from "@/features/admin/components/sections/groups/admin-groups";

@@ -462,42 +462,6 @@ export function useChatData(
               ),
             }));
           },
-          onModerationChecking: () => {
-            if (!isResumeInactive()) {
-              setResumingActivityLabel(tSubmit("moderationChecking"));
-            }
-          },
-          onModerationBlocked: (event) => {
-            if (isResumeInactive()) {
-              return;
-            }
-            clearResumedText();
-            setResumingActivityLabel("");
-            const categories = Array.isArray(event.categories) ? event.categories : [];
-            updateResumeState((prev) => ({
-              ...prev,
-              messages: prev.messages.map((message) =>
-                message.runID === pendingRunID && message.role === "assistant"
-                  ? {
-                      ...message,
-                      status: "blocked",
-                      content: "",
-                      contentType: "text",
-                      attachments: "[]",
-                      processTrace: undefined,
-                      errorCode: "content_moderation.blocked",
-                      errorMessage: tSubmit("moderationBlockedDescription"),
-                      moderation: {
-                        state: "blocked",
-                        direction: event.direction,
-                        eventID: event.eventID,
-                        categories,
-                      },
-                    }
-                  : message,
-              ),
-            }));
-          },
         });
         if (!controller.signal.aborted) {
           setResumingActivityLabel("");

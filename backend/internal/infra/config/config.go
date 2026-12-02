@@ -99,7 +99,6 @@ func DefaultModelOptionAllowedPathsJSON() string {
   ],
   "openai_image_generations": [
     "background",
-    "moderation",
     "n",
     "output_compression",
     "output_format",

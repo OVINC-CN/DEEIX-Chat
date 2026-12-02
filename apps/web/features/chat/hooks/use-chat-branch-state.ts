@@ -226,7 +226,6 @@ export function useChatBranchState({
   liveActivityLabels?: ReadonlyMap<string, string>;
 }) {
   const t = useTranslations("chat.messages");
-  const submitT = useTranslations("chat.submit");
   const resolveErrorMessage = useLocalizedErrorMessage();
   const [branchSelections, setBranchSelections] = React.useState<Record<string, string>>({});
 
@@ -243,19 +242,13 @@ export function useChatBranchState({
             generationInterrupted: t("generationInterrupted"),
             streamInterrupted: t("streamInterrupted"),
             imageRunning: t("imageRunning"),
-            moderationBlocked: submitT("moderationBlocked"),
-            moderationBlockedDescription: submitT("moderationBlockedDescription"),
-            moderationEventID: (eventID: string) => submitT("moderationEventId", { id: eventID }),
-            moderationCategories: (categories: string[]) =>
-              submitT("moderationCategories", { categories: categories.join(", ") }),
-            moderationBilled: submitT("moderationBlockedBilled"),
             resolveErrorMessage: (errorCode: string, fallback: string, details?: UpstreamDebugInfo) =>
               resolveErrorMessage(new ApiError(fallback, 502, details, errorCode), fallback),
           },
           { liveActivityLabels, liveRunIDs },
         ),
       ),
-    [liveActivityLabels, liveRunIDs, messages, resolveErrorMessage, submitT, t],
+    [liveActivityLabels, liveRunIDs, messages, resolveErrorMessage, t],
   );
   const serverMessagePublicIDs = React.useMemo(
     () => new Set(serverTreeMessages.map((item) => item.publicID).filter(Boolean)),

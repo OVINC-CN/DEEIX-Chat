@@ -128,8 +128,6 @@ function mapPublicSharedMessage(
   shareID: string,
   labels: {
     generationInterrupted: string;
-    moderationBlocked: string;
-    moderationBlockedDescription: string;
   },
 ): ChatAreaMessage {
   const message = mapServerMessage(toReadOnlyMessageDTO(item), labels);
@@ -226,7 +224,6 @@ const EMPTY_UI_COMPONENTS: never[] = [];
 export function PublicSharePage() {
   const t = useTranslations("share");
   const messageT = useTranslations("chat.messages");
-  const submitT = useTranslations("chat.submit");
   const attributionT = useTranslations("common.attribution");
   const branding = useBranding();
   const { locale } = useAppLocale();
@@ -250,11 +247,9 @@ export function PublicSharePage() {
       data.shareID,
       {
         generationInterrupted: messageT("generationInterrupted"),
-        moderationBlocked: submitT("moderationBlocked"),
-        moderationBlockedDescription: submitT("moderationBlockedDescription"),
       },
     )) ?? [],
-    [data, messageT, submitT],
+    [data, messageT],
   );
   const defaultSelectionKey = React.useMemo(
     () => `${data?.shareID ?? ""}:${data?.defaultMessagePublicIDs?.join(",") ?? ""}`,

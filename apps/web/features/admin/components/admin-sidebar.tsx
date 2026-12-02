@@ -21,7 +21,6 @@ import {
 } from "@/features/admin/model/update-check";
 import { cn } from "@/lib/utils";
 import packageMeta from "@/package.json";
-import { useAuthSession } from "@/shared/auth/auth-session-context";
 import { isSectionAvailable, useCapabilities } from "@/shared/capabilities";
 
 const ADMIN_SECTION_LABEL_KEYS: Record<AdminSection, string> = {
@@ -33,7 +32,6 @@ const ADMIN_SECTION_LABEL_KEYS: Record<AdminSection, string> = {
   billing: "sections.billing",
   announcements: "sections.announcements",
   logs: "sections.logs",
-  "content-moderation": "sections.contentModeration",
   login: "sections.loginSettings",
   conversation: "sections.conversationSettings",
   files: "sections.chatFiles",
@@ -49,7 +47,6 @@ export function AdminSidebar({
 }) {
   const t = useTranslations("adminUsers");
   const tAbout = useTranslations("adminUsers.aboutPage");
-  const { user } = useAuthSession();
   const pathname = usePathname();
   const activeSection = resolveAdminSectionFromPath(pathname, basePath)?.id ?? DEFAULT_ADMIN_SECTION;
   const { flags } = useCapabilities();
@@ -60,10 +57,10 @@ export function AdminSidebar({
     getServerLatestReleaseSnapshot,
   );
   const updateRelease = resolveAvailableRelease(packageMeta.version, cachedLatestRelease);
-  const visibleSections = React.useMemo(() => {
-    const sections = ADMIN_SECTIONS.filter((item) => !HIDDEN_ADMIN_SECTIONS.has(item.id) && isSectionAvailable(item, flags));
-    return user?.role === "superadmin" ? sections : sections.filter((item) => item.id !== "content-moderation");
-  }, [flags, user?.role]);
+  const visibleSections = React.useMemo(
+    () => ADMIN_SECTIONS.filter((item) => !HIDDEN_ADMIN_SECTIONS.has(item.id) && isSectionAvailable(item, flags)),
+    [flags],
+  );
   const sectionLabel = React.useCallback(
     (id: AdminSection, fallback: string) => {
       return t(ADMIN_SECTION_LABEL_KEYS[id]) || fallback;

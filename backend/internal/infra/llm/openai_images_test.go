@@ -104,7 +104,6 @@ func TestBuildOpenAIImageGenerationRequestBodyDallEParams(t *testing.T) {
 			"output_format":      "webp",
 			"output_compression": 80,
 			"background":         "transparent",
-			"moderation":         "low",
 		},
 	})
 	if err != nil {
@@ -113,7 +112,7 @@ func TestBuildOpenAIImageGenerationRequestBodyDallEParams(t *testing.T) {
 	if payload["response_format"] != "url" || payload["style"] != "natural" {
 		t.Fatalf("expected DALL-E params, got %#v", payload)
 	}
-	for _, key := range []string{"output_format", "output_compression", "background", "moderation"} {
+	for _, key := range []string{"output_format", "output_compression", "background"} {
 		if _, ok := payload[key]; ok {
 			t.Fatalf("expected GPT-image-only param %q to be omitted for DALL-E, got %#v", key, payload)
 		}

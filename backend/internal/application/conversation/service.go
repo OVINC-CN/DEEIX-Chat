@@ -10,7 +10,6 @@ import (
 	appbilling "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/billing"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/channel"
 	appcompact "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/compact"
-	appcm "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/contentmoderation"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/extraction"
 	appstorage "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/objectstorage"
 	appprocessing "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/processing"
@@ -104,7 +103,6 @@ type Service struct {
 	auditWriter              auditWriter
 	storeProvider            appstorage.Provider
 	logger                   *zap.Logger
-	moderationSvc            *appcm.Service
 	generationStreams        *generationStreamRegistry
 	snapshotCache            sync.Map // conversationID (uint) → *cachedSnapshot
 	imageContextCache        *preparedConversationImageCache
@@ -206,12 +204,10 @@ type SendMessageResult struct {
 	ServerSideToolUsage map[string]int64
 	// LLMCallCount 是本次运行成功返回的上游 LLM 调用数，工具循环的每次回灌都是一次独立调用；
 	// 按次计费按该计数结算，中断运行由计费层保底至少计 1 次。
-	LLMCallCount    int
-	LatencyMS       int64
-	DurationSeconds int64
-	StartedAt       time.Time
-	// 执行了软审核屏障时设置 Moderation；Blocked 表示已撤回。
-	Moderation            *MessageModerationOutcome
+	LLMCallCount          int
+	LatencyMS             int64
+	DurationSeconds       int64
+	StartedAt             time.Time
 	postBillingCompaction *postBillingCompactionTask
 }
 

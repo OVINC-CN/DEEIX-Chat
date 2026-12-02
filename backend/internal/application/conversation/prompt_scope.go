@@ -10,10 +10,6 @@ import (
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/tokenestimate"
 )
 
-func stringsEqualFold(a, b string) bool {
-	return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b))
-}
-
 type promptScope struct {
 	FullBranchMessages []model.Message
 	CoveredMessages    []model.Message

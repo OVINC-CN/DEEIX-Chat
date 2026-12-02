@@ -2,21 +2,18 @@ package repository
 
 import (
 	"context"
-	"time"
 )
 
 // SecretField 标识一个以 secretbox 载荷存储敏感值的字段。
 type SecretField string
 
 const (
-	SecretFieldUpstreamAPIKeys          SecretField = "llm_upstreams.api_keys_enc"
-	SecretFieldPersonalProviderAPIKey   SecretField = "llm_user_providers.api_key_enc"
-	SecretFieldIdentityProviderSecret   SecretField = "identity_providers.client_secret_encrypted"
-	SecretFieldTOTPSecret               SecretField = "identity_mfa_settings.totp_secret_encrypted"
-	SecretFieldModerationText           SecretField = "content_moderation_events.encrypted_text"
-	SecretFieldSystemSetting            SecretField = "system_settings.value"
-	SecretFieldRedemptionCodePlaintext  SecretField = "billing_redemption_codes.code_encrypted"
-	SecretFieldModerationIsolatedImages SecretField = "content_moderation.isolated_images"
+	SecretFieldUpstreamAPIKeys         SecretField = "llm_upstreams.api_keys_enc"
+	SecretFieldPersonalProviderAPIKey  SecretField = "llm_user_providers.api_key_enc"
+	SecretFieldIdentityProviderSecret  SecretField = "identity_providers.client_secret_encrypted"
+	SecretFieldTOTPSecret              SecretField = "identity_mfa_settings.totp_secret_encrypted"
+	SecretFieldSystemSetting           SecretField = "system_settings.value"
+	SecretFieldRedemptionCodePlaintext SecretField = "billing_redemption_codes.code_encrypted"
 )
 
 // StoredSecret 是一条非空的密文记录。
@@ -58,6 +55,4 @@ type SecretRotationRepository interface {
 	ListSettingSecrets(ctx context.Context, keys []SettingKey) ([]StoredSettingSecret, error)
 	ListRedemptionCodes(ctx context.Context, afterID uint, limit int) ([]StoredRedemptionCode, error)
 	ReplaceRedemptionCode(ctx context.Context, id uint, previous StoredRedemptionCode, nextHash string, nextEncrypted string) (bool, error)
-	// LatestIsolatedImageExpiry 返回尚未过期的隔离图片中最晚的过期时间；没有时返回 nil。
-	LatestIsolatedImageExpiry(ctx context.Context, now time.Time) (*time.Time, error)
 }

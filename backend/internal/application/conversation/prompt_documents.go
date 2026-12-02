@@ -73,10 +73,7 @@ type turnDocumentPlacement struct {
 // isPromptHistoryMessage 与 historyMessagesFromDomain 的过滤条件保持一致，
 // 保证领域消息下标与发送给模型的历史下标一一对应。
 func isPromptHistoryMessage(item model.Message) bool {
-	if item.Role != "user" && item.Role != "assistant" && item.Role != "system" {
-		return false
-	}
-	return !stringsEqualFold(item.Status, "blocked")
+	return item.Role == "user" || item.Role == "assistant" || item.Role == "system"
 }
 
 // placeTurnDocuments 把文件内容写入所属用户轮次。history 必须由 historyMessagesFromDomain(domainMessages)

@@ -5,8 +5,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/pkg/textutil"
-
 	appconversation "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/conversation"
 	appprocessing "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/processing"
 	appupload "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/upload"
@@ -171,7 +169,6 @@ func ToConversationExportResponse(item *appconversation.ConversationExportResult
 	}
 	messages := make([]MessageResponse, 0, len(item.Messages))
 	for _, message := range item.Messages {
-		// 用户自有归档：保留可恢复的用户内容；被拦截的助手正文在 DB 中本就为空。
 		messages = append(messages, toMessageResponseWithRunAndFallback(message, runModels[strings.TrimSpace(message.RunID)], fallbackModel))
 	}
 
@@ -190,31 +187,6 @@ func ToConversationExportResponse(item *appconversation.ConversationExportResult
 			Notes:  "Full backup export. Import compatibility is not guaranteed.",
 		},
 	}
-}
-
-// ToAdminConversationExportResponse 为管理员批量导出脱敏被拦截的原文。
-func ToAdminConversationExportResponse(item *appconversation.ConversationExportResult) ConversationExportResponse {
-	resp := ToConversationExportResponse(item)
-	if item == nil {
-		return resp
-	}
-	runModels := make(map[string]model.Run, len(item.Runs))
-	for _, run := range item.Runs {
-		if runID := strings.TrimSpace(run.RunID); runID != "" {
-			runModels[runID] = run
-		}
-	}
-	fallbackModel := ""
-	if item.Conversation != nil {
-		fallbackModel = item.Conversation.Model
-	}
-	messages := make([]MessageResponse, 0, len(item.Messages))
-	for _, message := range item.Messages {
-		messages = append(messages, toMessageResponseWithRunAndFallbackAdmin(message, runModels[strings.TrimSpace(message.RunID)], fallbackModel))
-	}
-	resp.Messages = messages
-	resp.Compatibility.Notes = "Admin export redacts blocked content. Originals are only available via content moderation event APIs."
-	return resp
 }
 
 // ConversationShareResponse 会话分享响应 DTO。
@@ -816,18 +788,9 @@ type MessageResponse struct {
 	BillingCost      *MessageBillingCostResponse      `json:"billingCost,omitempty"`
 	KnowledgeSources []MessageKnowledgeSourceResponse `json:"knowledgeSources,omitempty"`
 	ProcessTrace     *MessageProcessTraceResponse     `json:"processTrace,omitempty"`
-	Moderation       *MessageModerationResponse       `json:"moderation,omitempty"`
 	EditedAt         *time.Time                       `json:"editedAt" extensions:"x-nullable,!x-omitempty"`
 	CreatedAt        time.Time                        `json:"createdAt"`
 	UpdatedAt        time.Time                        `json:"updatedAt"`
-}
-
-// MessageModerationResponse 向客户端暴露软审核状态。
-type MessageModerationResponse struct {
-	State      string   `json:"state,omitempty"`
-	Direction  string   `json:"direction,omitempty"`
-	EventID    string   `json:"eventID,omitempty"`
-	Categories []string `json:"categories,omitempty"`
 }
 
 func toOptionalTraceTime(t time.Time) *time.Time {
@@ -1023,19 +986,6 @@ func toMessageResponseWithRunAndFallback(m model.Message, run model.Run, fallbac
 	if platformModelName == "" {
 		platformModelName = strings.TrimSpace(fallbackModel)
 	}
-	// 服务端脱敏被拦截的助手内容（面向用户时保留被拦截的用户文本）。
-	content := m.Content
-	attachments := m.Attachments
-	knowledgeSources := m.KnowledgeSources
-	processTrace := m.ProcessTrace
-	uiState := m.UIState
-	if strings.EqualFold(strings.TrimSpace(m.Status), "blocked") && m.Role == "assistant" {
-		content = ""
-		attachments = "[]"
-		knowledgeSources = nil
-		processTrace = nil
-		uiState = nil
-	}
 	return MessageResponse{
 		ID:                m.ID,
 		ConversationID:    m.ConversationID,
@@ -1045,7 +995,7 @@ func toMessageResponseWithRunAndFallback(m model.Message, run model.Run, fallbac
 		RunID:             m.RunID,
 		Role:              m.Role,
 		ContentType:       m.ContentType,
-		Content:           content,
+		Content:           m.Content,
 		BranchReason:      m.BranchReason,
 		SourceMessageID:   m.SourceMessageID,
 		TokenUsage:        m.TokenUsage,
@@ -1060,7 +1010,7 @@ func toMessageResponseWithRunAndFallback(m model.Message, run model.Run, fallbac
 		ErrorCode:         m.ErrorCode,
 		ErrorMessage:      m.ErrorMessage,
 		ErrorRequestID:    messageErrorRequestID(m, run.RequestID),
-		Attachments:       attachments,
+		Attachments:       m.Attachments,
 		PlatformModelName: platformModelName,
 		UpstreamModelName: strings.TrimSpace(run.UpstreamModelName),
 		ModelVendor:       strings.TrimSpace(run.ModelVendor),
@@ -1068,13 +1018,12 @@ func toMessageResponseWithRunAndFallback(m model.Message, run model.Run, fallbac
 		ParentPublicID:    m.ParentPublicID,
 		SourcePublicID:    m.SourcePublicID,
 		MyFeedback:        m.MyFeedback,
-		UIState:           appconversation.MergedMessageUIState(uiState),
+		UIState:           appconversation.MergedMessageUIState(m.UIState),
 		ThumbsUpCount:     m.ThumbsUpCount,
 		ThumbsDownCount:   m.ThumbsDownCount,
 		BillingCost:       toMessageBillingCostResponse(m),
-		KnowledgeSources:  toMessageKnowledgeSourceResponses(knowledgeSources),
-		ProcessTrace:      toMessageProcessTraceResponse(processTrace),
-		Moderation:        toMessageModerationResponse(m, run),
+		KnowledgeSources:  toMessageKnowledgeSourceResponses(m.KnowledgeSources),
+		ProcessTrace:      toMessageProcessTraceResponse(m.ProcessTrace),
 		EditedAt:          m.EditedAt,
 		CreatedAt:         m.CreatedAt,
 		UpdatedAt:         m.UpdatedAt,
@@ -1082,7 +1031,7 @@ func toMessageResponseWithRunAndFallback(m model.Message, run model.Run, fallbac
 }
 
 // messageErrorRequestID 只为失败的助手消息返回其生成请求的 requestId。
-// 成功、取消（用户主动）、拦截（有独立审核事件编号）的消息不需要排障凭证，返回空串。
+// 成功、取消（用户主动）的消息不需要排障凭证，返回空串。
 func messageErrorRequestID(m model.Message, requestID string) string {
 	if m.Role != "assistant" {
 		return ""
@@ -1111,80 +1060,6 @@ func toMessageKnowledgeSourceResponses(items []model.MessageKnowledgeSource) []M
 		})
 	}
 	return result
-}
-
-func toMessageModerationResponse(m model.Message, run model.Run) *MessageModerationResponse {
-	eventID := strings.TrimSpace(m.ModerationEventID)
-	if eventID == "" {
-		eventID = strings.TrimSpace(run.ModerationEventID)
-	}
-	state := strings.TrimSpace(run.ModerationState)
-	if strings.EqualFold(strings.TrimSpace(m.Status), "blocked") {
-		state = "blocked"
-	}
-	if eventID == "" && state == "" {
-		return nil
-	}
-	categories := parseStringJSONArray(firstNonEmptyModerationJSON(m.ModerationCategoriesJSON, run.ModerationCategoriesJSON))
-	direction := ""
-	if strings.EqualFold(m.Status, "blocked") && m.Role == "user" {
-		direction = "input"
-	} else if strings.EqualFold(m.Status, "blocked") {
-		direction = "output"
-	}
-	return &MessageModerationResponse{
-		State:      state,
-		Direction:  direction,
-		EventID:    eventID,
-		Categories: categories,
-	}
-}
-
-func firstNonEmptyModerationJSON(values ...string) string {
-	for _, v := range values {
-		if strings.TrimSpace(v) != "" && strings.TrimSpace(v) != "[]" {
-			return v
-		}
-	}
-	return "[]"
-}
-
-func parseStringJSONArray(raw string) []string {
-	raw = strings.TrimSpace(raw)
-	if raw == "" || raw == "[]" || raw == "null" {
-		return nil
-	}
-	var items []string
-	if err := json.Unmarshal([]byte(raw), &items); err != nil {
-		return nil
-	}
-	return items
-}
-
-// toMessageResponseWithRunAndFallbackAdmin 为管理端日志/导出脱敏被拦截的原文。
-func toMessageResponseWithRunAndFallbackAdmin(m model.Message, run model.Run, fallbackModel string) MessageResponse {
-	resp := toMessageResponseWithRunAndFallback(m, run, fallbackModel)
-	if !strings.EqualFold(strings.TrimSpace(m.Status), "blocked") {
-		return resp
-	}
-	eventID := strings.TrimSpace(textutil.FirstNonEmpty(m.ModerationEventID, run.ModerationEventID))
-	placeholder := "[blocked by content moderation"
-	if eventID != "" {
-		placeholder += "; event " + eventID
-	}
-	placeholder += "]"
-	if m.Role == "user" {
-		resp.Content = placeholder
-		resp.Attachments = "[]"
-	} else if m.Role == "assistant" {
-		resp.Content = ""
-		resp.Attachments = "[]"
-		resp.ProcessTrace = nil
-		if strings.TrimSpace(resp.ErrorMessage) == "" {
-			resp.ErrorMessage = placeholder
-		}
-	}
-	return resp
 }
 
 // ---------- 发送消息 ----------

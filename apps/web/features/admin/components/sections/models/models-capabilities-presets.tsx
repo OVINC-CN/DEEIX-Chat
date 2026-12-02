@@ -296,15 +296,7 @@ const MODEL_CAPABILITY_PRESETS: CapabilityPreset[] = [
     id: "openai_image_generations",
     protocol: "openai_image_generations",
     payload: {
-      optionControls: [
-        ...OPENAI_IMAGE_OPTION_CONTROLS,
-        {
-          path: "moderation",
-          type: "select",
-          label: "Moderation",
-          options: ["auto", "low"],
-        },
-      ],
+      optionControls: OPENAI_IMAGE_OPTION_CONTROLS,
     },
   },
   {

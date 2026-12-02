@@ -10,7 +10,6 @@ export const FEATURE_NAMES = [
   "announcements",
   "billingGating",
   "usageMetering",
-  "contentModeration",
   "sharing",
 ] as const;
 

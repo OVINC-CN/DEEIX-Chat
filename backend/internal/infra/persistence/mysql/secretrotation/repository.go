@@ -4,7 +4,6 @@ package secretrotation
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/dberror"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/repository"
@@ -17,7 +16,6 @@ var secretColumns = map[repository.SecretField]struct{ table, column string }{
 	repository.SecretFieldPersonalProviderAPIKey: {"llm_user_providers", "api_key_enc"},
 	repository.SecretFieldIdentityProviderSecret: {"identity_providers", "client_secret_encrypted"},
 	repository.SecretFieldTOTPSecret:             {"identity_mfa_settings", "totp_secret_encrypted"},
-	repository.SecretFieldModerationText:         {"content_moderation_events", "encrypted_text"},
 	repository.SecretFieldSystemSetting:          {"system_settings", "value"},
 }
 
@@ -121,24 +119,4 @@ func (r *Repo) ReplaceRedemptionCode(ctx context.Context, id uint, previous repo
 		return false, dberror.Translate(result.Error)
 	}
 	return result.RowsAffected == 1, nil
-}
-
-// LatestIsolatedImageExpiry 返回尚未过期、且仍有隔离图片的审核事件中最晚的原文过期时间。
-// 按时间倒序读取最新记录。
-func (r *Repo) LatestIsolatedImageExpiry(ctx context.Context, now time.Time) (*time.Time, error) {
-	var rows []struct{ ContentExpiresAt time.Time }
-	err := r.db.WithContext(ctx).
-		Table("content_moderation_events").
-		Select("content_expires_at").
-		Where("deleted_at IS NULL AND modality = ? AND image_meta_json NOT IN ('', '[]') AND content_expires_at > ?", "image", now).
-		Order("content_expires_at DESC").
-		Limit(1).
-		Scan(&rows).Error
-	if err != nil {
-		return nil, dberror.Translate(err)
-	}
-	if len(rows) == 0 {
-		return nil, nil
-	}
-	return &rows[0].ContentExpiresAt, nil
 }

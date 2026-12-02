@@ -120,7 +120,6 @@ Next.js 的 route group（`(app)`、`(auth)`、`(project)`、`(shell)`）只用�
 | `/admin/about` | 版本信息和更新检查 |
 | `/admin/announcements` | 公告管理 |
 | `/admin/billing` | 计费与支付 |
-| `/admin/content-moderation` | 内容审核 |
 | `/admin/conversation` | 会话配置与参数策略 |
 | `/admin/files` | 文件、提取、OCR、RAG 和存储配额 |
 | `/admin/groups` | 权限组 |

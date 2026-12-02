@@ -130,28 +130,22 @@ type nativeToolCatalogProvider interface {
 	ListNativeToolDefinitions(ctx context.Context) ([]nativetool.Definition, error)
 }
 
-// BilledReasonModerationBlockedUpstreamUsage 标注被内容审核拦截却仍要结算的账本：
-// 拦截只撤回内容，不撤回上游已产生的用量。
-const BilledReasonModerationBlockedUpstreamUsage = "moderation_blocked_upstream_usage"
-
 // UsagePricingInput 定义账单计算入参。
 type UsagePricingInput struct {
-	Authorization      *domainbilling.UsageAuthorization
-	UserID             uint
-	ConversationID     uint
-	PlatformModelName  string
-	RoutedBindingCode  string
-	ProviderProtocol   string
-	UpstreamName       string
-	UpstreamModelName  string
-	CacheTimeout       string
-	RequestSpeed       string
-	UsageSpeed         string
-	RequestServiceTier string
-	UsageServiceTier   string
-	UsageSource        string
-	// BilledReason 说明正常结算之外为何仍计费（如审核拦截后的上游用量），写入账单快照供用户与审计查看。
-	BilledReason        string
+	Authorization       *domainbilling.UsageAuthorization
+	UserID              uint
+	ConversationID      uint
+	PlatformModelName   string
+	RoutedBindingCode   string
+	ProviderProtocol    string
+	UpstreamName        string
+	UpstreamModelName   string
+	CacheTimeout        string
+	RequestSpeed        string
+	UsageSpeed          string
+	RequestServiceTier  string
+	UsageServiceTier    string
+	UsageSource         string
 	ServiceOnly         bool
 	InputTokens         int64
 	CacheReadTokens     int64
@@ -2054,9 +2048,7 @@ func (s *Service) BuildUsageLedger(ctx context.Context, input UsagePricingInput)
 	if usageSource := strings.TrimSpace(input.UsageSource); usageSource != "" {
 		snapshot["usage_source"] = usageSource
 	}
-	if billedReason := strings.TrimSpace(input.BilledReason); billedReason != "" {
-		snapshot["billed_reason"] = billedReason
-	}
+
 	snapshotJSON := "{}"
 	if raw, marshalErr := json.Marshal(snapshot); marshalErr == nil {
 		snapshotJSON = string(raw)

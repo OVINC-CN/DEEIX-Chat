@@ -67,7 +67,6 @@ import type {
   SendMessageResult,
   StreamMessageEvent,
 } from "@/shared/api/conversation-types";
-import { ApiError } from "@/shared/api/http-client";
 import { resolveAccessToken } from "@/shared/auth/resolve-access-token";
 import { notifyResponseCompletion } from "@/shared/lib/browser-notifications";
 
@@ -673,15 +672,6 @@ export function useChatMessageSubmit({
           shouldKeepConversationLayout = true;
           releaseAttachments(currentAttachments);
           updatePendingExchange(exchangeKey, (current) => abortPendingExchange(current, clientRunID));
-          return false;
-        }
-        if (error instanceof ApiError && error.errorCode === "content_moderation.blocked") {
-          // UI already updated via onModerationBlocked; settle as a soft block with retry.
-          shouldKeepConversationLayout = true;
-          releaseAttachments(currentAttachments);
-          if (conversationScopeKeyRef.current === targetConversationScopeKey) {
-            reload();
-          }
           return false;
         }
         const errorMessage = resolveErrorReason(error, t("retryLater"));

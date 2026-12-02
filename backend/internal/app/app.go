@@ -17,7 +17,6 @@ import (
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/billing"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/channel"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/compact"
-	appcontentmoderation "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/contentmoderation"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/conversation"
 	apperrorlog "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/errorlog"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/extraction"
@@ -34,7 +33,6 @@ import (
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/cache"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/catalogdata"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/config"
-	moderationclient "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/contentmoderation"
 	extractionengines "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/extraction/engines"
 	extractionprobe "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/extraction/probe"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/geoip"
@@ -55,7 +53,6 @@ import (
 	auditrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/audit"
 	billingrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/billing"
 	channelrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/channel"
-	contentmoderationrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/contentmoderation"
 	conversationrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/conversation"
 	errorlogrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/errorlog"
 	logcleanuprepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/logcleanup"
@@ -74,7 +71,6 @@ import (
 	authhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/auth"
 	billinghttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/billing"
 	channelhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/channel"
-	contentmoderationhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/contentmoderation"
 	conversationhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/conversation"
 	settingshttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/settings"
 	uicomponenthttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/uicomponent"
@@ -96,9 +92,7 @@ type App struct {
 	identityProviderClient *identityprovider.Client
 	llmClient              *llm.Client
 	mediaArtifactClient    *mediaartifact.Client
-	moderationClient       *moderationclient.Client
 	conversationService    *conversation.Service
-	contentModeration      *appcontentmoderation.Service
 	tracingShutdown        platformtracing.ShutdownFunc
 	backgroundCancel       context.CancelFunc
 	// shutdown 是进程关停排空信号：翻转就绪探针并断开订阅型长连接。
@@ -362,14 +356,6 @@ func NewApp() (*App, error) {
 	conversationService.SetBillingService(billingService)
 	conversationService.SetAuditWriter(auditService)
 	conversationService.SetObjectStoreProvider(objectStoreProvider)
-	contentModerationRepo := contentmoderationrepo.NewRepo(db)
-	contentModerationService := appcontentmoderation.NewService(settingsRepo, contentModerationRepo, keyring, log)
-	moderationClient := moderationclient.New(trustedOutboundPolicy)
-	contentModerationService.SetProvider(moderationClient)
-	contentModerationService.SetAuditWriter(auditService)
-	conversationService.SetModerationService(contentModerationService)
-	contentModerationHandler := contentmoderationhttp.NewHandler(contentModerationService)
-	contentModerationModule := contentmoderationhttp.NewModule(contentModerationHandler)
 	userService.SetAvatarContentOpener(avatarContentOpener{uploads: uploadService})
 	userService.SetAvatarFileValidator(uploadService)
 	userService.SetActivityStatsRepository(billingRepo)
@@ -395,7 +381,6 @@ func NewApp() (*App, error) {
 	adminHandler := adminhttp.NewHandler(adminService)
 	adminHandler.SetConversationExporter(conversationService)
 	adminModule := adminhttp.NewModule(adminHandler)
-	contentModerationHandler.SetUserLabelResolver(adminService)
 	userSettingsRepo := usersettingsrepo.NewRepo(db)
 	userSettingsService := usersettings.NewService(userSettingsRepo)
 	userSettingsService.SetCacheRefresher(conversationService.RefreshUserSettingCache)
@@ -413,20 +398,19 @@ func NewApp() (*App, error) {
 	hc := newHealthChecker(db, cacheBackend)
 	rateLimiter := cacheBackend.RateLimiter()
 	engine, err := platformhttp.NewEngine(runtimeCfg, log, platformhttp.Modules{
-		Auth:              authModule,
-		AuthService:       authService,
-		Channel:           channelModule,
-		Conversation:      conversationModule,
-		Billing:           billingModule,
-		Admin:             adminModule,
-		ContentModeration: contentModerationModule,
-		Announcement:      announcementModule,
-		UIComponent:       uiComponentModule,
-		Settings:          settingsModule,
-		UserSettings:      userSettingsModule,
-		User:              userModule,
-		Shutdown:          shutdownSignal,
-		ErrorRecorder:     errorLogService,
+		Auth:          authModule,
+		AuthService:   authService,
+		Channel:       channelModule,
+		Conversation:  conversationModule,
+		Billing:       billingModule,
+		Admin:         adminModule,
+		Announcement:  announcementModule,
+		UIComponent:   uiComponentModule,
+		Settings:      settingsModule,
+		UserSettings:  userSettingsModule,
+		User:          userModule,
+		Shutdown:      shutdownSignal,
+		ErrorRecorder: errorLogService,
 		StartupLog: func(log *zap.Logger) {
 			if log == nil || bootstrapSuperAdmin == nil {
 				return
@@ -443,14 +427,13 @@ func NewApp() (*App, error) {
 
 	backgroundCtx, backgroundCancel := context.WithCancel(context.Background())
 	conversationService.StartBackgroundWorkers(backgroundCtx)
-	contentModerationService.StartBackgroundWorkers(backgroundCtx)
 	channelService.StartModelIconAssetCleanup(backgroundCtx)
 	channelService.LoadModelCatalog(backgroundCtx)
 
 	// 配置了 DATA_ENCRYPTION_KEYS_PREVIOUS 时，把仍由旧主密钥加密的存量数据改用当前主密钥重新加密。
 	secretRotation := appsecretrotation.NewService(secretrotationrepo.NewRepo(db), keyring, log)
 	secretRotation.SetSensitiveSettings(
-		append(settings.SensitiveSettingKeys(), appcontentmoderation.SensitiveSettingKeys()...),
+		settings.SensitiveSettingKeys(),
 		// 缓存里保存的是密文；替换后清除，避免移除旧主密钥后读到旧密文。
 		runtimeSettings.InvalidateCache,
 	)
@@ -466,9 +449,7 @@ func NewApp() (*App, error) {
 		identityProviderClient: identityProviderClient,
 		llmClient:              llmClient,
 		mediaArtifactClient:    mediaArtifactClient,
-		moderationClient:       moderationClient,
 		conversationService:    conversationService,
-		contentModeration:      contentModerationService,
 		tracingShutdown:        tracingShutdown,
 		backgroundCancel:       backgroundCancel,
 		shutdown:               shutdownSignal,
@@ -578,9 +559,7 @@ func (a *App) Close() {
 		a.backgroundCancel()
 	}
 	// Workers 必须在其依赖（cache、database）关闭前排空。
-	if a.contentModeration != nil {
-		a.contentModeration.Stop()
-	}
+
 	drainCtx, cancelDrain := context.WithTimeout(context.Background(), 5*time.Second)
 	if err := background.Wait(drainCtx); err != nil {
 		a.logger.Warn("background_tasks_drain_timeout", zap.Error(err))
@@ -604,9 +583,7 @@ func (a *App) Close() {
 	if a.mediaArtifactClient != nil {
 		a.mediaArtifactClient.CloseIdleConnections()
 	}
-	if a.moderationClient != nil {
-		a.moderationClient.CloseIdleConnections()
-	}
+
 	if a.db != nil {
 		if sqlDB, err := a.db.DB(); err == nil {
 			_ = sqlDB.Close()

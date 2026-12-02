@@ -15,7 +15,6 @@ var allowedTableDomains = []string{
 	"audit",
 	"billing",
 	"chat",
-	"content_moderation",
 	"file",
 	"identity",
 	"knowledge_base",

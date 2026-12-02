@@ -35,14 +35,14 @@ func TestCleanupNormalizesTypeAndAudits(t *testing.T) {
 	writer := &cleanupTestAuditWriter{}
 	before := time.Now().Add(-time.Hour)
 
-	result, err := NewService(repo, writer).Cleanup(context.Background(), Input{Type: " Moderation ", Before: before, ActorUserID: 1})
+	result, err := NewService(repo, writer).Cleanup(context.Background(), Input{Type: " Audit ", Before: before, ActorUserID: 1})
 	if err != nil {
 		t.Fatalf("cleanup: %v", err)
 	}
-	if repo.logType != TypeModeration || !repo.before.Equal(before) {
+	if repo.logType != TypeAudit || !repo.before.Equal(before) {
 		t.Fatalf("repository received %q before %v", repo.logType, repo.before)
 	}
-	if result.DeletedCount != 3 || result.Type != TypeModeration {
+	if result.DeletedCount != 3 || result.Type != TypeAudit {
 		t.Fatalf("unexpected result %+v", result)
 	}
 	if writer.action != "admin_cleanup_logs" {

@@ -235,7 +235,6 @@ func TestNormalizeForkedMessageStatus(t *testing.T) {
 		{name: "keeps success", in: "success", want: "success"},
 		{name: "keeps interrupted", in: "interrupted", want: "interrupted"},
 		{name: "keeps error", in: "error", want: "error"},
-		{name: "keeps blocked", in: "blocked", want: "blocked"},
 		{name: "maps pending to interrupted", in: "pending", want: "interrupted"},
 		{name: "maps pending with spaces to interrupted", in: "  pending  ", want: "interrupted"},
 		{name: "maps mixed-case pending to interrupted", in: "Pending", want: "interrupted"},

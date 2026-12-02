@@ -403,7 +403,6 @@ func (s *Service) buildSendMessageUsageLedger(ctx context.Context, input SendMes
 		RequestServiceTier:  messageRequestServiceTier(result.EffectiveOptions),
 		UsageServiceTier:    strings.TrimSpace(result.UsageServiceTier),
 		UsageSource:         strings.TrimSpace(result.UsageSource),
-		BilledReason:        ModerationBlockedBilledReason(result, authorization),
 		InputTokens:         sendMessageBillingInputTokens(result),
 		CacheReadTokens:     sendMessageBillingCacheReadTokens(result),
 		CacheWriteTokens:    sendMessageBillingCacheWriteTokens(result),

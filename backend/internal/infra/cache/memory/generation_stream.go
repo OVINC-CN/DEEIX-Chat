@@ -389,21 +389,6 @@ func (c *Cache) notifyGenerationStreamsLocked() {
 	c.streamNotify = make(chan struct{})
 }
 
-// ResetGenerationStreamEvents 清除保留的事件，同时保留流的所有权。
-func (c *Cache) ResetGenerationStreamEvents(_ context.Context, lease repository.GenerationStreamLease) (bool, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	stream := c.streams[strings.TrimSpace(lease.RunID)]
-	if stream == nil || stream.executionID != strings.TrimSpace(lease.ExecutionID) || stream.activeExpired(time.Now()) {
-		return false, nil
-	}
-	stream.resetEventsLocked()
-	// 保持 seq 单调递增，使进行中的 afterSeq 游标仍然有效。
-	stream.notifyLocked()
-	c.notifyGenerationStreamsLocked()
-	return true, nil
-}
-
 func (c *Cache) ensureStreamLocked(runID string) *generationStream {
 	runID = strings.TrimSpace(runID)
 	stream := c.streams[runID]

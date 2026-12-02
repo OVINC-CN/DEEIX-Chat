@@ -20,8 +20,6 @@ type Capabilities struct {
 	BillingGating bool `json:"billingGating"`
 	// UsageMetering 记录用量与费用。
 	UsageMetering bool `json:"usageMetering"`
-	// ContentModeration 内容审核。
-	ContentModeration bool `json:"contentModeration"`
 	// Sharing 对话公开分享链接；只监听回环的服务器没有可分享的对象。
 	Sharing bool `json:"sharing"`
 }
@@ -36,7 +34,6 @@ func (c Config) Capabilities() Capabilities {
 		Announcements:     true,
 		BillingGating:     true,
 		UsageMetering:     true,
-		ContentModeration: true,
 		Sharing:           true,
 	}
 }
@@ -59,8 +56,6 @@ func (c Capabilities) Enabled(name string) bool {
 		return c.BillingGating
 	case "usageMetering":
 		return c.UsageMetering
-	case "contentModeration":
-		return c.ContentModeration
 	case "sharing":
 		return c.Sharing
 	default:

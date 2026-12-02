@@ -36,8 +36,6 @@ type persistMessageGenerationInput struct {
 	PersistedToolCallKeys     map[string]struct{}
 	Route                     *channel.ResolvedRoute
 	ReuseUserMessage          bool
-	// SkipEmbed 将消息向量化推迟到审核屏障通过之后。
-	SkipEmbed bool
 }
 
 type persistInterruptedMessageGenerationInput struct {
@@ -311,7 +309,6 @@ func (s *Service) finishSuccessfulMessageGeneration(ctx context.Context, input p
 // persistInterruptedMessageGeneration 在模型调用已经产生可见内容或工具轨迹后失败时，保留本轮 assistant 消息。
 // 显式取消由取消流程单独处理，避免把用户主动停止误标为异常中断。
 // 取消/中断/上游错误产生的部分输出在持久化后
-// 仍受审核屏障约束。
 func (s *Service) persistInterruptedMessageGeneration(ctx context.Context, input persistInterruptedMessageGenerationInput) *SendMessageResult {
 	if !shouldPersistInterruptedMessageGeneration(input) {
 		return nil

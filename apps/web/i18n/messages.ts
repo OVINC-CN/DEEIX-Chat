@@ -1,7 +1,6 @@
 import type { AppLocale } from "@/i18n/config";
 import enAdminAnnouncements from "@/i18n/messages/zh-CN/admin-announcements.json";
 import enAdminBilling from "@/i18n/messages/zh-CN/admin-billing.json";
-import enAdminContentModeration from "@/i18n/messages/zh-CN/admin-content-moderation.json";
 import enAdminConversation from "@/i18n/messages/zh-CN/admin-conversation.json";
 import enAdminFiles from "@/i18n/messages/zh-CN/admin-files.json";
 import enAdminGroups from "@/i18n/messages/zh-CN/admin-groups.json";
@@ -49,7 +48,6 @@ const CHINESE_MESSAGES = {
   adminStatistics: enAdminStatistics,
   adminUpstreams: enAdminUpstreams,
   adminUsers: enAdminUsers,
-  adminContentModeration: enAdminContentModeration,
 };
 
 export type AppMessages = typeof CHINESE_MESSAGES;

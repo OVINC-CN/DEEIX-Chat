@@ -336,19 +336,6 @@ export type StreamMessageEvent =
       data: SendMessageResult;
     }
   | {
-      type: "moderation_checking";
-      seq?: number;
-    }
-  | {
-      type: "moderation_blocked";
-      seq?: number;
-      eventID?: string;
-      direction?: "input" | "output" | string;
-      categories?: string[];
-      /** Non-empty means upstream usage incurred before a block is still billed; values match the ledger snapshot `billed_reason`. */
-      billedReason?: string;
-    }
-  | {
       type: "compact_done";
       seq?: number;
       method: string;

@@ -464,7 +464,6 @@ export function useChatTemporaryRuntime({
         )
       : [];
     let streamedAssistantText = "";
-    let moderationBlocked = false;
 
     try {
       const requestOptions = splitControlSelections(mergeChatOptionsOverride(options, optionsOverride));
@@ -515,18 +514,6 @@ export function useChatTemporaryRuntime({
               outputTokens: event.output_tokens > 0 ? event.output_tokens : message.outputTokens,
             }));
           },
-          onModerationBlocked: (event) => {
-            moderationBlocked = true;
-            // Temporary chats have no billing to review later, so the still-billed-after-block notice can only be shown with the live event.
-            updateMessage(assistantID, (message) => ({
-              ...message,
-              content: [t("blocked"), event.billedReason ? tSubmit("moderationBlockedBilled") : ""]
-                .filter(Boolean)
-                .join("\n"),
-              streaming: false,
-              failed: true,
-            }));
-          },
         },
         preparedRequest.attachments,
       );
@@ -558,22 +545,12 @@ export function useChatTemporaryRuntime({
         return false;
       }
       const aborted = controller.signal.aborted;
-      if (!moderationBlocked && streamedAssistantText.trim()) {
+      if (streamedAssistantText.trim()) {
         historyRef.current = [
           ...baseHistory,
           userHistory,
           { role: "assistant", content: streamedAssistantText },
         ];
-      }
-      if (moderationBlocked) {
-        updateMessage(assistantID, (message) => ({
-          ...message,
-          streaming: false,
-          failed: true,
-          activityLabel: undefined,
-          inlineAlert: undefined,
-        }));
-        return false;
       }
       const errorMessage = aborted ? "" : resolveErrorReason(error, tSubmit("retryLater"));
       const errorDetails = aborted ? undefined : resolveErrorDetails(error);

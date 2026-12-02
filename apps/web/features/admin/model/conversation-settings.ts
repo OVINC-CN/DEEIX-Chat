@@ -91,7 +91,6 @@ export const DEFAULT_MODEL_OPTION_ALLOWED_PATHS = `{
   ],
   "openai_image_generations": [
     "background",
-    "moderation",
     "n",
     "output_compression",
     "output_format",

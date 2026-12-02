@@ -365,7 +365,6 @@ func (h *Handler) StreamMessage(c *gin.Context) {
 		return true, writeStreamEvent(payload)
 	}
 
-	// 将中间事件（含 moderation_*）通过 NDJSON 推送给客户端。
 	input.OnEvent = func(eventType string, payload map[string]any) error {
 		owned, flushErr := flushStreamEvent(normalizeStreamEventPayload(eventType, payload))
 		if !owned {
@@ -386,16 +385,6 @@ func (h *Handler) StreamMessage(c *gin.Context) {
 		return flushErr
 	})
 
-	if err == nil && result != nil && result.IsModerationBlocked() {
-		// 即使实时 OnEvent 路径漏发，也要确保发送终止事件。
-		if !result.ModerationTerminalEmitted() {
-			_, _ = flushStreamEvent(moderationBlockedStreamPayload(result, session.Authorization()))
-		}
-		// 终态事件已发出，结算/释放失败由应用层记日志并标记对账，不能再向流推送第二个终态事件。
-		_ = session.Finish(c.Request.Context(), result)
-		h.recordStreamSendMessageAuditAsync(c, conversation, req, result, "stream_message")
-		return
-	}
 	if billingErr := session.Finish(c.Request.Context(), result); billingErr != nil {
 		payload := streamErrorPayloadWithResult(c, billingErr, result)
 		if owned, _ := flushStreamEvent(payload); !owned {
@@ -583,7 +572,7 @@ func (h *Handler) ResumeMessageGenerationStream(c *gin.Context) {
 
 	isTerminal := func(payload map[string]any) bool {
 		eventType, _ := payload["type"].(string)
-		return eventType == "completed" || eventType == "error" || eventType == "moderation_blocked"
+		return eventType == "completed" || eventType == "error"
 	}
 	terminalWritten := false
 	writeEvent := func(payload map[string]any) bool {

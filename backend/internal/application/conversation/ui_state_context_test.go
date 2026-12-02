@@ -52,14 +52,14 @@ func TestResolveBranchUIStatesSkipsWhenComponentsDisabled(t *testing.T) {
 	}
 }
 
-func TestResolveBranchUIStatesSkipsBlockedMessages(t *testing.T) {
+func TestResolveBranchUIStatesSkipsUserMessages(t *testing.T) {
 	branch := uiStateBranch()
-	branch[1].Status = "blocked"
+	branch[1].Role = "user"
 	got := resolveBranchUIStates(config.Config{UIComponentsEnabled: true}, branch, []MessageUIStateInput{
 		{MessagePublicID: "msg_bot_1", BlockID: "loan", StateJSON: `{"amount":300}`},
 	})
 	if got != nil {
-		t.Fatalf("blocked message is not part of the prompt, got %#v", got)
+		t.Fatalf("user messages cannot supply assistant component state, got %#v", got)
 	}
 }
 

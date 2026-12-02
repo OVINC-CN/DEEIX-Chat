@@ -221,7 +221,6 @@ function ModelOptionPolicyGuideButton({ t }: { t: (key: string) => string }) {
     ],
     "openai_image_generations": [
       "background",
-      "moderation",
       "n",
       "output_compression",
       "output_format",

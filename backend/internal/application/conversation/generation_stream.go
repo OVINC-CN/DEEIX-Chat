@@ -523,27 +523,6 @@ func (r *generationStreamRegistry) cancel(ctx context.Context, userID uint, runI
 	return true
 }
 
-// cancelForced 在不校验所有者的情况下取消运行（用于审核等内部系统路径）。
-func (r *generationStreamRegistry) cancelForced(ctx context.Context, runID string) bool {
-	if r == nil || runID == "" {
-		return false
-	}
-	active := r.localActive(runID)
-	if active == nil {
-		return false
-	}
-	if r.store != nil {
-		requested, err := r.store.RequestGenerationStreamCancel(ctx, runID, active.userID, r.options.Retention)
-		if err != nil || !requested {
-			return false
-		}
-	}
-	if active.cancel != nil {
-		active.cancel()
-	}
-	return true
-}
-
 func (r *generationStreamRegistry) isCanceled(ctx context.Context, runID string) bool {
 	if runID == "" {
 		return false
@@ -565,14 +544,6 @@ func (r *generationStreamRegistry) publish(ctx context.Context, runID string, pa
 		return payload, false
 	}
 	return r.publishWithLease(ctx, lease, payload)
-}
-
-func (r *generationStreamRegistry) publishCurrent(ctx context.Context, runID string, payload map[string]any) {
-	active := r.localActive(runID)
-	if active == nil {
-		return
-	}
-	_, _ = r.publishWithLease(ctx, active.lease(runID), payload)
 }
 
 func (r *generationStreamRegistry) publishWithLease(
@@ -609,17 +580,6 @@ func (r *generationStreamRegistry) publishWithLease(
 		return persisted, true
 	}
 	return actual, true
-}
-
-func (r *generationStreamRegistry) resetCurrentEvents(ctx context.Context, runID string) {
-	if runID == "" || r.store == nil {
-		return
-	}
-	active := r.localActive(runID)
-	if active == nil {
-		return
-	}
-	_, _ = r.store.ResetGenerationStreamEvents(ctx, active.lease(runID))
 }
 
 func (r *generationStreamRegistry) append(
@@ -1441,7 +1401,7 @@ func cloneStreamPayload(payload map[string]any) map[string]any {
 
 func isTerminalStreamPayload(payload map[string]any) bool {
 	eventType, _ := payload["type"].(string)
-	return eventType == "completed" || eventType == "error" || eventType == "moderation_blocked"
+	return eventType == "completed" || eventType == "error"
 }
 
 func int64FromPayload(raw any) int64 {

@@ -129,7 +129,6 @@
     "orders": "订单记录",
     "redemptions": "兑换记录",
     "conversation": "对话事件",
-    "moderation": "审核事件",
     "errors": "错误日志"
   },
   "cleanup": {
@@ -150,7 +149,6 @@
       "usage": "模型调用",
       "orders": "订单记录",
       "conversation": "对话事件",
-      "moderation": "审核事件",
       "errors": "错误日志"
     },
     "impacts": {
@@ -159,7 +157,6 @@
       "usage": "删除用量与费用账本，会影响历史日/月用量、当前周期额度统计和计费追溯，并可能使已清理周期的已用额度下降。",
       "orders": "删除支付订单及回调关联依据，不会撤销已发放的余额或订阅，但旧支付回调可能失败，支付追溯和幂等依据将丢失。",
       "conversation": "删除消息处理轨迹、工具调用和运行事件；会话与消息正文保留，但历史处理过程和工具详情可能不再展示。",
-      "moderation": "删除内容审核事件及其判定结果，不会改变审核配置或当前对话内容。",
       "errors": "删除失败请求的原始错误原因，删除后无法再按错误 ID 查询这些请求。不影响会话、用量和其他业务数据。"
     },
     "toast": {
@@ -424,50 +421,6 @@
     "jsonOmitted": "{label}大小为 {size}，超过安全查看上限，内容未加载。",
     "copied": "{label}已复制",
     "copyFailed": "复制失败"
-  },
-  "moderation": {
-    "searchPlaceholder": "搜索完整事件编号、用户、结果或运行 ID…",
-    "empty": "暂无审核事件。",
-    "loadFailed": "审核事件加载失败",
-    "viewDetail": "查看详情",
-    "detailTitle": "审核事件详情",
-    "detailFailed": "加载事件详情失败",
-    "detailText": "解密文本",
-    "detailImages": "隔离图片",
-    "detailImageAlt": "审核图片 {index}",
-    "imageLoadFailed": "部分隔离图片加载失败",
-    "filters": {
-      "all": "全部"
-    },
-    "results": {
-      "passed": "通过",
-      "hit": "命中",
-      "failedOpen": "失败开放"
-    },
-    "directions": {
-      "input": "输入",
-      "output": "输出"
-    },
-    "modalities": {
-      "text": "文本",
-      "image": "图像"
-    },
-    "columns": {
-      "eventId": "事件编号",
-      "user": "用户",
-      "result": "结果",
-      "direction": "方向",
-      "modality": "模态",
-      "latency": "延迟",
-      "createdAt": "时间",
-      "actions": "操作",
-      "model": "模型",
-      "userID": "用户 ID",
-      "runID": "运行 ID"
-    },
-    "blocks": {
-      "event": "事件"
-    }
   },
   "errors": {
     "searchPlaceholder": "输入错误 ID 精确查找，或搜索路由、错误码、上游响应内容",

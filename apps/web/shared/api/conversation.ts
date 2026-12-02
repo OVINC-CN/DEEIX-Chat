@@ -175,8 +175,6 @@ const STREAM_MESSAGE_EVENT_TYPES = [
   "media_status",
   "media_image_delta",
   "completed",
-  "moderation_checking",
-  "moderation_blocked",
   "compact_done",
   "error",
 ] as const satisfies readonly StreamMessageEvent["type"][];
@@ -368,17 +366,7 @@ function handleStreamEvent(event: ParsedStreamEvent, options: ConversationStream
     return null;
   }
 
-  if (event.type === "moderation_checking") {
-    options.onModerationChecking?.(event);
-    return null;
-  }
 
-  if (event.type === "moderation_blocked") {
-    options.onTerminal?.(event);
-    options.onModerationBlocked?.(event);
-    // Terminal event for blocked rounds; synthetic result is optional.
-    return null;
-  }
 
   if (event.type === "completed") {
     options.onTerminal?.(event);
@@ -1027,19 +1015,8 @@ export async function resumeMessageGenerationStream(
     return null;
   }
 
-  const { completed, moderationBlocked } = await readConversationStream(response, options);
-  if (moderationBlocked) {
-    throw new ApiError(
-      "content blocked by moderation",
-      response.status,
-      {
-        eventID: moderationBlocked.eventID,
-        direction: moderationBlocked.direction,
-        categories: moderationBlocked.categories,
-      },
-      "content_moderation.blocked",
-    );
-  }
+  const completed = await readConversationStream(response, options);
+
   return completed;
 }
 
@@ -1148,34 +1125,23 @@ export type ConversationStreamOptions = {
   onUpstreamThinkDelta?: (event: Extract<StreamMessageEvent, { type: "upstream_think_delta" }>) => void;
   onUsage?: (event: Extract<StreamMessageEvent, { type: "usage" }>) => void;
   onInterrupted?: (event: Extract<StreamMessageEvent, { type: "error" }>) => void;
-  onTerminal?: (event: Extract<StreamMessageEvent, { type: "completed" | "error" | "moderation_blocked" }>) => void;
-  onModerationChecking?: (event: Extract<StreamMessageEvent, { type: "moderation_checking" }>) => void;
-  onModerationBlocked?: (event: Extract<StreamMessageEvent, { type: "moderation_blocked" }>) => void;
-};
-
-type StreamReadResult = {
-  completed: SendMessageResult | null;
-  moderationBlocked: Extract<StreamMessageEvent, { type: "moderation_blocked" }> | null;
+  onTerminal?: (event: Extract<StreamMessageEvent, { type: "completed" | "error" }>) => void;
 };
 
 async function readConversationStream(
   response: Response,
   options: ConversationStreamOptions,
-): Promise<StreamReadResult> {
+): Promise<SendMessageResult | null> {
   if (!response.body) {
-    return { completed: null, moderationBlocked: null };
+    return null;
   }
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
   let completed: SendMessageResult | null = null;
-  let moderationBlocked: Extract<StreamMessageEvent, { type: "moderation_blocked" }> | null = null;
 
   const consumeEvent = (event: ParsedStreamEvent) => {
-    if (event.type === "moderation_blocked") {
-      moderationBlocked = event;
-    }
     const nextCompleted = handleStreamEvent(event, options, response.status);
     if (nextCompleted) {
       completed = nextCompleted;
@@ -1213,7 +1179,7 @@ async function readConversationStream(
     consumeEvent(normalizeStreamEvent(JSON.parse(tail)));
   }
 
-  return { completed, moderationBlocked };
+  return completed;
 }
 
 async function postMessageStream<TPayload>(
@@ -1252,19 +1218,8 @@ async function postMessageStreamRequest(
     throw new ApiError("stream body is empty", response.status);
   }
 
-  const { completed, moderationBlocked } = await readConversationStream(response, options);
-  if (moderationBlocked) {
-    throw new ApiError(
-      "content blocked by moderation",
-      response.status,
-      {
-        eventID: moderationBlocked.eventID,
-        direction: moderationBlocked.direction,
-        categories: moderationBlocked.categories,
-      },
-      "content_moderation.blocked",
-    );
-  }
+  const completed = await readConversationStream(response, options);
+
   if (completed) {
     return completed;
   }

@@ -21,7 +21,7 @@ func openTestDB(t *testing.T) *gorm.DB {
 	}
 	if err := db.AutoMigrate(
 		&models.LLMUpstream{}, &models.LLMUserProvider{}, &models.AuthIdentityProvider{},
-		&models.UserTwoFactor{}, &models.ContentModerationEvent{}, &models.SystemSetting{}, &models.RedemptionCode{},
+		&models.UserTwoFactor{}, &models.SystemSetting{}, &models.RedemptionCode{},
 	); err != nil {
 		t.Fatalf("migrate mysql: %v", err)
 	}
@@ -41,9 +41,6 @@ func TestEverySecretFieldListsAndReplaces(t *testing.T) {
 			case "llm_user_providers":
 				columns += ", public_id, owner_user_id"
 				values = append(values, fmt.Sprintf("p%d", id), 40+id)
-			case "content_moderation_events":
-				columns += ", public_id, content_expires_at, metadata_expires_at"
-				values = append(values, fmt.Sprintf("p%d", id), time.Now(), time.Now())
 			case "identity_providers":
 				columns += ", public_id, slug, type"
 				values = append(values, fmt.Sprintf("p%d", id), fmt.Sprintf("idp%d", id), "oidc")
@@ -83,7 +80,7 @@ func TestEverySecretFieldListsAndReplaces(t *testing.T) {
 			t.Fatalf("%s: stored %q", field, value)
 		}
 	}
-	if _, err := repo.ListSecrets(ctx, repository.SecretFieldModerationIsolatedImages, 0, 1); err == nil {
+	if _, err := repo.ListSecrets(ctx, repository.SecretField("unknown"), 0, 1); err == nil {
 		t.Fatal("expected an error for a field without a column")
 	}
 }
@@ -105,7 +102,7 @@ func TestListSettingSecretsOnlyReturnsRequestedKeys(t *testing.T) {
 	for _, item := range []models.SystemSetting{
 		{Namespace: "auth", Key: "smtp_password", Value: "v1:a", ValueType: "string"},
 		{Namespace: "auth", Key: "smtp_host", Value: "smtp.example.com", ValueType: "string"},
-		{Namespace: "content_moderation", Key: "api_key", Value: "v1:b", ValueType: "string"},
+		{Namespace: "storage", Key: "s3_secret_key", Value: "v1:b", ValueType: "string"},
 		{Namespace: "billing", Key: "epay_key", Value: "", ValueType: "string"},
 	} {
 		if err := db.Create(&item).Error; err != nil {
@@ -114,10 +111,10 @@ func TestListSettingSecretsOnlyReturnsRequestedKeys(t *testing.T) {
 	}
 	rows, err := NewRepo(db).ListSettingSecrets(context.Background(), []repository.SettingKey{
 		{Namespace: "auth", Key: "smtp_password"},
-		{Namespace: "content_moderation", Key: "api_key"},
+		{Namespace: "storage", Key: "s3_secret_key"},
 		{Namespace: "billing", Key: "epay_key"},
 	})
-	if err != nil || len(rows) != 2 || rows[0].Key != "smtp_password" || rows[1].Key != "api_key" {
+	if err != nil || len(rows) != 2 || rows[0].Key != "smtp_password" || rows[1].Key != "s3_secret_key" {
 		t.Fatalf("rows = %+v, %v", rows, err)
 	}
 }
@@ -143,30 +140,5 @@ func TestReplaceRedemptionCodeIsConditional(t *testing.T) {
 	db.Unscoped().First(&stored, 1)
 	if stored.CodeHash != "new-hash" || stored.CodeEncrypted != "v1:new" {
 		t.Fatalf("stored = %q %q", stored.CodeHash, stored.CodeEncrypted)
-	}
-}
-
-func TestLatestIsolatedImageExpiry(t *testing.T) {
-	db := openTestDB(t)
-	repo := NewRepo(db)
-	now := time.Now().UTC().Truncate(time.Second)
-	if latest, err := repo.LatestIsolatedImageExpiry(context.Background(), now); err != nil || latest != nil {
-		t.Fatalf("empty table: %v %v", latest, err)
-	}
-	later := now.Add(48 * time.Hour)
-	for i, event := range []models.ContentModerationEvent{
-		{PublicID: "a", Modality: "image", ImageMetaJSON: `[{"index":0}]`, ContentExpiresAt: now.Add(time.Hour), MetadataExpiresAt: later},
-		{PublicID: "b", Modality: "image", ImageMetaJSON: `[{"index":0}]`, ContentExpiresAt: later, MetadataExpiresAt: later},
-		{PublicID: "c", Modality: "image", ImageMetaJSON: "[]", ContentExpiresAt: later.Add(time.Hour), MetadataExpiresAt: later},
-		{PublicID: "d", Modality: "text", ImageMetaJSON: "[]", ContentExpiresAt: later.Add(2 * time.Hour), MetadataExpiresAt: later},
-		{PublicID: "e", Modality: "image", ImageMetaJSON: `[{"index":0}]`, ContentExpiresAt: now.Add(-time.Hour), MetadataExpiresAt: later},
-	} {
-		if err := db.Create(&event).Error; err != nil {
-			t.Fatalf("event %d: %v", i, err)
-		}
-	}
-	latest, err := repo.LatestIsolatedImageExpiry(context.Background(), now)
-	if err != nil || latest == nil || !latest.Equal(later) {
-		t.Fatalf("latest = %v, %v; want %v", latest, err, later)
 	}
 }

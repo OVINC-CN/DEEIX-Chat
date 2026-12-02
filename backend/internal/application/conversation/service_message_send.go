@@ -8,12 +8,10 @@ import (
 
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/channel"
 	appcompact "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/compact"
-	appcm "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/contentmoderation"
 	model "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
 	platformtracing "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/observability/tracing"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/pkg/traceid"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/ports/llm"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/background"
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
@@ -116,7 +114,6 @@ func (s *Service) sendMessageInternal(
 	if runID == "" {
 		runID = "run_" + normalizePublicID(uuid.NewString())
 	}
-	var moderationCoord *appcm.RunCoordinator
 
 	conversation, err := s.repo.GetConversationByUser(ctx, input.ConversationID, input.UserID)
 	if err != nil {
@@ -176,7 +173,6 @@ func (s *Service) sendMessageInternal(
 			if traceRecorder != nil {
 				assistantReasoningText = traceRecorder.upstreamThinkContent()
 			}
-			retainedOutput := false
 			usageRecovered := false
 			if errors.Is(retErr, ErrMessageGenerationCanceled) || llm.RequestWasAccepted(retErr) {
 				if usage, ok := s.recoverOpenAIResponsesBackgroundUsage(ctx, runner.routeConfig, runner.responsesBackgroundRecovery); ok {
@@ -212,32 +208,7 @@ func (s *Service) sendMessageInternal(
 				ReuseUserMessage:         reuseUserMessage,
 			}); retained != nil {
 				result = retained
-				retainedOutput = true
 				applyRetainedGenerationRunUsage(run, retained, len(toolCallRows), startedAt)
-			}
-			// 在取消/中断/出错后，输入检查及任何保留的可见输出
-			// 仍会继续审核；任一检查面都可能拦截该轮次。
-			if moderationCoord != nil {
-				if result == nil && userMessage != nil && assistantMessage != nil {
-					result = &SendMessageResult{
-						UserMessage:      *userMessage,
-						AssistantMessage: *assistantMessage,
-						Billable:         false,
-						StartedAt:        startedAt,
-					}
-				}
-				moderationCtx, cancelModeration := background.WithTimeout(ctx, moderationFinalizationTimeout)
-				if result != nil && retainedOutput {
-					s.completeModerationAfterInterruption(
-						moderationCtx,
-						moderationCoord,
-						result,
-						moderationOutputText(runner.streamedText.String(), assistantReasoningText),
-					)
-				} else {
-					s.completeModerationAfterFailure(moderationCtx, moderationCoord, result)
-				}
-				cancelModeration()
 			}
 		}
 		runState.finalize(ctx, retErr)
@@ -291,7 +262,6 @@ func (s *Service) sendMessageInternal(
 	s.persistInitialConversationFallbackTitle(ctx, *conversation, *userMessage)
 	traceRecorder = newMessageTraceRecorder(s, ctx, assistantMessage, input.OnEvent)
 	runner.traceRecorder = traceRecorder
-	moderationCoord = s.startModerationRun(ctx, input, runID, userMessage, assistantMessage)
 
 	if s.routeResolver == nil || s.llmClient == nil {
 		retErr = ErrModelRouteNotConfigured
@@ -715,7 +685,6 @@ func (s *Service) sendMessageInternal(
 		PersistedToolCallKeys:     persistedToolCallKeys,
 		Route:                     runState.route,
 		ReuseUserMessage:          reuseUserMessage,
-		SkipEmbed:                 moderationCoord != nil,
 	})
 	platformtracing.RecordError(persistSpan, err)
 	persistSpan.End()
@@ -808,18 +777,6 @@ func (s *Service) sendMessageInternal(
 		LatencyMS:             time.Since(startedAt).Milliseconds(),
 		StartedAt:             startedAt,
 		postBillingCompaction: postBillingCompaction,
-	}
-	// 软审核屏障：先显示检查中，再拦截或放行。
-	if moderationCoord != nil {
-		outputImages := s.loadOutputImagesForModeration(ctx, moderationCoord, input.UserID, assistantMessage.Attachments)
-		s.completeModerationAfterSuccess(ctx, completeModerationAfterSuccessInput{
-			Coordinator:      moderationCoord,
-			Result:           result,
-			OutputText:       moderationOutputText(assistantText, assistantReasoningContent, traceRecorder.upstreamThinkContent()),
-			OutputImages:     outputImages,
-			EmbedInput:       input,
-			ReuseUserMessage: reuseUserMessage,
-		})
 	}
 	return result, nil
 }

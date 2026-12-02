@@ -15,7 +15,6 @@ import (
 	announcementhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/announcement"
 	authhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/auth"
 	billinghttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/billing"
-	contentmoderationhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/contentmoderation"
 	conversationhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/conversation"
 	"github.com/gin-gonic/gin"
 )
@@ -92,9 +91,6 @@ var gatedRoutes = []struct {
 	{"billingGating", "GET", "/admin/payment-orders"},
 	{"billingGating", "GET", "/admin/redemptions"},
 
-	{"contentModeration", "GET", "/admin/content-moderation/config"},
-	{"contentModeration", "GET", "/admin/content-moderation/events"},
-
 	{"sharing", "GET", "/conversations/1/share"},
 	{"sharing", "POST", "/conversations/1/share"},
 	{"sharing", "POST", "/conversations/shares/revoke"},
@@ -113,12 +109,11 @@ func gatedEngine(t *testing.T, cfg config.Config) *gin.Engine {
 	cfg.JWTSecret = gateTestSecret
 	// 零值处理器只用于注册路由；被门禁拦下或被鉴权拦下的请求永远不会调用它们。
 	engine, err := NewEngine(config.NewRuntime(cfg), nil, Modules{
-		Auth:              &authhttp.Module{Handler: &authhttp.Handler{}},
-		Admin:             &adminhttp.Module{Handler: &adminhttp.Handler{}},
-		Billing:           &billinghttp.Module{Handler: &billinghttp.Handler{}},
-		Announcement:      &announcementhttp.Module{Handler: &announcementhttp.Handler{}},
-		ContentModeration: &contentmoderationhttp.Module{Handler: &contentmoderationhttp.Handler{}},
-		Conversation:      &conversationhttp.Module{Handler: &conversationhttp.Handler{}},
+		Auth:         &authhttp.Module{Handler: &authhttp.Handler{}},
+		Admin:        &adminhttp.Module{Handler: &adminhttp.Handler{}},
+		Billing:      &billinghttp.Module{Handler: &billinghttp.Handler{}},
+		Announcement: &announcementhttp.Module{Handler: &announcementhttp.Handler{}},
+		Conversation: &conversationhttp.Module{Handler: &conversationhttp.Handler{}},
 	}, nil, nil)
 	if err != nil {
 		t.Fatalf("create engine: %v", err)
@@ -141,6 +136,10 @@ func TestRemovedIntegrationRoutesReturnNotFound(t *testing.T) {
 	engine := gatedEngine(t, config.Config{})
 	for _, route := range []struct{ method, path string }{
 		{"GET", "/mcp/tools"}, {"POST", "/admin/mcp/servers"}, {"POST", "/admin/mcp/servers/1/sync"}, {"POST", "/auth/local/exchange"},
+		{"GET", "/admin/content-moderation/config"}, {"PUT", "/admin/content-moderation/config"},
+		{"POST", "/admin/content-moderation/probe"}, {"GET", "/admin/content-moderation/stats"},
+		{"GET", "/admin/content-moderation/events"}, {"GET", "/admin/content-moderation/events/1"},
+		{"GET", "/admin/content-moderation/events/1/images/0"},
 		{"GET", "/skills"}, {"GET", "/admin/skills"},
 		{"GET", "/prompt-presets"}, {"GET", "/admin/prompt-presets"},
 		{"GET", "/conversation-projects"}, {"PATCH", "/conversations/1/project"},

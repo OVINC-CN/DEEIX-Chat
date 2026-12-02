@@ -13,7 +13,6 @@ export const ADMIN_SECTIONS = [
   { id: "billing", label: "Billing", href: "/billing" },
   { id: "announcements", label: "Announcements", href: "/announcements", feature: "announcements" },
   { id: "logs", label: "Logs", href: "/logs" },
-  { id: "content-moderation", label: "Content moderation", href: "/content-moderation", feature: "contentModeration" },
   { id: "login", label: "Login & auth", href: "/login", feature: "identityProviders" },
   { id: "conversation", label: "Conversation", href: "/conversation" },
   { id: "files", label: "Files & retrieval", href: "/files" },

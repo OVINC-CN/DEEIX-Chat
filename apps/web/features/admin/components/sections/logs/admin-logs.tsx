@@ -51,7 +51,6 @@ import { AdminDateRangeFilter } from "@/features/admin/components/shared/date-ra
 import { AdminDateTimePicker } from "@/features/admin/components/shared/date-time-picker";
 import { LogDetailSheet } from "@/features/admin/components/sections/logs/logs-detail-sheet";
 import { ErrorLogTable } from "@/features/admin/components/sections/logs/logs-error-logs";
-import { ModerationEventTable } from "@/features/admin/components/sections/logs/logs-moderation-events";
 import { RedemptionRecordTable } from "@/features/admin/components/sections/logs/logs-redemption-records";
 import {
   UsageLogCostCell,
@@ -88,7 +87,6 @@ import {
 } from "@/features/admin/model/log-display";
 import { formatUsageBalance } from "@/features/admin/model/usage-log-billing";
 import { cn } from "@/lib/utils";
-import { useAuthSession } from "@/shared/auth/auth-session-context";
 import type { BillingDisplayOptions } from "@/entities/billing";
 import type { Feature } from "@deeix/core";
 import { useCapabilities } from "@/shared/capabilities";
@@ -785,13 +783,11 @@ const LOG_TABS = [
   { id: "orders", cleanup: "orders", feature: "billingGating" },
   { id: "redemptions", feature: "billingGating" },
   { id: "conversation", cleanup: "conversation" },
-  { id: "moderation", cleanup: "moderation", feature: "contentModeration", superAdminOnly: true },
   { id: "errors", cleanup: "errors" },
 ] as const satisfies readonly {
   id: string;
   cleanup?: AdminLogCleanupType;
   feature?: Feature;
-  superAdminOnly?: boolean;
 }[];
 
 type LogTab = (typeof LOG_TABS)[number];
@@ -799,11 +795,9 @@ type LogTabID = LogTab["id"];
 
 function useVisibleLogTabs(): readonly LogTab[] {
   const { flags } = useCapabilities();
-  const { user } = useAuthSession();
-  const isSuperAdmin = user?.role === "superadmin";
   return React.useMemo(
-    () => LOG_TABS.filter((tab) => (!("feature" in tab) || flags[tab.feature]) && (!("superAdminOnly" in tab) || isSuperAdmin)),
-    [flags, isSuperAdmin],
+    () => LOG_TABS.filter((tab) => !("feature" in tab) || flags[tab.feature]),
+    [flags],
   );
 }
 
@@ -990,11 +984,6 @@ export function AdminLogsPage() {
         <TabsContent value="conversation">
           <ConversationEventTable key={cleanupRevisions.conversation} onOpenDetail={(item) => void openConversationDetail(item)} />
         </TabsContent>
-        {isVisible("moderation") ? (
-          <TabsContent value="moderation">
-            <ModerationEventTable key={cleanupRevisions.moderation} />
-          </TabsContent>
-        ) : null}
         <TabsContent value="errors">
           <ErrorLogTable key={cleanupRevisions.errors} />
         </TabsContent>

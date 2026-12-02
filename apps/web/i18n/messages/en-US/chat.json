@@ -22,7 +22,6 @@
     "continue": "Cancel",
     "exitAction": "Exit",
     "stopped": "Generation stopped",
-    "blocked": "Content withdrawn by the safety policy",
     "failed": "Temporary message generation failed. Please try again.",
     "sessionExpired": "Your session has expired. Please sign in again."
   },
@@ -426,13 +425,7 @@
     "editReplyFailed": "Failed to edit reply",
     "editMessageFailed": "Failed to edit message",
     "retryReplyFailed": "Unable to retry this reply",
-    "retryReplyMissingUser": "The corresponding user message was not found.",
-    "moderationChecking": "Safety check in progress…",
-    "moderationBlocked": "Content blocked",
-    "moderationBlockedDescription": "This response was withdrawn after a safety check.",
-    "moderationEventId": "Event ID: {id}",
-    "moderationCategories": "Categories: {categories}",
-    "moderationBlockedBilled": "Upstream usage incurred before the block is billed as usual."
+    "retryReplyMissingUser": "The corresponding user message was not found."
   },
   "data": {
     "signInRequired": "Sign in before loading conversation messages.",
@@ -897,7 +890,6 @@
     "max_tokens": "Max response tokens",
     "background": "Background",
     "input_fidelity": "Input fidelity",
-    "moderation": "Moderation",
     "n": "Image count",
     "output_compression": "Output compression",
     "output_format": "Output format",
@@ -989,7 +981,6 @@
     "max_completion_tokens": "Limits the maximum tokens generated for this response.",
     "max_output_tokens": "Limits the maximum output tokens for this response.",
     "max_tokens": "Limits the maximum tokens generated for this response.",
-    "moderation": "Controls image generation moderation strictness.",
     "n": "Number of images to generate for this request.",
     "output_compression": "Compression level for JPEG or WebP output, usually 0-100.",
     "output_format": "Image output file format, such as png, jpeg, or webp.",

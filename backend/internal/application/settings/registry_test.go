@@ -131,7 +131,7 @@ func TestSettingRegistryDerivedViews(t *testing.T) {
 		}
 	}
 	if IsValidNamespace("content_moderation") {
-		t.Fatalf("content_moderation is managed by its own module and must not be a settings namespace")
+		t.Fatalf("content_moderation has been removed and must not be a settings namespace")
 	}
 
 	if !IsSensitiveSetting("auth", "smtp_password") || IsValidNamespace("knowledgebase") {

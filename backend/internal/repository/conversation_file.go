@@ -30,19 +30,6 @@ type FileLookupRepository interface {
 	TouchFileObjectLastAccessedAt(ctx context.Context, userID uint, fileID string, accessedAt time.Time) error
 }
 
-// ModerationFileRepository 封装内容审核清理所需的文件操作能力。
-// 与 FileLookupRepository 隔离，避免上传模块及其测试 mock 依赖审核专用方法。
-type ModerationFileRepository interface {
-	// RevokeGeneratedFileForModeration 将生成文件标记为不可访问，并解除用户归属。
-	RevokeGeneratedFileForModeration(ctx context.Context, fileID string) error
-	// DeleteGeneratedFileArtifactsForModeration 将附件标记为已删除（保留 storage_path 以便重试）。
-	DeleteGeneratedFileArtifactsForModeration(ctx context.Context, fileID string) error
-	// ClearGeneratedFileStoragePath 在物理删除成功后清空 storage_path。
-	ClearGeneratedFileStoragePath(ctx context.Context, fileID string) error
-	// GetFileObjectByFileIDAnyStatus 加载文件，不限状态（用于审核清理）。
-	GetFileObjectByFileIDAnyStatus(ctx context.Context, fileID string) (*domainconversation.FileObject, error)
-}
-
 // FileBatchRepository 封装批量读取文件能力。
 type FileBatchRepository interface {
 	GetActiveFileObjectsByIDs(ctx context.Context, userID uint, fileIDs []string) ([]domainconversation.FileObject, error)

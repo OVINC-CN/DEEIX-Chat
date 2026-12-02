@@ -123,13 +123,7 @@ func (h *Handler) StreamTemporaryChatMessage(c *gin.Context) {
 		h.recordTemporaryChatAuditAsync(c, req, len(input.Attachments), "billing_failed")
 		return
 	}
-	if result != nil && result.IsModerationBlocked() {
-		if !result.ModerationTerminalEmitted() && clientConnected() {
-			_ = writeEvent(moderationBlockedStreamPayload(result, session.Authorization()))
-		}
-		h.recordTemporaryChatAuditAsync(c, req, len(input.Attachments), "blocked")
-		return
-	}
+
 	if streamErr != nil {
 		if clientConnected() {
 			_ = writeEvent(streamErrorPayload(c, streamErr))

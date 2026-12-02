@@ -74,7 +74,6 @@ apps/*  →  packages/core  →  packages/api-contract  →  backend/docs/swagge
 | `announcements` | 系统公告 | `/admin/announcements*`、`/announcements/:id/*`；**例外**：`GET /announcements` 返回空列表（老客户端轮询它） |
 | `billingGating` | 计费规则可以拒绝请求 | `/billing/plans*`、`/billing/redemption*`、`/billing/payments/*`、`/billing/subscriptions`、`/admin/billing/accounts/*/balance`、`/admin/payment-orders`、`/admin/redemptions`；`billing.mode` 与 `billing.payment_providers` 两个设置项锁定 |
 | `usageMetering` | 记录用量与费用 | —— |
-| `contentModeration` | 内容审核 | `/admin/content-moderation*` |
 | `sharing` | 对话公开分享 | `/conversations/:id/share*`、`/conversations/shares/revoke`、`/shared-conversations/*` |
 
 服务器模式全部为 `true`；"当前是否配置了 X"由各功能自己的端点回答，不进能力位。

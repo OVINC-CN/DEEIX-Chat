@@ -7,7 +7,6 @@ import (
 	"os"
 	"strings"
 
-	appcm "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/contentmoderation"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/extraction"
 	appupload "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/upload"
 	domainconversation "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
@@ -27,9 +26,8 @@ type TemporaryChatAttachment struct {
 }
 
 type temporaryAttachmentContext struct {
-	messages         []llm.Message
-	documents        turnDocumentPlacement
-	moderationImages []appcm.OutputImageSource
+	messages  []llm.Message
+	documents turnDocumentPlacement
 }
 
 func (s *Service) prepareTemporaryAttachmentContext(
@@ -86,12 +84,6 @@ func (s *Service) prepareTemporaryAttachmentContext(
 					MimeType: mimeType,
 					Data:     resized,
 					FileName: file.FileName,
-				})
-				result.moderationImages = append(result.moderationImages, appcm.OutputImageSource{
-					FileID:   temporaryAttachmentContextID(file.SHA256),
-					Data:     resized,
-					MimeType: mimeType,
-					SHA256:   file.SHA256,
 				})
 			case "pdf", "word", "presentation", "excel", "text":
 				if s.extractSvc == nil {

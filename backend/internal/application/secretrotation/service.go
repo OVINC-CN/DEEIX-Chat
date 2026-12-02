@@ -27,7 +27,6 @@ var secretFields = []repository.SecretField{
 	repository.SecretFieldPersonalProviderAPIKey,
 	repository.SecretFieldIdentityProviderSecret,
 	repository.SecretFieldTOTPSecret,
-	repository.SecretFieldModerationText,
 }
 
 // secretBindings 给出密文绑定到记录的字段的绑定上下文；这些字段必须用同一上下文重新加密。
@@ -131,12 +130,6 @@ func (s *Service) Run(ctx context.Context) {
 	if !record(repository.SecretFieldRedemptionCodePlaintext, redemption) {
 		return
 	}
-	imagesExpireAt, err := s.repo.LatestIsolatedImageExpiry(ctx, s.now())
-	if err != nil {
-		abortedFields = append(abortedFields, string(repository.SecretFieldModerationIsolatedImages))
-		s.logger.Error("data_encryption_key_rotation_field_aborted", zap.String("field", string(repository.SecretFieldModerationIsolatedImages)), zap.Error(err))
-	}
-
 	var reasons []string
 	if total.failed > 0 {
 		reasons = append(reasons, fmt.Sprintf("%d record(s) could not be decrypted with any configured key and were left unchanged; see data_encryption_key_rotation_record_failed.", total.failed))
@@ -146,9 +139,6 @@ func (s *Service) Run(ctx context.Context) {
 	}
 	if withoutPlaintext > 0 {
 		reasons = append(reasons, fmt.Sprintf("%d redemption code(s) were created before code plaintext was stored and cannot be re-indexed; they can no longer be redeemed once the previous key is removed. Disable or replace them first.", withoutPlaintext))
-	}
-	if imagesExpireAt != nil {
-		reasons = append(reasons, fmt.Sprintf("Isolated content moderation images are not re-encrypted and expire on their own; the last one expires at %s. Keep the previous key until then.", imagesExpireAt.UTC().Format(time.RFC3339)))
 	}
 
 	fields := []zap.Field{

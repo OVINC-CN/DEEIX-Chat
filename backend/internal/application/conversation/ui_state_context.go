@@ -77,7 +77,7 @@ func resolveBranchUIStates(cfg config.Config, branch []model.Message, inputs []M
 	order := make(map[string]int, len(branch))
 	for index, message := range branch {
 		publicID := strings.TrimSpace(message.PublicID)
-		if publicID == "" || message.Role != "assistant" || !isPromptHistoryMessage(message) {
+		if publicID == "" || message.Role != "assistant" {
 			continue
 		}
 		order[publicID] = index

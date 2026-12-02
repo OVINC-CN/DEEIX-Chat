@@ -298,7 +298,6 @@ func buildBranchMessagePath(branch *messageBranchState, userMessage *model.Messa
 func buildModelContextMessages(branch *messageBranchState, userMessage *model.Message, branchReason string) []model.Message {
 	messages := buildBranchMessagePath(branch, userMessage)
 	messages = recoverAssistantRetryUserStates(messages)
-	messages = filterBlockedMessages(messages)
 	if !strings.EqualFold(strings.TrimSpace(branchReason), "default") {
 		return messages
 	}
@@ -312,7 +311,7 @@ func buildModelContextMessages(branch *messageBranchState, userMessage *model.Me
 // filterDefaultBranchContextMessages 排除失败、已取消及待处理的
 // 历史行，但不将其视为边界。新持久化的
 // 用户行在组装其模型请求期间仍处于待处理状态，因此
-// 会被显式保留，除非审核已将其移除。
+// 会被显式保留。
 func filterDefaultBranchContextMessages(messages []model.Message, currentMessageID uint) []model.Message {
 	if len(messages) == 0 {
 		return messages

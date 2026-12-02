@@ -17,7 +17,6 @@ type ConversationRepository interface {
 	MessageUIStateRepository
 	ConversationTraceRepository
 	ContextArtifactRepository
-	ModerationFileRepository
 	FileBatchRepository
 	UploadRepository
 	ConversationSettingsRepository

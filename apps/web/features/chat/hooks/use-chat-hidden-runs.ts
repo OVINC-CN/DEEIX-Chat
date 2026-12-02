@@ -12,7 +12,7 @@ type QueuedParentRun = {
 
 function isTerminalRunStatus(status: string | null | undefined): boolean {
   const normalized = status?.trim().toLowerCase() || "";
-  return ["success", "interrupted", "error", "canceled", "cancelled", "blocked", "unavailable"].includes(normalized);
+  return ["success", "interrupted", "error", "canceled", "cancelled", "unavailable"].includes(normalized);
 }
 
 export function useChatHiddenRuns({

@@ -629,7 +629,6 @@ func TestBuildUsageLedgerSnapshotsModelIdentity(t *testing.T) {
 		InputTokens:       1_000_000,
 		OutputTokens:      1_000_000,
 		UsageSource:       "estimated",
-		BilledReason:      BilledReasonModerationBlockedUpstreamUsage,
 		RawUsageJSON:      `{"input_tokens":1000000,"output_tokens":1000000,"vendor_extra":"kept"}`,
 		ServerSideToolUsage: map[string]int64{
 			"web_search": 2,
@@ -666,9 +665,7 @@ func TestBuildUsageLedgerSnapshotsModelIdentity(t *testing.T) {
 	if snapshot["usage_source"] != "estimated" {
 		t.Fatalf("expected usage source snapshot, got %#v", snapshot["usage_source"])
 	}
-	if snapshot["billed_reason"] != BilledReasonModerationBlockedUpstreamUsage {
-		t.Fatalf("expected billed reason snapshot, got %#v", snapshot["billed_reason"])
-	}
+
 	if snapshot["routed_binding_code"] != "upm_gpt55_20260514" || snapshot["upstream_model_name"] != "gpt-5.5-upstream" {
 		t.Fatalf("expected routed binding/upstream snapshot, got routed=%#v upstream_model=%#v", snapshot["routed_binding_code"], snapshot["upstream_model_name"])
 	}
