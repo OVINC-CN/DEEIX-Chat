@@ -4,7 +4,6 @@ package secretrotation
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -126,19 +125,12 @@ func (s *Service) Run(ctx context.Context) {
 	if !record(repository.SecretFieldSystemSetting, s.rotateSettings(ctx)) {
 		return
 	}
-	redemption, withoutPlaintext := s.rotateRedemptionCodes(ctx)
-	if !record(repository.SecretFieldRedemptionCodePlaintext, redemption) {
-		return
-	}
 	var reasons []string
 	if total.failed > 0 {
 		reasons = append(reasons, fmt.Sprintf("%d record(s) could not be decrypted with any configured key and were left unchanged; see data_encryption_key_rotation_record_failed.", total.failed))
 	}
 	if len(abortedFields) > 0 {
 		reasons = append(reasons, "Some fields stopped on a database error and will be retried at the next startup; see data_encryption_key_rotation_field_aborted.")
-	}
-	if withoutPlaintext > 0 {
-		reasons = append(reasons, fmt.Sprintf("%d redemption code(s) were created before code plaintext was stored and cannot be re-indexed; they can no longer be redeemed once the previous key is removed. Disable or replace them first.", withoutPlaintext))
 	}
 
 	fields := []zap.Field{
@@ -274,75 +266,4 @@ func (s *Service) rotateSettings(ctx context.Context) fieldResult {
 		}
 	}
 	return result
-}
-
-// rotateRedemptionCodes 重新加密兑换码原文，并用当前主密钥重算查找索引；两者一起写回。
-// 第二个返回值是未保存原文、无法重算索引的早期兑换码数量。
-func (s *Service) rotateRedemptionCodes(ctx context.Context) (fieldResult, int) {
-	var result fieldResult
-	withoutPlaintext := 0
-	var afterID uint
-	for {
-		if err := ctx.Err(); err != nil {
-			result.aborted = err
-			return result, withoutPlaintext
-		}
-		page, err := s.repo.ListRedemptionCodes(ctx, afterID, batchSize)
-		if err != nil {
-			result.aborted = err
-			return result, withoutPlaintext
-		}
-		for _, item := range page {
-			afterID = item.ID
-			if item.CodeEncrypted == "" {
-				withoutPlaintext++
-				continue
-			}
-			if err := s.rotateRedemptionCode(ctx, item, &result); err != nil {
-				result.aborted = err
-				return result, withoutPlaintext
-			}
-		}
-		if len(page) < batchSize {
-			return result, withoutPlaintext
-		}
-	}
-}
-
-// rotateRedemptionCode 的错误语义同 rotateValue：只有数据库错误会返回 error。
-func (s *Service) rotateRedemptionCode(ctx context.Context, item repository.StoredRedemptionCode, result *fieldResult) error {
-	const field = repository.SecretFieldRedemptionCodePlaintext
-	result.scanned++
-	plaintext, current, err := s.keyring.Open(item.CodeEncrypted)
-	if err == nil && len(plaintext) == 0 {
-		err = errors.New("redemption code plaintext is empty")
-	}
-	if err != nil {
-		result.failed++
-		s.logRecordFailed(field, item.ID, result.failed, err)
-		return nil
-	}
-	nextHash := s.keyring.LookupHashes(string(plaintext))[0]
-	if current && item.CodeHash == nextHash {
-		result.current++
-		return nil
-	}
-	nextEncrypted := item.CodeEncrypted
-	if !current {
-		if nextEncrypted, _, err = s.keyring.Reencrypt(item.CodeEncrypted); err != nil {
-			result.failed++
-			s.logRecordFailed(field, item.ID, result.failed, err)
-			return nil
-		}
-	}
-	replaced, err := s.repo.ReplaceRedemptionCode(ctx, item.ID, item, nextHash, nextEncrypted)
-	if err != nil {
-		return err
-	}
-	if replaced {
-		result.reencrypted++
-	} else {
-		result.concurrent++
-	}
-	return nil
 }

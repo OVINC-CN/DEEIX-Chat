@@ -2,15 +2,7 @@ package nativetool
 
 import (
 	"encoding/json"
-	"fmt"
 	"strings"
-)
-
-const (
-	priceUSD001Nanousd   int64 = 10_000_000
-	priceUSD0025Nanousd  int64 = 25_000_000
-	priceUSD0005Nanousd  int64 = 5_000_000
-	priceUSD00025Nanousd int64 = 2_500_000
 )
 
 // Definition 描述后端已适配、可由管理员开启的厂商官方原生工具。
@@ -23,42 +15,16 @@ type Definition struct {
 	Description      string
 	Payload          map[string]any
 	DefaultEnabled   bool
-	Billable         bool
-	BillingUnit      string
-	PriceNanousd     int64
-	PriceLabel       string
 	RiskLevel        string
 	UsageAliases     []string
 	rawTypeFieldKeys []string
 }
 
 // PricingDefinition 描述当前内置的原生工具默认计费项目。
-type PricingDefinition struct {
-	Provider     string
-	ToolKey      string
-	Label        string
-	Description  string
-	Type         string
-	PriceNanousd int64
-	Unit         string
-	PriceLabel   string
-	Billable     bool
-}
 
 // PricingOverride 描述管理员可覆盖的原生工具计费项。
-type PricingOverride struct {
-	PriceNanousd int64  `json:"priceNanousd"`
-	Unit         string `json:"unit"`
-	PriceLabel   string `json:"priceLabel"`
-	Billable     bool   `json:"billable"`
-}
 
 // UsagePrice 描述可直接折算为按次计费的原生工具价格。
-type UsagePrice struct {
-	Provider       string
-	ServiceName    string
-	NanousdPerCall int64
-}
 
 var definitions = []Definition{
 	{
@@ -70,9 +36,6 @@ var definitions = []Definition{
 		Description:    "OpenAI hosted web search.",
 		Payload:        map[string]any{"type": "web_search"},
 		DefaultEnabled: true,
-		Billable:       true,
-		BillingUnit:    "call",
-		PriceNanousd:   priceUSD0025Nanousd,
 		UsageAliases:   []string{"web_search"},
 	},
 	{
@@ -84,9 +47,6 @@ var definitions = []Definition{
 		Description:    "OpenAI hosted web search preview tool.",
 		Payload:        map[string]any{"type": "web_search_preview"},
 		DefaultEnabled: true,
-		Billable:       true,
-		BillingUnit:    "call",
-		PriceNanousd:   priceUSD0025Nanousd,
 		UsageAliases:   []string{"web_search_preview"},
 	},
 	{
@@ -98,9 +58,6 @@ var definitions = []Definition{
 		Description:    "OpenAI hosted web search.",
 		Payload:        map[string]any{"type": "web_search"},
 		DefaultEnabled: true,
-		Billable:       true,
-		BillingUnit:    "call",
-		PriceNanousd:   priceUSD0025Nanousd,
 		UsageAliases:   []string{"web_search"},
 	},
 	{
@@ -112,9 +69,6 @@ var definitions = []Definition{
 		Description:    "OpenAI hosted web search preview tool.",
 		Payload:        map[string]any{"type": "web_search_preview"},
 		DefaultEnabled: true,
-		Billable:       true,
-		BillingUnit:    "call",
-		PriceNanousd:   priceUSD0025Nanousd,
 		UsageAliases:   []string{"web_search_preview"},
 	},
 	{
@@ -126,7 +80,6 @@ var definitions = []Definition{
 		Description:    "OpenAI hosted shell tool with an automatic container.",
 		Payload:        map[string]any{"type": "shell", "environment": map[string]any{"type": "container_auto"}},
 		DefaultEnabled: true,
-		PriceLabel:     "notMetered",
 		RiskLevel:      "high",
 		UsageAliases:   []string{"shell"},
 	},
@@ -139,7 +92,6 @@ var definitions = []Definition{
 		Description:    "OpenAI hosted image generation tool.",
 		Payload:        map[string]any{"type": "image_generation"},
 		DefaultEnabled: true,
-		PriceLabel:     "notMetered",
 		UsageAliases:   []string{"image_generation"},
 	},
 	{
@@ -151,7 +103,6 @@ var definitions = []Definition{
 		Description:    "OpenAI hosted code interpreter with an automatic container.",
 		Payload:        map[string]any{"type": "code_interpreter", "container": map[string]any{"type": "auto"}},
 		DefaultEnabled: true,
-		PriceLabel:     "notMetered",
 		RiskLevel:      "high",
 		UsageAliases:   []string{"code_interpreter"},
 	},
@@ -164,9 +115,6 @@ var definitions = []Definition{
 		Description:    "Anthropic hosted web search tool.",
 		Payload:        map[string]any{"type": "web_search_20250305", "name": "web_search"},
 		DefaultEnabled: true,
-		Billable:       true,
-		BillingUnit:    "search",
-		PriceNanousd:   priceUSD001Nanousd,
 		UsageAliases:   []string{"web_search"},
 	},
 	{
@@ -178,9 +126,6 @@ var definitions = []Definition{
 		Description:    "Anthropic hosted web search tool.",
 		Payload:        map[string]any{"type": "web_search_20260209", "name": "web_search", "allowed_callers": []string{"direct"}},
 		DefaultEnabled: true,
-		Billable:       true,
-		BillingUnit:    "search",
-		PriceNanousd:   priceUSD001Nanousd,
 		UsageAliases:   []string{"web_search"},
 	},
 	{
@@ -192,7 +137,6 @@ var definitions = []Definition{
 		Description:    "Anthropic hosted web fetch tool.",
 		Payload:        map[string]any{"type": "web_fetch_20250910", "name": "web_fetch"},
 		DefaultEnabled: true,
-		PriceLabel:     "included",
 		UsageAliases:   []string{"web_fetch"},
 	},
 	{
@@ -204,7 +148,6 @@ var definitions = []Definition{
 		Description:    "Anthropic hosted web fetch tool.",
 		Payload:        map[string]any{"type": "web_fetch_20260209", "name": "web_fetch", "allowed_callers": []string{"direct"}},
 		DefaultEnabled: true,
-		PriceLabel:     "included",
 		UsageAliases:   []string{"web_fetch"},
 	},
 	{
@@ -216,7 +159,6 @@ var definitions = []Definition{
 		Description:    "Anthropic hosted code execution tool.",
 		Payload:        map[string]any{"type": "code_execution_20250825", "name": "code_execution"},
 		DefaultEnabled: true,
-		PriceLabel:     "notMetered",
 		RiskLevel:      "high",
 		UsageAliases:   []string{"code_execution"},
 	},
@@ -229,7 +171,6 @@ var definitions = []Definition{
 		Description:    "Anthropic hosted code execution tool.",
 		Payload:        map[string]any{"type": "code_execution_20260120", "name": "code_execution"},
 		DefaultEnabled: true,
-		PriceLabel:     "notMetered",
 		RiskLevel:      "high",
 		UsageAliases:   []string{"code_execution"},
 	},
@@ -242,7 +183,6 @@ var definitions = []Definition{
 		Description:    "Anthropic hosted advisor tool.",
 		Payload:        map[string]any{"type": "advisor_20260301", "name": "advisor"},
 		DefaultEnabled: true,
-		PriceLabel:     "notMetered",
 		UsageAliases:   []string{"advisor"},
 	},
 	{
@@ -254,7 +194,6 @@ var definitions = []Definition{
 		Description:    "Anthropic hosted regex tool search.",
 		Payload:        map[string]any{"type": "tool_search_tool_regex_20251119", "name": "tool_search_tool_regex"},
 		DefaultEnabled: true,
-		PriceLabel:     "included",
 		UsageAliases:   []string{"tool_search_tool_regex"},
 	},
 	{
@@ -266,7 +205,6 @@ var definitions = []Definition{
 		Description:    "Anthropic hosted BM25 tool search.",
 		Payload:        map[string]any{"type": "tool_search_tool_bm25_20251119", "name": "tool_search_tool_bm25"},
 		DefaultEnabled: true,
-		PriceLabel:     "included",
 		UsageAliases:   []string{"tool_search_tool_bm25"},
 	},
 	{
@@ -278,9 +216,6 @@ var definitions = []Definition{
 		Description:    "xAI hosted web search.",
 		Payload:        map[string]any{"type": "web_search"},
 		DefaultEnabled: true,
-		Billable:       true,
-		BillingUnit:    "call",
-		PriceNanousd:   priceUSD0005Nanousd,
 		UsageAliases:   []string{"web_search"},
 	},
 	{
@@ -292,9 +227,6 @@ var definitions = []Definition{
 		Description:    "xAI hosted X search.",
 		Payload:        map[string]any{"type": "x_search"},
 		DefaultEnabled: true,
-		Billable:       true,
-		BillingUnit:    "call",
-		PriceNanousd:   priceUSD0005Nanousd,
 		UsageAliases:   []string{"x_search"},
 	},
 	{
@@ -306,9 +238,6 @@ var definitions = []Definition{
 		Description:    "xAI hosted code interpreter.",
 		Payload:        map[string]any{"type": "code_interpreter"},
 		DefaultEnabled: true,
-		Billable:       true,
-		BillingUnit:    "call",
-		PriceNanousd:   priceUSD0005Nanousd,
 		RiskLevel:      "high",
 		UsageAliases:   []string{"code_interpreter", "code_execution"},
 	},
@@ -321,7 +250,6 @@ var definitions = []Definition{
 		Description:      "Google hosted search grounding tool.",
 		Payload:          map[string]any{"google_search": map[string]any{}},
 		DefaultEnabled:   true,
-		PriceLabel:       "notMetered",
 		UsageAliases:     []string{"google_search"},
 		rawTypeFieldKeys: []string{"google_search", "googleSearch"},
 	},
@@ -334,7 +262,6 @@ var definitions = []Definition{
 		Description:      "Google hosted search grounding tool.",
 		Payload:          map[string]any{"google_search": map[string]any{}},
 		DefaultEnabled:   true,
-		PriceLabel:       "notMetered",
 		UsageAliases:     []string{"google_search"},
 		rawTypeFieldKeys: []string{"google_search", "googleSearch"},
 	},
@@ -347,7 +274,6 @@ var definitions = []Definition{
 		Description:      "Google hosted code execution tool.",
 		Payload:          map[string]any{"code_execution": map[string]any{}},
 		DefaultEnabled:   true,
-		PriceLabel:       "notMetered",
 		RiskLevel:        "high",
 		UsageAliases:     []string{"code_execution"},
 		rawTypeFieldKeys: []string{"code_execution", "codeExecution"},
@@ -361,7 +287,6 @@ var definitions = []Definition{
 		Description:      "Google hosted URL context tool.",
 		Payload:          map[string]any{"url_context": map[string]any{}},
 		DefaultEnabled:   true,
-		PriceLabel:       "notMetered",
 		UsageAliases:     []string{"url_context"},
 		rawTypeFieldKeys: []string{"url_context", "urlContext"},
 	},
@@ -374,7 +299,6 @@ var definitions = []Definition{
 		Description:    "Google hosted search grounding tool.",
 		Payload:        map[string]any{"type": "google_search"},
 		DefaultEnabled: true,
-		PriceLabel:     "notMetered",
 		UsageAliases:   []string{"google_search"},
 	},
 	{
@@ -386,7 +310,6 @@ var definitions = []Definition{
 		Description:    "Google hosted code execution tool.",
 		Payload:        map[string]any{"type": "code_execution"},
 		DefaultEnabled: true,
-		PriceLabel:     "notMetered",
 		RiskLevel:      "high",
 		UsageAliases:   []string{"code_execution"},
 	},
@@ -399,34 +322,8 @@ var definitions = []Definition{
 		Description:    "Google hosted URL context tool.",
 		Payload:        map[string]any{"type": "url_context"},
 		DefaultEnabled: true,
-		PriceLabel:     "notMetered",
 		UsageAliases:   []string{"url_context"},
 	},
-}
-
-var usagePricesByKey = map[string]UsagePrice{
-	"openai.web_search":                         {Provider: "openai", ServiceName: "OpenAI Web search", NanousdPerCall: priceUSD0025Nanousd},
-	"openai.web_search_preview":                 {Provider: "openai", ServiceName: "OpenAI Web search preview", NanousdPerCall: priceUSD0025Nanousd},
-	"openai.shell":                              {Provider: "openai", ServiceName: "OpenAI Shell"},
-	"openai.image_generation":                   {Provider: "openai", ServiceName: "OpenAI Image Generation"},
-	"openai.code_interpreter":                   {Provider: "openai", ServiceName: "OpenAI Code Interpreter"},
-	"anthropic.web_search_20250305":             {Provider: "anthropic", ServiceName: "Anthropic Web search", NanousdPerCall: priceUSD001Nanousd},
-	"anthropic.web_search_20260209":             {Provider: "anthropic", ServiceName: "Anthropic Web search", NanousdPerCall: priceUSD001Nanousd},
-	"anthropic.web_fetch_20250910":              {Provider: "anthropic", ServiceName: "Anthropic Web Fetch"},
-	"anthropic.web_fetch_20260209":              {Provider: "anthropic", ServiceName: "Anthropic Web Fetch"},
-	"anthropic.code_execution_20250825":         {Provider: "anthropic", ServiceName: "Anthropic Code Execution"},
-	"anthropic.code_execution_20260120":         {Provider: "anthropic", ServiceName: "Anthropic Code Execution"},
-	"anthropic.advisor_20260301":                {Provider: "anthropic", ServiceName: "Anthropic Advisor"},
-	"anthropic.tool_search_tool_regex_20251119": {Provider: "anthropic", ServiceName: "Anthropic Tool Search"},
-	"anthropic.tool_search_tool_bm25_20251119":  {Provider: "anthropic", ServiceName: "Anthropic Tool Search"},
-	"xai.web_search":                            {Provider: "xai", ServiceName: "xAI Web Search", NanousdPerCall: priceUSD0005Nanousd},
-	"xai.x_search":                              {Provider: "xai", ServiceName: "xAI X Search", NanousdPerCall: priceUSD0005Nanousd},
-	"xai.code_interpreter":                      {Provider: "xai", ServiceName: "xAI Code Execution", NanousdPerCall: priceUSD0005Nanousd},
-	"xai.attachment_search":                     {Provider: "xai", ServiceName: "xAI File Attachments Search", NanousdPerCall: priceUSD001Nanousd},
-	"xai.collections_search":                    {Provider: "xai", ServiceName: "xAI Collections Search / RAG", NanousdPerCall: priceUSD00025Nanousd},
-	"google.google_search":                      {Provider: "google", ServiceName: "Google Search grounding"},
-	"google.code_execution":                     {Provider: "google", ServiceName: "Google Code Execution"},
-	"google.url_context":                        {Provider: "google", ServiceName: "Google URL Context"},
 }
 
 // Definitions 返回全部官方原生工具定义。
@@ -518,63 +415,6 @@ func mergePayload(dst map[string]any, src map[string]any) {
 }
 
 // PricingDefinitions 返回内置默认原生工具计费展示目录。
-func PricingDefinitions() []PricingDefinition {
-	return PricingDefinitionsFromDefinitions(Definitions())
-}
-
-// PricingDefinitionsFromDefinitions 返回指定原生工具目录对应的计费展示目录。
-func PricingDefinitionsFromDefinitions(items []Definition) []PricingDefinition {
-	result := make([]PricingDefinition, 0, len(items))
-	seen := make(map[string]struct{}, len(items))
-	for _, definition := range items {
-		key := strings.TrimSpace(definition.Key)
-		if key == "" {
-			continue
-		}
-		if _, exists := seen[key]; exists {
-			continue
-		}
-		seen[key] = struct{}{}
-		unit := strings.TrimSpace(definition.BillingUnit)
-		if unit == "" {
-			unit = "call"
-		}
-		result = append(result, PricingDefinition{
-			Provider:     strings.TrimSpace(definition.Provider),
-			ToolKey:      key,
-			Label:        strings.TrimSpace(definition.Label),
-			Description:  strings.TrimSpace(definition.Description),
-			Type:         strings.TrimSpace(definition.Type),
-			PriceNanousd: definition.PriceNanousd,
-			Unit:         unit,
-			PriceLabel:   strings.TrimSpace(definition.PriceLabel),
-			Billable:     definition.Billable || definition.PriceNanousd > 0,
-		})
-	}
-	return result
-}
-
-// PricingDefinitionsWithOverridesFromDefinitions 返回指定目录应用管理员覆盖后的原生工具计费展示目录。
-func PricingDefinitionsWithOverridesFromDefinitions(raw string, definitions []Definition) []PricingDefinition {
-	items := PricingDefinitionsFromDefinitions(definitions)
-	overrides, err := ParsePricingOverridesJSONForDefinitions(raw, definitions)
-	if err != nil {
-		return items
-	}
-	for index, item := range items {
-		override, ok := overrides[item.ToolKey]
-		if !ok {
-			continue
-		}
-		items[index].PriceNanousd = override.PriceNanousd
-		items[index].Unit = override.Unit
-		items[index].PriceLabel = override.PriceLabel
-		items[index].Billable = override.Billable
-	}
-	return items
-}
-
-// MergeDefinitions 合并内置目录和管理员在模型能力中声明的动态官方工具目录。
 func MergeDefinitions(extra []Definition) []Definition {
 	result := Definitions()
 	seen := make(map[string]struct{}, len(result)+len(extra))
@@ -611,8 +451,6 @@ func normalizeDefinition(definition Definition) (Definition, bool) {
 	definition.Key = strings.TrimSpace(definition.Key)
 	definition.Label = strings.TrimSpace(definition.Label)
 	definition.Description = strings.TrimSpace(definition.Description)
-	definition.BillingUnit = strings.TrimSpace(definition.BillingUnit)
-	definition.PriceLabel = strings.TrimSpace(definition.PriceLabel)
 	definition.RiskLevel = strings.TrimSpace(definition.RiskLevel)
 	if definition.Type == "" {
 		definition.Type = strings.TrimSpace(stringValue(definition.Payload["type"]))
@@ -631,9 +469,6 @@ func normalizeDefinition(definition Definition) (Definition, bool) {
 	}
 	if definition.Payload == nil {
 		definition.Payload = map[string]any{"type": definition.Type}
-	}
-	if definition.BillingUnit == "" {
-		definition.BillingUnit = "call"
 	}
 	definition.UsageAliases = normalizeStringList(definition.UsageAliases)
 	return definition, true
@@ -657,10 +492,6 @@ func DefinitionsFromCapabilitiesJSON(raw string) []Definition {
 			Description    string         `json:"description"`
 			Payload        map[string]any `json:"payload"`
 			DefaultEnabled bool           `json:"defaultEnabled"`
-			Billable       bool           `json:"billable"`
-			BillingUnit    string         `json:"billingUnit"`
-			PriceNanousd   int64          `json:"priceNanousd"`
-			PriceLabel     string         `json:"priceLabel"`
 			RiskLevel      string         `json:"riskLevel"`
 			UsageAliases   []string       `json:"usageAliases"`
 			Enabled        *bool          `json:"enabled"`
@@ -689,10 +520,6 @@ func DefinitionsFromCapabilitiesJSON(raw string) []Definition {
 				Description:    item.Description,
 				Payload:        cloneMap(item.Payload),
 				DefaultEnabled: item.DefaultEnabled,
-				Billable:       item.Billable,
-				BillingUnit:    item.BillingUnit,
-				PriceNanousd:   item.PriceNanousd,
-				PriceLabel:     item.PriceLabel,
 				RiskLevel:      item.RiskLevel,
 				UsageAliases:   item.UsageAliases,
 			})
@@ -743,286 +570,6 @@ func normalizeStringList(values []string) []string {
 }
 
 // DefaultPricingJSON 返回原生工具默认计费配置 JSON。
-func DefaultPricingJSON() string {
-	raw, err := json.MarshalIndent(PricingOverridesFromDefinitions(PricingDefinitions()), "", "  ")
-	if err != nil {
-		return "{}"
-	}
-	return string(raw)
-}
-
-// PricingOverridesFromDefinitions 将计费展示项转换为可保存的覆盖配置。
-func PricingOverridesFromDefinitions(items []PricingDefinition) map[string]PricingOverride {
-	result := make(map[string]PricingOverride, len(items))
-	for _, item := range items {
-		key := strings.TrimSpace(item.ToolKey)
-		if key == "" {
-			continue
-		}
-		result[key] = PricingOverride{
-			PriceNanousd: item.PriceNanousd,
-			Unit:         strings.TrimSpace(item.Unit),
-			PriceLabel:   "",
-			Billable:     item.PriceNanousd > 0,
-		}
-	}
-	return result
-}
-
-// PricingOverridesJSONForDefinitions 将指定目录下的覆盖配置规范化为稳定 JSON。
-func PricingOverridesJSONForDefinitions(overrides map[string]PricingOverride, definitions []Definition) (string, error) {
-	normalized, err := normalizePricingOverrides(overrides, definitions)
-	if err != nil {
-		return "", err
-	}
-	raw, err := json.MarshalIndent(normalized, "", "  ")
-	if err != nil {
-		return "", err
-	}
-	return string(raw), nil
-}
-
-// ParsePricingOverridesJSON 解析并校验管理员原生工具计费覆盖配置。
-func ParsePricingOverridesJSON(raw string) (map[string]PricingOverride, error) {
-	return ParsePricingOverridesJSONForDefinitions(raw, Definitions())
-}
-
-// ParsePricingOverridesJSONForDefinitions 解析并校验指定目录下的管理员原生工具计费覆盖配置。
-func ParsePricingOverridesJSONForDefinitions(raw string, definitions []Definition) (map[string]PricingOverride, error) {
-	value := strings.TrimSpace(raw)
-	if value == "" {
-		return map[string]PricingOverride{}, nil
-	}
-	var parsed map[string]PricingOverride
-	if err := json.Unmarshal([]byte(value), &parsed); err != nil {
-		return nil, fmt.Errorf("native tool pricing must be a JSON object: %w", err)
-	}
-	return normalizePricingOverrides(parsed, definitions)
-}
-
-// PricingOverridesUseDefaultsForDefinitions 判断配置是否等同于指定目录默认价格。
-func PricingOverridesUseDefaultsForDefinitions(raw string, definitions []Definition) bool {
-	value := strings.TrimSpace(raw)
-	if value == "" {
-		return true
-	}
-	overrides, err := ParsePricingOverridesJSONForDefinitions(value, definitions)
-	if err != nil {
-		return true
-	}
-	defaults := PricingOverridesFromDefinitions(PricingDefinitionsFromDefinitions(definitions))
-	for key, override := range overrides {
-		defaultOverride, ok := defaults[key]
-		if !ok || !pricingOverrideEqual(override, defaultOverride) {
-			return false
-		}
-	}
-	return true
-}
-
-// UsagePricingKey 返回后端 usage key 对应的默认计费项主键。
-func UsagePricingKey(protocol string, toolName string) (string, bool) {
-	protocol = strings.TrimSpace(protocol)
-	tool := strings.TrimSpace(toolName)
-	switch protocol {
-	case "anthropic_messages":
-		switch tool {
-		case "web_search":
-			return "anthropic.web_search_20260209", true
-		case "web_fetch":
-			return "anthropic.web_fetch_20260209", true
-		case "code_execution":
-			return "anthropic.code_execution_20260120", true
-		case "advisor":
-			return "anthropic.advisor_20260301", true
-		case "tool_search_tool_regex", "tool_search_tool_bm25":
-			if tool == "tool_search_tool_regex" {
-				return "anthropic.tool_search_tool_regex_20251119", true
-			}
-			return "anthropic.tool_search_tool_bm25_20251119", true
-		}
-	case "openai_responses", "openai_chat_completions":
-		switch tool {
-		case "web_search":
-			return "openai.web_search", true
-		case "web_search_preview":
-			return "openai.web_search_preview", true
-		case "shell":
-			return "openai.shell", true
-		case "image_generation":
-			return "openai.image_generation", true
-		case "code_interpreter":
-			return "openai.code_interpreter", true
-		}
-	case "xai_responses":
-		switch tool {
-		case "web_search":
-			return "xai.web_search", true
-		case "x_search":
-			return "xai.x_search", true
-		case "code_interpreter", "code_execution":
-			return "xai.code_interpreter", true
-		case "attachment_search", "file_attachment_search":
-			return "xai.attachment_search", true
-		case "file_search", "collection_search", "collections_search":
-			return "xai.collections_search", true
-		}
-	case "gemini_generate_content", "gemini_interactions", "google_image_generation":
-		switch tool {
-		case "google_search":
-			return "google.google_search", true
-		case "code_execution":
-			return "google.code_execution", true
-		case "url_context":
-			return "google.url_context", true
-		}
-	}
-	return "", false
-}
-
-// UsagePriceByKeyWithOverrides 返回应用管理员覆盖后的可计费原生工具按次价格。
-func UsagePriceByKeyWithOverrides(key string, overrides map[string]PricingOverride) (UsagePrice, bool) {
-	normalizedKey := strings.TrimSpace(key)
-	price, ok := usagePricesByKey[normalizedKey]
-	if !ok {
-		return UsagePrice{}, false
-	}
-	override, hasOverride := overrides[normalizedKey]
-	if !hasOverride {
-		return price, true
-	}
-	if override.PriceNanousd <= 0 {
-		return UsagePrice{}, false
-	}
-	price.NanousdPerCall = override.PriceNanousd
-	return price, true
-}
-
-// UsagePriceForToolWithOverrides 返回指定协议下实际 toolName 对应的按次价格。
-func UsagePriceForToolWithOverrides(protocol string, toolName string, definitions []Definition, overrides map[string]PricingOverride) (UsagePrice, bool) {
-	if key, ok := UsagePricingKey(protocol, toolName); ok {
-		return UsagePriceByKeyWithOverrides(key, overrides)
-	}
-	definition, ok := FindUsageDefinition(protocol, toolName, definitions)
-	if !ok {
-		return UsagePrice{}, false
-	}
-	return usagePriceFromDefinitionWithOverrides(definition, overrides)
-}
-
-// FindUsageDefinition 按协议和上游返回的工具名解析目录定义。
-func FindUsageDefinition(protocol string, toolName string, definitions []Definition) (Definition, bool) {
-	protocol = strings.TrimSpace(protocol)
-	toolName = strings.TrimSpace(toolName)
-	if protocol == "" || toolName == "" {
-		return Definition{}, false
-	}
-	for _, definition := range definitions {
-		if strings.TrimSpace(definition.Protocol) != protocol {
-			continue
-		}
-		if nativeToolUsageNameMatches(definition, toolName) {
-			normalized, ok := normalizeDefinition(definition)
-			if ok {
-				return normalized, true
-			}
-		}
-	}
-	return Definition{}, false
-}
-
-func nativeToolUsageNameMatches(definition Definition, toolName string) bool {
-	if strings.TrimSpace(definition.Type) == toolName {
-		return true
-	}
-	if strings.TrimSpace(stringValue(definition.Payload["type"])) == toolName {
-		return true
-	}
-	for _, alias := range definition.UsageAliases {
-		if strings.TrimSpace(alias) == toolName {
-			return true
-		}
-	}
-	return false
-}
-
-func usagePriceFromDefinitionWithOverrides(definition Definition, overrides map[string]PricingOverride) (UsagePrice, bool) {
-	key := strings.TrimSpace(definition.Key)
-	if key == "" {
-		return UsagePrice{}, false
-	}
-	price := UsagePrice{
-		Provider:       strings.ToLower(strings.TrimSpace(definition.Provider)),
-		ServiceName:    nativeToolServiceName(definition),
-		NanousdPerCall: definition.PriceNanousd,
-	}
-	override, hasOverride := overrides[key]
-	if hasOverride {
-		if override.PriceNanousd <= 0 {
-			return UsagePrice{}, false
-		}
-		price.NanousdPerCall = override.PriceNanousd
-	}
-	if price.Provider == "" {
-		price.Provider = "custom"
-	}
-	if price.NanousdPerCall <= 0 {
-		return UsagePrice{}, false
-	}
-	return price, true
-}
-
-func nativeToolServiceName(definition Definition) string {
-	provider := strings.TrimSpace(definition.Provider)
-	label := strings.TrimSpace(definition.Label)
-	if label == "" {
-		label = strings.TrimSpace(definition.Type)
-	}
-	if provider == "" {
-		return label
-	}
-	if label == "" {
-		return provider
-	}
-	return provider + " " + label
-}
-
-func normalizePricingOverrides(overrides map[string]PricingOverride, definitions []Definition) (map[string]PricingOverride, error) {
-	defaults := PricingOverridesFromDefinitions(PricingDefinitionsFromDefinitions(definitions))
-	result := make(map[string]PricingOverride, len(overrides))
-	for key, override := range overrides {
-		key = strings.TrimSpace(key)
-		defaultOverride, ok := defaults[key]
-		if !ok {
-			return nil, fmt.Errorf("native tool pricing contains unsupported tool key: %s", key)
-		}
-		if override.PriceNanousd < 0 {
-			return nil, fmt.Errorf("native tool pricing %s priceNanousd must be >= 0", key)
-		}
-		override.Unit = strings.TrimSpace(defaultOverride.Unit)
-		if override.Unit == "" {
-			override.Unit = "call"
-		}
-		override.PriceLabel = ""
-		override.Billable = override.PriceNanousd > 0
-		if len([]rune(override.Unit)) > 32 {
-			return nil, fmt.Errorf("native tool pricing %s unit length must be <= 32", key)
-		}
-		if len([]rune(override.PriceLabel)) > 64 {
-			return nil, fmt.Errorf("native tool pricing %s priceLabel length must be <= 64", key)
-		}
-		result[key] = override
-	}
-	return result, nil
-}
-
-func pricingOverrideEqual(left PricingOverride, right PricingOverride) bool {
-	return left.PriceNanousd == right.PriceNanousd &&
-		strings.TrimSpace(left.Unit) == strings.TrimSpace(right.Unit) &&
-		strings.TrimSpace(left.PriceLabel) == strings.TrimSpace(right.PriceLabel) &&
-		left.Billable == right.Billable
-}
-
 func inferToolTypeFromRawKeys(protocol string, raw map[string]any) string {
 	for _, definition := range definitions {
 		if definition.Protocol != protocol {

@@ -2,14 +2,9 @@ package billing
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"math"
-	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -17,9 +12,7 @@ import (
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/pkg/textutil"
 
 	domainbilling "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/billing"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/pkg/secretbox"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/repository"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/nativetool"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/pagination"
 )
 
@@ -31,16 +24,6 @@ const (
 	publicModelPricingCacheTTL = 30 * time.Second
 	nativeToolPricingSource    = "provider_official_defaults"
 )
-
-// UserSubscriptionSnapshot 描述用户当前订阅的派生结果。
-type UserSubscriptionSnapshot struct {
-	UserID    uint
-	PlanID    *uint
-	PlanName  string
-	Tier      string
-	Status    string
-	ExpiresAt *time.Time
-}
 
 // UserBillingAccountSnapshot 描述用户按量余额的派生结果。
 type UserBillingAccountSnapshot struct {
@@ -60,9 +43,7 @@ type Service struct {
 	modelPricingInvalidator       func()
 	platformModelIdentityResolver platformModelIdentityResolver
 	modelPricingCatalog           modelPricingCatalogProvider
-	nativeToolCatalog             nativeToolCatalogProvider
 	auditWriter                   auditWriter
-	redemptionCodeKeyring         *secretbox.Keyring
 }
 
 // composeRatePercent 按百分比叠加倍率（100 = 1.0x）。
@@ -84,10 +65,6 @@ type platformModelIdentityResolver interface {
 type modelPricingCatalogProvider interface {
 	ListActivePlatformModelNames(ctx context.Context) (map[string]struct{}, error)
 	SupportsVideoGeneration(ctx context.Context, platformModelName string) (bool, error)
-}
-
-type nativeToolCatalogProvider interface {
-	ListNativeToolDefinitions(ctx context.Context) ([]nativetool.Definition, error)
 }
 
 // UsagePricingInput 定义账单计算入参。
@@ -175,19 +152,6 @@ type ServiceUsageInput struct {
 	CallCount          int64
 }
 
-// NativeToolPricingView 描述内置原生工具默认计费价格。
-type NativeToolPricingView struct {
-	Provider     string
-	ToolKey      string
-	Label        string
-	Description  string
-	Type         string
-	PriceNanousd int64
-	Unit         string
-	PriceLabel   string
-	Billable     bool
-}
-
 // ModelPricingInput 定义模型单价保存入参。金额字段均为 nano USD。
 type ModelPricingInput struct {
 	PlatformModelName           string
@@ -223,18 +187,6 @@ type UsageLogListFilter struct {
 	Sort              string
 }
 
-// PaymentOrderListFilter 描述管理员支付订单筛选和排序条件。
-type PaymentOrderListFilter struct {
-	Query       string
-	OrderType   string
-	Provider    string
-	Status      string
-	UserID      uint
-	CreatedFrom *time.Time
-	CreatedTo   *time.Time
-	Sort        string
-}
-
 type tieredPricingConfig struct {
 	Tiers []tieredPricingTier `json:"tiers"`
 }
@@ -260,44 +212,6 @@ type resolvedTieredPricingTier struct {
 	tier       tieredPricingTier
 	fromTokens int64
 	upToTokens *int64
-}
-
-// PlanUpdateInput 定义周期套餐保存入参。
-type PlanUpdateInput struct {
-	Name                string
-	Description         string
-	PeriodCreditNanousd int64
-	Currency            string
-	AmountCents         int64
-	BillingInterval     string
-}
-
-// PaymentOrderInput 定义创建支付单入参。
-type PaymentOrderInput struct {
-	UserID               uint
-	PriceID              uint
-	Cycles               int
-	Provider             string
-	USDToCNYRate         float64
-	PreferredPayCurrency string
-}
-
-// TopUpPaymentOrderInput 定义创建按量充值支付单入参。
-type TopUpPaymentOrderInput struct {
-	UserID               uint
-	AmountMinorUnits     int64
-	AmountCurrency       string
-	Provider             string
-	USDToCNYRate         float64
-	PreferredPayCurrency string
-}
-
-type paymentQuote struct {
-	BaseCurrency    string
-	BaseAmountCents int64
-	PayCurrency     string
-	PayAmountCents  int64
-	FXRate          float64
 }
 
 // BillingAccountBalanceInput 定义管理员设置余额入参。
@@ -337,22 +251,6 @@ func (s *Service) SetModelPricingCatalogProvider(provider modelPricingCatalogPro
 	s.modelPricingCatalog = provider
 }
 
-// SetNativeToolCatalogProvider 注入平台级官方原生工具目录提供者。
-func (s *Service) SetNativeToolCatalogProvider(provider nativeToolCatalogProvider) {
-	if s == nil {
-		return
-	}
-	s.nativeToolCatalog = provider
-}
-
-// SetRedemptionCodeKeyring 注入兑换码查找索引（HMAC）与密文存储所用的密钥环。
-func (s *Service) SetRedemptionCodeKeyring(keyring *secretbox.Keyring) {
-	if s == nil {
-		return
-	}
-	s.redemptionCodeKeyring = keyring
-}
-
 func (s *Service) invalidatePublicModelPricingCache() {
 	if s == nil {
 		return
@@ -364,58 +262,6 @@ func (s *Service) invalidatePublicModelPricingCache() {
 	if s.modelPricingInvalidator != nil {
 		s.modelPricingInvalidator()
 	}
-}
-
-// GetBillingMode 查询当前计费模式。
-func (s *Service) GetBillingMode(ctx context.Context) (string, error) {
-	return s.repo.GetBillingMode(ctx)
-}
-
-// ListNativeToolPricing 返回应用管理员覆盖后的平台级原生工具计费价格目录。
-func (s *Service) ListNativeToolPricing(ctx context.Context, rawPricingJSON string) ([]NativeToolPricingView, error) {
-	definitions, err := s.nativeToolDefinitions(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return nativeToolPricingViews(nativetool.PricingDefinitionsWithOverridesFromDefinitions(rawPricingJSON, definitions)), nil
-}
-
-// NormalizeNativeToolPricingJSON 基于当前平台级原生工具目录校验并格式化价格配置。
-func (s *Service) NormalizeNativeToolPricingJSON(ctx context.Context, overrides map[string]nativetool.PricingOverride) (string, error) {
-	definitions, err := s.nativeToolDefinitions(ctx)
-	if err != nil {
-		return "", err
-	}
-	value, err := nativetool.PricingOverridesJSONForDefinitions(overrides, definitions)
-	if err != nil {
-		return "", fmt.Errorf("%w: %w", ErrInvalidNativeToolPricing, err)
-	}
-	return value, nil
-}
-
-func (s *Service) nativeToolDefinitions(ctx context.Context) ([]nativetool.Definition, error) {
-	if s == nil || s.nativeToolCatalog == nil {
-		return nativetool.Definitions(), nil
-	}
-	return s.nativeToolCatalog.ListNativeToolDefinitions(ctx)
-}
-
-func nativeToolPricingViews(items []nativetool.PricingDefinition) []NativeToolPricingView {
-	results := make([]NativeToolPricingView, 0, len(items))
-	for _, item := range items {
-		results = append(results, NativeToolPricingView{
-			Provider:     item.Provider,
-			ToolKey:      item.ToolKey,
-			Label:        item.Label,
-			Description:  item.Description,
-			Type:         item.Type,
-			PriceNanousd: item.PriceNanousd,
-			Unit:         item.Unit,
-			PriceLabel:   item.PriceLabel,
-			Billable:     item.Billable,
-		})
-	}
-	return results
 }
 
 // ListBillingAccountSnapshots 批量查询用户按量余额。
@@ -450,696 +296,30 @@ func (s *Service) ListBillingAccountSnapshots(ctx context.Context, userIDs []uin
 	return results, nil
 }
 
-// ListPlans 查询可用套餐及其价格。
-func (s *Service) ListPlans(ctx context.Context) ([]BillingPlanView, error) {
-	plans, err := s.repo.ListActivePlans(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if len(plans) == 0 {
-		return []BillingPlanView{}, nil
-	}
-
-	planIDs := make([]uint, 0, len(plans))
-	for _, item := range plans {
-		planIDs = append(planIDs, item.ID)
-	}
-
-	prices, err := s.repo.ListActivePricesByPlanIDs(ctx, planIDs)
-	if err != nil {
-		return nil, err
-	}
-
-	priceMap := make(map[uint][]BillingPriceView, len(plans))
-	for _, item := range prices {
-		priceMap[item.PlanID] = append(priceMap[item.PlanID], BillingPriceView{
-			ID:              item.ID,
-			PlanID:          item.PlanID,
-			Code:            item.Code,
-			BillingInterval: item.BillingInterval,
-			Currency:        item.Currency,
-			AmountCents:     item.AmountCents,
-			IsDefault:       item.IsDefault,
-		})
-	}
-
-	results := make([]BillingPlanView, 0, len(plans))
-	for _, item := range plans {
-		results = append(results, BillingPlanView{
-			ID:                  item.ID,
-			Code:                item.Code,
-			Name:                item.Name,
-			Description:         item.Description,
-			FeatureJSON:         item.FeatureJSON,
-			PeriodCreditNanousd: item.PeriodCreditNanousd,
-			SortOrder:           item.SortOrder,
-			IsActive:            item.IsActive,
-			Prices:              priceMap[item.ID],
-		})
-	}
-
-	return results, nil
-}
-
-// GetCurrentSubscriptionSnapshot 查询单个用户当前订阅派生状态。
-func (s *Service) GetCurrentSubscriptionSnapshot(
-	ctx context.Context,
-	userID uint,
-	now time.Time,
-) (*UserSubscriptionSnapshot, error) {
-	results, err := s.ListCurrentSubscriptionSnapshots(ctx, []uint{userID}, now)
-	if err != nil {
-		return nil, err
-	}
-
-	item, ok := results[userID]
-	if !ok {
-		return nil, nil
-	}
-	return &item, nil
-}
-
-// ListCurrentSubscriptionSnapshots 批量查询用户当前订阅派生状态。
-func (s *Service) ListCurrentSubscriptionSnapshots(
-	ctx context.Context,
-	userIDs []uint,
-	now time.Time,
-) (map[uint]UserSubscriptionSnapshot, error) {
-	results := make(map[uint]UserSubscriptionSnapshot)
-	if len(userIDs) == 0 {
-		return results, nil
-	}
-
-	subscriptions, planMap, err := s.listSubscriptionEntitlements(ctx, userIDs, now)
-	if err != nil {
-		return nil, err
-	}
-	if len(subscriptions) == 0 {
-		return results, nil
-	}
-
-	subscriptionsByUserID := make(map[uint][]domainbilling.Subscription, len(userIDs))
-	for _, item := range subscriptions {
-		subscriptionsByUserID[item.UserID] = append(subscriptionsByUserID[item.UserID], item)
-	}
-
-	for userID, items := range subscriptionsByUserID {
-		subscription, ok := selectCurrentSubscription(items, planMap, now)
-		if !ok {
-			continue
-		}
-		planID := subscription.PlanID
-		planCode := ""
-		planName := ""
-		if plan, ok := planMap[planID]; ok {
-			planCode = strings.TrimSpace(plan.Code)
-			planName = strings.TrimSpace(plan.Name)
-		}
-
-		status := strings.TrimSpace(subscription.Status)
-		expiresAt := contiguousSubscriptionEnd(subscription, items)
-		if planCode == "free" {
-			status = "free"
-			expiresAt = nil
-		}
-
-		results[userID] = UserSubscriptionSnapshot{
-			UserID:    userID,
-			PlanID:    &planID,
-			PlanName:  textutil.FirstNonEmpty(planName, strings.ToUpper(planCode)),
-			Tier:      textutil.FirstNonEmpty(planCode, "free"),
-			Status:    textutil.FirstNonEmpty(status, "free"),
-			ExpiresAt: expiresAt,
-		}
-	}
-
-	return results, nil
-}
-
-// Subscribe 创建用户订阅。
-func (s *Service) Subscribe(ctx context.Context, userID uint, priceID uint, cycles int) (*domainbilling.Subscription, error) {
-	if userID == 0 || priceID == 0 {
-		return nil, ErrInvalidBillingPlan
-	}
-	if cycles <= 0 {
-		cycles = 1
-	}
-
-	price, err := s.repo.GetPriceByID(ctx, priceID)
-	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return nil, ErrBillingPlanNotFound
-		}
-		if errors.Is(err, repository.ErrInvalidInput) {
-			return nil, ErrInvalidBillingPlan
-		}
-		return nil, err
-	}
-	if price == nil {
-		return nil, ErrBillingPlanNotFound
-	}
-	plan, err := s.repo.GetPlanByID(ctx, price.PlanID)
-	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return nil, ErrBillingPlanNotFound
-		}
-		if errors.Is(err, repository.ErrInvalidInput) {
-			return nil, ErrInvalidBillingPlan
-		}
-		return nil, err
-	}
-	if plan == nil {
-		return nil, ErrBillingPlanNotFound
-	}
-	if !plan.IsActive || !price.IsActive {
-		return nil, ErrBillingPlanNotFound
-	}
-	now := time.Now()
-	if strings.TrimSpace(plan.Code) == "free" {
-		subscriptions, planMap, entitlementErr := s.listSubscriptionEntitlements(ctx, []uint{userID}, now)
-		if entitlementErr != nil {
-			return nil, entitlementErr
-		}
-		for _, subscription := range subscriptions {
-			subscriptionPlan, ok := planMap[subscription.PlanID]
-			if !ok || strings.TrimSpace(subscriptionPlan.Code) == "free" {
-				continue
-			}
-			return nil, ErrSubscriptionEntitlementActive
-		}
-	}
-	if price.AmountCents > 0 {
-		return nil, ErrPaymentRequired
-	}
-
-	endAt := resolvePeriodEnd(now, price.BillingInterval, cycles)
-	item := &domainbilling.Subscription{
-		UserID:               userID,
-		PlanID:               plan.ID,
-		PriceID:              price.ID,
-		Status:               "active",
-		StartAt:              now,
-		CurrentPeriodStartAt: now,
-		CurrentPeriodEndAt:   endAt,
-		CancelAtPeriodEnd:    false,
-		CanceledAt:           nil,
-		AutoRenew:            price.BillingInterval != domainbilling.IntervalLifetime,
-	}
-	if err := s.repo.ReplaceSubscription(ctx, item); err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return nil, ErrBillingPlanNotFound
-		}
-		if errors.Is(err, repository.ErrInvalidInput) {
-			return nil, ErrInvalidBillingPlan
-		}
-		return nil, err
-	}
-	return item, nil
-}
-
-// SetUserSubscriptionByPlanCode 由后台管理员直接设置用户当前订阅。
-func (s *Service) SetUserSubscriptionByPlanCode(
-	ctx context.Context,
-	userID uint,
-	planCode string,
-	expiresAt *time.Time,
-) (*UserSubscriptionSnapshot, error) {
-	if userID == 0 {
-		return nil, repository.ErrInvalidInput
-	}
-
-	mode, err := s.repo.GetBillingMode(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if mode != "period" {
-		return nil, ErrPaymentRequired
-	}
-
-	normalizedCode := strings.ToLower(strings.TrimSpace(planCode))
-	if normalizedCode == "" {
-		normalizedCode = "free"
-	}
-	plan, err := s.repo.GetActivePlanByCode(ctx, normalizedCode)
-	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return nil, ErrInvalidSubscriptionTier
-		}
-		return nil, err
-	}
-
-	prices, err := s.repo.ListActivePricesByPlanIDs(ctx, []uint{plan.ID})
-	if err != nil {
-		return nil, err
-	}
-	var defaultPrice *domainbilling.Price
-	for index := range prices {
-		if prices[index].IsDefault {
-			defaultPrice = &prices[index]
-			break
-		}
-	}
-	if defaultPrice == nil {
-		return nil, ErrInvalidSubscriptionTier
-	}
-
-	now := time.Now()
-	var periodEndAt *time.Time
-	autoRenew := false
-	if plan.Code != "free" {
-		if expiresAt == nil {
-			return nil, ErrSubscriptionExpiryRequired
-		}
-		normalizedExpiresAt := expiresAt.UTC()
-		if !normalizedExpiresAt.After(now.UTC()) {
-			return nil, ErrInvalidSubscriptionExpiry
-		}
-		periodEndAt = &normalizedExpiresAt
-	} else if defaultPrice.BillingInterval != domainbilling.IntervalLifetime {
-		autoRenew = true
-	}
-
-	item := &domainbilling.Subscription{
-		UserID:               userID,
-		PlanID:               plan.ID,
-		PriceID:              defaultPrice.ID,
-		Status:               "active",
-		StartAt:              now,
-		CurrentPeriodStartAt: now,
-		CurrentPeriodEndAt:   periodEndAt,
-		CancelAtPeriodEnd:    false,
-		CanceledAt:           nil,
-		AutoRenew:            autoRenew,
-	}
-	if err = s.repo.ReplaceSubscription(ctx, item); err != nil {
-		return nil, err
-	}
-
-	return s.GetCurrentSubscriptionSnapshot(ctx, userID, now)
-}
-
-// CreatePaymentOrder 创建待支付订单。
-func (s *Service) CreatePaymentOrder(ctx context.Context, input PaymentOrderInput) (*domainbilling.PaymentOrder, *domainbilling.Plan, *domainbilling.Price, error) {
-	mode, err := s.repo.GetBillingMode(ctx)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	if mode != "period" {
-		return nil, nil, nil, ErrPaymentRequired
-	}
-
-	provider := strings.TrimSpace(input.Provider)
-	switch provider {
-	case domainbilling.PaymentProviderStripe, domainbilling.PaymentProviderEPay:
-	default:
-		return nil, nil, nil, ErrPaymentProviderUnavailable
-	}
-	cycles := input.Cycles
-	if cycles <= 0 {
-		cycles = 1
-	}
-
-	price, err := s.repo.GetPriceByID(ctx, input.PriceID)
-	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return nil, nil, nil, ErrBillingPlanNotFound
-		}
-		return nil, nil, nil, err
-	}
-	plan, err := s.repo.GetPlanByID(ctx, price.PlanID)
-	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return nil, nil, nil, ErrBillingPlanNotFound
-		}
-		return nil, nil, nil, err
-	}
-	if input.UserID == 0 || !plan.IsActive || !price.IsActive {
-		return nil, nil, nil, ErrInvalidPaymentOrder
-	}
-	if price.AmountCents <= 0 {
-		return nil, nil, nil, ErrInvalidPaymentOrder
-	}
-	baseCurrency := normalizeCurrency(price.Currency)
-	baseAmountCents := price.AmountCents * int64(cycles)
-	if baseAmountCents <= 0 {
-		return nil, nil, nil, ErrInvalidPaymentOrder
-	}
-	quote := resolvePaymentQuote(provider, baseCurrency, baseAmountCents, input.USDToCNYRate, input.PreferredPayCurrency)
-	if quote.PayAmountCents <= 0 {
-		return nil, nil, nil, ErrInvalidPaymentOrder
-	}
-
-	orderNo, err := generateOrderNo()
-	if err != nil {
-		if errors.Is(err, repository.ErrInvalidInput) {
-			return nil, nil, nil, ErrInvalidPaymentOrder
-		}
-		return nil, nil, nil, err
-	}
-	now := time.Now()
-	expiredAt := now.Add(30 * time.Minute)
-	snapshot := map[string]any{
-		"plan_id":           plan.ID,
-		"plan_code":         plan.Code,
-		"plan_name":         plan.Name,
-		"price_id":          price.ID,
-		"price_code":        price.Code,
-		"billing_interval":  price.BillingInterval,
-		"cycles":            cycles,
-		"base_currency":     quote.BaseCurrency,
-		"base_amount_cents": quote.BaseAmountCents,
-		"pay_currency":      quote.PayCurrency,
-		"pay_amount_cents":  quote.PayAmountCents,
-		"fx_rate":           formatFXRate(quote.FXRate),
-		"provider":          provider,
-	}
-	snapshotJSON := "{}"
-	if raw, marshalErr := json.Marshal(snapshot); marshalErr == nil {
-		snapshotJSON = string(raw)
-	}
-	order, err := s.repo.CreatePaymentOrder(ctx, &domainbilling.PaymentOrder{
-		OrderNo:         orderNo,
-		OrderType:       domainbilling.PaymentOrderTypeSubscription,
-		UserID:          input.UserID,
-		PlanID:          plan.ID,
-		PriceID:         price.ID,
-		Provider:        provider,
-		Status:          domainbilling.PaymentStatusPending,
-		BaseCurrency:    quote.BaseCurrency,
-		BaseAmountCents: quote.BaseAmountCents,
-		PayCurrency:     quote.PayCurrency,
-		PayAmountCents:  quote.PayAmountCents,
-		FXRate:          formatFXRate(quote.FXRate),
-		BillingInterval: price.BillingInterval,
-		Cycles:          cycles,
-		ExpiredAt:       &expiredAt,
-		SnapshotJSON:    snapshotJSON,
-	})
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	return order, plan, price, nil
-}
-
-// CreateTopUpPaymentOrder 创建按量余额充值支付单。
-func (s *Service) CreateTopUpPaymentOrder(ctx context.Context, input TopUpPaymentOrderInput) (*domainbilling.PaymentOrder, error) {
-	mode, err := s.repo.GetBillingMode(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if mode != "usage" && mode != "period" {
-		return nil, ErrPaymentRequired
-	}
-	provider := strings.TrimSpace(input.Provider)
-	switch provider {
-	case domainbilling.PaymentProviderStripe, domainbilling.PaymentProviderEPay:
-	default:
-		return nil, ErrPaymentProviderUnavailable
-	}
-	if input.UserID == 0 || input.AmountMinorUnits <= 0 {
-		return nil, ErrInvalidPaymentOrder
-	}
-
-	baseCurrency := "USD"
-	rate := resolveUSDToCNYRate(input.USDToCNYRate)
-	amountCurrency := normalizeCurrency(input.AmountCurrency)
-	baseAmountUSD := float64(input.AmountMinorUnits) / 100
-	if amountCurrency == "CNY" {
-		baseAmountUSD = baseAmountUSD / rate
-	} else if amountCurrency != "USD" {
-		return nil, ErrInvalidPaymentOrder
-	}
-	creditNanousd := usdToNanousd(baseAmountUSD)
-	baseAmountCents := int64(math.Round(baseAmountUSD * 100))
-	quote := resolvePaymentQuote(provider, baseCurrency, baseAmountCents, rate, input.PreferredPayCurrency)
-	if quote.PayCurrency == amountCurrency {
-		quote.PayAmountCents = input.AmountMinorUnits
-	} else if quote.PayCurrency == "CNY" && quote.BaseCurrency == "USD" {
-		quote.PayAmountCents = int64(math.Round(baseAmountUSD * rate * 100))
-	}
-	if quote.BaseAmountCents <= 0 || quote.PayAmountCents <= 0 || creditNanousd <= 0 {
-		return nil, ErrInvalidPaymentOrder
-	}
-
-	orderNo, err := generateOrderNo()
-	if err != nil {
-		return nil, err
-	}
-	now := time.Now()
-	expiredAt := now.Add(30 * time.Minute)
-	snapshot := map[string]any{
-		"order_type":         domainbilling.PaymentOrderTypeTopUp,
-		"base_currency":      quote.BaseCurrency,
-		"base_amount_cents":  quote.BaseAmountCents,
-		"pay_currency":       quote.PayCurrency,
-		"pay_amount_cents":   quote.PayAmountCents,
-		"fx_rate":            formatFXRate(quote.FXRate),
-		"amount_currency":    amountCurrency,
-		"amount_minor_units": input.AmountMinorUnits,
-		"credit_nanousd":     creditNanousd,
-		"provider":           provider,
-	}
-	snapshotJSON := "{}"
-	if raw, marshalErr := json.Marshal(snapshot); marshalErr == nil {
-		snapshotJSON = string(raw)
-	}
-	order, err := s.repo.CreatePaymentOrder(ctx, &domainbilling.PaymentOrder{
-		OrderNo:         orderNo,
-		OrderType:       domainbilling.PaymentOrderTypeTopUp,
-		UserID:          input.UserID,
-		Provider:        provider,
-		Status:          domainbilling.PaymentStatusPending,
-		BaseCurrency:    quote.BaseCurrency,
-		BaseAmountCents: quote.BaseAmountCents,
-		PayCurrency:     quote.PayCurrency,
-		PayAmountCents:  quote.PayAmountCents,
-		FXRate:          formatFXRate(quote.FXRate),
-		CreditNanousd:   creditNanousd,
-		BillingInterval: domainbilling.IntervalLifetime,
-		Cycles:          1,
-		ExpiredAt:       &expiredAt,
-		SnapshotJSON:    snapshotJSON,
-	})
-	if errors.Is(err, repository.ErrInvalidInput) {
-		return nil, ErrInvalidPaymentOrder
-	}
-	return order, err
-}
-
-// AttachPaymentCheckout 保存外部收银台信息。
-func (s *Service) AttachPaymentCheckout(ctx context.Context, orderNo string, externalCheckoutID string, checkoutURL string) error {
-	return s.repo.UpdatePaymentOrderCheckout(ctx, orderNo, externalCheckoutID, checkoutURL)
-}
-
-// GetPaymentOrder 查询支付单。
-func (s *Service) GetPaymentOrder(ctx context.Context, orderNo string) (*domainbilling.PaymentOrder, error) {
-	order, err := s.repo.GetPaymentOrderByOrderNo(ctx, orderNo)
-	if errors.Is(err, repository.ErrNotFound) {
-		return nil, ErrPaymentOrderNotFound
-	}
-	if errors.Is(err, repository.ErrInvalidInput) {
-		return nil, ErrInvalidPaymentOrder
-	}
-	return order, err
-}
-
-// CompletePaymentOrder 支付成功后开通订阅。
-func (s *Service) CompletePaymentOrder(ctx context.Context, orderNo string, externalPaymentID string, paidAt time.Time) (*domainbilling.PaymentOrder, bool, error) {
-	order, err := s.repo.GetPaymentOrderByOrderNo(ctx, orderNo)
-	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return nil, false, ErrPaymentOrderNotFound
-		}
-		if errors.Is(err, repository.ErrInvalidInput) {
-			return nil, false, ErrInvalidPaymentOrder
-		}
-		return nil, false, err
-	}
-	if order.Status == domainbilling.PaymentStatusPaid {
-		return order, false, nil
-	}
-	if paidAt.IsZero() {
-		paidAt = time.Now()
-	}
-	if order.OrderType == domainbilling.PaymentOrderTypeTopUp {
-		result, credited, err := s.repo.MarkPaymentOrderPaidAndCreditBalance(ctx, orderNo, externalPaymentID, paidAt)
-		if errors.Is(err, repository.ErrInvalidInput) {
-			return nil, false, ErrPaymentOrderStateInvalid
-		}
-		if errors.Is(err, repository.ErrNotFound) {
-			return nil, false, ErrPaymentOrderNotFound
-		}
-		return result, credited, err
-	}
-	endAt := resolvePeriodEnd(paidAt, order.BillingInterval, order.Cycles)
-	subscription := &domainbilling.Subscription{
-		UserID:               order.UserID,
-		PlanID:               order.PlanID,
-		PriceID:              order.PriceID,
-		Status:               "active",
-		StartAt:              paidAt,
-		CurrentPeriodStartAt: paidAt,
-		CurrentPeriodEndAt:   endAt,
-		CancelAtPeriodEnd:    false,
-		CanceledAt:           nil,
-		AutoRenew:            order.BillingInterval != domainbilling.IntervalLifetime,
-	}
-	result, activated, err := s.repo.MarkPaymentOrderPaidAndGrantSubscription(ctx, orderNo, externalPaymentID, paidAt, subscription)
-	if errors.Is(err, repository.ErrInvalidInput) {
-		return nil, false, ErrPaymentOrderStateInvalid
-	}
-	if errors.Is(err, repository.ErrNotFound) {
-		return nil, false, ErrPaymentOrderNotFound
-	}
-	return result, activated, err
-}
-
-// UpdatePlan 保存周期套餐与默认价格。
-func (s *Service) UpdatePlan(ctx context.Context, planID uint, input PlanUpdateInput) (*BillingPlanView, error) {
-	if planID == 0 {
-		return nil, ErrInvalidBillingPlan
-	}
-	current, err := s.repo.GetPlanByID(ctx, planID)
-	if err != nil {
-		return nil, mapPlanMutationError(err)
-	}
-
-	plan := &domainbilling.Plan{
-		ID:                  current.ID,
-		Code:                current.Code,
-		Name:                textutil.FirstNonEmpty(input.Name, current.Name),
-		Description:         strings.TrimSpace(input.Description),
-		FeatureJSON:         current.FeatureJSON,
-		PeriodCreditNanousd: clampNonNegative(input.PeriodCreditNanousd),
-		SortOrder:           current.SortOrder,
-		IsActive:            true,
-	}
-	price := &domainbilling.Price{
-		PlanID:          current.ID,
-		Code:            current.Code + "-default",
-		BillingInterval: domainbilling.NormalizeInterval(input.BillingInterval),
-		Currency:        "USD",
-		AmountCents:     clampNonNegative(input.AmountCents),
-		IsActive:        true,
-		IsDefault:       true,
-	}
-	if err := s.repo.UpdatePlanWithDefaultPrice(ctx, plan, price); err != nil {
-		return nil, mapPlanMutationError(err)
-	}
-	return &BillingPlanView{
-		ID:                  plan.ID,
-		Code:                plan.Code,
-		Name:                plan.Name,
-		Description:         plan.Description,
-		FeatureJSON:         plan.FeatureJSON,
-		PeriodCreditNanousd: plan.PeriodCreditNanousd,
-		SortOrder:           plan.SortOrder,
-		IsActive:            plan.IsActive,
-		Prices: []BillingPriceView{
-			{
-				PlanID:          plan.ID,
-				Code:            price.Code,
-				BillingInterval: price.BillingInterval,
-				Currency:        price.Currency,
-				AmountCents:     price.AmountCents,
-				IsDefault:       true,
-			},
-		},
-	}, nil
-}
-
-func mapPlanMutationError(err error) error {
-	switch {
-	case errors.Is(err, repository.ErrNotFound):
-		return ErrBillingPlanNotFound
-	case errors.Is(err, repository.ErrInvalidInput):
-		return ErrInvalidBillingPlan
-	default:
-		return err
-	}
-}
-
 // RecordUsageWithAuthorization 按请求开始时的计费授权记录用量并结算预算。
 func (s *Service) RecordUsageWithAuthorization(ctx context.Context, usage *domainbilling.UsageLedger, authorization *domainbilling.UsageAuthorization) error {
 	if usage == nil {
 		return nil
 	}
-	mode := ""
 	var reservation *domainbilling.UsageBalanceReservation
 	if authorization != nil {
-		mode = strings.TrimSpace(authorization.Mode)
 		reservation = authorization.Reservation
 	}
-	if mode == "" {
-		var err error
-		mode, err = s.repo.GetBillingMode(ctx)
-		if err != nil {
-			return err
+	if err := s.repo.AddUsageAndSettleBalance(ctx, usage, reservation); err != nil {
+		if errors.Is(err, repository.ErrInsufficientBalance) {
+			return ErrUsageBalanceInsufficient
 		}
+		if errors.Is(err, repository.ErrConflict) {
+			return ErrUsageReservationConflict
+		}
+		return err
 	}
-	if mode == "usage" || (mode != "period" && reservation != nil) {
-		if err := s.repo.AddUsageAndSettleBalance(ctx, usage, reservation); err != nil {
-			if errors.Is(err, repository.ErrInsufficientBalance) {
-				return ErrUsageBalanceInsufficient
-			}
-			if errors.Is(err, repository.ErrConflict) {
-				return ErrUsageReservationConflict
-			}
-			return err
-		}
-		return nil
-	}
-	if mode == "period" {
-		if usage.BillingAt.IsZero() {
-			return repository.ErrInvalidInput
-		}
-		if usage.UsageDate.IsZero() {
-			return repository.ErrInvalidInput
-		}
-		periodCreditNanousd := int64(0)
-		var startAt time.Time
-		var endAt time.Time
-		if reservation != nil && reservation.Mode == "period" {
-			if reservation.PeriodStartAt == nil || reservation.PeriodEndAt == nil || !reservation.PeriodEndAt.After(*reservation.PeriodStartAt) || reservation.PeriodLimitNanousd < 0 {
-				return repository.ErrInvalidInput
-			}
-			startAt = *reservation.PeriodStartAt
-			endAt = *reservation.PeriodEndAt
-			periodCreditNanousd = reservation.PeriodLimitNanousd
-		} else {
-			plan, resolvedStartAt, resolvedEndAt, planErr := s.currentPeriodPlan(ctx, usage.UserID, usage.BillingAt)
-			if planErr != nil {
-				return planErr
-			}
-			startAt = resolvedStartAt
-			endAt = resolvedEndAt
-			periodCreditNanousd = plan.PeriodCreditNanousd
-		}
-		if err := s.repo.AddPeriodUsageAndSettleOverage(ctx, usage, startAt, endAt, periodCreditNanousd, reservation); err != nil {
-			if errors.Is(err, repository.ErrInsufficientBalance) {
-				return ErrUsageBalanceInsufficient
-			}
-			if errors.Is(err, repository.ErrConflict) {
-				return ErrUsageReservationConflict
-			}
-			return err
-		}
-		return nil
-	}
-	return s.repo.AddUsage(ctx, usage)
+	return nil
 }
 
-// AuthorizeUsage 固定请求开始时的计费模式，并为付费调用原子预留预算。
+// AuthorizeUsage 为按量付费调用原子预留预算。
 func (s *Service) AuthorizeUsage(ctx context.Context, userID uint, platformModelName string, refNo string) (*domainbilling.UsageAuthorization, error) {
-	mode, err := s.repo.GetBillingMode(ctx)
-	if err != nil {
-		return nil, err
-	}
-	mode = strings.TrimSpace(mode)
-	authorization := &domainbilling.UsageAuthorization{Mode: mode, RefNo: strings.TrimSpace(refNo)}
-	if mode != "usage" && mode != "period" {
-		return authorization, nil
-	}
+	authorization := &domainbilling.UsageAuthorization{Mode: "usage", RefNo: strings.TrimSpace(refNo)}
 	if err := s.ensureModelPricingAuthorizable(ctx, platformModelName); err != nil {
 		if errors.Is(err, errModelPricingFree) {
 			return authorization, nil
@@ -1153,18 +333,8 @@ func (s *Service) AuthorizeUsage(ctx context.Context, userID uint, platformModel
 	request := domainbilling.UsageBalanceReservationRequest{
 		UserID:           userID,
 		RefNo:            authorization.RefNo,
-		Mode:             mode,
+		Mode:             "usage",
 		RequestedNanousd: reservationNanousd,
-	}
-	if mode == "period" {
-		// 周期额度和余额预算必须在同一个仓储事务中计算，避免并发请求重复占用同一份额度。
-		plan, startAt, endAt, planErr := s.currentPeriodPlan(ctx, userID, time.Now())
-		if planErr != nil {
-			return nil, planErr
-		}
-		request.PeriodStartAt = &startAt
-		request.PeriodEndAt = &endAt
-		request.PeriodCreditNanousd = plan.PeriodCreditNanousd
 	}
 	reservation, err := s.repo.ReserveUsageBalance(ctx, request)
 	if err != nil {
@@ -1305,14 +475,14 @@ func (s *Service) EstimateUsageNanousd(ctx context.Context, input UsageEstimateI
 
 // EnsureUsageAuthorizationBudget 在请求形状确定后把预算预留抬高到不低于 requiredNanousd。
 // 授权时的预留只是管理端配置的风险预算，这里用真实请求形状的预估成本补足，让余额不足的请求
-// 在产生任何上游费用之前被拒绝。没有预留（self 模式、免费模型）或预留已足够时无操作。
+// 在产生任何上游费用之前被拒绝。免费模型没有预留或预留已足够时无操作。
 // 结算按数据库中的预留行进行，授权快照只用于定位预留，因此这里不回写内存中的金额。
 func (s *Service) EnsureUsageAuthorizationBudget(ctx context.Context, authorization *domainbilling.UsageAuthorization, requiredNanousd int64) error {
 	if authorization == nil || authorization.Reservation == nil || requiredNanousd <= 0 {
 		return nil
 	}
 	reservation := authorization.Reservation
-	if requiredNanousd <= reservation.BalanceNanousd+reservation.PeriodCreditNanousd {
+	if requiredNanousd <= reservation.BalanceNanousd {
 		return nil
 	}
 	err := s.repo.RaiseUsageBalanceReservation(ctx, reservation.UserID, reservation.RefNo, requiredNanousd)
@@ -1355,232 +525,6 @@ func (s *Service) MarkUsageAuthorizationForReconciliation(ctx context.Context, a
 	return s.repo.MarkUsageReservationReconciliationRequired(ctx, reservation.UserID, reservation.RefNo, failureCode)
 }
 
-func (s *Service) currentPeriodPlan(
-	ctx context.Context,
-	userID uint,
-	now time.Time,
-) (domainbilling.Plan, time.Time, time.Time, error) {
-	monthStart, monthEnd := monthBounds(now)
-	subscriptions, planMap, err := s.listSubscriptionEntitlements(ctx, []uint{userID}, now)
-	if err != nil {
-		return domainbilling.Plan{}, time.Time{}, time.Time{}, err
-	}
-	subscription, ok := selectCurrentSubscription(subscriptions, planMap, now)
-	if !ok {
-		plan, planErr := s.repo.GetActivePlanByCode(ctx, "free")
-		if planErr != nil {
-			return domainbilling.Plan{}, time.Time{}, time.Time{}, planErr
-		}
-		return *plan, monthStart, monthEnd, nil
-	}
-	plan, ok := planMap[subscription.PlanID]
-	if !ok {
-		return domainbilling.Plan{}, time.Time{}, time.Time{}, repository.ErrNotFound
-	}
-	return plan, monthStart, monthEnd, nil
-}
-
-func (s *Service) listSubscriptionEntitlements(
-	ctx context.Context,
-	userIDs []uint,
-	now time.Time,
-) ([]domainbilling.Subscription, map[uint]domainbilling.Plan, error) {
-	subscriptions, err := s.repo.ListSubscriptionEntitlementsByUserIDs(ctx, userIDs, now)
-	if err != nil {
-		return nil, nil, err
-	}
-	planIDs := make([]uint, 0, len(subscriptions))
-	seenPlanIDs := make(map[uint]struct{}, len(subscriptions))
-	for _, item := range subscriptions {
-		if item.PlanID == 0 {
-			continue
-		}
-		if _, exists := seenPlanIDs[item.PlanID]; exists {
-			continue
-		}
-		seenPlanIDs[item.PlanID] = struct{}{}
-		planIDs = append(planIDs, item.PlanID)
-	}
-	plans, err := s.repo.ListPlansByIDs(ctx, planIDs)
-	if err != nil {
-		return nil, nil, err
-	}
-	planMap := make(map[uint]domainbilling.Plan, len(plans))
-	for _, item := range plans {
-		planMap[item.ID] = item
-	}
-	return subscriptions, planMap, nil
-}
-
-func selectCurrentSubscription(
-	subscriptions []domainbilling.Subscription,
-	plans map[uint]domainbilling.Plan,
-	now time.Time,
-) (domainbilling.Subscription, bool) {
-	var result domainbilling.Subscription
-	found := false
-	for _, item := range subscriptions {
-		if item.Status != "active" || item.CurrentPeriodStartAt.After(now) {
-			continue
-		}
-		if item.CurrentPeriodEndAt != nil && !item.CurrentPeriodEndAt.After(now) {
-			continue
-		}
-		plan, ok := plans[item.PlanID]
-		if !ok || !plan.IsActive {
-			continue
-		}
-		if !found || isHigherPrioritySubscription(item, result, plans) {
-			result = item
-			found = true
-		}
-	}
-	return result, found
-}
-
-func contiguousSubscriptionEnd(
-	current domainbilling.Subscription,
-	subscriptions []domainbilling.Subscription,
-) *time.Time {
-	if current.CurrentPeriodEndAt == nil {
-		return nil
-	}
-	endAt := *current.CurrentPeriodEndAt
-	for {
-		extended := false
-		for _, item := range subscriptions {
-			if item.ID == current.ID || item.PlanID != current.PlanID || item.CurrentPeriodEndAt == nil {
-				continue
-			}
-			if item.CurrentPeriodStartAt.After(endAt) || !item.CurrentPeriodEndAt.After(endAt) {
-				continue
-			}
-			endAt = *item.CurrentPeriodEndAt
-			extended = true
-		}
-		if !extended {
-			break
-		}
-	}
-	return &endAt
-}
-
-func buildSubscriptionEntitlementViews(
-	subscriptions []domainbilling.Subscription,
-	plans map[uint]domainbilling.Plan,
-	now time.Time,
-) []SubscriptionEntitlementView {
-	current, hasCurrent := selectCurrentSubscription(subscriptions, plans, now)
-	items := make([]domainbilling.Subscription, 0, len(subscriptions))
-	for _, item := range subscriptions {
-		plan, ok := plans[item.PlanID]
-		if !ok || strings.TrimSpace(plan.Code) == "free" || item.Status != "active" {
-			continue
-		}
-		if item.CurrentPeriodEndAt != nil && !item.CurrentPeriodEndAt.After(now) {
-			continue
-		}
-		items = append(items, item)
-	}
-	sort.SliceStable(items, func(i, j int) bool {
-		if items[i].CurrentPeriodStartAt.Equal(items[j].CurrentPeriodStartAt) {
-			leftRank := subscriptionPlanRank(plans[items[i].PlanID])
-			rightRank := subscriptionPlanRank(plans[items[j].PlanID])
-			if leftRank != rightRank {
-				return leftRank > rightRank
-			}
-			return items[i].ID < items[j].ID
-		}
-		return items[i].CurrentPeriodStartAt.Before(items[j].CurrentPeriodStartAt)
-	})
-
-	results := make([]SubscriptionEntitlementView, 0, len(items))
-	for _, item := range items {
-		plan := plans[item.PlanID]
-		view := SubscriptionEntitlementView{
-			Subscription: item,
-			Plan:         toBillingPlanView(plan),
-			IsCurrent:    hasCurrent && item.ID == current.ID,
-		}
-		lastIndex := len(results) - 1
-		if lastIndex >= 0 && canMergeSubscriptionEntitlement(results[lastIndex].Subscription, view.Subscription) {
-			last := &results[lastIndex]
-			if subscriptionEndsAfter(view.Subscription, last.Subscription) {
-				last.Subscription.CurrentPeriodEndAt = view.Subscription.CurrentPeriodEndAt
-			}
-			last.IsCurrent = last.IsCurrent || view.IsCurrent
-			continue
-		}
-		results = append(results, view)
-	}
-	return results
-}
-
-func canMergeSubscriptionEntitlement(left domainbilling.Subscription, right domainbilling.Subscription) bool {
-	if left.PlanID != right.PlanID || left.PriceID != right.PriceID || left.CurrentPeriodEndAt == nil {
-		return false
-	}
-	return !right.CurrentPeriodStartAt.After(*left.CurrentPeriodEndAt)
-}
-
-func subscriptionEndsAfter(left domainbilling.Subscription, right domainbilling.Subscription) bool {
-	if left.CurrentPeriodEndAt == nil {
-		return true
-	}
-	if right.CurrentPeriodEndAt == nil {
-		return false
-	}
-	return left.CurrentPeriodEndAt.After(*right.CurrentPeriodEndAt)
-}
-
-func toBillingPlanView(plan domainbilling.Plan) BillingPlanView {
-	return BillingPlanView{
-		ID:                  plan.ID,
-		Code:                plan.Code,
-		Name:                plan.Name,
-		Description:         plan.Description,
-		FeatureJSON:         plan.FeatureJSON,
-		PeriodCreditNanousd: plan.PeriodCreditNanousd,
-		SortOrder:           plan.SortOrder,
-		IsActive:            plan.IsActive,
-	}
-}
-
-func isHigherPrioritySubscription(candidate domainbilling.Subscription, current domainbilling.Subscription, plans map[uint]domainbilling.Plan) bool {
-	candidateRank := subscriptionPlanRank(plans[candidate.PlanID])
-	currentRank := subscriptionPlanRank(plans[current.PlanID])
-	if candidateRank != currentRank {
-		return candidateRank > currentRank
-	}
-	candidateEnd := subscriptionEndSortTime(candidate)
-	currentEnd := subscriptionEndSortTime(current)
-	if !candidateEnd.Equal(currentEnd) {
-		return candidateEnd.After(currentEnd)
-	}
-	return candidate.ID > current.ID
-}
-
-func subscriptionPlanRank(plan domainbilling.Plan) int {
-	if isFreePlanCode(plan.Code) {
-		return 0
-	}
-	if plan.SortOrder > 0 {
-		return plan.SortOrder
-	}
-	return int(plan.ID)
-}
-
-func isFreePlanCode(code string) bool {
-	return strings.TrimSpace(code) == "free"
-}
-
-func subscriptionEndSortTime(subscription domainbilling.Subscription) time.Time {
-	if subscription.CurrentPeriodEndAt == nil {
-		return time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)
-	}
-	return *subscription.CurrentPeriodEndAt
-}
-
 // BuildUsageLedger 根据模型单价与用量构建账本记录。
 func (s *Service) BuildUsageLedger(ctx context.Context, input UsagePricingInput) (*domainbilling.UsageLedger, error) {
 	platformModelName := strings.TrimSpace(input.PlatformModelName)
@@ -1605,17 +549,9 @@ func (s *Service) BuildUsageLedger(ctx context.Context, input UsagePricingInput)
 		providerProtocol,
 		input.CacheTimeout,
 	)
-	mode := ""
 	refNo := ""
 	if input.Authorization != nil {
-		mode = strings.TrimSpace(input.Authorization.Mode)
 		refNo = strings.TrimSpace(input.Authorization.RefNo)
-	}
-	if mode == "" {
-		mode, err = s.repo.GetBillingMode(ctx)
-		if err != nil {
-			return nil, err
-		}
 	}
 	pricing, err := s.repo.GetModelPricing(ctx, platformModelName)
 	if err != nil && !errors.Is(err, repository.ErrNotFound) {
@@ -1627,17 +563,17 @@ func (s *Service) BuildUsageLedger(ctx context.Context, input UsagePricingInput)
 		ledgerAt = time.Now()
 	}
 	var schedulePeriod *ResolvedSchedulePeriod
-	if mode != "self" && pricing != nil && !pricing.IsFree {
+	if pricing != nil && !pricing.IsFree {
 		schedulePeriod = resolveSchedulePeriodJSON(pricing.SchedulePricingJSON, ledgerAt)
 		if schedulePeriod != nil {
 			rateMultiplier = composeRatePercent(rateMultiplier, schedulePeriod.RatePercent)
 		}
 	}
-	if mode != "self" && !input.ServiceOnly && pricing == nil {
+	if !input.ServiceOnly && pricing == nil {
 		// 授权后价格被删除时必须进入待核对流程，不能把已发生的上游用量静默记为 0。
 		return nil, ErrModelPricingRequired
 	}
-	if mode != "self" && !input.ServiceOnly && pricing != nil && !pricing.IsFree && domainbilling.NormalizePricingMode(pricing.PricingMode) == domainbilling.PricingModeDuration {
+	if !input.ServiceOnly && pricing != nil && !pricing.IsFree && domainbilling.NormalizePricingMode(pricing.PricingMode) == domainbilling.PricingModeDuration {
 		if !input.DurationBillable || input.DurationSeconds <= 0 {
 			// 请求开始后的模型能力或结果状态发生变化时，宁可进入待核对流程，也不能静默记成零费用。
 			return nil, ErrModelPricingRequired
@@ -1680,7 +616,7 @@ func (s *Service) BuildUsageLedger(ctx context.Context, input UsagePricingInput)
 		schedulePeriodName = schedulePeriod.Name
 		scheduleRatePercent = schedulePeriod.RatePercent
 	}
-	if !input.ServiceOnly && mode != "self" && pricing != nil && !pricing.IsFree {
+	if !input.ServiceOnly && pricing != nil && !pricing.IsFree {
 		switch pricingMode {
 		case domainbilling.PricingModeCall:
 			baseCallNanousdPerCall = pricing.CallNanousdPerCall
@@ -1799,37 +735,9 @@ func (s *Service) BuildUsageLedger(ctx context.Context, input UsagePricingInput)
 			outputBilledNanousd = calcNanousdByToken(input.OutputTokens+input.ReasoningTokens, outputNanousdPerMTokens)
 		}
 	}
-	serviceItems, serviceBilledNanousd, err := s.buildUsageServiceItems(ctx, input.ServiceItems, mode)
+	serviceItems, serviceBilledNanousd, err := s.buildUsageServiceItems(ctx, input.ServiceItems)
 	if err != nil {
 		return nil, err
-	}
-	nativeToolBillingEnabled, err := s.repo.GetNativeToolBillingEnabled(ctx)
-	if err != nil {
-		return nil, err
-	}
-	nativeToolPricingJSON, err := s.repo.GetNativeToolPricingJSON(ctx)
-	if err != nil {
-		return nil, err
-	}
-	nativeToolDefinitions, err := s.nativeToolDefinitions(ctx)
-	if err != nil {
-		return nil, err
-	}
-	nativeToolPricingOverrides, err := nativetool.ParsePricingOverridesJSONForDefinitions(nativeToolPricingJSON, nativeToolDefinitions)
-	if err != nil {
-		nativeToolPricingOverrides = map[string]nativetool.PricingOverride{}
-	}
-	nativeToolItems, nativeToolBilledNanousd := buildNativeToolServiceItems(nativeToolServiceItemsInput{
-		Usage:            input,
-		BillingMode:      mode,
-		FreeModel:        isFreeModel,
-		BillingEnabled:   nativeToolBillingEnabled,
-		PricingOverrides: nativeToolPricingOverrides,
-		Definitions:      nativeToolDefinitions,
-	})
-	if len(nativeToolItems) > 0 {
-		serviceItems = append(serviceItems, nativeToolItems...)
-		serviceBilledNanousd += nativeToolBilledNanousd
 	}
 	billedNanousd := inputBilledNanousd + cacheReadBilledNanousd + cacheWriteBilledNanousd + outputBilledNanousd + callBilledNanousd + durationBilledNanousd + serviceBilledNanousd
 	cacheWriteNanousdPerMTokens = resolveSnapshotRateFromBilled(cacheWriteTokens, cacheWriteBilledNanousd, cacheWriteNanousdPerMTokens)
@@ -1856,7 +764,7 @@ func (s *Service) BuildUsageLedger(ctx context.Context, input UsagePricingInput)
 		"billing_service_tier":                     billingServiceTier,
 		"fast_mode":                                fastMode,
 		"rate_multiplier":                          billingRateMultiplierValue(rateMultiplier),
-		"billing_mode":                             mode,
+		"billing_mode":                             "usage",
 		"pricing_mode":                             pricingMode,
 		"duration_billable":                        input.DurationBillable,
 		"service_only":                             input.ServiceOnly,
@@ -1896,9 +804,6 @@ func (s *Service) BuildUsageLedger(ctx context.Context, input UsagePricingInput)
 		"duration_billed_nanousd":                  durationBilledNanousd,
 		"upstream_usage":                           upstreamUsageSnapshot(input),
 		"server_side_tool_usage":                   normalizeUsageCountMap(input.ServerSideToolUsage),
-		"native_tool_billing_enabled":              nativeToolBillingEnabled,
-		"native_tool_pricing_source":               nativeToolPricingSourceForSnapshot(nativeToolPricingJSON, nativeToolDefinitions),
-		"native_tool_billed_nanousd":               nativeToolBilledNanousd,
 		"base_service_billed_nanousd":              serviceBilledNanousd,
 		"service_items":                            usageServiceItemSnapshots(serviceItems),
 	}
@@ -1952,16 +857,6 @@ func (s *Service) BuildUsageLedger(ctx context.Context, input UsagePricingInput)
 		PricingSnapshotJSON: snapshotJSON,
 	}
 	return ledger, nil
-}
-
-func monthBounds(now time.Time) (time.Time, time.Time) {
-	if now.IsZero() {
-		now = time.Now()
-	}
-	year, month, _ := now.Date()
-	location := now.Location()
-	start := time.Date(year, month, 1, 0, 0, 0, 0, location)
-	return start, start.AddDate(0, 1, 0)
 }
 
 // ListModelPricing 分页查询模型单价，并补充平台模型身份。
@@ -2205,14 +1100,14 @@ func (s *Service) UpsertModelPricing(ctx context.Context, input ModelPricingInpu
 	return &view, nil
 }
 
-func (s *Service) buildUsageServiceItems(ctx context.Context, inputs []ServiceUsageInput, billingMode string) ([]domainbilling.UsageServiceItem, int64, error) {
+func (s *Service) buildUsageServiceItems(ctx context.Context, inputs []ServiceUsageInput) ([]domainbilling.UsageServiceItem, int64, error) {
 	if len(inputs) == 0 {
 		return []domainbilling.UsageServiceItem{}, 0, nil
 	}
 	results := make([]domainbilling.UsageServiceItem, 0, len(inputs))
 	var total int64
 	for _, input := range inputs {
-		item, err := s.buildUsageServiceItem(ctx, input, billingMode)
+		item, err := s.buildUsageServiceItem(ctx, input)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -2275,7 +1170,7 @@ func usageServiceItemSnapshots(items []domainbilling.UsageServiceItem) []map[str
 	return results
 }
 
-func (s *Service) buildUsageServiceItem(ctx context.Context, input ServiceUsageInput, billingMode string) (domainbilling.UsageServiceItem, error) {
+func (s *Service) buildUsageServiceItem(ctx context.Context, input ServiceUsageInput) (domainbilling.UsageServiceItem, error) {
 	usageSpeed := normalizeUsageSpeed(input.UsageSpeed)
 	requestSpeed := normalizeUsageSpeed(input.RequestSpeed)
 	billingSpeed := resolveBillingSpeed(input.ProviderProtocol, usageSpeed, requestSpeed)
@@ -2336,9 +1231,6 @@ func (s *Service) buildUsageServiceItem(ctx context.Context, input ServiceUsageI
 		if err != nil && !errors.Is(err, repository.ErrNotFound) {
 			return item, err
 		}
-	}
-	if billingMode == "self" {
-		return item, nil
 	}
 	if pricing == nil {
 		return item, ErrModelPricingRequired
@@ -2571,21 +1463,6 @@ func fillUsageStatisticsTrend(
 	return results
 }
 
-// ListPaymentOrders 分页查询管理员支付订单记录。
-func (s *Service) ListPaymentOrders(ctx context.Context, page int, pageSize int, filter PaymentOrderListFilter) ([]domainbilling.PaymentOrder, int64, error) {
-	offset, limit := pagination.Offset(page, pageSize)
-	return s.repo.ListPaymentOrders(ctx, repository.PaymentOrderListFilter{
-		Query:       filter.Query,
-		OrderType:   filter.OrderType,
-		Provider:    filter.Provider,
-		Status:      filter.Status,
-		UserID:      filter.UserID,
-		CreatedFrom: filter.CreatedFrom,
-		CreatedTo:   filter.CreatedTo,
-		Sort:        filter.Sort,
-	}, offset, limit)
-}
-
 // ListMonthlyUsage 查询用户月度用量聚合。
 func (s *Service) ListMonthlyUsage(ctx context.Context, userID uint, months int) ([]domainbilling.UsageMonthlySummary, error) {
 	if months <= 0 {
@@ -2768,85 +1645,15 @@ func lastDayOfMonth(year int, month time.Month, location *time.Location) int {
 
 // GetBillingOverview 查询当前用户计费概览。
 func (s *Service) GetBillingOverview(ctx context.Context, userID uint, now time.Time) (*BillingOverview, error) {
-	mode, err := s.repo.GetBillingMode(ctx)
+	account, err := s.repo.GetOrCreateBillingAccount(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
-
-	overview := &BillingOverview{Mode: mode}
-	if mode == "usage" {
-		account, accountErr := s.repo.GetOrCreateBillingAccount(ctx, userID)
-		if accountErr != nil {
-			return nil, accountErr
-		}
-		overview.Account = toBillingAccountView(account)
-		// 按量计费模式返回账户累计消费(不限时间的计费流水合计),供订阅页「累计花费」卡片展示。
-		totalSpentNanousd, totalErr := s.repo.SumTotalBilledNanousd(ctx, userID)
-		if totalErr != nil {
-			return nil, totalErr
-		}
-		overview.TotalSpentNanousd = totalSpentNanousd
-		return overview, nil
-	}
-	if mode != "period" {
-		return overview, nil
-	}
-	account, accountErr := s.repo.GetOrCreateBillingAccount(ctx, userID)
-	if accountErr != nil {
-		return nil, accountErr
-	}
-
-	plan, startAt, endAt, err := s.currentPeriodPlan(ctx, userID, now)
+	total, err := s.repo.SumTotalBilledNanousd(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
-	usedNanousd, err := s.repo.SumBillableNanousd(ctx, userID, startAt, endAt)
-	if err != nil {
-		return nil, err
-	}
-	remainingNanousd := plan.PeriodCreditNanousd - usedNanousd
-	if remainingNanousd < 0 {
-		remainingNanousd = 0
-	}
-	planView := BillingPlanView{
-		ID:                  plan.ID,
-		Code:                plan.Code,
-		Name:                plan.Name,
-		Description:         plan.Description,
-		FeatureJSON:         plan.FeatureJSON,
-		PeriodCreditNanousd: plan.PeriodCreditNanousd,
-		SortOrder:           plan.SortOrder,
-		IsActive:            plan.IsActive,
-	}
-	prices, priceErr := s.repo.ListActivePricesByPlanIDs(ctx, []uint{plan.ID})
-	if priceErr != nil {
-		return nil, priceErr
-	}
-	for _, price := range prices {
-		planView.Prices = append(planView.Prices, BillingPriceView{
-			ID:              price.ID,
-			PlanID:          price.PlanID,
-			Code:            price.Code,
-			BillingInterval: price.BillingInterval,
-			Currency:        price.Currency,
-			AmountCents:     price.AmountCents,
-			IsDefault:       price.IsDefault,
-		})
-	}
-	subscriptions, planMap, err := s.listSubscriptionEntitlements(ctx, []uint{userID}, now)
-	if err != nil {
-		return nil, err
-	}
-
-	overview.Plan = &planView
-	overview.Account = toBillingAccountView(account)
-	overview.PeriodStartAt = &startAt
-	overview.PeriodEndAt = &endAt
-	overview.PeriodCreditNanousd = plan.PeriodCreditNanousd
-	overview.PeriodUsedNanousd = usedNanousd
-	overview.PeriodRemainingNanousd = remainingNanousd
-	overview.SubscriptionEntitlements = buildSubscriptionEntitlementViews(subscriptions, planMap, now)
-	return overview, nil
+	return &BillingOverview{Mode: "usage", Account: toBillingAccountView(account), TotalSpentNanousd: total}, nil
 }
 
 // GetBillingAccount 查询或创建当前用户按量余额账户。
@@ -2858,13 +1665,6 @@ func (s *Service) GetBillingAccount(ctx context.Context, userID uint) (*domainbi
 func (s *Service) SetBillingAccountBalance(ctx context.Context, input BillingAccountBalanceInput) (*domainbilling.BillingAccount, error) {
 	if input.UserID == 0 || input.BalanceUSD < 0 || math.IsNaN(input.BalanceUSD) || math.IsInf(input.BalanceUSD, 0) {
 		return nil, ErrInvalidBillingAccountBalance
-	}
-	mode, err := s.repo.GetBillingMode(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if mode != "usage" && mode != "period" {
-		return nil, ErrPaymentRequired
 	}
 	return s.repo.SetBillingAccountBalance(ctx, input.UserID, usdToNanousd(input.BalanceUSD), input.RefNo, input.Description)
 }
@@ -2879,25 +1679,6 @@ func toBillingAccountView(account *domainbilling.BillingAccount) *BillingAccount
 		BalanceNanousd: account.BalanceNanousd,
 		Status:         account.Status,
 		UpdatedAt:      account.UpdatedAt,
-	}
-}
-
-func resolvePeriodEnd(now time.Time, interval string, cycles int) *time.Time {
-	if cycles <= 0 {
-		cycles = 1
-	}
-
-	switch interval {
-	case domainbilling.IntervalYear:
-		end := now.AddDate(cycles, 0, 0)
-		return &end
-	case domainbilling.IntervalLifetime:
-		return nil
-	case domainbilling.IntervalMonth:
-		fallthrough
-	default:
-		end := now.AddDate(0, cycles, 0)
-		return &end
 	}
 }
 
@@ -3292,131 +2073,6 @@ func paginateModelPricing(items []domainbilling.ModelPricing, offset int, limit 
 	return items[offset:end]
 }
 
-// buildNativeToolServiceItems 将原生 server-side tool 调用转换为账单服务项。
-type nativeToolServiceItemsInput struct {
-	Usage            UsagePricingInput
-	BillingMode      string
-	FreeModel        bool
-	BillingEnabled   bool
-	PricingOverrides map[string]nativetool.PricingOverride
-	Definitions      []nativetool.Definition
-}
-
-func buildNativeToolServiceItems(request nativeToolServiceItemsInput) ([]domainbilling.UsageServiceItem, int64) {
-	input := request.Usage
-	if request.BillingMode == "self" || request.FreeModel || !request.BillingEnabled || len(input.ServerSideToolUsage) == 0 {
-		return []domainbilling.UsageServiceItem{}, 0
-	}
-	counts := normalizeUsageCountMap(input.ServerSideToolUsage)
-	if len(counts) == 0 {
-		return []domainbilling.UsageServiceItem{}, 0
-	}
-	results := make([]domainbilling.UsageServiceItem, 0, len(counts))
-	var total int64
-	for toolName, count := range counts {
-		price, ok := nativeToolDefaultCallPrice(input, toolName, request.PricingOverrides, request.Definitions)
-		if !ok || price.NanousdPerCall <= 0 || count <= 0 {
-			continue
-		}
-		billed := count * price.NanousdPerCall
-		results = append(results, domainbilling.UsageServiceItem{
-			ServiceCode:        nativeToolServiceCode(price.Provider, toolName),
-			ServiceName:        price.ServiceName,
-			PlatformModelName:  strings.TrimSpace(input.PlatformModelName),
-			ProviderProtocol:   strings.TrimSpace(input.ProviderProtocol),
-			RateMultiplier:     1,
-			PricingMode:        domainbilling.PricingModeCall,
-			CallCount:          count,
-			CallNanousdPerCall: price.NanousdPerCall,
-			CallBilledNanousd:  billed,
-			BilledNanousd:      billed,
-		})
-		total += billed
-	}
-	return results, total
-}
-
-// nativeToolDefaultCallPrice 返回当前已适配厂商原生工具的官方默认按次价格。
-func nativeToolDefaultCallPrice(input UsagePricingInput, toolName string, pricingOverrides map[string]nativetool.PricingOverride, definitions []nativetool.Definition) (nativetool.UsagePrice, bool) {
-	return nativetool.UsagePriceForToolWithOverrides(input.ProviderProtocol, toolName, definitions, pricingOverrides)
-}
-
-func nativeToolPricingSourceForSnapshot(raw string, definitions []nativetool.Definition) string {
-	if nativetool.PricingOverridesUseDefaultsForDefinitions(raw, definitions) {
-		return nativeToolPricingSource
-	}
-	return "admin_configured"
-}
-
-// nativeToolServiceCode 生成原生工具服务项编码，供账单明细和快照稳定引用。
-func nativeToolServiceCode(provider string, toolName string) string {
-	provider = strings.TrimSpace(provider)
-	tool := strings.TrimSpace(toolName)
-	if provider == "" {
-		provider = "unknown"
-	}
-	if tool == "" {
-		tool = "unknown"
-	}
-	return "native_tool." + provider + "." + tool
-}
-
-func normalizeCurrency(value string) string {
-	normalized := strings.ToUpper(strings.TrimSpace(value))
-	if normalized == "" {
-		return "USD"
-	}
-	return normalized
-}
-
-func resolveUSDToCNYRate(value float64) float64 {
-	if value <= 0 || math.IsNaN(value) || math.IsInf(value, 0) {
-		return 7.2
-	}
-	return value
-}
-
-func resolvePaymentQuote(provider string, baseCurrency string, baseAmountCents int64, usdToCNYRate float64, preferredPayCurrency string) paymentQuote {
-	baseCurrency = normalizeCurrency(baseCurrency)
-	quote := paymentQuote{
-		BaseCurrency:    baseCurrency,
-		BaseAmountCents: baseAmountCents,
-		PayCurrency:     baseCurrency,
-		PayAmountCents:  baseAmountCents,
-		FXRate:          1,
-	}
-	payCurrency := baseCurrency
-	if provider == domainbilling.PaymentProviderEPay || normalizeCurrency(preferredPayCurrency) == "CNY" {
-		payCurrency = "CNY"
-	}
-	if payCurrency == baseCurrency {
-		return quote
-	}
-	quote.PayCurrency = payCurrency
-	quote.FXRate = resolveUSDToCNYRate(usdToCNYRate)
-	quote.PayAmountCents = convertPaymentAmountCents(baseAmountCents, baseCurrency, quote.PayCurrency, quote.FXRate)
-	return quote
-}
-
-func convertPaymentAmountCents(baseAmountCents int64, baseCurrency string, payCurrency string, rate float64) int64 {
-	if baseAmountCents <= 0 {
-		return 0
-	}
-	baseCurrency = normalizeCurrency(baseCurrency)
-	payCurrency = normalizeCurrency(payCurrency)
-	if baseCurrency == payCurrency {
-		return baseAmountCents
-	}
-	if baseCurrency == "USD" && payCurrency == "CNY" {
-		return int64(math.Round(float64(baseAmountCents) * resolveUSDToCNYRate(rate)))
-	}
-	return 0
-}
-
-func formatFXRate(value float64) string {
-	return strconv.FormatFloat(resolveUSDToCNYRate(value), 'f', -1, 64)
-}
-
 func clampNonNegative(value int64) int64 {
 	if value < 0 {
 		return 0
@@ -3440,12 +2096,4 @@ func normalizeUsageCountMap(items map[string]int64) map[string]int64 {
 		return map[string]int64{}
 	}
 	return result
-}
-
-func generateOrderNo() (string, error) {
-	var random [8]byte
-	if _, err := rand.Read(random[:]); err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("pay_%s_%s", time.Now().UTC().Format("20060102150405"), hex.EncodeToString(random[:])), nil
 }

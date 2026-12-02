@@ -2,7 +2,6 @@ package billing
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"testing"
@@ -566,7 +565,7 @@ func TestReserveUsageBalanceDefaultBudgetAllowsFiveConcurrentCalls(t *testing.T)
 		if err != nil {
 			t.Fatalf("reserve request %d: %v", index, err)
 		}
-		if reservation.BalanceNanousd != 20 || reservation.PeriodCreditNanousd != 0 {
+		if reservation.BalanceNanousd != 20 {
 			t.Fatalf("reservation %d = %+v, want balance budget 20", index, reservation)
 		}
 		reservations = append(reservations, reservation)
@@ -657,11 +656,6 @@ func TestReserveUsageBalanceRejectsReusedReference(t *testing.T) {
 		UsageDate:         now,
 		BilledCurrency:    "USD",
 		BilledNanousd:     25,
-	}
-	periodStart := now.Add(-time.Hour)
-	periodEnd := now.Add(time.Hour)
-	if err = repo.AddPeriodUsageAndSettleOverage(ctx, usage, periodStart, periodEnd, 100, reservation); !errors.Is(err, repository.ErrConflict) {
-		t.Fatalf("settle usage reservation as period error = %v, want ErrConflict", err)
 	}
 	if err = repo.AddUsageAndSettleBalance(ctx, usage, reservation); err != nil {
 		t.Fatalf("settle reservation: %v", err)
@@ -800,26 +794,26 @@ func TestRaiseUsageBalanceReservationCoversEstimateWithinAvailableBalance(t *tes
 	if err = repo.RaiseUsageBalanceReservation(ctx, 1, reservation.RefNo, 600); err != nil {
 		t.Fatalf("raise reservation: %v", err)
 	}
-	assertUsageReservationBudget(t, db, reservation.ID, 600, 0)
+	assertUsageReservationBudget(t, db, reservation.ID, 600)
 
 	// 预留只增不减：预估低于现有预留时保持管理端配置的风险预算。
 	if err = repo.RaiseUsageBalanceReservation(ctx, 1, reservation.RefNo, 50); err != nil {
 		t.Fatalf("raise below current reservation: %v", err)
 	}
-	assertUsageReservationBudget(t, db, reservation.ID, 600, 0)
+	assertUsageReservationBudget(t, db, reservation.ID, 600)
 
 	// 可用预算 = 余额 1000 − 其他活跃预留 300 = 700，超过则拒绝且不改动预留。
 	if err = repo.RaiseUsageBalanceReservation(ctx, 1, reservation.RefNo, 701); !errors.Is(err, repository.ErrInsufficientBalance) {
 		t.Fatalf("raise beyond available error = %v, want ErrInsufficientBalance", err)
 	}
-	assertUsageReservationBudget(t, db, reservation.ID, 600, 0)
+	assertUsageReservationBudget(t, db, reservation.ID, 600)
 	if err = repo.RaiseUsageBalanceReservation(ctx, 1, reservation.RefNo, 700); err != nil {
 		t.Fatalf("raise to full available: %v", err)
 	}
-	assertUsageReservationBudget(t, db, reservation.ID, 700, 0)
+	assertUsageReservationBudget(t, db, reservation.ID, 700)
 }
 
-func assertUsageReservationBudget(t *testing.T, db *gorm.DB, reservationID uint, wantBalanceNanousd int64, wantPeriodCreditNanousd int64) {
+func assertUsageReservationBudget(t *testing.T, db *gorm.DB, reservationID uint, wantBalanceNanousd int64) {
 	t.Helper()
 	var stored models.UsageReservation
 	if err := db.First(&stored, reservationID).Error; err != nil {
@@ -828,65 +822,9 @@ func assertUsageReservationBudget(t *testing.T, db *gorm.DB, reservationID uint,
 	if stored.Status != domainbilling.UsageReservationStatusActive {
 		t.Fatalf("reservation %d status = %q, want active", reservationID, stored.Status)
 	}
-	if stored.BalanceNanousd != wantBalanceNanousd || stored.PeriodCreditNanousd != wantPeriodCreditNanousd {
-		t.Fatalf(
-			"reservation %d budget = balance %d / credit %d, want balance %d / credit %d",
-			reservationID,
-			stored.BalanceNanousd,
-			stored.PeriodCreditNanousd,
-			wantBalanceNanousd,
-			wantPeriodCreditNanousd,
-		)
+	if stored.BalanceNanousd != wantBalanceNanousd {
+		t.Fatalf("reservation %d balance = %d, want %d", reservationID, stored.BalanceNanousd, wantBalanceNanousd)
 	}
-}
-
-func TestRaiseUsageBalanceReservationSplitsPeriodCreditBeforeBalance(t *testing.T) {
-	db := openBillingMySQLTestDB(t)
-	repo := NewRepo(db)
-	ctx := context.Background()
-	now := time.Now()
-	periodStart := now.Add(-time.Hour)
-	periodEnd := now.Add(time.Hour)
-	if err := db.Create(&models.BillingAccount{UserID: 1, Currency: "USD", BalanceNanousd: 500, Status: "active"}).Error; err != nil {
-		t.Fatalf("create billing account: %v", err)
-	}
-	if err := db.Create(&models.UsageLedger{
-		BaseModel:           models.BaseModel{CreatedAt: now.Add(-30 * time.Minute)},
-		UserID:              1,
-		PlatformModelName:   "gpt-before",
-		BillingAt:           now.Add(-30 * time.Minute),
-		UsageDate:           now.Add(-30 * time.Minute),
-		BilledCurrency:      "USD",
-		BilledNanousd:       800,
-		PricingSnapshotJSON: `{}`,
-	}).Error; err != nil {
-		t.Fatalf("create previous usage: %v", err)
-	}
-	reservation, err := repo.ReserveUsageBalance(ctx, domainbilling.UsageBalanceReservationRequest{
-		UserID:              1,
-		RefNo:               "run_period_raise",
-		Mode:                "period",
-		RequestedNanousd:    50,
-		PeriodStartAt:       &periodStart,
-		PeriodEndAt:         &periodEnd,
-		PeriodCreditNanousd: 1000,
-	})
-	if err != nil {
-		t.Fatalf("reserve period request: %v", err)
-	}
-	if reservation.PeriodCreditNanousd != 50 || reservation.BalanceNanousd != 0 {
-		t.Fatalf("initial reservation = %+v, want credit 50", reservation)
-	}
-
-	// 周期剩余额度 1000 − 800 = 200 优先使用，超出部分落到余额。
-	if err = repo.RaiseUsageBalanceReservation(ctx, 1, reservation.RefNo, 450); err != nil {
-		t.Fatalf("raise period reservation: %v", err)
-	}
-	assertUsageReservationBudget(t, db, reservation.ID, 250, 200)
-	if err = repo.RaiseUsageBalanceReservation(ctx, 1, reservation.RefNo, 701); !errors.Is(err, repository.ErrInsufficientBalance) {
-		t.Fatalf("raise beyond credit and balance error = %v, want ErrInsufficientBalance", err)
-	}
-	assertUsageReservationBudget(t, db, reservation.ID, 250, 200)
 }
 
 func TestRaiseUsageBalanceReservationRejectsInactiveReservation(t *testing.T) {
@@ -914,295 +852,6 @@ func TestRaiseUsageBalanceReservationRejectsInactiveReservation(t *testing.T) {
 	}
 	if err = repo.RaiseUsageBalanceReservation(ctx, 1, reservation.RefNo, 20); !errors.Is(err, repository.ErrConflict) {
 		t.Fatalf("raise released reservation error = %v, want ErrConflict", err)
-	}
-}
-
-func TestReservePeriodUsageDefaultBudgetAllowsFiveConcurrentCalls(t *testing.T) {
-	db := openBillingMySQLTestDB(t)
-	repo := NewRepo(db)
-	ctx := context.Background()
-	now := time.Now()
-	periodStart := now.Add(-time.Hour)
-	periodEnd := now.Add(time.Hour)
-	if err := db.Create(&models.BillingAccount{UserID: 1, Currency: "USD", BalanceNanousd: 0, Status: "active"}).Error; err != nil {
-		t.Fatalf("create billing account: %v", err)
-	}
-	request := domainbilling.UsageBalanceReservationRequest{
-		UserID:              1,
-		Mode:                "period",
-		PeriodStartAt:       &periodStart,
-		PeriodEndAt:         &periodEnd,
-		PeriodCreditNanousd: 1000,
-	}
-
-	for index := 0; index < domainbilling.UsageReservationMaxActivePerUser; index++ {
-		request.RefNo = fmt.Sprintf("run_period_%d", index)
-		reservation, err := repo.ReserveUsageBalance(ctx, request)
-		if err != nil {
-			t.Fatalf("reserve period request %d: %v", index, err)
-		}
-		if reservation.PeriodCreditNanousd != 200 || reservation.BalanceNanousd != 0 {
-			t.Fatalf("period reservation %d = %+v, want credit budget 200", index, reservation)
-		}
-	}
-	request.RefNo = "run_period_over_limit"
-	if _, err := repo.ReserveUsageBalance(ctx, request); !errors.Is(err, repository.ErrUsageReservationLimitExceeded) {
-		t.Fatalf("reserve period over limit error = %v, want ErrUsageReservationLimitExceeded", err)
-	}
-}
-
-func TestAddPeriodUsageAndSettleOverageSplitsCreditAndBalance(t *testing.T) {
-	db := openBillingMySQLTestDB(t)
-	repo := NewRepo(db)
-	ctx := context.Background()
-	now := time.Date(2026, 6, 6, 12, 0, 0, 0, time.UTC)
-	periodStart := now.Add(-2 * time.Hour)
-	periodEnd := now.Add(2 * time.Hour)
-
-	account := models.BillingAccount{
-		UserID:         1,
-		Currency:       "USD",
-		BalanceNanousd: 500,
-		Status:         "active",
-	}
-	if err := db.Create(&account).Error; err != nil {
-		t.Fatalf("create billing account: %v", err)
-	}
-	if err := db.Create(&models.UsageLedger{
-		BaseModel:           models.BaseModel{CreatedAt: now.Add(-time.Hour)},
-		UserID:              1,
-		PlatformModelName:   "gpt-before",
-		BillingAt:           now.Add(-time.Hour),
-		UsageDate:           now.Add(-time.Hour),
-		BilledCurrency:      "USD",
-		BilledNanousd:       800,
-		PricingSnapshotJSON: `{}`,
-	}).Error; err != nil {
-		t.Fatalf("create previous usage: %v", err)
-	}
-
-	usage := &domainbilling.UsageLedger{
-		UserID:              1,
-		PlatformModelName:   "gpt-current",
-		BillingAt:           now,
-		UsageDate:           now,
-		BilledCurrency:      "USD",
-		BilledNanousd:       500,
-		PricingSnapshotJSON: `{"pricing_mode":"token"}`,
-	}
-	reservation, err := repo.ReserveUsageBalance(ctx, domainbilling.UsageBalanceReservationRequest{
-		UserID:              1,
-		RefNo:               "run-period-split",
-		Mode:                "period",
-		RequestedNanousd:    300,
-		PeriodStartAt:       &periodStart,
-		PeriodEndAt:         &periodEnd,
-		PeriodCreditNanousd: 1000,
-	})
-	if err != nil {
-		t.Fatalf("ReserveUsageBalance() error = %v", err)
-	}
-	if reservation.PeriodCreditNanousd != 200 || reservation.BalanceNanousd != 100 {
-		t.Fatalf("reservation split = %+v, want credit 200 and balance 100", reservation)
-	}
-	if reservation.PeriodLimitNanousd != 1000 {
-		t.Fatalf("reservation period limit = %d, want 1000", reservation.PeriodLimitNanousd)
-	}
-	err = repo.AddPeriodUsageAndSettleOverage(ctx, usage, periodStart, periodEnd, 1000, reservation)
-	if err != nil {
-		t.Fatalf("AddPeriodUsageAndSettleOverage() error = %v", err)
-	}
-
-	var refreshed models.BillingAccount
-	if err := db.Where("user_id = ?", 1).First(&refreshed).Error; err != nil {
-		t.Fatalf("load billing account: %v", err)
-	}
-	if refreshed.BalanceNanousd != 200 {
-		t.Fatalf("balance = %d, want 200", refreshed.BalanceNanousd)
-	}
-	var tx models.BalanceTransaction
-	if err := db.Where("user_id = ? AND type = ?", 1, domainbilling.BalanceTransactionTypeUsage).First(&tx).Error; err != nil {
-		t.Fatalf("load balance transaction: %v", err)
-	}
-	if tx.AmountNanousd != -300 || tx.BalanceAfterNanousd != 200 {
-		t.Fatalf("transaction amount/balance = %d/%d, want -300/200", tx.AmountNanousd, tx.BalanceAfterNanousd)
-	}
-
-	var ledger models.UsageLedger
-	if err := db.Where("platform_model_name = ?", "gpt-current").First(&ledger).Error; err != nil {
-		t.Fatalf("load current usage: %v", err)
-	}
-	if ledger.BilledNanousd != 500 {
-		t.Fatalf("billed nanousd = %d, want 500", ledger.BilledNanousd)
-	}
-	if ledger.BalanceAfterNanousd == nil || *ledger.BalanceAfterNanousd != 200 {
-		t.Fatalf("ledger balance after = %v, want 200", ledger.BalanceAfterNanousd)
-	}
-	var snapshot map[string]any
-	if err := json.Unmarshal([]byte(ledger.PricingSnapshotJSON), &snapshot); err != nil {
-		t.Fatalf("decode pricing snapshot: %v", err)
-	}
-	if usage.PricingSnapshotJSON != ledger.PricingSnapshotJSON {
-		t.Fatalf("usage snapshot was not updated after settlement")
-	}
-	covered := int64(snapshot["period_credit_covered_nanousd"].(float64))
-	overage := int64(snapshot["period_overage_billed_nanousd"].(float64))
-	if covered != 200 || overage != 300 {
-		t.Fatalf("snapshot split = covered %d overage %d, want 200/300", covered, overage)
-	}
-	charged := int64(snapshot["period_balance_charged_nanousd"].(float64))
-	delta := int64(snapshot["period_balance_settlement_delta_nanousd"].(float64))
-	reservedCredit := int64(snapshot["period_credit_reserved_nanousd"].(float64))
-	if charged != 300 || delta != 200 || reservedCredit != 200 {
-		t.Fatalf("snapshot balance = charged %d delta %d credit reserved %d, want 300/200/200", charged, delta, reservedCredit)
-	}
-	var settledReservation models.UsageReservation
-	if err := db.Where("id = ?", reservation.ID).First(&settledReservation).Error; err != nil {
-		t.Fatalf("load settled reservation: %v", err)
-	}
-	if settledReservation.Status != domainbilling.UsageReservationStatusSettled {
-		t.Fatalf("reservation status = %q, want settled", settledReservation.Status)
-	}
-
-	retryUsage := *usage
-	retryUsage.PricingSnapshotJSON = ""
-	if err := repo.AddPeriodUsageAndSettleOverage(ctx, &retryUsage, periodStart, periodEnd, 1000, reservation); err != nil {
-		t.Fatalf("retry settled period reservation: %v", err)
-	}
-	if retryUsage.PricingSnapshotJSON != ledger.PricingSnapshotJSON {
-		t.Fatalf("retry snapshot was not restored from settled ledger")
-	}
-	var ledgerCount int64
-	if err := db.Model(&models.UsageLedger{}).Where("user_id = ?", 1).Count(&ledgerCount).Error; err != nil {
-		t.Fatalf("count period ledgers: %v", err)
-	}
-	if ledgerCount != 2 {
-		t.Fatalf("period ledger count = %d, want existing + settled ledgers only", ledgerCount)
-	}
-}
-
-func TestAddPeriodUsageAndSettleOverageRecordsDebt(t *testing.T) {
-	db := openBillingMySQLTestDB(t)
-	repo := NewRepo(db)
-	ctx := context.Background()
-	now := time.Date(2026, 7, 14, 12, 0, 0, 0, time.UTC)
-	periodStart := now.Add(-2 * time.Hour)
-	periodEnd := now.Add(2 * time.Hour)
-
-	account := models.BillingAccount{
-		UserID:         1,
-		Currency:       "USD",
-		BalanceNanousd: 100,
-		Status:         "active",
-	}
-	if err := db.Create(&account).Error; err != nil {
-		t.Fatalf("create billing account: %v", err)
-	}
-	if err := db.Create(&models.UsageLedger{
-		BaseModel:           models.BaseModel{CreatedAt: now.Add(-time.Hour)},
-		UserID:              1,
-		PlatformModelName:   "gpt-before-debt",
-		BillingAt:           now.Add(-time.Hour),
-		UsageDate:           now.Add(-time.Hour),
-		BilledCurrency:      "USD",
-		BilledNanousd:       900,
-		PricingSnapshotJSON: `{}`,
-	}).Error; err != nil {
-		t.Fatalf("create previous usage: %v", err)
-	}
-	usage := &domainbilling.UsageLedger{
-		UserID:              1,
-		PlatformModelName:   "gpt-period-debt",
-		BillingAt:           now,
-		UsageDate:           now,
-		BilledCurrency:      "USD",
-		BilledNanousd:       500,
-		PricingSnapshotJSON: `{"pricing_mode":"token"}`,
-	}
-
-	if err := repo.AddPeriodUsageAndSettleOverage(ctx, usage, periodStart, periodEnd, 1000, nil); err != nil {
-		t.Fatalf("AddPeriodUsageAndSettleOverage() error = %v", err)
-	}
-
-	assertUsageSettlement(t, db, 1, "gpt-period-debt", -300, -400, -300, "")
-	var snapshot map[string]any
-	if err := json.Unmarshal([]byte(usage.PricingSnapshotJSON), &snapshot); err != nil {
-		t.Fatalf("decode pricing snapshot: %v", err)
-	}
-	if got := int64(snapshot["period_credit_covered_nanousd"].(float64)); got != 100 {
-		t.Fatalf("period credit covered = %d, want 100", got)
-	}
-	if got := int64(snapshot["period_overage_billed_nanousd"].(float64)); got != 400 {
-		t.Fatalf("period overage = %d, want 400", got)
-	}
-}
-
-func TestAddPeriodUsageAndSettleOverageUsesBillingAtForPeriodBoundary(t *testing.T) {
-	db := openBillingMySQLTestDB(t)
-	repo := NewRepo(db)
-	ctx := context.Background()
-	periodStart := time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC)
-	periodEnd := periodStart.AddDate(0, 1, 0)
-	createdInside := periodStart.Add(5 * time.Second)
-	billedOutside := periodStart.Add(-2 * time.Second)
-
-	account := models.BillingAccount{
-		UserID:         1,
-		Currency:       "USD",
-		BalanceNanousd: 500,
-		Status:         "active",
-	}
-	if err := db.Create(&account).Error; err != nil {
-		t.Fatalf("create billing account: %v", err)
-	}
-	if err := db.Create(&models.UsageLedger{
-		BaseModel:           models.BaseModel{CreatedAt: createdInside},
-		UserID:              1,
-		PlatformModelName:   "gpt-previous-period",
-		BillingAt:           billedOutside,
-		UsageDate:           billedOutside,
-		BilledCurrency:      "USD",
-		BilledNanousd:       800,
-		PricingSnapshotJSON: `{}`,
-	}).Error; err != nil {
-		t.Fatalf("create previous period usage: %v", err)
-	}
-
-	total, err := repo.SumBillableNanousd(ctx, 1, periodStart, periodEnd)
-	if err != nil {
-		t.Fatalf("SumBillableNanousd() error = %v", err)
-	}
-	if total != 0 {
-		t.Fatalf("period total = %d, want 0", total)
-	}
-
-	usage := &domainbilling.UsageLedger{
-		UserID:              1,
-		PlatformModelName:   "gpt-current-period",
-		BillingAt:           periodStart.Add(time.Hour),
-		UsageDate:           periodStart,
-		BilledCurrency:      "USD",
-		BilledNanousd:       500,
-		PricingSnapshotJSON: `{}`,
-	}
-	err = repo.AddPeriodUsageAndSettleOverage(ctx, usage, periodStart, periodEnd, 1000, nil)
-	if err != nil {
-		t.Fatalf("AddPeriodUsageAndSettleOverage() error = %v", err)
-	}
-
-	var refreshed models.BillingAccount
-	if err := db.Where("user_id = ?", 1).First(&refreshed).Error; err != nil {
-		t.Fatalf("load billing account: %v", err)
-	}
-	if refreshed.BalanceNanousd != 500 {
-		t.Fatalf("balance = %d, want unchanged 500", refreshed.BalanceNanousd)
-	}
-	var ledger models.UsageLedger
-	if err := db.Where("platform_model_name = ?", "gpt-current-period").First(&ledger).Error; err != nil {
-		t.Fatalf("load current period usage: %v", err)
-	}
-	if ledger.BalanceAfterNanousd == nil || *ledger.BalanceAfterNanousd != 500 {
-		t.Fatalf("ledger balance after = %v, want unchanged 500", ledger.BalanceAfterNanousd)
 	}
 }
 
@@ -1274,42 +923,6 @@ func TestSumTotalBilledNanousdAggregatesLifetimePaidUsage(t *testing.T) {
 	}
 }
 
-func TestValidateRedeemableCodeAllowsUsageCodeInPeriodModeOnly(t *testing.T) {
-	db := openBillingMySQLTestDB(t)
-	now := time.Date(2026, 6, 6, 12, 0, 0, 0, time.UTC)
-
-	usageCode := models.RedemptionCode{
-		Status:         domainbilling.RedemptionCodeStatusActive,
-		Mode:           domainbilling.RedemptionCodeModeUsage,
-		RewardType:     domainbilling.RedemptionRewardTypeBalance,
-		CreditNanousd:  100,
-		PerUserLimit:   1,
-		RedeemedCount:  0,
-		MaxRedemptions: nil,
-	}
-	err := db.Transaction(func(tx *gorm.DB) error {
-		return validateRedeemableCode(tx, usageCode, 1, domainbilling.RedemptionCodeModePeriod, now)
-	})
-	if err != nil {
-		t.Fatalf("validateRedeemableCode(usage code in period mode) error = %v", err)
-	}
-
-	periodCode := models.RedemptionCode{
-		Status:        domainbilling.RedemptionCodeStatusActive,
-		Mode:          domainbilling.RedemptionCodeModePeriod,
-		RewardType:    domainbilling.RedemptionRewardTypeSubscription,
-		PlanID:        2,
-		PerUserLimit:  1,
-		RedeemedCount: 0,
-	}
-	err = db.Transaction(func(tx *gorm.DB) error {
-		return validateRedeemableCode(tx, periodCode, 1, domainbilling.RedemptionCodeModeUsage, now)
-	})
-	if err != repository.ErrRedemptionUnavailable {
-		t.Fatalf("validateRedeemableCode(period code in usage mode) error = %v, want ErrRedemptionUnavailable", err)
-	}
-}
-
 func openBillingMySQLTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
 
@@ -1326,7 +939,7 @@ func openBillingMySQLTestDB(t *testing.T) *gorm.DB {
 		_ = sqlDB.Close()
 	})
 
-	if err := db.AutoMigrate(&models.UsageLedger{}, &models.BillingAccount{}, &models.BalanceTransaction{}, &models.UsageReservation{}, &models.Redemption{}, &models.ConversationRun{}); err != nil {
+	if err := db.AutoMigrate(&models.UsageLedger{}, &models.BillingAccount{}, &models.BalanceTransaction{}, &models.UsageReservation{}, &models.ConversationRun{}); err != nil {
 		t.Fatalf("migrate billing tables: %v", err)
 	}
 	return db

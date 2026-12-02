@@ -12,7 +12,6 @@ import {
   createAdminUser,
   deleteAdminUser,
   getAdminBillingConfig,
-  listAdminBillingPlans,
   patchAdminUser,
   resetAdminUserPassword,
   resetAdminUserTwoFactor,
@@ -20,7 +19,6 @@ import {
   updateAdminBillingAccountBalance,
 } from "@/features/admin/api";
 import type { AdminUserDTO, AdminUserRole, AdminUserStatus } from "@/features/admin/api/admin-types";
-import type { AdminBillingMode, AdminBillingPlanDTO } from "@/features/admin/api/billing-types";
 import {
   isDisplayNameLengthValid,
   isPasswordPolicyValid,
@@ -35,11 +33,6 @@ import {
   type PendingAction,
   type UserSortValue,
 } from "@/features/admin/types/users";
-import {
-  resolveSubscriptionExpiryInputValue,
-  resolveSubscriptionExpiryDate,
-  resolveSubscriptionExpiryISO,
-} from "@/features/admin/utils/user-display";
 import { isAdminUserRole, isAdminUserStatus } from "@/features/admin/model/admin-unions";
 import { resolveAdminErrorMessage } from "@/features/admin/utils/admin-error";
 import { isFiniteNumber, isRecord, isString } from "@/shared/lib/type-guards";
@@ -88,8 +81,6 @@ type UseAdminUsersPageState = {
   setRoleFilter: (value: string) => void;
   statusFilter: string;
   setStatusFilter: (value: string) => void;
-  tierFilter: string;
-  setTierFilter: (value: string) => void;
   sortValue: UserSortValue;
   setSortValue: (value: UserSortValue) => void;
   selectedUserIDs: Set<number>;
@@ -107,9 +98,7 @@ type UseAdminUsersPageState = {
   setEditPayload: React.Dispatch<React.SetStateAction<EditUserPayload>>;
   resetPasswordDraft: string;
   setResetPasswordDraft: (value: string) => void;
-  billingMode: AdminBillingMode;
   billingDisplay: BillingDisplayOptions;
-  billingPlans: AdminBillingPlanDTO[];
   createAvatarSource: Pick<CreateUserPayload, "username" | "displayName">;
   avatarDialogPreviewSrc: string | undefined;
   editStatusChanged: boolean;
@@ -154,13 +143,10 @@ type AdminUserPatchPayload = {
   timezone?: string;
   locale?: string;
   profilePreferences?: string;
-  subscriptionTier?: string;
-  subscriptionExpiresAt?: string;
   reason?: string;
 };
 
-function createEditPayload(user: AdminUserDTO, fallbackSubscriptionTier = "free"): EditUserPayload {
-  const subscriptionTier = user.subscriptionTier.trim() || fallbackSubscriptionTier;
+function createEditPayload(user: AdminUserDTO): EditUserPayload {
   return {
     avatarURL: user.avatarURL.trim(),
     displayName: user.displayName,
@@ -170,8 +156,6 @@ function createEditPayload(user: AdminUserDTO, fallbackSubscriptionTier = "free"
     status: user.status,
     timezone: user.timezone.trim() || "Etc/UTC",
     locale: user.locale.trim() || "en-US",
-    subscriptionTier,
-    subscriptionExpiresAt: resolveSubscriptionExpiryInputValue(user.subscriptionExpiresAt),
     billingBalanceUSD: String(user.billingBalanceUSD ?? 0),
     profilePreferences: user.profilePreferences,
     reason: "",
@@ -230,8 +214,6 @@ export function useAdminUsersPage({
     setRoleFilter,
     statusFilter,
     setStatusFilter,
-    tierFilter,
-    setTierFilter,
     sortValue,
     setSortValue,
     filteredItems,
@@ -267,16 +249,12 @@ export function useAdminUsersPage({
     status: "active",
     timezone: "Etc/UTC",
     locale: "en-US",
-    subscriptionTier: "free",
-    subscriptionExpiresAt: "",
     billingBalanceUSD: "0",
     profilePreferences: "",
     reason: "",
   });
   const [resetPasswordDraft, setResetPasswordDraft] = React.useState("");
-  const [billingMode, setBillingMode] = React.useState<AdminBillingMode>("self");
   const [billingDisplay, setBillingDisplay] = React.useState<BillingDisplayOptions>({ currency: "USD" });
-  const [billingPlans, setBillingPlans] = React.useState<AdminBillingPlanDTO[]>([]);
 
   const createAvatarSource = React.useMemo(
     () => ({ username: createPayload.username, displayName: createPayload.displayName }),
@@ -310,21 +288,15 @@ export function useAdminUsersPage({
         }
         return Promise.allSettled([
           getAdminBillingConfig(token),
-          listAdminBillingPlans(token),
         ]);
       })
       .then((results) => {
         if (!cancelled && results) {
-          const [configResult, plansResult] = results;
+          const [configResult] = results;
           if (configResult.status === "fulfilled") {
-            setBillingMode(configResult.value.config.mode);
             setBillingDisplay({
               currency: normalizeBillingDisplayCurrency(configResult.value.config.displayCurrency),
-              usdToCnyRate: configResult.value.config.usdToCNYRate,
             });
-          }
-          if (plansResult.status === "fulfilled") {
-            setBillingPlans(plansResult.value);
           }
         }
       })
@@ -334,21 +306,6 @@ export function useAdminUsersPage({
     };
   }, []);
 
-  React.useEffect(() => {
-    if (billingMode !== "period") {
-      setTierFilter("");
-      return;
-    }
-    const firstPlan = billingPlans[0];
-    if (!firstPlan) {
-      return;
-    }
-    setCreatePayload((current) =>
-      current.subscriptionTier && billingPlans.some((plan) => plan.code === current.subscriptionTier)
-        ? current
-        : { ...current, subscriptionTier: firstPlan.code },
-    );
-  }, [billingMode, billingPlans, setTierFilter]);
 
   const refreshUsers = React.useCallback(
     async (nextPage = page) => {
@@ -370,10 +327,9 @@ export function useAdminUsersPage({
     if (!canManageUser(user)) {
       return;
     }
-    const fallbackSubscriptionTier = billingPlans[0]?.code || "free";
     setEditDialogTarget(user);
-    setEditPayload(createEditPayload(user, fallbackSubscriptionTier));
-  }, [billingPlans, canManageUser]);
+    setEditPayload(createEditPayload(user));
+  }, [canManageUser]);
 
   const handleOpenAvatarDialog = React.useCallback((user: AdminUserDTO) => {
     if (!canManageUser(user)) {
@@ -450,15 +406,6 @@ export function useAdminUsersPage({
         return;
       }
 
-      if (billingMode === "period" && createPayload.subscriptionTier !== "free" && !createPayload.subscriptionExpiresAt.trim()) {
-        toast.error(t("toast.createFailed"), { description: t("validation.nonFreeRequiresExpiry") });
-        return;
-      }
-
-      if (billingMode === "period" && createPayload.subscriptionTier !== "free" && !resolveSubscriptionExpiryDate(createPayload.subscriptionExpiresAt)) {
-        toast.error(t("toast.createFailed"), { description: t("validation.invalidSubscriptionExpiry") });
-        return;
-      }
 
       setPendingAction("create");
       try {
@@ -476,11 +423,6 @@ export function useAdminUsersPage({
           email: createPayload.email.trim(),
           timezone: createPayload.timezone.trim(),
           locale: createPayload.locale.trim(),
-          subscriptionTier: billingMode === "period" ? createPayload.subscriptionTier : undefined,
-          subscriptionExpiresAt:
-            billingMode !== "period" || createPayload.subscriptionTier === "free" || !createPayload.subscriptionExpiresAt.trim()
-              ? undefined
-              : resolveSubscriptionExpiryISO(createPayload.subscriptionExpiresAt),
         });
 
         setCreatePayload(DEFAULT_CREATE_USER_PAYLOAD);
@@ -498,7 +440,7 @@ export function useAdminUsersPage({
         setPendingAction("");
       }
     },
-    [billingMode, createPayload, onLoadUsers, onSetPage, page, pendingAction, t],
+    [createPayload, onLoadUsers, onSetPage, page, pendingAction, t],
   );
 
   const handleSaveAvatarDialog = React.useCallback(async () => {
@@ -560,7 +502,6 @@ export function useAdminUsersPage({
     const nextEmail = editPayload.email.trim();
     const nextPhone = editPayload.phone.trim();
     const nextLocale = editPayload.locale.trim() || "en-US";
-    const nextSubscriptionTier = editPayload.subscriptionTier.trim();
     const nextBillingBalance = Number(editPayload.billingBalanceUSD);
     const nextProfilePreferences = editPayload.profilePreferences.trim();
     const patchPayload: AdminUserPatchPayload = {};
@@ -599,40 +540,15 @@ export function useAdminUsersPage({
     if (nextProfilePreferences !== editDialogTarget.profilePreferences.trim()) {
       patchPayload.profilePreferences = nextProfilePreferences;
     }
-    if (billingMode === "period") {
-      if (!nextSubscriptionTier) {
-        toast.error(t("toast.editFailed"), { description: t("validation.selectSubscriptionPlan") });
-        return;
-      }
-      if (nextSubscriptionTier !== "free" && !editPayload.subscriptionExpiresAt.trim()) {
-        toast.error(t("toast.editFailed"), { description: t("validation.nonFreeRequiresExpiry") });
-        return;
-      }
-      if (nextSubscriptionTier !== "free" && !resolveSubscriptionExpiryDate(editPayload.subscriptionExpiresAt)) {
-        toast.error(t("toast.editFailed"), { description: t("validation.invalidSubscriptionExpiry") });
-        return;
-      }
-
-      const currentSubscriptionTier = editDialogTarget.subscriptionTier.trim() || "free";
-      const currentSubscriptionExpiresAt = resolveSubscriptionExpiryInputValue(editDialogTarget.subscriptionExpiresAt);
-      const nextSubscriptionExpiresAt = nextSubscriptionTier === "free" ? "" : editPayload.subscriptionExpiresAt.trim();
-      if (nextSubscriptionTier !== currentSubscriptionTier || nextSubscriptionExpiresAt !== currentSubscriptionExpiresAt) {
-        patchPayload.subscriptionTier = nextSubscriptionTier;
-        if (nextSubscriptionTier !== "free") {
-          patchPayload.subscriptionExpiresAt = resolveSubscriptionExpiryISO(nextSubscriptionExpiresAt);
-        }
-      }
-    }
     if (editPayload.status !== editDialogTarget.status && editPayload.reason.trim()) {
       patchPayload.reason = editPayload.reason.trim();
     }
 
     const billingBalanceChanged =
-      billingMode !== "self" &&
       Number.isFinite(nextBillingBalance) &&
       roundBillingBalance(nextBillingBalance) !== roundBillingBalance(editDialogTarget.billingBalanceUSD ?? 0);
 
-    if (billingMode !== "self" && !Number.isFinite(nextBillingBalance)) {
+    if (!Number.isFinite(nextBillingBalance)) {
       toast.error(t("toast.editFailed"), { description: t("validation.invalidUsageBalance") });
       return;
     }
@@ -680,7 +596,7 @@ export function useAdminUsersPage({
       setPendingAction("");
       setActionUserID(null);
     }
-  }, [billingMode, canManageUser, editDialogTarget, editPayload, onSetUsers, pendingAction, t]);
+  }, [canManageUser, editDialogTarget, editPayload, onSetUsers, pendingAction, t]);
 
   const onResetPassword = React.useCallback(async () => {
     if (pendingAction || !resetDialogTarget) {
@@ -1053,9 +969,6 @@ export function useAdminUsersPage({
     if (!selectedUsers.length || !batchBalance.trim() || pendingAction) {
       return;
     }
-    if (billingMode === "self") {
-      return;
-    }
     if (!Number.isFinite(nextBalance) || nextBalance < 0) {
       toast.error(t("toast.bulkBalanceFailed"), { description: t("validation.invalidUsageBalance") });
       return;
@@ -1123,7 +1036,7 @@ export function useAdminUsersPage({
     } finally {
       setPendingAction("");
     }
-  }, [batchBalance, billingMode, items, onSetUsers, pendingAction, resolveSelectedUsers, setSelectedUserIDs, t]);
+  }, [batchBalance, items, onSetUsers, pendingAction, resolveSelectedUsers, setSelectedUserIDs, t]);
 
   const handleRandomizeAvatarDialog = React.useCallback(() => {
     const nextValue = createGeneratedGithubAvatarRef(generateAvatarVariant());
@@ -1155,8 +1068,6 @@ export function useAdminUsersPage({
     setRoleFilter,
     statusFilter,
     setStatusFilter,
-    tierFilter,
-    setTierFilter,
     sortValue,
     setSortValue,
     selectedUserIDs,
@@ -1174,9 +1085,7 @@ export function useAdminUsersPage({
     setEditPayload,
     resetPasswordDraft,
     setResetPasswordDraft,
-    billingMode,
     billingDisplay,
-    billingPlans,
     createAvatarSource,
     avatarDialogPreviewSrc,
     editStatusChanged,

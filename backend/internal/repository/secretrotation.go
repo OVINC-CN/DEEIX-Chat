@@ -8,12 +8,11 @@ import (
 type SecretField string
 
 const (
-	SecretFieldUpstreamAPIKeys         SecretField = "llm_upstreams.api_keys_enc"
-	SecretFieldPersonalProviderAPIKey  SecretField = "llm_user_providers.api_key_enc"
-	SecretFieldIdentityProviderSecret  SecretField = "identity_providers.client_secret_encrypted"
-	SecretFieldTOTPSecret              SecretField = "identity_mfa_settings.totp_secret_encrypted"
-	SecretFieldSystemSetting           SecretField = "system_settings.value"
-	SecretFieldRedemptionCodePlaintext SecretField = "billing_redemption_codes.code_encrypted"
+	SecretFieldUpstreamAPIKeys        SecretField = "llm_upstreams.api_keys_enc"
+	SecretFieldPersonalProviderAPIKey SecretField = "llm_user_providers.api_key_enc"
+	SecretFieldIdentityProviderSecret SecretField = "identity_providers.client_secret_encrypted"
+	SecretFieldTOTPSecret             SecretField = "identity_mfa_settings.totp_secret_encrypted"
+	SecretFieldSystemSetting          SecretField = "system_settings.value"
 )
 
 // StoredSecret 是一条非空的密文记录。
@@ -39,13 +38,6 @@ type StoredSettingSecret struct {
 	Value     string
 }
 
-// StoredRedemptionCode 是兑换码的查找索引与加密原文。CodeEncrypted 为空表示早期兑换码未保存原文。
-type StoredRedemptionCode struct {
-	ID            uint
-	CodeHash      string
-	CodeEncrypted string
-}
-
 // SecretRotationRepository 支持把存量密文改用当前主密钥重新加密。
 // 所有替换都以「仍是读取时的值」为条件，返回 false 表示该记录已被其他实例或请求改写。
 // 遍历包含已软删除的记录：它们仍在库里，同样依赖旧主密钥。
@@ -53,6 +45,4 @@ type SecretRotationRepository interface {
 	ListSecrets(ctx context.Context, field SecretField, afterID uint, limit int) ([]StoredSecret, error)
 	ReplaceSecret(ctx context.Context, field SecretField, id uint, previous string, next string) (bool, error)
 	ListSettingSecrets(ctx context.Context, keys []SettingKey) ([]StoredSettingSecret, error)
-	ListRedemptionCodes(ctx context.Context, afterID uint, limit int) ([]StoredRedemptionCode, error)
-	ReplaceRedemptionCode(ctx context.Context, id uint, previous StoredRedemptionCode, nextHash string, nextEncrypted string) (bool, error)
 }

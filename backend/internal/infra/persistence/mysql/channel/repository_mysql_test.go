@@ -1545,8 +1545,6 @@ func openChannelMySQLTestDB(t *testing.T) *gorm.DB {
 		&model.ConversationRun{},
 		&model.LLMPlatformModelRoute{},
 		&model.User{},
-		&model.BillingPlan{},
-		&model.Subscription{},
 	); err != nil {
 		t.Fatalf("migrate channel tables: %v", err)
 	}

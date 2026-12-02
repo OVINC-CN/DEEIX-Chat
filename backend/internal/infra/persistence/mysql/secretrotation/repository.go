@@ -95,28 +95,3 @@ func (r *Repo) ListSettingSecrets(ctx context.Context, keys []repository.Setting
 		Scan(&rows).Error
 	return rows, dberror.Translate(err)
 }
-
-// ListRedemptionCodes 按主键顺序分页列出兑换码的索引与加密原文（包含已软删除的记录）。
-func (r *Repo) ListRedemptionCodes(ctx context.Context, afterID uint, limit int) ([]repository.StoredRedemptionCode, error) {
-	var rows []repository.StoredRedemptionCode
-	err := r.db.WithContext(ctx).
-		Table("billing_redemption_codes").
-		Select("id, code_hash, code_encrypted").
-		Where("id > ?", afterID).
-		Order("id ASC").
-		Limit(limit).
-		Scan(&rows).Error
-	return rows, dberror.Translate(err)
-}
-
-// ReplaceRedemptionCode 同时替换查找索引与加密原文，两者须一起更新才能在移除旧主密钥后继续兑换。
-func (r *Repo) ReplaceRedemptionCode(ctx context.Context, id uint, previous repository.StoredRedemptionCode, nextHash string, nextEncrypted string) (bool, error) {
-	result := r.db.WithContext(ctx).
-		Table("billing_redemption_codes").
-		Where("id = ? AND code_hash = ? AND code_encrypted = ?", id, previous.CodeHash, previous.CodeEncrypted).
-		UpdateColumns(map[string]any{"code_hash": nextHash, "code_encrypted": nextEncrypted})
-	if result.Error != nil {
-		return false, dberror.Translate(result.Error)
-	}
-	return result.RowsAffected == 1, nil
-}

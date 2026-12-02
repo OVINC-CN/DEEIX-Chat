@@ -25,7 +25,6 @@ type memoryRepo struct {
 	mu       sync.Mutex
 	secrets  map[repository.SecretField]map[uint]string
 	settings []repository.StoredSettingSecret
-	codes    map[uint]repository.StoredRedemptionCode
 	listErr  map[repository.SecretField]error
 	// conflict 让对应字段的条件替换总是失败，模拟其他实例已改写该记录。
 	conflict map[repository.SecretField]bool
@@ -38,7 +37,6 @@ type memoryRepo struct {
 func newMemoryRepo() *memoryRepo {
 	return &memoryRepo{
 		secrets:  map[repository.SecretField]map[uint]string{},
-		codes:    map[uint]repository.StoredRedemptionCode{},
 		listErr:  map[repository.SecretField]error{},
 		conflict: map[repository.SecretField]bool{},
 	}
@@ -91,29 +89,6 @@ func (r *memoryRepo) ListSettingSecrets(context.Context, []repository.SettingKey
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return append([]repository.StoredSettingSecret(nil), r.settings...), nil
-}
-
-func (r *memoryRepo) ListRedemptionCodes(_ context.Context, afterID uint, limit int) ([]repository.StoredRedemptionCode, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	var page []repository.StoredRedemptionCode
-	for id := afterID + 1; id <= afterID+uint(limit)+100 && len(page) < limit; id++ {
-		if code, ok := r.codes[id]; ok {
-			page = append(page, code)
-		}
-	}
-	return page, nil
-}
-
-func (r *memoryRepo) ReplaceRedemptionCode(_ context.Context, id uint, previous repository.StoredRedemptionCode, nextHash string, nextEncrypted string) (bool, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	current := r.codes[id]
-	if current.CodeHash != previous.CodeHash || current.CodeEncrypted != previous.CodeEncrypted {
-		return false, nil
-	}
-	r.codes[id] = repository.StoredRedemptionCode{ID: id, CodeHash: nextHash, CodeEncrypted: nextEncrypted}
-	return true, nil
 }
 
 func keyring(t *testing.T, active string, previous ...string) *secretbox.Keyring {
@@ -183,8 +158,6 @@ func TestRunReencryptsEveryFieldWithTheCurrentKey(t *testing.T) {
 		}
 	}
 	repo.settings = []repository.StoredSettingSecret{{ID: 9, Namespace: "auth", Key: "smtp_password", Value: encrypt(t, oldKey, "smtp-secret")}}
-	oldIndex := keyring(t, oldKey).LookupHashes("CODE-2026")[0]
-	repo.codes[1] = repository.StoredRedemptionCode{ID: 1, CodeHash: oldIndex, CodeEncrypted: encrypt(t, oldKey, "CODE-2026")}
 
 	service, logs := newObservedService(t, repo)
 	var evicted []string
@@ -208,17 +181,10 @@ func TestRunReencryptsEveryFieldWithTheCurrentKey(t *testing.T) {
 	if len(evicted) != 1 || evicted[0] != "auth.smtp_password" {
 		t.Fatalf("the cached setting must be evicted, got %v", evicted)
 	}
-	code := repo.codes[1]
-	if code.CodeHash != current.LookupHashes("CODE-2026")[0] {
-		t.Fatal("the redemption index must be recomputed with the current key")
-	}
-	if got, err := current.DecryptString(code.CodeEncrypted); err != nil || got != "CODE-2026" {
-		t.Fatalf("redemption code: %q, %v", got, err)
-	}
 
 	entry := onlyEntry(t, logs, "data_encryption_key_rotation_completed")
 	fields := entry.ContextMap()
-	if fields["reencrypted"] != int64(len(secretFields)+2) || fields["already_current"] != int64(len(secretFields)) || fields["failed"] != int64(0) {
+	if fields["reencrypted"] != int64(len(secretFields)+1) || fields["already_current"] != int64(len(secretFields)) || fields["failed"] != int64(0) {
 		t.Fatalf("summary = %v", fields)
 	}
 	if !strings.Contains(fields["detail"].(string), "DATA_ENCRYPTION_KEYS_PREVIOUS can now be removed") {
@@ -240,7 +206,6 @@ func TestRunLeavesUndecryptableDataAndReportsWhyThePreviousKeyIsStillNeeded(t *t
 	repo := newMemoryRepo()
 	foreign := encrypt(t, "unrelated-data-encryption-key-0123456789", "lost")
 	repo.secrets[repository.SecretFieldIdentityProviderSecret] = map[uint]string{5: foreign}
-	repo.codes[3] = repository.StoredRedemptionCode{ID: 3, CodeHash: "legacy-index"}
 
 	service, logs := newObservedService(t, repo)
 	service.Run(context.Background())
@@ -257,7 +222,7 @@ func TestRunLeavesUndecryptableDataAndReportsWhyThePreviousKeyIsStillNeeded(t *t
 		t.Fatalf("level = %s", entry.Level)
 	}
 	reasons := strings.Join(entryStrings(entry, "reasons"), "\n")
-	for _, want := range []string{"1 record(s) could not be decrypted", "1 redemption code(s) were created before"} {
+	for _, want := range []string{"1 record(s) could not be decrypted"} {
 		if !strings.Contains(reasons, want) {
 			t.Fatalf("reasons %q lack %q", reasons, want)
 		}

@@ -45,19 +45,6 @@ function displayCost(value: number, billingDisplay: BillingDisplayOptions): stri
   });
 }
 
-function chartMetricValue(
-  metrics: AdminUsageStatisticsMetricsDTO,
-  rankBy: AdminUsageStatisticsRankBy,
-  billingDisplay: BillingDisplayOptions,
-): number {
-  const value = rawMetricValue(metrics, rankBy);
-  if (rankBy !== "cost") return value;
-  if (billingDisplay.currency === "CNY" && Number(billingDisplay.usdToCnyRate) > 0) {
-    return value * Number(billingDisplay.usdToCnyRate);
-  }
-  return value;
-}
-
 function rawMetricValue(
   metrics: AdminUsageStatisticsMetricsDTO,
   rankBy: AdminUsageStatisticsRankBy,
@@ -82,7 +69,7 @@ function chartAxisValue(
   locale: string,
 ): string {
   if (rankBy !== "cost") return compactNumber(value, locale);
-  const symbol = billingDisplay.currency === "CNY" && Number(billingDisplay.usdToCnyRate) > 0 ? "¥" : "$";
+  const symbol = billingDisplay.currency === "CNY" ? "¥" : "$";
   return `${symbol}${value.toLocaleString("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -239,12 +226,12 @@ export const StatisticsTrendChart = React.memo(function StatisticsTrendChart({
         return {
           label: labels.short,
           fullLabel: labels.full,
-          metricValue: chartMetricValue(item, rankBy, billingDisplay),
+          metricValue: rawMetricValue(item, rankBy),
           avgLatencyMS: item.avgLatencyMS,
           metrics: item,
         };
       }),
-    [billingDisplay, granularity, items, locale, rangeEndDate, rangeStartDate, rankBy],
+    [granularity, items, locale, rangeEndDate, rangeStartDate, rankBy],
   );
   const hasData = items.some((item) => item.recordCount > 0 || item.totalTokens > 0 || item.callCount > 0 || item.billedUSD > 0);
   const legendItems = React.useMemo<ChartInteractiveLegendItem[]>(() => [
@@ -486,7 +473,7 @@ function StatisticsStackedTrendChart({
             fullLabel: item.fullLabel,
             color: item.color,
             rawValue: metrics ? rawMetricValue(metrics, rankBy) : 0,
-            chartValue: metrics ? chartMetricValue(metrics, rankBy, billingDisplay) : 0,
+            chartValue: metrics ? rawMetricValue(metrics, rankBy) : 0,
           };
         });
         const point: StatisticsStackedChartPoint = {
@@ -500,7 +487,7 @@ function StatisticsStackedTrendChart({
       });
       return points;
     },
-    [billingDisplay, granularity, locale, periods, rangeEndDate, rangeStartDate, rankBy, series],
+    [granularity, locale, periods, rangeEndDate, rangeStartDate, rankBy, series],
   );
   const hasData = data.some((point) => point.totalRawValue > 0);
   const legendItems = React.useMemo<ChartInteractiveLegendItem[]>(

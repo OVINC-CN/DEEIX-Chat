@@ -4,11 +4,9 @@ import (
 	"bytes"
 	"crypto/aes"
 	"crypto/cipher"
-	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"errors"
 	"strings"
 	"testing"
@@ -157,22 +155,6 @@ func TestRotation(t *testing.T) {
 
 	if _, err := mustKeyring(t, testKey).DecryptString(oldPayload); !errors.Is(err, ErrDecrypt) {
 		t.Fatalf("expected ErrDecrypt once the old key is removed, got %v", err)
-	}
-}
-
-// 兑换码索引必须与之前的 HMAC 一致，更换主密钥后旧索引仍能命中。
-func TestLookupHashes(t *testing.T) {
-	ring := mustKeyring(t, testKey, testOldKey)
-	hashes := ring.LookupHashes("ABCD-EFGH")
-	if len(hashes) != 2 {
-		t.Fatalf("expected one hash per key, got %d", len(hashes))
-	}
-	for i, secret := range []string{testKey, testOldKey} {
-		mac := hmac.New(sha256.New, []byte(secret))
-		mac.Write([]byte("ABCD-EFGH"))
-		if want := hex.EncodeToString(mac.Sum(nil)); hashes[i] != want {
-			t.Fatalf("hash %d: got %s want %s", i, hashes[i], want)
-		}
 	}
 }
 

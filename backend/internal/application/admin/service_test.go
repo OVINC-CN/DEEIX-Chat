@@ -14,85 +14,12 @@ import (
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/repository"
 )
 
-func TestBuildUserViewsIncludesBillingBalanceOutsideSelfMode(t *testing.T) {
-	users := newAdminUserServiceFake(map[uint]domainuser.User{
-		7: {ID: 7, Username: "alice", Role: domainuser.RoleUser},
-	})
-	planID := uint(42)
-	expiresAt := time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC)
-	service := NewService(users, auditServiceFake{})
-	service.SetSubscriptionResolver(subscriptionResolverFake{
-		billingMode: "period",
-		subscriptions: map[uint]billing.UserSubscriptionSnapshot{
-			7: {
-				UserID:    7,
-				PlanID:    &planID,
-				PlanName:  "Pro Monthly",
-				Tier:      "pro",
-				Status:    "active",
-				ExpiresAt: &expiresAt,
-			},
-		},
-		accounts: map[uint]billing.UserBillingAccountSnapshot{
-			7: {
-				UserID:         7,
-				Currency:       "USD",
-				BalanceNanousd: 2_500_000_000,
-				Status:         "active",
-			},
-		},
-	})
-
-	views, err := service.BuildUserViews(context.Background(), []domainuser.User{
-		{ID: 7, Username: "alice", Role: domainuser.RoleUser},
-	})
-	if err != nil {
-		t.Fatalf("expected build user views to succeed, got %v", err)
-	}
-	if len(views) != 1 {
-		t.Fatalf("expected 1 view, got %d", len(views))
-	}
-	if views[0].SubscriptionTier != "pro" {
-		t.Fatalf("expected subscription tier to be preserved, got %q", views[0].SubscriptionTier)
-	}
-	if views[0].SubscriptionPlanName != "Pro Monthly" {
-		t.Fatalf("expected subscription plan name to be preserved, got %q", views[0].SubscriptionPlanName)
-	}
-	if views[0].SubscriptionStatus != "active" {
-		t.Fatalf("expected subscription status to be preserved, got %q", views[0].SubscriptionStatus)
-	}
-	if views[0].SubscriptionPlanID == nil || *views[0].SubscriptionPlanID != planID {
-		t.Fatalf("expected subscription plan id %d, got %+v", planID, views[0].SubscriptionPlanID)
-	}
-	if views[0].SubscriptionExpiresAt == nil || !views[0].SubscriptionExpiresAt.Equal(expiresAt) {
-		t.Fatalf("expected subscription expiration %v, got %+v", expiresAt, views[0].SubscriptionExpiresAt)
-	}
-	if views[0].BillingBalanceNanousd != 2_500_000_000 {
-		t.Fatalf("expected billing balance nanousd to be preserved, got %d", views[0].BillingBalanceNanousd)
-	}
-	if views[0].BillingAccountCurrency != "USD" {
-		t.Fatalf("expected billing currency to be preserved, got %q", views[0].BillingAccountCurrency)
-	}
-	if views[0].BillingAccountStatus != "active" {
-		t.Fatalf("expected billing status to be preserved, got %q", views[0].BillingAccountStatus)
-	}
-}
-
 func TestBuildUserViewsUsageModeKeepsAccountOnlyView(t *testing.T) {
 	users := newAdminUserServiceFake(map[uint]domainuser.User{
 		7: {ID: 7, Username: "alice", Role: domainuser.RoleUser},
 	})
 	service := NewService(users, auditServiceFake{})
-	service.SetSubscriptionResolver(subscriptionResolverFake{
-		billingMode: "usage",
-		subscriptions: map[uint]billing.UserSubscriptionSnapshot{
-			7: {
-				UserID:   7,
-				PlanName: "Should Not Be Used",
-				Tier:     "pro",
-				Status:   "active",
-			},
-		},
+	service.SetBillingAccountResolver(billingAccountResolverFake{
 		accounts: map[uint]billing.UserBillingAccountSnapshot{
 			7: {
 				UserID:         7,
@@ -111,12 +38,6 @@ func TestBuildUserViewsUsageModeKeepsAccountOnlyView(t *testing.T) {
 	}
 	if len(views) != 1 {
 		t.Fatalf("expected 1 view, got %d", len(views))
-	}
-	if views[0].SubscriptionTier != "free" {
-		t.Fatalf("expected usage mode to keep account-only subscription tier, got %q", views[0].SubscriptionTier)
-	}
-	if views[0].SubscriptionPlanName != "free" {
-		t.Fatalf("expected usage mode to keep account-only plan name, got %q", views[0].SubscriptionPlanName)
 	}
 	if views[0].BillingBalanceNanousd != 900_000_000 {
 		t.Fatalf("expected billing balance nanousd to be preserved, got %d", views[0].BillingBalanceNanousd)
@@ -471,43 +392,15 @@ func (auditServiceFake) List(context.Context, int, int, auditapp.ListFilter) ([]
 	return nil, 0, nil
 }
 
-type subscriptionResolverFake struct {
-	billingMode   string
-	subscriptions map[uint]billing.UserSubscriptionSnapshot
-	accounts      map[uint]billing.UserBillingAccountSnapshot
+type billingAccountResolverFake struct {
+	accounts map[uint]billing.UserBillingAccountSnapshot
 }
 
-func (s subscriptionResolverFake) ListCurrentSubscriptionSnapshots(context.Context, []uint, time.Time) (map[uint]billing.UserSubscriptionSnapshot, error) {
-	if s.subscriptions == nil {
-		return map[uint]billing.UserSubscriptionSnapshot{}, nil
-	}
-	return s.subscriptions, nil
-}
-
-func (s subscriptionResolverFake) GetCurrentSubscriptionSnapshot(_ context.Context, userID uint, _ time.Time) (*billing.UserSubscriptionSnapshot, error) {
-	if s.subscriptions == nil {
-		return nil, nil
-	}
-	subscription, ok := s.subscriptions[userID]
-	if !ok {
-		return nil, nil
-	}
-	return &subscription, nil
-}
-
-func (s subscriptionResolverFake) GetBillingMode(context.Context) (string, error) {
-	return s.billingMode, nil
-}
-
-func (s subscriptionResolverFake) ListBillingAccountSnapshots(context.Context, []uint) (map[uint]billing.UserBillingAccountSnapshot, error) {
+func (s billingAccountResolverFake) ListBillingAccountSnapshots(context.Context, []uint) (map[uint]billing.UserBillingAccountSnapshot, error) {
 	if s.accounts == nil {
 		return map[uint]billing.UserBillingAccountSnapshot{}, nil
 	}
 	return s.accounts, nil
-}
-
-func (s subscriptionResolverFake) SetUserSubscriptionByPlanCode(context.Context, uint, string, *time.Time) (*billing.UserSubscriptionSnapshot, error) {
-	return nil, nil
 }
 
 type openWebUIRowLoaderFake struct {
@@ -523,4 +416,4 @@ var _ userService = (*adminUserServiceFake)(nil)
 var _ openWebUIImportUserService = (*adminUserServiceFake)(nil)
 var _ openWebUIRowLoader = openWebUIRowLoaderFake{}
 var _ auditService = auditServiceFake{}
-var _ subscriptionResolver = subscriptionResolverFake{}
+var _ billingAccountResolver = billingAccountResolverFake{}

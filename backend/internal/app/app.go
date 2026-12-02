@@ -43,8 +43,6 @@ import (
 	platformlogger "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/observability/logger"
 	platformtracing "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/observability/tracing"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/openwebui"
-	epaypayment "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/payment/epay"
-	stripepayment "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/payment/stripe"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence"
 	filecache "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/filecache"
 	announcementrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/announcement"
@@ -179,7 +177,6 @@ func NewApp() (*App, error) {
 	settingsRepo := settingsrepo.NewRepo(db)
 	settingsService := settings.NewService(settingsRepo, keyring)
 	settingsService.SetAuditWriter(auditService)
-	settingsService.SetRuntime(runtimeCfg)
 	runtimeService := appruntime.NewService(runtimeCfg, extractionprobe.Prober{})
 	runtimeService.SetDockerRunner(platformruntime.NewDockerRunner())
 	settingsCache := cacheBackend.Settings()
@@ -198,7 +195,6 @@ func NewApp() (*App, error) {
 	billingRepo := billingrepo.NewRepo(db)
 	billingService := billing.NewService(billingRepo)
 	billingService.SetAuditWriter(auditService)
-	billingService.SetRedemptionCodeKeyring(keyring)
 	officialPricingService := billing.NewOfficialPricingService(
 		openrouterpricing.New(cfg.StrictOutboundPolicy()),
 		filecache.NewOpenRouterPricingCache(runtimeCfg.Snapshot().StorageRootDir),
@@ -206,8 +202,7 @@ func NewApp() (*App, error) {
 	if err := officialPricingService.SetBuiltinSnapshot(catalogdata.OpenRouterPricing()); err != nil {
 		log.Warn("builtin openrouter pricing snapshot is invalid", zap.Error(err))
 	}
-	paymentCheckoutService := billing.NewPaymentCheckoutService(stripepayment.New(cfg.StrictOutboundPolicy()), epaypayment.New())
-	billingHandler := billinghttp.NewHandler(billingService, settingsService, runtimeCfg, officialPricingService, paymentCheckoutService)
+	billingHandler := billinghttp.NewHandler(billingService, settingsService, officialPricingService)
 	billingModule := billinghttp.NewModule(billingHandler)
 	// 对象存储工厂由组合根显式注入，避免服务实例依赖进程级可变状态。
 	objectStoreProvider := appstorage.NewRuntimeProvider(runtimeCfg, objectstorage.New)
@@ -257,7 +252,6 @@ func NewApp() (*App, error) {
 	authService.SetObjectStoreProvider(objectStoreProvider)
 	authService.SetAuditWriter(auditService)
 	settingsService.SetAuthSafetyService(authService)
-	authService.SetSubscriptionResolver(billingService)
 	var bootstrapSuperAdmin *auth.BootstrapSuperAdmin
 	if bootstrapSuperAdmin, err = authService.EnsureBootstrapSuperAdmin(context.Background()); err != nil {
 		return nil, err
@@ -289,7 +283,6 @@ func NewApp() (*App, error) {
 	billingService.SetModelPricingInvalidator(channelService.InvalidateModelCatalog)
 	billingService.SetPlatformModelIdentityResolver(channelService)
 	billingService.SetModelPricingCatalogProvider(channelService)
-	billingService.SetNativeToolCatalogProvider(channelService)
 	settingsHandler.SetNativeToolCatalogProvider(channelService)
 	channelHandler := channelhttp.NewHandler(channelService)
 	channelModule := channelhttp.NewModule(channelHandler)
@@ -344,11 +337,10 @@ func NewApp() (*App, error) {
 	adminService.SetAuthSecurityService(authService)
 	adminService.SetUsageLogService(billingService)
 	adminService.SetUsageStatisticsService(billingService)
-	adminService.SetOrderLogService(billingService)
 	adminService.SetConversationEventService(conversationService)
 	adminService.SetLogCleanupService(logCleanupService)
 	adminService.SetErrorLogService(errorLogService)
-	adminService.SetSubscriptionResolver(billingService)
+	adminService.SetBillingAccountResolver(billingService)
 	adminService.SetOpenWebUIRowLoader(openwebui.NewRowLoader())
 	adminHandler := adminhttp.NewHandler(adminService)
 	adminModule := adminhttp.NewModule(adminHandler)

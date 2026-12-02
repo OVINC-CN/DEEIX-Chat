@@ -106,7 +106,6 @@ type ChatInputProps = {
   uploadingAttachments: UploadingAttachment[];
   modelOptions: ChatModelOption[];
   billingDisplayCurrency: BillingDisplayCurrency;
-  billingDisplayUsdToCnyRate: number | null;
   selectedPlatformModelName: string;
   queuedMessages: QueuedComposerMessage[];
   htmlVisualPromptEnabled: boolean;
@@ -183,7 +182,6 @@ function ChatInputComponent({
   uploadingAttachments,
   modelOptions,
   billingDisplayCurrency,
-  billingDisplayUsdToCnyRate,
   selectedPlatformModelName,
   queuedMessages,
   htmlVisualPromptEnabled,
@@ -1078,7 +1076,6 @@ function ChatInputComponent({
               <ChatModelPicker
                 modelOptions={modelOptions}
                 billingDisplayCurrency={billingDisplayCurrency}
-                billingDisplayUsdToCnyRate={billingDisplayUsdToCnyRate}
                 selectedPlatformModelName={selectedPlatformModelName}
                 loading={modelLoading}
                 disabled={modelDisabled}

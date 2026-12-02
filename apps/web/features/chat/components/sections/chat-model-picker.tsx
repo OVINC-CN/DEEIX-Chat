@@ -44,7 +44,6 @@ import { cn } from "@/lib/utils";
 type ChatModelPickerProps = {
   modelOptions: ChatModelOption[];
   billingDisplayCurrency: BillingDisplayCurrency;
-  billingDisplayUsdToCnyRate: number | null;
   /** False in self-hosted mode, where no model shows a price. */
   selectedPlatformModelName: string;
   loading: boolean;
@@ -848,7 +847,6 @@ function findDetailContent(pane: HTMLElement, modelName: string): HTMLElement | 
 export function ChatModelPicker({
   modelOptions,
   billingDisplayCurrency,
-  billingDisplayUsdToCnyRate,
   selectedPlatformModelName,
   loading,
   disabled,
@@ -994,9 +992,8 @@ export function ChatModelPicker({
   const billingDisplay = React.useMemo<BillingDisplayOptions>(
     () => ({
       currency: billingDisplayCurrency,
-      usdToCnyRate: billingDisplayUsdToCnyRate,
     }),
-    [billingDisplayCurrency, billingDisplayUsdToCnyRate],
+    [billingDisplayCurrency],
   );
 
   React.useEffect(() => {

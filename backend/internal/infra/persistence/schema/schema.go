@@ -36,15 +36,9 @@ func Models() []any {
 		&models.ConversationRun{},
 		&models.ChatRunEvent{},
 		&models.ChatContextRecord{},
-		&models.BillingPlan{},
-		&models.BillingPrice{},
-		&models.Subscription{},
-		&models.PaymentOrder{},
 		&models.BillingAccount{},
 		&models.BalanceTransaction{},
 		&models.UsageReservation{},
-		&models.RedemptionCode{},
-		&models.Redemption{},
 		&models.ModelPricing{},
 		&models.UsageLedger{},
 		&models.AuditLog{},
@@ -211,78 +205,6 @@ func SeedLLMSettings(db *gorm.DB) error {
 		}
 	}
 	return nil
-}
-
-// SeedBillingCatalog 在计费目录为空时插入默认套餐与价格。
-func SeedBillingCatalog(db *gorm.DB) error {
-	var planCount int64
-	if err := db.Model(&models.BillingPlan{}).Count(&planCount).Error; err != nil {
-		return err
-	}
-	var priceCount int64
-	if err := db.Model(&models.BillingPrice{}).Count(&priceCount).Error; err != nil {
-		return err
-	}
-	if planCount > 0 || priceCount > 0 {
-		return nil
-	}
-
-	plans := []models.BillingPlan{
-		{
-			Code:                "free",
-			Name:                "Free",
-			Description:         "默认免费套餐",
-			FeatureJSON:         `{"priority":"shared"}`,
-			PeriodCreditNanousd: 1000000000,
-			SortOrder:           10,
-			IsActive:            true,
-		},
-		{
-			Code:                "pro",
-			Name:                "Pro",
-			Description:         "轻度使用套餐",
-			FeatureJSON:         `{"priority":"standard"}`,
-			PeriodCreditNanousd: 30000000000,
-			SortOrder:           20,
-			IsActive:            true,
-		},
-		{
-			Code:                "max",
-			Name:                "Max",
-			Description:         "中度使用套餐",
-			FeatureJSON:         `{"priority":"advanced"}`,
-			PeriodCreditNanousd: 75000000000,
-			SortOrder:           30,
-			IsActive:            true,
-		},
-		{
-			Code:                "ultra",
-			Name:                "Ultra",
-			Description:         "重度使用套餐",
-			FeatureJSON:         `{"priority":"premium"}`,
-			PeriodCreditNanousd: 300000000000,
-			SortOrder:           40,
-			IsActive:            true,
-		},
-	}
-	return db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(&plans).Error; err != nil {
-			return err
-		}
-
-		planIDByCode := make(map[string]uint, len(plans))
-		for _, item := range plans {
-			planIDByCode[item.Code] = item.ID
-		}
-
-		prices := []models.BillingPrice{
-			{PlanID: planIDByCode["free"], Code: "free-default", BillingInterval: models.BillingIntervalLifetime, Currency: "USD", AmountCents: 0, IsActive: true, IsDefault: true},
-			{PlanID: planIDByCode["pro"], Code: "pro-monthly", BillingInterval: models.BillingIntervalMonth, Currency: "USD", AmountCents: 2000, IsActive: true, IsDefault: true},
-			{PlanID: planIDByCode["max"], Code: "max-monthly", BillingInterval: models.BillingIntervalMonth, Currency: "USD", AmountCents: 5000, IsActive: true, IsDefault: true},
-			{PlanID: planIDByCode["ultra"], Code: "ultra-monthly", BillingInterval: models.BillingIntervalMonth, Currency: "USD", AmountCents: 20000, IsActive: true, IsDefault: true},
-		}
-		return tx.Create(&prices).Error
-	})
 }
 
 // MySQL supports functional indexes. NULL excludes inactive or unkeyed rows

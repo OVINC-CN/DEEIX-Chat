@@ -3,7 +3,6 @@ package billing
 import (
 	"context"
 	"errors"
-	"math"
 	"strings"
 	"time"
 
@@ -24,10 +23,7 @@ func (r *Repo) ReserveUsageBalance(ctx context.Context, input domainbilling.Usag
 	if input.UserID == 0 || input.RefNo == "" || input.RequestedNanousd < 0 {
 		return nil, repository.ErrInvalidInput
 	}
-	if input.Mode != "usage" && input.Mode != "period" {
-		return nil, repository.ErrInvalidInput
-	}
-	if input.Mode == "period" && (input.PeriodStartAt == nil || input.PeriodEndAt == nil || !input.PeriodEndAt.After(*input.PeriodStartAt) || input.PeriodCreditNanousd < 0) {
+	if input.Mode != "usage" {
 		return nil, repository.ErrInvalidInput
 	}
 
@@ -81,27 +77,7 @@ func (r *Repo) ReserveUsageBalance(ctx context.Context, input domainbilling.Usag
 		}
 		availableBalanceNanousd = remainingNonNegativeBudget(availableBalanceNanousd, activeBalanceNanousd, 0)
 
-		availableCreditNanousd := int64(0)
-		if input.Mode == "period" {
-			usedNanousd, usedErr := sumPeriodBilledNanousd(tx, input.UserID, *input.PeriodStartAt, *input.PeriodEndAt)
-			if usedErr != nil {
-				return usedErr
-			}
-			reservedCreditNanousd, reserveErr := sumActivePeriodCreditReservations(
-				tx,
-				input.UserID,
-				*input.PeriodStartAt,
-				*input.PeriodEndAt,
-				0,
-				now,
-			)
-			if reserveErr != nil {
-				return reserveErr
-			}
-			availableCreditNanousd = remainingNonNegativeBudget(input.PeriodCreditNanousd, usedNanousd, reservedCreditNanousd)
-		}
-
-		availableNanousd := addNonNegativeInt64(availableCreditNanousd, availableBalanceNanousd)
+		availableNanousd := availableBalanceNanousd
 		requestedNanousd := input.RequestedNanousd
 		if requestedNanousd <= 0 {
 			// 默认预算按剩余槽位分配，在限制并发风险的同时保留分支并行生成能力。
@@ -111,18 +87,13 @@ func (r *Repo) ReserveUsageBalance(ctx context.Context, input domainbilling.Usag
 		if requestedNanousd <= 0 || requestedNanousd > availableNanousd {
 			return repository.ErrInsufficientBalance
 		}
-		periodCreditNanousd := minInt64(requestedNanousd, availableCreditNanousd)
 		reservationRow := models.UsageReservation{
-			UserID:              input.UserID,
-			RefNo:               input.RefNo,
-			Mode:                input.Mode,
-			BalanceNanousd:      requestedNanousd - periodCreditNanousd,
-			PeriodCreditNanousd: periodCreditNanousd,
-			PeriodLimitNanousd:  input.PeriodCreditNanousd,
-			PeriodStartAt:       input.PeriodStartAt,
-			PeriodEndAt:         input.PeriodEndAt,
-			Status:              domainbilling.UsageReservationStatusActive,
-			ExpiresAt:           now.Add(usageReservationTTL),
+			UserID:         input.UserID,
+			RefNo:          input.RefNo,
+			Mode:           input.Mode,
+			BalanceNanousd: requestedNanousd,
+			Status:         domainbilling.UsageReservationStatusActive,
+			ExpiresAt:      now.Add(usageReservationTTL),
 		}
 		if err = tx.Create(&reservationRow).Error; err != nil {
 			if translated := dberror.Translate(err); errors.Is(translated, repository.ErrDuplicate) {
@@ -166,7 +137,7 @@ func (r *Repo) RaiseUsageBalanceReservation(ctx context.Context, userID uint, re
 		if reservation.Status != domainbilling.UsageReservationStatusActive || !reservation.ExpiresAt.After(now) {
 			return repository.ErrConflict
 		}
-		if requiredNanousd <= addNonNegativeInt64(reservation.BalanceNanousd, reservation.PeriodCreditNanousd) {
+		if requiredNanousd <= reservation.BalanceNanousd {
 			return nil
 		}
 
@@ -175,32 +146,11 @@ func (r *Repo) RaiseUsageBalanceReservation(ctx context.Context, userID uint, re
 			return err
 		}
 		availableBalanceNanousd := remainingNonNegativeBudget(account.BalanceNanousd, otherBalanceReservedNanousd, 0)
-		availableCreditNanousd := int64(0)
-		if reservation.Mode == "period" && reservation.PeriodStartAt != nil && reservation.PeriodEndAt != nil {
-			usedNanousd, usedErr := sumPeriodBilledNanousd(tx, userID, *reservation.PeriodStartAt, *reservation.PeriodEndAt)
-			if usedErr != nil {
-				return usedErr
-			}
-			otherCreditReservedNanousd, reserveErr := sumActivePeriodCreditReservations(
-				tx,
-				userID,
-				*reservation.PeriodStartAt,
-				*reservation.PeriodEndAt,
-				reservation.ID,
-				now,
-			)
-			if reserveErr != nil {
-				return reserveErr
-			}
-			availableCreditNanousd = remainingNonNegativeBudget(reservation.PeriodLimitNanousd, usedNanousd, otherCreditReservedNanousd)
-		}
-		if requiredNanousd > addNonNegativeInt64(availableCreditNanousd, availableBalanceNanousd) {
+		if requiredNanousd > availableBalanceNanousd {
 			return repository.ErrInsufficientBalance
 		}
-		periodCreditNanousd := minInt64(requiredNanousd, availableCreditNanousd)
 		return dberror.Translate(tx.Model(&reservation).Updates(map[string]any{
-			"balance_nanousd":       requiredNanousd - periodCreditNanousd,
-			"period_credit_nanousd": periodCreditNanousd,
+			"balance_nanousd": requiredNanousd,
 		}).Error)
 	})
 }
@@ -339,16 +289,6 @@ func settleUsageReservation(tx *gorm.DB, reservation *models.UsageReservation, u
 	}).Error)
 }
 
-func matchesPeriodReservation(reservation *models.UsageReservation, periodStart time.Time, periodEnd time.Time, periodCreditNanousd int64) bool {
-	return reservation != nil &&
-		reservation.Mode == "period" &&
-		reservation.PeriodStartAt != nil &&
-		reservation.PeriodEndAt != nil &&
-		reservation.PeriodStartAt.Equal(periodStart.Truncate(time.Millisecond)) &&
-		reservation.PeriodEndAt.Equal(periodEnd.Truncate(time.Millisecond)) &&
-		reservation.PeriodLimitNanousd == periodCreditNanousd
-}
-
 func sumActiveBalanceReservations(tx *gorm.DB, userID uint, excludeID uint, now time.Time) (int64, error) {
 	query := tx.Model(&models.UsageReservation{}).
 		Select("COALESCE(SUM(balance_nanousd), 0)").
@@ -382,56 +322,6 @@ func countActiveUsageReservations(tx *gorm.DB, userID uint, now time.Time) (int6
 	return count, dberror.Translate(err)
 }
 
-// sumPeriodBilledNanousd 统计周期内已结算的付费用量，免费模型不占用周期额度。
-func sumPeriodBilledNanousd(tx *gorm.DB, userID uint, periodStart time.Time, periodEnd time.Time) (int64, error) {
-	var result int64
-	err := tx.Model(&models.UsageLedger{}).
-		Select("COALESCE(SUM(billed_nanousd), 0)").
-		Where("user_id = ? AND is_free_model = ? AND billing_at >= ? AND billing_at < ?", userID, false, periodStart, periodEnd).
-		Scan(&result).Error
-	return result, dberror.Translate(err)
-}
-
-func sumActivePeriodCreditReservations(
-	tx *gorm.DB,
-	userID uint,
-	periodStart time.Time,
-	periodEnd time.Time,
-	excludeID uint,
-	now time.Time,
-) (int64, error) {
-	query := tx.Model(&models.UsageReservation{}).
-		Select("COALESCE(SUM(period_credit_nanousd), 0)").
-		Where(
-			"user_id = ? AND ((status = ? AND expires_at > ?) OR status = ?) AND period_start_at = ? AND period_end_at = ?",
-			userID,
-			domainbilling.UsageReservationStatusActive,
-			now,
-			domainbilling.UsageReservationStatusReconciliation,
-			periodStart,
-			periodEnd,
-		)
-	if excludeID > 0 {
-		query = query.Where("id <> ?", excludeID)
-	}
-	var result int64
-	err := query.Scan(&result).Error
-	return result, dberror.Translate(err)
-}
-
-func addNonNegativeInt64(a int64, b int64) int64 {
-	if a < 0 {
-		a = 0
-	}
-	if b < 0 {
-		b = 0
-	}
-	if a > math.MaxInt64-b {
-		return math.MaxInt64
-	}
-	return a + b
-}
-
 // divideBudgetAcrossSlots 向上取整分配预算，确保剩余槽位获得稳定的风险额度。
 func divideBudgetAcrossSlots(availableNanousd int64, slots int64) int64 {
 	if availableNanousd <= 0 || slots <= 0 {
@@ -462,23 +352,19 @@ func remainingNonNegativeBudget(limit int64, consumed int64, reserved int64) int
 
 func toDomainUsageReservation(item models.UsageReservation) domainbilling.UsageBalanceReservation {
 	return domainbilling.UsageBalanceReservation{
-		ID:                  item.ID,
-		UserID:              item.UserID,
-		RefNo:               item.RefNo,
-		Mode:                item.Mode,
-		BalanceNanousd:      item.BalanceNanousd,
-		PeriodCreditNanousd: item.PeriodCreditNanousd,
-		PeriodLimitNanousd:  item.PeriodLimitNanousd,
-		PeriodStartAt:       item.PeriodStartAt,
-		PeriodEndAt:         item.PeriodEndAt,
-		Status:              item.Status,
-		UsageLedgerID:       item.UsageLedgerID,
-		ExpiresAt:           item.ExpiresAt,
-		SettledAt:           item.SettledAt,
-		ReleasedAt:          item.ReleasedAt,
-		ReconciliationAt:    item.ReconciliationAt,
-		FailureCode:         item.FailureCode,
-		CreatedAt:           item.CreatedAt,
-		UpdatedAt:           item.UpdatedAt,
+		ID:               item.ID,
+		UserID:           item.UserID,
+		RefNo:            item.RefNo,
+		Mode:             item.Mode,
+		BalanceNanousd:   item.BalanceNanousd,
+		Status:           item.Status,
+		UsageLedgerID:    item.UsageLedgerID,
+		ExpiresAt:        item.ExpiresAt,
+		SettledAt:        item.SettledAt,
+		ReleasedAt:       item.ReleasedAt,
+		ReconciliationAt: item.ReconciliationAt,
+		FailureCode:      item.FailureCode,
+		CreatedAt:        item.CreatedAt,
+		UpdatedAt:        item.UpdatedAt,
 	}
 }

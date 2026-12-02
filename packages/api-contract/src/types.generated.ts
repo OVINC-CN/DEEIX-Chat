@@ -107,11 +107,6 @@ export interface AdminUserResponse {
   publicID: string;
   role: string;
   status: string;
-  subscriptionExpiresAt: string | null;
-  subscriptionPlanID: number | null;
-  subscriptionPlanName: string;
-  subscriptionStatus: string;
-  subscriptionTier: string;
   timezone: string;
   twoFactorAvailable: boolean;
   twoFactorEnabled: boolean;
@@ -279,11 +274,6 @@ export interface AuthUserResponse {
   publicID: string;
   role: string;
   status: string;
-  subscriptionExpiresAt: string | null;
-  subscriptionPlanID: number | null;
-  subscriptionPlanName: string;
-  subscriptionStatus: string;
-  subscriptionTier: string;
   timezone: string;
   twoFactorAvailable: boolean;
   twoFactorEnabled: boolean;
@@ -292,30 +282,6 @@ export interface AuthUserResponse {
   updatedAt: string;
   username: string;
   usernameChangedAt: string | null;
-}
-
-export interface BatchDeleteRedemptionCodeDataResponse {
-  failedCount: number;
-  notFoundCount: number;
-  results: BatchDeleteRedemptionCodeResultResponse[];
-  successCount: number;
-  total: number;
-}
-
-export interface BatchDeleteRedemptionCodeRequest {
-  /** @minItems 1 */
-  ids: number[];
-}
-
-export interface BatchDeleteRedemptionCodeResponseDoc {
-  data: BatchDeleteRedemptionCodeDataResponse;
-  errorMsg: string;
-}
-
-export interface BatchDeleteRedemptionCodeResultResponse {
-  error?: string;
-  id: number;
-  status: string;
 }
 
 export interface BatchDeleteRequest {
@@ -366,24 +332,15 @@ export interface BillingConfigDataResponse {
 
 export interface BillingConfigRequest {
   displayCurrency?: "USD" | "CNY";
-  mode: "self" | "period" | "usage";
-  nativeToolBillingEnabled?: boolean;
-  nativeToolPricing?: NativeToolPricingRequest[];
   /** @min 0 */
   prepaidAmountUSD?: number;
-  usdToCNYRate?: number;
 }
 
 export interface BillingConfigResponse {
   displayCurrency: string;
-  epayTypes: PaymentTypeResponse[];
   mode: string;
-  nativeToolBillingEnabled: boolean;
-  nativeToolPricing: NativeToolPricingResponse[];
-  paymentProviders: string[];
   prepaidAmountNanousd: number;
   prepaidAmountUSD: number;
-  usdToCNYRate: number;
 }
 
 export interface BillingConfigResponseDoc {
@@ -406,16 +363,6 @@ export interface BillingOverviewDataResponse {
 export interface BillingOverviewResponse {
   account: BillingAccountResponse | null;
   mode: string;
-  periodCreditNanousd: number;
-  periodCreditUSD: number;
-  periodEndAt: string | null;
-  periodRemainingNanousd: number;
-  periodRemainingUSD: number;
-  periodStartAt: string | null;
-  periodUsedNanousd: number;
-  periodUsedUSD: number;
-  plan: BillingPlanResponse | null;
-  subscriptionEntitlements: SubscriptionEntitlementResponse[];
   totalSpentNanousd: number;
   totalSpentUSD: number;
 }
@@ -423,38 +370,6 @@ export interface BillingOverviewResponse {
 export interface BillingOverviewResponseDoc {
   data: BillingOverviewDataResponse;
   errorMsg: string;
-}
-
-export interface BillingPlanDataResponse {
-  plan: BillingPlanResponse;
-}
-
-export interface BillingPlanResponse {
-  code: string;
-  description: string;
-  featureJSON: string;
-  id: number;
-  isActive: boolean;
-  name: string;
-  periodCreditNanousd: number;
-  periodCreditUSD: number;
-  prices: BillingPriceResponse[];
-  sortOrder: number;
-}
-
-export interface BillingPlanResponseDoc {
-  data: BillingPlanDataResponse;
-  errorMsg: string;
-}
-
-export interface BillingPriceResponse {
-  amountCents: number;
-  billingInterval: string;
-  code: string;
-  currency: string;
-  id: number;
-  isDefault: boolean;
-  planID: number;
 }
 
 export interface BindModelUpstreamSourceRequest {
@@ -564,32 +479,6 @@ export interface ChatFilePolicyResponse {
 
 export interface ChatFilePolicyResponseDoc {
   data: ChatFilePolicyResponse;
-  errorMsg: string;
-}
-
-export interface CheckoutDataResponse {
-  checkout: CheckoutResponse;
-}
-
-export interface CheckoutResponse {
-  baseAmountCents: number;
-  baseCurrency: string;
-  checkoutURL: string;
-  creditNanousd: number;
-  creditUSD: number;
-  expiredAt: string | null;
-  externalCheckoutID: string;
-  fxRate: string;
-  orderNo: string;
-  orderType: string;
-  payAmountCents: number;
-  payCurrency: string;
-  provider: string;
-  status: string;
-}
-
-export interface CheckoutResponseDoc {
-  data: CheckoutDataResponse;
   errorMsg: string;
 }
 
@@ -885,26 +774,6 @@ export interface CreateAnnouncementRequest {
   type?: "critical" | "warning" | "info" | "normal" | "general";
 }
 
-export interface CreateCheckoutRequest {
-  /** @min 0 */
-  amountMinorUnits?: number;
-  /** @maxLength 512 */
-  cancelURL?: string;
-  /**
-   * @min 1
-   * @max 120
-   */
-  cycles?: number;
-  /** @maxLength 32 */
-  epayType?: string;
-  orderType?: "subscription" | "topup";
-  paymentProvider?: "stripe" | "epay";
-  /** @min 1 */
-  priceID?: number;
-  /** @maxLength 512 */
-  successURL?: string;
-}
-
 export interface CreateConversationRequest {
   /** @maxLength 128 */
   model?: string;
@@ -970,39 +839,6 @@ export interface CreateModelVendorRequest {
   name: string;
 }
 
-export interface CreateRedemptionCodeRequest {
-  /**
-   * @minLength 3
-   * @maxLength 64
-   */
-  code?: string;
-  /** @min 0 */
-  creditUSD?: number;
-  /** @maxLength 255 */
-  description?: string;
-  /**
-   * @min 0
-   * @max 3660
-   */
-  durationDays?: number;
-  expiresAt?: string | null;
-  /** @min 1 */
-  maxRedemptions?: number;
-  mode: "usage" | "period";
-  /**
-   * @min 1
-   * @max 100
-   */
-  perUserLimit?: number;
-  /** @min 1 */
-  planID?: number;
-  /**
-   * @min 1
-   * @max 100
-   */
-  quantity?: number;
-}
-
 export interface CreateUpstreamRequest {
   /**
    * @minLength 2
@@ -1062,9 +898,6 @@ export interface CreateUserRequest {
   password: string;
   /** @maxLength 32 */
   phone?: string;
-  subscriptionExpiresAt?: string;
-  /** @maxLength 32 */
-  subscriptionTier?: string;
   /** @maxLength 64 */
   timezone?: string;
   /**
@@ -2152,26 +1985,6 @@ export interface ModelVendorResponse {
   updatedAt: string;
 }
 
-export interface NativeToolPricingRequest {
-  billable?: boolean;
-  priceLabel?: string;
-  priceNanousd?: number;
-  toolKey?: string;
-  unit?: string;
-}
-
-export interface NativeToolPricingResponse {
-  billable: boolean;
-  description: string;
-  label: string;
-  priceLabel: string;
-  priceNanousd: number;
-  provider: string;
-  toolKey: string;
-  type: string;
-  unit: string;
-}
-
 export interface OpenRouterOfficialPricingDataResponse {
   cached: boolean;
   fetchedAt: string;
@@ -2303,19 +2116,6 @@ export interface PatchMeResponseDoc {
   errorMsg: string;
 }
 
-export interface PatchRedemptionCodeRequestDoc {
-  /** @maxLength 255 */
-  description?: string;
-  expiresAt?: string | null;
-  maxRedemptions?: number | null;
-  /**
-   * @min 1
-   * @max 100
-   */
-  perUserLimit?: number;
-  status?: "active" | "inactive";
-}
-
 export interface PatchUserRequest {
   /** @maxLength 2048 */
   avatarURL?: string;
@@ -2338,9 +2138,6 @@ export interface PatchUserRequest {
   role?: string;
   /** @maxLength 32 */
   status?: string;
-  subscriptionExpiresAt?: string;
-  /** @maxLength 32 */
-  subscriptionTier?: string;
   /** @maxLength 64 */
   timezone?: string;
 }
@@ -2351,54 +2148,6 @@ export interface PatchUsernameRequest {
    * @maxLength 16
    */
   username: string;
-}
-
-export interface PaymentOrderListResponseDoc {
-  data: {
-    results: PaymentOrderResponse[];
-    total: number;
-  };
-  errorMsg: string;
-}
-
-export interface PaymentOrderResponse {
-  baseAmountCents: number;
-  baseCurrency: string;
-  billingInterval: string;
-  createdAt: string;
-  creditNanousd: number;
-  creditUSD: number;
-  cycles: number;
-  expiredAt: string | null;
-  externalCheckoutID: string;
-  externalPaymentID: string;
-  fxRate: string;
-  id: number;
-  orderNo: string;
-  orderType: string;
-  paidAt: string | null;
-  payAmountCents: number;
-  payCurrency: string;
-  planID: number;
-  priceID: number;
-  provider: string;
-  snapshotJSON: string;
-  status: string;
-  updatedAt: string;
-  userDisplayName: string;
-  userID: number;
-  userLabel: string;
-  username: string;
-}
-
-export interface PaymentTypeResponse {
-  name: string;
-  type: string;
-}
-
-export interface PlanListResponseDoc {
-  data: BillingPlanResponse[];
-  errorMsg: string;
 }
 
 export interface ProviderAuthBridgeExchangeRequest {
@@ -2643,133 +2392,6 @@ export interface PublicSharedMessageResponse {
   upstreamModelName: string;
 }
 
-export interface RedeemCodeRequest {
-  /**
-   * @minLength 3
-   * @maxLength 64
-   */
-  code: string;
-}
-
-export interface RedemptionApplyDataResponse {
-  account?: BillingAccountResponse;
-  overview: BillingOverviewResponse;
-  redemption: RedemptionResponse;
-  subscription?: SubscriptionResponse;
-}
-
-export interface RedemptionApplyResponseDoc {
-  data: RedemptionApplyDataResponse;
-  errorMsg: string;
-}
-
-export interface RedemptionCodeCreateDataResponse {
-  results: RedemptionCodeResponse[];
-}
-
-export interface RedemptionCodeCreateResponseDoc {
-  data: RedemptionCodeCreateDataResponse;
-  errorMsg: string;
-}
-
-export interface RedemptionCodeDataResponse {
-  code: RedemptionCodeResponse;
-}
-
-export interface RedemptionCodeDeleteDataResponse {
-  deleted: boolean;
-}
-
-export interface RedemptionCodeDeleteResponseDoc {
-  data: RedemptionCodeDeleteDataResponse;
-  errorMsg: string;
-}
-
-export interface RedemptionCodeListDataResponse {
-  results: RedemptionCodeResponse[];
-  total: number;
-}
-
-export interface RedemptionCodeListResponseDoc {
-  data: RedemptionCodeListDataResponse;
-  errorMsg: string;
-}
-
-export interface RedemptionCodeResponse {
-  code?: string;
-  codeHint: string;
-  createdAt: string;
-  createdByUserID: number;
-  creditNanousd: number;
-  creditUSD: number;
-  description: string;
-  durationDays: number;
-  expiresAt: string | null;
-  id: number;
-  maxRedemptions: number | null;
-  mode: string;
-  perUserLimit: number;
-  planID: number;
-  redeemedCount: number;
-  remainingRedemptions: number | null;
-  rewardType: string;
-  status: string;
-  updatedAt: string;
-}
-
-export interface RedemptionCodeResponseDoc {
-  data: RedemptionCodeDataResponse;
-  errorMsg: string;
-}
-
-export interface RedemptionRecordListResponseDoc {
-  data: {
-    results: RedemptionRecordResponse[];
-    total: number;
-  };
-  errorMsg: string;
-}
-
-export interface RedemptionRecordResponse {
-  balanceAfterNanousd: number | null;
-  /** BalanceBeforeNanousd / BalanceAfterNanousd 来自余额流水；订阅类兑换无流水时为 null。 */
-  balanceBeforeNanousd: number | null;
-  codeDescription: string;
-  codeHint: string;
-  codeID: number;
-  codeStatus: string;
-  createdAt: string;
-  creditNanousd: number;
-  creditUSD: number;
-  durationDays: number;
-  id: number;
-  mode: string;
-  planID: number;
-  planName: string;
-  refNo: string;
-  rewardType: string;
-  snapshotJSON: string;
-  subscriptionID: number;
-  userDisplayName: string;
-  userID: number;
-  userLabel: string;
-  username: string;
-}
-
-export interface RedemptionResponse {
-  balanceTransactionID: number;
-  codeID: number;
-  createdAt: string;
-  creditNanousd: number;
-  creditUSD: number;
-  id: number;
-  mode: string;
-  planID: number;
-  rewardType: string;
-  subscriptionID: number;
-  userID: number;
-}
-
 export interface RefreshTokenResponseDoc {
   data: LoginResponse;
   errorMsg: string;
@@ -3000,53 +2622,6 @@ export interface StorageQuotaResponse {
   userID: number;
 }
 
-export interface SubscribeRequest {
-  /**
-   * @min 1
-   * @max 120
-   */
-  cycles?: number;
-  /** @min 1 */
-  priceID: number;
-}
-
-export interface SubscribeResponseDoc {
-  data: SubscriptionDataResponse;
-  errorMsg: string;
-}
-
-export interface SubscriptionDataResponse {
-  subscription: SubscriptionResponse;
-}
-
-export interface SubscriptionEntitlementResponse {
-  autoRenew: boolean;
-  cancelAtPeriodEnd: boolean;
-  currentPeriodEndAt: string | null;
-  currentPeriodStartAt: string;
-  id: number;
-  isCurrent: boolean;
-  plan: BillingPlanResponse;
-  planID: number;
-  priceID: number;
-  startAt: string;
-  status: string;
-  userID: number;
-}
-
-export interface SubscriptionResponse {
-  autoRenew: boolean;
-  cancelAtPeriodEnd: boolean;
-  currentPeriodEndAt: string | null;
-  currentPeriodStartAt: string;
-  id: number;
-  planID: number;
-  priceID: number;
-  startAt: string;
-  status: string;
-  userID: number;
-}
-
 export interface SuccessDoc {
   data: any;
   details?: any;
@@ -3189,23 +2764,6 @@ export interface UpdateBillingAccountBalanceRequest {
   balanceUSD: number;
   /** @maxLength 255 */
   description?: string;
-}
-
-export interface UpdateBillingPlanRequest {
-  /** @min 0 */
-  amountUSD: number;
-  billingInterval: "month" | "year" | "lifetime";
-  /** @maxLength 16 */
-  currency?: string;
-  /** @maxLength 255 */
-  description: string;
-  /**
-   * @minLength 1
-   * @maxLength 64
-   */
-  name: string;
-  /** @min 0 */
-  periodCreditUSD: number;
 }
 
 export interface UpdateConversationLabelsRequest {
@@ -4163,7 +3721,7 @@ export namespace Admin {
   }
 
   /**
-   * @description 查询当前全局计费模式
+   * @description 查询按量计费预留金额和显示币种
    * @tags admin-billing
    * @name BillingConfigList
    * @summary 管理员查询计费配置
@@ -4179,7 +3737,7 @@ export namespace Admin {
   }
 
   /**
-   * @description 更新当前全局计费模式
+   * @description 更新按量计费预留金额和显示币种
    * @tags admin-billing
    * @name BillingConfigPartialUpdate
    * @summary 管理员更新计费配置
@@ -4250,143 +3808,6 @@ export namespace Admin {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = OpenRouterOfficialPricingResponseDoc;
-  }
-
-  /**
-   * @description 更新周期套餐基础配置与默认价格
-   * @tags admin-billing
-   * @name BillingPlansPartialUpdate
-   * @summary 管理员更新周期套餐
-   * @request PATCH:/admin/billing/plans/{id}
-   * @secure
-   */
-  export namespace BillingPlansPartialUpdate {
-    export type RequestParams = {
-      /** 套餐ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = UpdateBillingPlanRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = BillingPlanResponseDoc;
-  }
-
-  /**
-   * @description 分页查询计费兑换码配置
-   * @tags admin-billing
-   * @name BillingRedemptionCodesList
-   * @summary 管理员查询兑换码
-   * @request GET:/admin/billing/redemption-codes
-   * @secure
-   */
-  export namespace BillingRedemptionCodesList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 可兑换性：available/expired/exhausted */
-      availability?: string;
-      /** 计费模式：usage/period */
-      mode?: string;
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 搜索关键词 */
-      q?: string;
-      /** 状态：active/inactive */
-      status?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = RedemptionCodeListResponseDoc;
-  }
-
-  /**
-   * @description 创建手动兑换码或随机兑换码，明文只在创建响应中返回
-   * @tags admin-billing
-   * @name BillingRedemptionCodesCreate
-   * @summary 管理员创建兑换码
-   * @request POST:/admin/billing/redemption-codes
-   * @secure
-   */
-  export namespace BillingRedemptionCodesCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = CreateRedemptionCodeRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = RedemptionCodeCreateResponseDoc;
-  }
-
-  /**
-   * @description 批量软删除兑换码，历史兑换记录保留，删除后不可再兑换
-   * @tags admin-billing
-   * @name BillingRedemptionCodesBatchDeleteCreate
-   * @summary 管理员批量删除兑换码
-   * @request POST:/admin/billing/redemption-codes/batch-delete
-   * @secure
-   */
-  export namespace BillingRedemptionCodesBatchDeleteCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = BatchDeleteRedemptionCodeRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = BatchDeleteRedemptionCodeResponseDoc;
-  }
-
-  /**
-   * @description 软删除兑换码，历史兑换记录保留，删除后不可再兑换
-   * @tags admin-billing
-   * @name BillingRedemptionCodesDelete
-   * @summary 管理员删除兑换码
-   * @request DELETE:/admin/billing/redemption-codes/{id}
-   * @secure
-   */
-  export namespace BillingRedemptionCodesDelete {
-    export type RequestParams = {
-      /** 兑换码ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = RedemptionCodeDeleteResponseDoc;
-  }
-
-  /**
-   * @description 更新兑换码状态、次数限制、过期时间和说明，不允许修改奖励本身
-   * @tags admin-billing
-   * @name BillingRedemptionCodesPartialUpdate
-   * @summary 管理员更新兑换码
-   * @request PATCH:/admin/billing/redemption-codes/{id}
-   * @secure
-   */
-  export namespace BillingRedemptionCodesPartialUpdate {
-    export type RequestParams = {
-      /** 兑换码ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = PatchRedemptionCodeRequestDoc;
-    export type RequestHeaders = {};
-    export type ResponseBody = RedemptionCodeResponseDoc;
-  }
-
-  /**
-   * @description 解密单个兑换码明文用于复制；列表接口不会返回明文
-   * @tags admin-billing
-   * @name BillingRedemptionCodesCodeList
-   * @summary 管理员按需复制兑换码明文
-   * @request GET:/admin/billing/redemption-codes/{id}/code
-   * @secure
-   */
-  export namespace BillingRedemptionCodesCodeList {
-    export type RequestParams = {
-      /** 兑换码ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = RedemptionCodeResponseDoc;
   }
 
   /**
@@ -5492,78 +4913,6 @@ export namespace Admin {
   }
 
   /**
-   * @description 管理员分页查看订阅和充值支付单
-   * @tags admin
-   * @name PaymentOrdersList
-   * @summary 管理员查询支付订单记录
-   * @request GET:/admin/payment-orders
-   * @secure
-   */
-  export namespace PaymentOrdersList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 创建时间起点(RFC3339) */
-      created_from?: string;
-      /** 创建时间终点(RFC3339) */
-      created_to?: string;
-      /** 订单类型(subscription/topup) */
-      order_type?: string;
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 支付渠道 */
-      provider?: string;
-      /** 搜索订单号、支付渠道、外部支付ID */
-      query?: string;
-      /** 排序方式 */
-      sort?: string;
-      /** 支付状态 */
-      status?: string;
-      /** 用户ID */
-      user_id?: number;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = PaymentOrderListResponseDoc;
-  }
-
-  /**
-   * @description 管理员分页查看兑换码兑换明细，含奖励内容与余额变动，已删除兑换码的历史仍可查询
-   * @tags admin
-   * @name RedemptionsList
-   * @summary 管理员查询兑换记录
-   * @request GET:/admin/redemptions
-   * @secure
-   */
-  export namespace RedemptionsList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 兑换码ID */
-      code_id?: number;
-      /** 兑换时间起点(RFC3339) */
-      created_from?: string;
-      /** 兑换时间终点(RFC3339) */
-      created_to?: string;
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 搜索兑换流水号、兑换码摘要、兑换码备注 */
-      query?: string;
-      /** 奖励类型(balance/subscription) */
-      reward_type?: string;
-      /** 排序方式 */
-      sort?: string;
-      /** 用户ID */
-      user_id?: number;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = RedemptionRecordListResponseDoc;
-  }
-
-  /**
    * @description 按 namespace 分组返回全部动态配置项
    * @tags admin/settings
    * @name SettingsList
@@ -5869,8 +5218,6 @@ export namespace Admin {
       page_size?: number;
       /** 搜索用户名、昵称、邮箱或公开ID */
       q?: string;
-      /** 订阅状态过滤(active/free) */
-      subscription_status?: string;
     };
     export type RequestBody = never;
     export type RequestHeaders = {};
@@ -6427,100 +5774,6 @@ export namespace Billing {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = BillingOverviewResponseDoc;
-  }
-
-  /**
-   * @description 为当前用户创建套餐支付单，并返回支付跳转地址
-   * @tags billing
-   * @name PaymentsCheckoutCreate
-   * @summary 创建支付收银台
-   * @request POST:/billing/payments/checkout
-   * @secure
-   */
-  export namespace PaymentsCheckoutCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = CreateCheckoutRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = CheckoutResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags billing
-   * @name PaymentsEpayNotifyCreate
-   * @summary 易支付异步通知
-   * @request POST:/billing/payments/epay/notify
-   */
-  export namespace PaymentsEpayNotifyCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = string;
-  }
-
-  /**
-   * No description
-   * @tags billing
-   * @name PaymentsStripeWebhookCreate
-   * @summary Stripe 支付回调
-   * @request POST:/billing/payments/stripe/webhook
-   */
-  export namespace PaymentsStripeWebhookCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = Envelope;
-  }
-
-  /**
-   * @description 查询所有启用的订阅套餐及价格
-   * @tags billing
-   * @name PlansList
-   * @summary 获取订阅套餐
-   * @request GET:/billing/plans
-   * @secure
-   */
-  export namespace PlansList {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = PlanListResponseDoc;
-  }
-
-  /**
-   * @description 当前用户兑换余额或订阅权益
-   * @tags billing
-   * @name RedemptionsCreate
-   * @summary 兑换计费权益码
-   * @request POST:/billing/redemptions
-   * @secure
-   */
-  export namespace RedemptionsCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = RedeemCodeRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = RedemptionApplyResponseDoc;
-  }
-
-  /**
-   * @description 为当前用户创建或替换订阅
-   * @tags billing
-   * @name SubscriptionsCreate
-   * @summary 创建订阅
-   * @request POST:/billing/subscriptions
-   * @secure
-   */
-  export namespace SubscriptionsCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = SubscribeRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = SubscribeResponseDoc;
   }
 
   /**

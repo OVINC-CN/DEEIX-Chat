@@ -21,7 +21,7 @@ func openTestDB(t *testing.T) *gorm.DB {
 	}
 	if err := db.AutoMigrate(
 		&models.LLMUpstream{}, &models.LLMUserProvider{}, &models.AuthIdentityProvider{},
-		&models.UserTwoFactor{}, &models.SystemSetting{}, &models.RedemptionCode{},
+		&models.UserTwoFactor{}, &models.SystemSetting{},
 	); err != nil {
 		t.Fatalf("migrate mysql: %v", err)
 	}
@@ -116,29 +116,5 @@ func TestListSettingSecretsOnlyReturnsRequestedKeys(t *testing.T) {
 	})
 	if err != nil || len(rows) != 2 || rows[0].Key != "smtp_password" || rows[1].Key != "s3_secret_key" {
 		t.Fatalf("rows = %+v, %v", rows, err)
-	}
-}
-
-func TestReplaceRedemptionCodeIsConditional(t *testing.T) {
-	db := openTestDB(t)
-	if err := db.Exec("INSERT INTO billing_redemption_codes (id, code_hash, code_encrypted) VALUES (1, 'old-hash', 'v1:old'), (2, 'legacy-hash', '')").Error; err != nil {
-		t.Fatal(err)
-	}
-	repo := NewRepo(db)
-	ctx := context.Background()
-	rows, err := repo.ListRedemptionCodes(ctx, 0, 10)
-	if err != nil || len(rows) != 2 || rows[1].CodeEncrypted != "" {
-		t.Fatalf("rows = %+v, %v", rows, err)
-	}
-	if ok, _ := repo.ReplaceRedemptionCode(ctx, 1, repository.StoredRedemptionCode{CodeHash: "other", CodeEncrypted: "v1:old"}, "new-hash", "v1:new"); ok {
-		t.Fatal("replaced a code whose hash had changed")
-	}
-	if ok, err := repo.ReplaceRedemptionCode(ctx, 1, rows[0], "new-hash", "v1:new"); err != nil || !ok {
-		t.Fatalf("replace: %v %v", ok, err)
-	}
-	var stored models.RedemptionCode
-	db.Unscoped().First(&stored, 1)
-	if stored.CodeHash != "new-hash" || stored.CodeEncrypted != "v1:new" {
-		t.Fatalf("stored = %q %q", stored.CodeHash, stored.CodeEncrypted)
 	}
 }

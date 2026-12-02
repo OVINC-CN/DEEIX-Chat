@@ -7,8 +7,6 @@ import { toast } from "sonner";
 import type {
   AdminAuditLogDTO,
   AdminConversationEventDTO,
-  AdminPaymentOrderDTO,
-  AdminRedemptionRecordDTO,
   AdminUsageLogDTO,
   AdminUserAuthEventDTO,
 } from "@/features/admin/api/admin-types";
@@ -20,8 +18,6 @@ export type LogDetail =
   | { kind: "audit"; item: AdminAuditLogDTO }
   | { kind: "auth"; item: AdminUserAuthEventDTO }
   | { kind: "usage"; item: AdminUsageLogDTO }
-  | { kind: "order"; item: AdminPaymentOrderDTO }
-  | { kind: "redemption"; item: AdminRedemptionRecordDTO }
   | { kind: "conversation"; item: AdminConversationEventDTO };
 
 // useAdminLogsDetail owns the log detail panel state and on-demand loading of conversation event details (request versioning guards against races).

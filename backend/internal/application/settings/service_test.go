@@ -117,12 +117,6 @@ func TestValidateModelOptionPolicySettings(t *testing.T) {
 	if err := validatePatchItem(PatchItem{Namespace: "chat", Key: "model_option_allowed_paths", Value: `{"default":["bad path"]}`}); err == nil {
 		t.Fatal("expected whitespace path to fail")
 	}
-	if err := validatePatchItem(PatchItem{Namespace: "billing", Key: "native_tool_pricing_json", Value: `{"xai.web_search":{"priceNanousd":1000000,"unit":"call","priceLabel":"","billable":true}}`}); err != nil {
-		t.Fatalf("expected native tool pricing JSON to pass, got %v", err)
-	}
-	if err := validatePatchItem(PatchItem{Namespace: "billing", Key: "native_tool_pricing_json", Value: `{"unknownTool":{"priceNanousd":1000000,"unit":"call","priceLabel":"","billable":true}}`}); err == nil {
-		t.Fatal("expected unsupported native tool pricing key to fail")
-	}
 }
 
 func TestValidateBillingDisplayCurrencySetting(t *testing.T) {
@@ -133,27 +127,6 @@ func TestValidateBillingDisplayCurrencySetting(t *testing.T) {
 	}
 	if err := validatePatchItem(PatchItem{Namespace: "billing", Key: "display_currency", Value: "EUR"}); err == nil {
 		t.Fatal("expected unsupported display currency to fail")
-	}
-}
-
-func TestValidateEPayGatewaySetting(t *testing.T) {
-	for _, gateway := range []string{
-		"https://pay.example.com",
-		"https://pay.example.com/epay/",
-		"https://pay.example.com/epay",
-		"https://pay.example.com/epay/submit.php",
-	} {
-		if err := validatePatchItem(PatchItem{Namespace: "billing", Key: "epay_gateway_url", Value: gateway}); err != nil {
-			t.Fatalf("expected %q to pass, got %v", gateway, err)
-		}
-	}
-	for _, gateway := range []string{
-		"https://user:secret@pay.example.com/",
-		"https://pay.example.com/?token=secret",
-	} {
-		if err := validatePatchItem(PatchItem{Namespace: "billing", Key: "epay_gateway_url", Value: gateway}); err == nil {
-			t.Fatalf("expected %q to fail", gateway)
-		}
 	}
 }
 

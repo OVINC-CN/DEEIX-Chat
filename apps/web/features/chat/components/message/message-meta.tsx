@@ -1018,7 +1018,6 @@ export function AssistantMessageMeta({
   showTokenUsage = true,
   showBillingCost = false,
   billingDisplayCurrency = "USD",
-  billingDisplayUsdToCnyRate = null,
   readOnly = false,
   alwaysVisible = false,
   showBranchNavigator = true,
@@ -1043,7 +1042,6 @@ export function AssistantMessageMeta({
   showTokenUsage?: boolean;
   showBillingCost?: boolean;
   billingDisplayCurrency?: BillingDisplayCurrency;
-  billingDisplayUsdToCnyRate?: number | null;
   readOnly?: boolean;
   alwaysVisible?: boolean;
   showBranchNavigator?: boolean;
@@ -1089,9 +1087,8 @@ export function AssistantMessageMeta({
   const billingDisplay = React.useMemo<BillingDisplayOptions>(
     () => ({
       currency: billingDisplayCurrency,
-      usdToCnyRate: billingDisplayUsdToCnyRate,
     }),
-    [billingDisplayCurrency, billingDisplayUsdToCnyRate],
+    [billingDisplayCurrency],
   );
   const hasActionRow = Boolean(timestamp || !readOnly || canShowBranchNavigator);
 

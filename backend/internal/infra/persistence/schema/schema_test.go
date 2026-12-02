@@ -5,7 +5,6 @@ import (
 
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/models"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/testdata/mysqltest"
-	"gorm.io/gorm"
 )
 
 func TestBackfillContextArtifactMessageIDsUsesAssistantRunOwner(t *testing.T) {
@@ -171,41 +170,6 @@ func TestBackfillContextArtifactMessageIDsUsesAssistantRunOwner(t *testing.T) {
 	}
 }
 
-func TestSeedBillingCatalogCreatesPlans(t *testing.T) {
-	db := openSchemaTestDB(t)
-	if err := SeedBillingCatalog(db); err != nil {
-		t.Fatalf("SeedBillingCatalog() error = %v", err)
-	}
-
-	var plans []models.BillingPlan
-	if err := db.Order("code ASC").Find(&plans).Error; err != nil {
-		t.Fatalf("list plans: %v", err)
-	}
-	if len(plans) == 0 {
-		t.Fatal("expected seeded billing plans")
-	}
-}
-
-func TestSeedBillingCatalogPreservesExistingPlans(t *testing.T) {
-	db := openSchemaTestDB(t)
-	if err := db.Create(&models.BillingPlan{
-		Code:     "pro",
-		Name:     "Pro",
-		IsActive: true,
-	}).Error; err != nil {
-		t.Fatalf("seed plan: %v", err)
-	}
-
-	if err := SeedBillingCatalog(db); err != nil {
-		t.Fatalf("SeedBillingCatalog() error = %v", err)
-	}
-
-	var plan models.BillingPlan
-	if err := db.Where("code = ?", "pro").First(&plan).Error; err != nil {
-		t.Fatalf("get plan: %v", err)
-	}
-}
-
 func TestSeedModelVendorsPromotesBuiltInsPreservesEditsAndBackfillsExistingKeys(t *testing.T) {
 	db, err := mysqltest.Open(t)
 	if err != nil {
@@ -255,19 +219,4 @@ func TestSeedModelVendorsPromotesBuiltInsPreservesEditsAndBackfillsExistingKeys(
 	if legacy.Name != "OpenAI" || legacy.BuiltIn {
 		t.Fatalf("unexpected legacy vendor: %#v", legacy)
 	}
-}
-
-func openSchemaTestDB(t *testing.T) *gorm.DB {
-	t.Helper()
-	db, err := mysqltest.Open(t)
-	if err != nil {
-		t.Fatalf("open mysql: %v", err)
-	}
-	if err = db.AutoMigrate(
-		&models.BillingPlan{},
-		&models.BillingPrice{},
-	); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-	return db
 }

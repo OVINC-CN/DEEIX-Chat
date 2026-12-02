@@ -400,7 +400,6 @@ export function useChatModelOptions({
   const [selectedPlatformModelName, setSelectedPlatformModelName] = React.useState("");
   const [billingCostAvailable, setBillingCostAvailable] = React.useState(false);
   const [billingDisplayCurrency, setBillingDisplayCurrency] = React.useState<BillingDisplayCurrency>("USD");
-  const [billingDisplayUsdToCnyRate, setBillingDisplayUsdToCnyRate] = React.useState<number | null>(null);
   const [modelOptionPolicy, setModelOptionPolicy] = React.useState<ModelOptionPolicy | null>(null);
   const activeConversationRef = React.useRef<string | null>(null);
   const userSelectedModelRef = React.useRef(false);
@@ -511,7 +510,6 @@ export function useChatModelOptions({
         applyModelCatalog(catalog);
         setBillingCostAvailable((billingConfig?.config.mode ?? "self") !== "self");
         setBillingDisplayCurrency(normalizeBillingDisplayCurrency(billingConfig?.config.displayCurrency));
-        setBillingDisplayUsdToCnyRate(billingConfig?.config.usdToCNYRate ?? null);
       } catch {
         if (!cancelled) {
           setModelsErrorMsg(t("loadFailed"));
@@ -658,7 +656,6 @@ export function useChatModelOptions({
     showBillingCost,
     showProcessTrace,
     billingDisplayCurrency,
-    billingDisplayUsdToCnyRate,
     modelOptionPolicy,
     selectedPlatformModelName,
     setSelectedPlatformModelName: selectPlatformModelName,

@@ -17,10 +17,6 @@ func (m *Module) RegisterRoutes(adminGroup *gin.RouterGroup, gate middleware.Fea
 	adminGroup.GET("/conversation-events/:id", m.Handler.GetConversationEvent)
 	adminGroup.POST("/logs/cleanup", m.Handler.CleanupLogs)
 
-	billingGating := adminGroup.Group("", gate.Require("billingGating"))
-	billingGating.GET("/payment-orders", m.Handler.ListPaymentOrders)
-	billingGating.GET("/redemptions", m.Handler.ListRedemptions)
-
 	multiUser := adminGroup.Group("", gate.Require("multiUser"))
 	multiUser.POST("/users", m.Handler.CreateUser)
 	multiUser.GET("/users", m.Handler.ListUsers)

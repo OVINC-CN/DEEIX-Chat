@@ -41,7 +41,6 @@ import { useVirtualTableRows, VirtualTablePaddingRow } from "@/components/ui/vir
 import type {
   AdminAuditLogDTO,
   AdminConversationEventDTO,
-  AdminPaymentOrderDTO,
   AdminUsageLogDTO,
   AdminUserAuthEventDTO,
 } from "@/features/admin/api/admin-types";
@@ -51,7 +50,6 @@ import { AdminDateRangeFilter } from "@/features/admin/components/shared/date-ra
 import { AdminDateTimePicker } from "@/features/admin/components/shared/date-time-picker";
 import { LogDetailSheet } from "@/features/admin/components/sections/logs/logs-detail-sheet";
 import { ErrorLogTable } from "@/features/admin/components/sections/logs/logs-error-logs";
-import { RedemptionRecordTable } from "@/features/admin/components/sections/logs/logs-redemption-records";
 import {
   UsageLogCostCell,
   UsageLogModelCell,
@@ -64,15 +62,12 @@ import {
   CONVERSATION_EVENT_SORT_OPTIONS,
   isAuditLogSortValue,
   isConversationEventSortValue,
-  isPaymentOrderSortValue,
   isSecurityLogSortValue,
   isUsageLogSortValue,
-  PAYMENT_ORDER_SORT_OPTIONS,
   SECURITY_LOG_SORT_OPTIONS,
   USAGE_LOG_SORT_OPTIONS,
   useAdminLogsConversationEvents,
   useAdminLogs,
-  useAdminLogsPaymentOrders,
   useAdminLogsSecurity,
   useAdminLogsUsage,
 } from "@/features/admin/hooks/use-admin-logs";
@@ -82,7 +77,6 @@ import { useAdminLogsDetail } from "@/features/admin/hooks/use-admin-logs-detail
 import {
   formatCount,
   formatDateTime,
-  formatMoneyCents,
   resolveUserDisplayName,
 } from "@/features/admin/model/log-display";
 import { formatUsageBalance } from "@/features/admin/model/usage-log-billing";
@@ -453,161 +447,6 @@ function UsageLogTable({
   );
 }
 
-function PaymentOrderTable({ onOpenDetail }: { onOpenDetail: (item: AdminPaymentOrderDTO) => void }) {
-  const locale = useLocale();
-  const t = useTranslations("adminLogs");
-  const logs = useAdminLogsPaymentOrders();
-  const virtualRows = useVirtualTableRows(logs.orders, {
-    enabled: logs.orders.length > 100,
-    estimateSize: 40,
-  });
-  const orderTypeLabel = React.useCallback((value: string) => {
-    switch (value) {
-      case "subscription":
-        return t("orders.types.subscription");
-      case "topup":
-        return t("orders.types.topup");
-      default:
-        return value || "-";
-    }
-  }, [t]);
-  const orderStatusLabel = React.useCallback((value: string) => {
-    switch (value) {
-      case "pending":
-        return t("orders.status.pending");
-      case "paid":
-        return t("orders.status.paid");
-      case "expired":
-        return t("orders.status.expired");
-      case "failed":
-        return t("orders.status.failed");
-      default:
-        return value || "-";
-    }
-  }, [t]);
-
-  return (
-    <div className="space-y-3">
-      <TableToolbar
-        query={logs.query}
-        onQueryChange={logs.setQuery}
-        queryPlaceholder={t("orders.searchPlaceholder")}
-        filters={[
-          {
-            key: "order_type",
-            label: t("orders.filters.orderType"),
-            value: logs.orderTypeFilter,
-            onValueChange: logs.setOrderTypeFilter,
-            options: [
-              { label: t("orders.filters.all"), value: "" },
-              { label: t("orders.types.subscription"), value: "subscription" },
-              { label: t("orders.types.topup"), value: "topup" },
-            ],
-          },
-          {
-            key: "provider",
-            label: t("orders.filters.provider"),
-            value: logs.providerFilter,
-            onValueChange: logs.setProviderFilter,
-            options: [
-              { label: t("orders.filters.all"), value: "" },
-              { label: "Stripe", value: "stripe" },
-              { label: "EPay", value: "epay" },
-            ],
-          },
-          {
-            key: "status",
-            label: t("orders.filters.status"),
-            value: logs.statusFilter,
-            onValueChange: logs.setStatusFilter,
-            options: [
-              { label: t("orders.filters.all"), value: "" },
-              { label: t("orders.status.pending"), value: "pending" },
-              { label: t("orders.status.paid"), value: "paid" },
-              { label: t("orders.status.expired"), value: "expired" },
-              { label: t("orders.status.failed"), value: "failed" },
-            ],
-          },
-          {
-            key: "created_range",
-            label: t("filters.timeRange"),
-            active: Boolean(logs.createdFromFilter || logs.createdToFilter),
-            content: (
-              <AdminDateRangeFilter
-                fromValue={logs.createdFromFilter}
-                toValue={logs.createdToFilter}
-                onFromChange={logs.setCreatedFromFilter}
-                onToChange={logs.setCreatedToFilter}
-                disabled={logs.loading}
-              />
-            ),
-          },
-        ]}
-        sort={{
-          value: logs.sortValue,
-          onValueChange: (value) => {
-            if (isPaymentOrderSortValue(value)) logs.setSortValue(value);
-          },
-          options: PAYMENT_ORDER_SORT_OPTIONS.map((item) => ({ label: t(item.labelKey), value: item.value })),
-        }}
-        loading={logs.loading}
-        onRefresh={() => void logs.loadPaymentOrders(logs.page, logs.pageSize)}
-      />
-
-      <Table
-        viewportRef={virtualRows.viewportRef}
-        viewportClassName={virtualRows.viewportClassName}
-        viewportStyle={virtualRows.viewportStyle}
-      >
-        <TableHeader>
-          <TableRow className="hover:bg-transparent">
-            <TableHead className="w-[72px]">ID</TableHead>
-            <TableHead>{t("columns.user")}</TableHead>
-            <TableHead>{t("columns.orderNo")}</TableHead>
-            <TableHead>{t("columns.type")}</TableHead>
-            <TableHead>{t("columns.provider")}</TableHead>
-            <TableHead>{t("columns.status")}</TableHead>
-            <TableHead>{t("columns.amount")}</TableHead>
-            <TableHead>{t("columns.time")}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {logs.loading && logs.orders.length === 0 ? <TableLoadingRow colSpan={8} /> : null}
-          {logs.orders.length > 0 ? <VirtualTablePaddingRow colSpan={8} height={virtualRows.paddingTop} /> : null}
-          {logs.orders.length > 0 ? virtualRows.rows.map(({ item }) => (
-            <TableRow key={item.id} className="cursor-pointer" onClick={() => onOpenDetail(item)}>
-              <TableCell className="font-mono text-xs text-foreground">{item.id}</TableCell>
-              <TableCell className="whitespace-nowrap text-muted-foreground">
-                {resolveUserDisplayName(item.userLabel, item.username, item.userID)}
-              </TableCell>
-              <TableCell className="font-mono text-xs text-muted-foreground">
-                <div className="max-w-[13rem] truncate" title={item.orderNo || "-"}>{item.orderNo || "-"}</div>
-              </TableCell>
-              <TableCell className="whitespace-nowrap">{orderTypeLabel(item.orderType)}</TableCell>
-              <TableCell className="whitespace-nowrap text-muted-foreground">{item.provider || "-"}</TableCell>
-              <TableCell className="whitespace-nowrap">{orderStatusLabel(item.status)}</TableCell>
-              <TableCell className="whitespace-nowrap font-mono text-muted-foreground">{formatMoneyCents(item.payAmountCents, item.payCurrency)}</TableCell>
-              <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(item.createdAt, locale)}</TableCell>
-            </TableRow>
-          )) : null}
-          {logs.orders.length > 0 ? <VirtualTablePaddingRow colSpan={8} height={virtualRows.paddingBottom} /> : null}
-          {!logs.loading && logs.orders.length === 0 ? <TableEmptyRow colSpan={8}>{t("orders.empty")}</TableEmptyRow> : null}
-        </TableBody>
-      </Table>
-
-      <TablePagination
-        loading={logs.loading}
-        page={logs.page}
-        pageCount={logs.pageCount}
-        pageSize={logs.pageSize}
-        total={logs.total}
-        onPageChange={(nextPage) => void logs.loadPaymentOrders(nextPage, logs.pageSize)}
-        onPageSizeChange={(nextPageSize) => void logs.loadPaymentOrders(1, nextPageSize)}
-      />
-    </div>
-  );
-}
-
 function ConversationEventTable({ onOpenDetail }: { onOpenDetail: (item: AdminConversationEventDTO) => void }) {
   const locale = useLocale();
   const t = useTranslations("adminLogs");
@@ -774,14 +613,10 @@ function ConversationEventTable({ onOpenDetail }: { onOpenDetail: (item: AdminCo
 
 // One table drives the tab strip and the cleanup dialog, so the two never
 // disagree about which logs exist on this server. `cleanup` is the backend
-// cleanup type; tabs without one (redemptions) are financial records and are
-// never purged from the admin UI.
 const LOG_TABS = [
   { id: "audit", cleanup: "audit" },
   { id: "usage", cleanup: "usage" },
   { id: "auth", cleanup: "auth", feature: "multiUser" },
-  { id: "orders", cleanup: "orders", feature: "billingGating" },
-  { id: "redemptions", feature: "billingGating" },
   { id: "conversation", cleanup: "conversation" },
   { id: "errors", cleanup: "errors" },
 ] as const satisfies readonly {
@@ -818,7 +653,7 @@ function LogCleanupDialog({
     onOpenChange,
     onSuccess,
   });
-  const highRisk = logType === "usage" || logType === "orders";
+  const highRisk = logType === "usage";
 
   return (
     <AlertDialog open={open} onOpenChange={handleOpenChange}>
@@ -914,10 +749,6 @@ export function AdminLogsPage() {
     const tabParam = searchParams.get("tab") ?? "";
     return visibleTabs.find((tab) => tab.id === tabParam)?.id ?? "audit";
   });
-  const [initialRedemptionCodeID] = React.useState(() => {
-    const parsed = Number.parseInt(searchParams.get("code_id") ?? "", 10);
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
-  });
   const { detail, setDetail, conversationDetailLoading, openConversationDetail, closeDetail } = useAdminLogsDetail();
   const [cleanupOpen, setCleanupOpen] = React.useState(false);
   const billingDisplay = useAdminBillingDisplayOptions();
@@ -965,20 +796,6 @@ export function AdminLogsPage() {
         {isVisible("auth") ? (
           <TabsContent value="auth">
             <AuthLogTable key={cleanupRevisions.auth} onOpenDetail={(item) => setDetail({ kind: "auth", item })} />
-          </TabsContent>
-        ) : null}
-        {isVisible("orders") ? (
-          <TabsContent value="orders">
-            <PaymentOrderTable key={cleanupRevisions.orders} onOpenDetail={(item) => setDetail({ kind: "order", item })} />
-          </TabsContent>
-        ) : null}
-        {isVisible("redemptions") ? (
-          <TabsContent value="redemptions">
-            <RedemptionRecordTable
-              billingDisplay={billingDisplay}
-              initialCodeID={initialRedemptionCodeID}
-              onOpenDetail={(item) => setDetail({ kind: "redemption", item })}
-            />
           </TabsContent>
         ) : null}
         <TabsContent value="conversation">

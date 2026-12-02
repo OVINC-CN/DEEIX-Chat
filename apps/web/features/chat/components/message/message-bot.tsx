@@ -158,7 +158,6 @@ type ChatMessageBotProps = {
   showBillingCost?: boolean;
   showProcessTrace?: boolean;
   billingDisplayCurrency?: BillingDisplayCurrency;
-  billingDisplayUsdToCnyRate?: number | null;
   readOnly?: boolean;
   attachmentContentLoader?: FileContentLoader;
   onEditImageAttachment?: (attachment: MessageAttachment, sourceModelName?: string) => void;
@@ -194,7 +193,6 @@ export function ChatMessageBot({
   showBillingCost = false,
   showProcessTrace = true,
   billingDisplayCurrency = "USD",
-  billingDisplayUsdToCnyRate = null,
   readOnly = false,
   attachmentContentLoader,
   onEditImageAttachment,
@@ -492,7 +490,6 @@ export function ChatMessageBot({
         showTokenUsage={showTokenUsage}
         showBillingCost={showBillingCost}
         billingDisplayCurrency={billingDisplayCurrency}
-        billingDisplayUsdToCnyRate={billingDisplayUsdToCnyRate}
         readOnly={readOnly}
         alwaysVisible={readOnly}
         showBranchNavigator={showBranchNavigator}

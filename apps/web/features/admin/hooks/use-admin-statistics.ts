@@ -83,7 +83,6 @@ export function useAdminStatistics() {
   const [referenceLoading, setReferenceLoading] = React.useState(true);
   const [billingDisplay, setBillingDisplay] = React.useState<BillingDisplayOptions>({
     currency: "USD",
-    usdToCnyRate: null,
   });
   const requestSequenceRef = React.useRef(0);
   const loadedFilterKeyRef = React.useRef("");
@@ -123,7 +122,6 @@ export function useAdminStatistics() {
         if (configResult.status === "fulfilled") {
           setBillingDisplay({
             currency: normalizeBillingDisplayCurrency(configResult.value.config.displayCurrency),
-            usdToCnyRate: configResult.value.config.usdToCNYRate ?? null,
           });
         }
         if (modelsResult.status === "fulfilled") {

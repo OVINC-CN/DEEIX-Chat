@@ -9,7 +9,6 @@ import (
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/config"
 	extractionport "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/ports/extraction"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/repository"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/nativetool"
 )
 
 // settingSpec 是一个动态配置项的唯一定义：种子默认值、敏感性、取值校验与运行时写入。
@@ -96,34 +95,10 @@ var settingSpecs = []settingSpec{
 		Validate: maxLength(512), Apply: applyField(func(c *config.Config) *string { return &c.TurnstileSecretKey }, trimmedText)},
 
 	// 计费配置：由 billing 模块在运行时按 namespace 读取，不进入 config.Config。
-	{Namespace: "billing", Key: "mode", ValueType: "string", Default: "self", Description: "计费方式：self=自用模式，period=周期计费，usage=按量计费",
-		Validate: oneOf("self", "period", "usage")},
 	{Namespace: "billing", Key: "prepaid_amount_usd", ValueType: "string", Default: "0", Description: "每个付费调用预留的风险预算(美元)，0表示按剩余槽位动态分配可用预算，最多5个并发调用",
 		Validate: floatRange(0, 1000000)},
-	{Namespace: "billing", Key: "native_tool_billing_enabled", ValueType: "bool", Default: "true", Description: "是否按官方默认价格计费模型原生工具调用",
-		Validate: boolValue()},
-	{Namespace: "billing", Key: "native_tool_pricing_json", ValueType: "json", Default: nativetool.DefaultPricingJSON(), Description: "官方原生工具计费覆盖 JSON，按 toolKey 配置 priceNanousd、unit、priceLabel、billable",
-		Validate: validateNativeToolPricingJSON},
-	{Namespace: "billing", Key: "usd_to_cny_rate", ValueType: "string", Default: "7.2", Description: "易支付美元兑人民币汇率",
-		Validate: floatRange(0.000001, 1000)},
 	{Namespace: "billing", Key: "display_currency", ValueType: "string", Default: "USD", Description: "用户端费用展示币种：USD 或 CNY",
 		Validate: oneOf("USD", "CNY")},
-	{Namespace: "billing", Key: "payment_providers", ValueType: "string", Default: "disabled", Description: "启用支付渠道，多个用英文逗号分隔：stripe,epay",
-		Validate: validatePaymentProviders},
-	{Namespace: "billing", Key: "stripe_publishable_key", ValueType: "string", Default: "", Description: "Stripe Publishable Key",
-		Validate: maxLength(512)},
-	{Namespace: "billing", Key: "stripe_secret_key", ValueType: "string", Default: "", Description: "Stripe Secret Key", Sensitive: true,
-		Validate: maxLength(512)},
-	{Namespace: "billing", Key: "stripe_webhook_secret", ValueType: "string", Default: "", Description: "Stripe Webhook Secret", Sensitive: true,
-		Validate: maxLength(512)},
-	{Namespace: "billing", Key: "epay_gateway_url", ValueType: "string", Default: "", Description: "易支付 submit.php 页面跳转网关地址",
-		Validate: validateEPayGatewayURL},
-	{Namespace: "billing", Key: "epay_types", ValueType: "string", Default: `[{"name":"支付宝","type":"alipay"},{"name":"微信支付","type":"wxpay"}]`, Description: "易支付启用的支付类型 JSON",
-		Validate: allOf(maxLength(4000), validateEPayTypesJSON)},
-	{Namespace: "billing", Key: "epay_pid", ValueType: "string", Default: "", Description: "易支付商户 ID",
-		Validate: maxLength(512)},
-	{Namespace: "billing", Key: "epay_key", ValueType: "string", Default: "", Description: "易支付商户密钥", Sensitive: true,
-		Validate: maxLength(512)},
 
 	// 对话配置
 	{Namespace: "chat", Key: "conversation_default_model", ValueType: "string", Default: "", Description: "新会话系统推荐模型；留空时回退到第一个可用模型",

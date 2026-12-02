@@ -7,15 +7,6 @@ import (
 	domainuser "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/user"
 )
 
-// SubscriptionState 描述用户当前订阅的派生状态。
-type SubscriptionState struct {
-	PlanID    *uint
-	PlanName  string
-	Tier      string
-	Status    string
-	ExpiresAt *time.Time
-}
-
 // BillingAccountState 描述用户按量余额的派生状态。
 type BillingAccountState struct {
 	Currency       string
@@ -68,11 +59,6 @@ type UserView struct {
 	LastActiveAt            *time.Time
 	CreatedAt               time.Time
 	UpdatedAt               time.Time
-	SubscriptionTier        string
-	SubscriptionPlanID      *uint
-	SubscriptionPlanName    string
-	SubscriptionStatus      string
-	SubscriptionExpiresAt   *time.Time
 	BillingAccountCurrency  string
 	BillingBalanceNanousd   int64
 	BillingAccountStatus    string
@@ -80,7 +66,7 @@ type UserView struct {
 }
 
 // FromUser 将用户领域模型转换为前端可用的用户视图。
-func FromUser(item domainuser.User, subscription *SubscriptionState) UserView {
+func FromUser(item domainuser.User) UserView {
 	view := UserView{
 		ID:                     item.ID,
 		PublicID:               item.PublicID,
@@ -105,31 +91,10 @@ func FromUser(item domainuser.User, subscription *SubscriptionState) UserView {
 		LastActiveAt:           item.LastLoginAt,
 		CreatedAt:              item.CreatedAt,
 		UpdatedAt:              item.UpdatedAt,
-		SubscriptionTier:       "free",
-		SubscriptionPlanID:     nil,
-		SubscriptionPlanName:   "free",
-		SubscriptionStatus:     "free",
-		SubscriptionExpiresAt:  nil,
 		BillingAccountCurrency: "USD",
 		BillingBalanceNanousd:  0,
 		BillingAccountStatus:   "active",
 	}
-
-	if subscription == nil {
-		return view
-	}
-
-	if normalizedTier := strings.TrimSpace(subscription.Tier); normalizedTier != "" {
-		view.SubscriptionTier = normalizedTier
-	}
-	if normalizedPlanName := strings.TrimSpace(subscription.PlanName); normalizedPlanName != "" {
-		view.SubscriptionPlanName = normalizedPlanName
-	}
-	if normalizedStatus := strings.TrimSpace(subscription.Status); normalizedStatus != "" {
-		view.SubscriptionStatus = normalizedStatus
-	}
-	view.SubscriptionPlanID = subscription.PlanID
-	view.SubscriptionExpiresAt = subscription.ExpiresAt
 
 	return view
 }

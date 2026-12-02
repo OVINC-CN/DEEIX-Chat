@@ -201,7 +201,6 @@ export function AppChatArea() {
     showBillingCost,
     showProcessTrace,
     billingDisplayCurrency,
-    billingDisplayUsdToCnyRate,
     modelOptionPolicy,
     selectedPlatformModelName,
     setSelectedPlatformModelName,
@@ -553,7 +552,6 @@ export function AppChatArea() {
     uploadingAttachments,
     modelOptions,
     billingDisplayCurrency,
-    billingDisplayUsdToCnyRate,
     selectedPlatformModelName,
     queuedMessages: temporaryMode ? EMPTY_LIST : queuedMessages,
     htmlVisualPromptEnabled: htmlVisualPrompt.enabled,
@@ -683,7 +681,6 @@ export function AppChatArea() {
                   showBillingCost={showBillingCost}
                   showProcessTrace={showProcessTrace}
                   billingDisplayCurrency={billingDisplayCurrency}
-                  billingDisplayUsdToCnyRate={billingDisplayUsdToCnyRate}
                   splitRightInset={hasInlineArtifact}
                   contentWidthClassName={chatContentWidthClassName}
                   onScreenshotLatest={screenshot.captureLatestMessages}

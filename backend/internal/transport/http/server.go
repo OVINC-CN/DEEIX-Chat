@@ -170,9 +170,6 @@ func NewEngine(cfg *config.Runtime, log *zap.Logger, modules Modules, hc HealthC
 		if modules.Settings != nil {
 			modules.Settings.RegisterPublicRoutes(publicAuth)
 		}
-		if modules.Billing != nil {
-			modules.Billing.RegisterPublicRoutes(publicAuth, gate)
-		}
 	}
 
 	authRequired := api.Group("")

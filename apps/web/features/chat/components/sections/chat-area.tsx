@@ -109,7 +109,6 @@ type ChatAreaProps = {
   showBillingCost?: boolean;
   showProcessTrace?: boolean;
   billingDisplayCurrency?: BillingDisplayCurrency;
-  billingDisplayUsdToCnyRate?: number | null;
   splitRightInset?: boolean;
   contentWidthClassName?: string;
   onScreenshotLatest?: () => void;
@@ -272,7 +271,6 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
   showBillingCost,
   showProcessTrace,
   billingDisplayCurrency,
-  billingDisplayUsdToCnyRate,
   contentWidthClassName,
   screenshotMetaAlign,
   screenshotMetaModelName,
@@ -311,7 +309,6 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
   showBillingCost: boolean;
   showProcessTrace: boolean;
   billingDisplayCurrency: BillingDisplayCurrency;
-  billingDisplayUsdToCnyRate: number | null;
   contentWidthClassName: string;
   screenshotMetaAlign: "start" | "end";
   screenshotMetaModelName: string;
@@ -415,7 +412,6 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
         showBillingCost={showBillingCost}
         showProcessTrace={showProcessTrace}
         billingDisplayCurrency={billingDisplayCurrency}
-        billingDisplayUsdToCnyRate={billingDisplayUsdToCnyRate}
         readOnly={readOnly}
         contentWidthClassName={contentWidthClassName}
         screenshotMeta={screenshotMeta}
@@ -450,7 +446,6 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
   previous.showBillingCost === next.showBillingCost &&
   previous.showProcessTrace === next.showProcessTrace &&
   previous.billingDisplayCurrency === next.billingDisplayCurrency &&
-  previous.billingDisplayUsdToCnyRate === next.billingDisplayUsdToCnyRate &&
   previous.contentWidthClassName === next.contentWidthClassName &&
   previous.screenshotMetaAlign === next.screenshotMetaAlign &&
   previous.screenshotMetaModelName === next.screenshotMetaModelName &&
@@ -513,7 +508,6 @@ export function ChatArea({
   showBillingCost = false,
   showProcessTrace = true,
   billingDisplayCurrency = "USD",
-  billingDisplayUsdToCnyRate = null,
   splitRightInset = false,
   contentWidthClassName = "max-w-[1080px]",
   onScreenshotLatest,
@@ -702,7 +696,6 @@ export function ChatArea({
                       showBillingCost={showBillingCost}
                       showProcessTrace={showProcessTrace}
                       billingDisplayCurrency={billingDisplayCurrency}
-                      billingDisplayUsdToCnyRate={billingDisplayUsdToCnyRate}
                       contentWidthClassName={contentWidthClassName}
                       screenshotMetaAlign={item.role === "user" ? "end" : "start"}
                       screenshotMetaModelName={item.role === "assistant" ? item.platformModelName?.trim() || "" : ""}

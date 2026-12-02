@@ -126,8 +126,6 @@
     "audit": "Operation audit",
     "usage": "Model calls",
     "auth": "Auth security",
-    "orders": "Order records",
-    "redemptions": "Redemptions",
     "conversation": "Conversation events",
     "errors": "Errors"
   },
@@ -240,45 +238,6 @@
   "auth": {
     "searchPlaceholder": "Search user ID or event type",
     "empty": "No auth logs"
-  },
-  "orders": {
-    "searchPlaceholder": "Search user ID, order no., provider, status, or external payment ID",
-    "empty": "No order records",
-    "filters": {
-      "all": "All",
-      "orderType": "Order type",
-      "provider": "Provider",
-      "status": "Payment status"
-    },
-    "types": {
-      "subscription": "Subscription",
-      "topup": "Top-up"
-    },
-    "status": {
-      "pending": "Pending",
-      "paid": "Paid",
-      "expired": "Expired",
-      "failed": "Failed"
-    }
-  },
-  "redemptions": {
-    "searchPlaceholder": "Search redemption ref no., code hint, or note",
-    "empty": "No redemption records",
-    "filters": {
-      "all": "All",
-      "rewardType": "Reward type",
-      "codeID": "Code ID",
-      "codeIDPlaceholder": "Enter code ID",
-      "userID": "User ID",
-      "userIDPlaceholder": "Enter user ID",
-      "clearCodeID": "Clear code ID",
-      "clearUserID": "Clear user ID"
-    },
-    "rewards": {
-      "balance": "Balance",
-      "subscription": "Subscription plan",
-      "durationDays": "{count} days"
-    }
   },
   "conversation": {
     "searchPlaceholder": "Search user ID, run ID, error ID, event, stage, title or tool",

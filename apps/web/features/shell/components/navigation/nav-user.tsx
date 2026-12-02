@@ -117,7 +117,7 @@ export function NavUser({
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
                 <DropdownMenuItem onSelect={navigateFromMenu("/setting/subscription")}>
-                  {t("upgradePlan")}
+                  {t("billing")}
                 </DropdownMenuItem>
               </DropdownMenuGroup>
             </FeatureGate>

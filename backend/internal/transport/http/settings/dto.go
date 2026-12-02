@@ -84,10 +84,6 @@ type NativeToolDefinitionResponse struct {
 	Description    string         `json:"description"`
 	Payload        map[string]any `json:"payload"`
 	DefaultEnabled bool           `json:"defaultEnabled"`
-	Billable       bool           `json:"billable"`
-	BillingUnit    string         `json:"billingUnit"`
-	PriceNanousd   int64          `json:"priceNanousd"`
-	PriceLabel     string         `json:"priceLabel"`
 	RiskLevel      string         `json:"riskLevel"`
 	UsageAliases   []string       `json:"usageAliases"`
 }
@@ -169,10 +165,6 @@ func toNativeToolDefinitionResponses(items []nativetool.Definition) []NativeTool
 			Description:    item.Description,
 			Payload:        item.Payload,
 			DefaultEnabled: item.DefaultEnabled,
-			Billable:       item.Billable,
-			BillingUnit:    item.BillingUnit,
-			PriceNanousd:   item.PriceNanousd,
-			PriceLabel:     item.PriceLabel,
 			RiskLevel:      item.RiskLevel,
 			UsageAliases:   item.UsageAliases,
 		})

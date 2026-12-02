@@ -21,6 +21,18 @@ var legacyDefaultAllowedMIMETypes = []string{
 // obsoleteSettings 列出已从注册表移除、启动时需要从数据库清理的历史配置项。
 func obsoleteSettings() []domainsettings.SystemSetting {
 	return []domainsettings.SystemSetting{
+		{Namespace: "billing", Key: "mode"},
+		{Namespace: "billing", Key: "native_tool_billing_enabled"},
+		{Namespace: "billing", Key: "native_tool_pricing_json"},
+		{Namespace: "billing", Key: "usd_to_cny_rate"},
+		{Namespace: "billing", Key: "payment_providers"},
+		{Namespace: "billing", Key: "stripe_publishable_key"},
+		{Namespace: "billing", Key: "stripe_secret_key"},
+		{Namespace: "billing", Key: "stripe_webhook_secret"},
+		{Namespace: "billing", Key: "epay_gateway_url"},
+		{Namespace: "billing", Key: "epay_types"},
+		{Namespace: "billing", Key: "epay_pid"},
+		{Namespace: "billing", Key: "epay_key"},
 		{Namespace: "chat", Key: "context_max_turns"},
 		{Namespace: "chat", Key: "max_context_messages"},
 		{Namespace: "chat", Key: "ui_components_enabled"},

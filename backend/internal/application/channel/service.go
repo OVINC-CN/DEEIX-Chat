@@ -16,7 +16,6 @@ import (
 )
 
 type billingModelPricingFilter interface {
-	GetBillingMode(ctx context.Context) (string, error)
 	ListPublicModelPricing(ctx context.Context) (map[string]appbilling.PublicModelPricing, error)
 }
 
@@ -41,7 +40,6 @@ type Service struct {
 
 	modelCatalogMu         sync.RWMutex
 	modelCatalog           []ModelView
-	modelCatalogMode       string
 	modelCatalogValidUntil time.Time
 	modelCatalogGeneration uint64
 	modelCatalogRequests   singleflight.Group
@@ -198,7 +196,6 @@ func (s *Service) InvalidateModelCatalog() {
 	}
 	s.modelCatalogMu.Lock()
 	s.modelCatalog = nil
-	s.modelCatalogMode = ""
 	s.modelCatalogValidUntil = time.Time{}
 	s.modelCatalogGeneration++
 	s.modelCatalogMu.Unlock()

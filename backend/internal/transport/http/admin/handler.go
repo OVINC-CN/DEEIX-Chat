@@ -41,7 +41,6 @@ func NewHandler(service *appadmin.Service) *Handler {
 // @Param page query int false "页码（从 1 开始，默认 1）"
 // @Param page_size query int false "每页数量（1-1000，默认 20）"
 // @Param q query string false "搜索用户名、昵称、邮箱或公开ID"
-// @Param subscription_status query string false "订阅状态过滤(active/free)"
 // @Param identity_provider query string false "身份源 slug 过滤"
 // @Success 200 {object} UserListResponseDoc
 // @Failure 500 {object} ErrorDoc
@@ -50,9 +49,8 @@ func NewHandler(service *appadmin.Service) *Handler {
 func (h *Handler) ListUsers(c *gin.Context) {
 	page, pageSize := pagination.Parse(c.Query("page"), c.Query("page_size"))
 	items, total, err := h.service.ListUsers(c.Request.Context(), page, pageSize, appadmin.UserListFilter{
-		Query:              c.Query("q"),
-		SubscriptionStatus: c.Query("subscription_status"),
-		IdentityProvider:   c.Query("identity_provider"),
+		Query:            c.Query("q"),
+		IdentityProvider: c.Query("identity_provider"),
 	})
 	if err != nil {
 		response.InternalError(c, err)
@@ -89,16 +87,14 @@ func (h *Handler) CreateUser(c *gin.Context) {
 	}
 
 	item, err := h.service.CreateUser(c.Request.Context(), appadmin.CreateUserInput{
-		Username:              req.Username,
-		Password:              req.Password,
-		AvatarURL:             req.AvatarURL,
-		DisplayName:           req.DisplayName,
-		Email:                 req.Email,
-		Phone:                 req.Phone,
-		Timezone:              req.Timezone,
-		Locale:                req.Locale,
-		SubscriptionTier:      req.SubscriptionTier,
-		SubscriptionExpiresAt: req.SubscriptionExpiresAt,
+		Username:    req.Username,
+		Password:    req.Password,
+		AvatarURL:   req.AvatarURL,
+		DisplayName: req.DisplayName,
+		Email:       req.Email,
+		Phone:       req.Phone,
+		Timezone:    req.Timezone,
+		Locale:      req.Locale,
 	})
 	if err != nil {
 		switch {
@@ -114,10 +110,7 @@ func (h *Handler) CreateUser(c *gin.Context) {
 			errors.Is(err, user.ErrInvalidEmail),
 			errors.Is(err, user.ErrInvalidPhone),
 			errors.Is(err, user.ErrInvalidTimeZone),
-			errors.Is(err, user.ErrInvalidLocale),
-			errors.Is(err, user.ErrInvalidSubscriptionTier),
-			errors.Is(err, user.ErrSubscriptionExpiryRequired),
-			errors.Is(err, user.ErrInvalidSubscriptionExpiry):
+			errors.Is(err, user.ErrInvalidLocale):
 			response.ErrorFrom(c, http.StatusBadRequest, err)
 			return
 		default:
@@ -250,15 +243,9 @@ func (h *Handler) PatchUser(c *gin.Context) {
 			errors.Is(err, appadmin.ErrInvalidUserStatus),
 			errors.Is(err, appadmin.ErrInvalidUserRole),
 			errors.Is(err, appadmin.ErrInvalidUserTimeZone),
-			errors.Is(err, appbilling.ErrInvalidSubscriptionTier),
-			errors.Is(err, appbilling.ErrSubscriptionExpiryRequired),
-			errors.Is(err, appbilling.ErrInvalidSubscriptionExpiry),
 			errors.Is(err, user.ErrInvalidDisplayName),
 			errors.Is(err, appadmin.ErrEmptyAdminUserPatch):
 			response.ErrorFrom(c, http.StatusBadRequest, err)
-			return
-		case errors.Is(err, appbilling.ErrPaymentRequired):
-			response.ErrorFrom(c, http.StatusConflict, err)
 			return
 		case errors.Is(err, user.ErrUserNotFound):
 			response.ErrorFrom(c, http.StatusNotFound, err)
@@ -625,132 +612,6 @@ func (h *Handler) GetUsageStatistics(c *gin.Context) {
 	}
 	userLabels := h.service.ResolveUserLabels(c.Request.Context(), userIDs)
 	response.Success(c, toUsageStatisticsResponse(statistics, startDate, endDate, section, userLabels))
-}
-
-// ListPaymentOrders godoc
-// @Summary 管理员查询支付订单记录
-// @Description 管理员分页查看订阅和充值支付单
-// @Tags admin
-// @Accept json
-// @Produce json
-// @Security BearerAuth
-// @Param page query int false "页码（从 1 开始，默认 1）"
-// @Param page_size query int false "每页数量（1-1000，默认 20）"
-// @Param query query string false "搜索订单号、支付渠道、外部支付ID"
-// @Param order_type query string false "订单类型(subscription/topup)"
-// @Param provider query string false "支付渠道"
-// @Param status query string false "支付状态"
-// @Param user_id query int false "用户ID"
-// @Param created_from query string false "创建时间起点(RFC3339)"
-// @Param created_to query string false "创建时间终点(RFC3339)"
-// @Param sort query string false "排序方式"
-// @Success 200 {object} PaymentOrderListResponseDoc
-// @Failure 400 {object} ErrorDoc
-// @Failure 500 {object} ErrorDoc
-// @Router /admin/payment-orders [get]
-// ListPaymentOrders 查询支付订单记录。
-func (h *Handler) ListPaymentOrders(c *gin.Context) {
-	page, pageSize := pagination.Parse(c.Query("page"), c.Query("page_size"))
-	userID, ok := parseOptionalUintQuery(c, "user_id")
-	if !ok {
-		return
-	}
-	createdFrom, ok := parseOptionalTimeQuery(c, "created_from")
-	if !ok {
-		return
-	}
-	createdTo, ok := parseOptionalTimeQuery(c, "created_to")
-	if !ok {
-		return
-	}
-	items, total, err := h.service.ListPaymentOrders(c.Request.Context(), page, pageSize, appbilling.PaymentOrderListFilter{
-		Query:       c.Query("query"),
-		OrderType:   c.Query("order_type"),
-		Provider:    c.Query("provider"),
-		Status:      c.Query("status"),
-		UserID:      userID,
-		CreatedFrom: createdFrom,
-		CreatedTo:   createdTo,
-		Sort:        c.Query("sort"),
-	})
-	if err != nil {
-		response.InternalError(c, err)
-		return
-	}
-	userIDs := make([]uint, 0, len(items))
-	for _, item := range items {
-		userIDs = append(userIDs, item.UserID)
-	}
-	userLabels := h.service.ResolveUserLabels(c.Request.Context(), userIDs)
-	orders := make([]PaymentOrderResponse, 0, len(items))
-	for _, item := range items {
-		orders = append(orders, toPaymentOrderResponse(item, userLabels[item.UserID]))
-	}
-	response.SuccessPage(c, total, orders)
-}
-
-// ListRedemptions godoc
-// @Summary 管理员查询兑换记录
-// @Description 管理员分页查看兑换码兑换明细，含奖励内容与余额变动，已删除兑换码的历史仍可查询
-// @Tags admin
-// @Accept json
-// @Produce json
-// @Security BearerAuth
-// @Param page query int false "页码（从 1 开始，默认 1）"
-// @Param page_size query int false "每页数量（1-1000，默认 20）"
-// @Param query query string false "搜索兑换流水号、兑换码摘要、兑换码备注"
-// @Param code_id query int false "兑换码ID"
-// @Param user_id query int false "用户ID"
-// @Param reward_type query string false "奖励类型(balance/subscription)"
-// @Param created_from query string false "兑换时间起点(RFC3339)"
-// @Param created_to query string false "兑换时间终点(RFC3339)"
-// @Param sort query string false "排序方式"
-// @Success 200 {object} RedemptionRecordListResponseDoc
-// @Failure 400 {object} ErrorDoc
-// @Failure 500 {object} ErrorDoc
-// @Router /admin/redemptions [get]
-// ListRedemptions 查询兑换码兑换记录。
-func (h *Handler) ListRedemptions(c *gin.Context) {
-	page, pageSize := pagination.Parse(c.Query("page"), c.Query("page_size"))
-	codeID, ok := parseOptionalUintQuery(c, "code_id")
-	if !ok {
-		return
-	}
-	userID, ok := parseOptionalUintQuery(c, "user_id")
-	if !ok {
-		return
-	}
-	createdFrom, ok := parseOptionalTimeQuery(c, "created_from")
-	if !ok {
-		return
-	}
-	createdTo, ok := parseOptionalTimeQuery(c, "created_to")
-	if !ok {
-		return
-	}
-	items, total, err := h.service.ListRedemptions(c.Request.Context(), page, pageSize, appbilling.RedemptionListFilter{
-		CodeID:      codeID,
-		UserID:      userID,
-		RewardType:  c.Query("reward_type"),
-		Query:       c.Query("query"),
-		CreatedFrom: createdFrom,
-		CreatedTo:   createdTo,
-		Sort:        c.Query("sort"),
-	})
-	if err != nil {
-		response.InternalError(c, err)
-		return
-	}
-	userIDs := make([]uint, 0, len(items))
-	for _, item := range items {
-		userIDs = append(userIDs, item.Redemption.UserID)
-	}
-	userLabels := h.service.ResolveUserLabels(c.Request.Context(), userIDs)
-	records := make([]RedemptionRecordResponse, 0, len(items))
-	for _, item := range items {
-		records = append(records, toRedemptionRecordResponse(item, userLabels[item.Redemption.UserID]))
-	}
-	response.SuccessPage(c, total, records)
 }
 
 // ListConversationEvents godoc

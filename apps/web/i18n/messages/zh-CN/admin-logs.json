@@ -126,8 +126,6 @@
     "audit": "操作审计",
     "usage": "模型调用",
     "auth": "认证安全",
-    "orders": "订单记录",
-    "redemptions": "兑换记录",
     "conversation": "对话事件",
     "errors": "错误日志"
   },
@@ -240,45 +238,6 @@
   "auth": {
     "searchPlaceholder": "搜索用户 ID 或事件类型",
     "empty": "暂无认证日志"
-  },
-  "orders": {
-    "searchPlaceholder": "搜索用户 ID、订单号、渠道、状态、外部支付 ID",
-    "empty": "暂无订单记录",
-    "filters": {
-      "all": "全部",
-      "orderType": "订单类型",
-      "provider": "支付渠道",
-      "status": "支付状态"
-    },
-    "types": {
-      "subscription": "订阅",
-      "topup": "充值"
-    },
-    "status": {
-      "pending": "待支付",
-      "paid": "已支付",
-      "expired": "已过期",
-      "failed": "支付失败"
-    }
-  },
-  "redemptions": {
-    "searchPlaceholder": "搜索兑换流水号、兑换码摘要或备注",
-    "empty": "暂无兑换记录",
-    "filters": {
-      "all": "全部",
-      "rewardType": "奖励类型",
-      "codeID": "兑换码 ID",
-      "codeIDPlaceholder": "输入兑换码 ID",
-      "userID": "用户 ID",
-      "userIDPlaceholder": "输入用户 ID",
-      "clearCodeID": "清除兑换码 ID",
-      "clearUserID": "清除用户 ID"
-    },
-    "rewards": {
-      "balance": "余额",
-      "subscription": "订阅套餐",
-      "durationDays": "{count} 天"
-    }
   },
   "conversation": {
     "searchPlaceholder": "搜索用户 ID、运行 ID、错误 ID、事件、阶段、标题、工具名",
