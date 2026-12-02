@@ -143,7 +143,7 @@ func (s *Service) ensureUsageBudgetCoversEstimate(
 	if s.billingSvc == nil || authorization == nil || authorization.Reservation == nil || route == nil {
 		return nil
 	}
-	requiredNanousd, err := s.billingSvc.EstimateUsageNanousd(ctx, authorization.Reservation.UserID, appbilling.UsageEstimateInput{
+	requiredNanousd, err := s.billingSvc.EstimateUsageNanousd(ctx, appbilling.UsageEstimateInput{
 		PlatformModelName:  route.PlatformModelName,
 		ProviderProtocol:   route.Protocol,
 		UpstreamModelName:  route.UpstreamModel,

@@ -4,7 +4,6 @@ import * as React from "react";
 import { useTranslations } from "next-intl";
 
 import type { AdminBillingPlanDTO } from "@/features/admin/api/billing-types";
-import type { PermissionGroup } from "@/features/admin/api/permission-groups";
 import { useAdminBillingPlans } from "@/features/admin/hooks/use-admin-billing-plans";
 import { createPlanFormState, type PlanFormState } from "@/features/admin/model/billing-settings";
 import { useDialogSnapshot } from "@/shared/hooks/use-dialog-snapshot";
@@ -14,11 +13,10 @@ import { PeriodBillingTable } from "@/features/admin/components/sections/billing
 type BillingPlanSectionProps = {
   plans: AdminBillingPlanDTO[];
   setPlans: React.Dispatch<React.SetStateAction<AdminBillingPlanDTO[]>>;
-  permissionGroups: PermissionGroup[];
   loading: boolean;
 };
 
-export function BillingPlanSection({ plans, setPlans, permissionGroups, loading }: BillingPlanSectionProps) {
+export function BillingPlanSection({ plans, setPlans, loading }: BillingPlanSectionProps) {
   const t = useTranslations("adminBilling");
   const billingPlans = useAdminBillingPlans({ setPlans });
   const saving = billingPlans.saving;
@@ -28,7 +26,7 @@ export function BillingPlanSection({ plans, setPlans, permissionGroups, loading 
 
   function openPlanEdit(plan: AdminBillingPlanDTO) {
     setEditPlan(plan);
-    setPlanForm(createPlanFormState(plan, permissionGroups.find((group) => group.isDefault)?.id ?? permissionGroups[0]?.id));
+    setPlanForm(createPlanFormState(plan));
   }
 
   async function savePlan(event?: React.FormEvent<HTMLFormElement>) {
@@ -52,7 +50,6 @@ export function BillingPlanSection({ plans, setPlans, permissionGroups, loading 
         saving={saving}
         planForm={stablePlanForm}
         setPlanForm={setPlanForm}
-        permissionGroups={permissionGroups}
         onOpenChange={(open) => {
           if (!open && !saving) {
             setEditPlan(null);

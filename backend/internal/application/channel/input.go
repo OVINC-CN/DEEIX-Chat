@@ -159,8 +159,7 @@ type BindModelUpstreamSourceInput struct {
 
 // ImportUpstreamModelsInput 定义批量导入上游模型入参。
 type ImportUpstreamModelsInput struct {
-	Items              []ImportUpstreamModelItemInput
-	PermissionGroupIDs []uint
+	Items []ImportUpstreamModelItemInput
 }
 
 // ImportUpstreamModelItemInput 定义单个导入项入参。

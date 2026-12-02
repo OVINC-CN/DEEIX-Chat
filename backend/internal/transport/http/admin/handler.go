@@ -523,7 +523,7 @@ func (h *Handler) ListUsageLogs(c *gin.Context) {
 
 // GetUsageStatistics godoc
 // @Summary 管理员查询全局用量统计
-// @Description 管理员按日期、统计对象、平台模型和计费范围查看全局费用、Token、调用次数及排名；用户与权限组筛选互斥
+// @Description 管理员按日期、统计对象、平台模型和计费范围查看全局费用、Token、调用次数及排名
 // @Tags admin
 // @Accept json
 // @Produce json
@@ -531,7 +531,6 @@ func (h *Handler) ListUsageLogs(c *gin.Context) {
 // @Param start_date query string false "开始日期(YYYY-MM-DD)，默认近30天"
 // @Param end_date query string false "结束日期(YYYY-MM-DD，包含当日)"
 // @Param user_id query int false "用户ID"
-// @Param permission_group_id query int false "权限组ID，与 user_id 互斥"
 // @Param platform_model_name query string false "平台模型名"
 // @Param billing_scope query string false "计费范围：all/free/billable"
 // @Param section query string false "返回范围：all/models/users"
@@ -545,10 +544,6 @@ func (h *Handler) ListUsageLogs(c *gin.Context) {
 // GetUsageStatistics 查询管理员全局用量统计。
 func (h *Handler) GetUsageStatistics(c *gin.Context) {
 	userID, ok := parseOptionalUintQuery(c, "user_id")
-	if !ok {
-		return
-	}
-	permissionGroupID, ok := parseOptionalUintQuery(c, "permission_group_id")
 	if !ok {
 		return
 	}
@@ -614,7 +609,6 @@ func (h *Handler) GetUsageStatistics(c *gin.Context) {
 		StartDate:         startDate,
 		EndDate:           endDate,
 		UserID:            userID,
-		PermissionGroupID: permissionGroupID,
 		PlatformModelName: c.Query("platform_model_name"),
 		BillingScope:      billingScope,
 		Section:           section,
@@ -622,14 +616,7 @@ func (h *Handler) GetUsageStatistics(c *gin.Context) {
 		UserRankBy:        userRankBy,
 	})
 	if err != nil {
-		switch {
-		case errors.Is(err, appbilling.ErrInvalidUsageStatisticsSubject):
-			response.ErrorWithCode(c, http.StatusBadRequest, "usage_statistics.subject_conflict")
-		case errors.Is(err, appadmin.ErrPermissionGroupNotFound):
-			response.ErrorFrom(c, http.StatusNotFound, err)
-		default:
-			response.InternalError(c, err)
-		}
+		response.InternalError(c, err)
 		return
 	}
 	userIDs := make([]uint, 0, len(statistics.TopUsers))

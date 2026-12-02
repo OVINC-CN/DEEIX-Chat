@@ -92,10 +92,6 @@ var (
 	ErrInvalidModelIconFile = apperr.New("llm.model_icon_file_invalid", "invalid model icon file")
 	// ErrInvalidModelIconReference 图标引用格式无效或不允许直接保存内联数据。
 	ErrInvalidModelIconReference = apperr.NewMasked("llm.model_icon_invalid", "invalid model icon", "invalid model icon reference")
-	// ErrInvalidPermissionGroupModels 模型权限组参数无效。
-	ErrInvalidPermissionGroupModels = apperr.New("admin.invalid_permission_group_models", "invalid permission group models")
-	// ErrPermissionGroupRepoUnavailable 权限组仓储未注入。
-	ErrPermissionGroupRepoUnavailable = apperr.New("admin.permission_group_repo_unavailable", "permission group repo unavailable")
 	// ErrProtocolRequired 无法通过瀑布规则推断协议。
 	ErrProtocolRequired = apperr.NewMasked("llm.protocol_required", "protocol is required", "protocol required")
 	// ErrInvalidRouteProtocolCombination 路由协议组合无效。

@@ -3,7 +3,6 @@ package schema
 import (
 	"testing"
 
-	domainchannel "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/channel"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/models"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/testdata/mysqltest"
 	"gorm.io/gorm"
@@ -172,11 +171,8 @@ func TestBackfillContextArtifactMessageIDsUsesAssistantRunOwner(t *testing.T) {
 	}
 }
 
-func TestSeedBillingCatalogBindsDefaultPermissionGroup(t *testing.T) {
+func TestSeedBillingCatalogCreatesPlans(t *testing.T) {
 	db := openSchemaTestDB(t)
-	if err := SeedPermissionGroups(db); err != nil {
-		t.Fatalf("SeedPermissionGroups() error = %v", err)
-	}
 	if err := SeedBillingCatalog(db); err != nil {
 		t.Fatalf("SeedBillingCatalog() error = %v", err)
 	}
@@ -188,18 +184,10 @@ func TestSeedBillingCatalogBindsDefaultPermissionGroup(t *testing.T) {
 	if len(plans) == 0 {
 		t.Fatal("expected seeded billing plans")
 	}
-	for _, plan := range plans {
-		if plan.PermissionGroupID == nil {
-			t.Fatalf("plan %q PermissionGroupID is nil", plan.Code)
-		}
-	}
 }
 
-func TestSeedBillingCatalogBackfillsExistingPlans(t *testing.T) {
+func TestSeedBillingCatalogPreservesExistingPlans(t *testing.T) {
 	db := openSchemaTestDB(t)
-	if err := SeedPermissionGroups(db); err != nil {
-		t.Fatalf("SeedPermissionGroups() error = %v", err)
-	}
 	if err := db.Create(&models.BillingPlan{
 		Code:     "pro",
 		Name:     "Pro",
@@ -215,101 +203,6 @@ func TestSeedBillingCatalogBackfillsExistingPlans(t *testing.T) {
 	var plan models.BillingPlan
 	if err := db.Where("code = ?", "pro").First(&plan).Error; err != nil {
 		t.Fatalf("get plan: %v", err)
-	}
-	if plan.PermissionGroupID == nil {
-		t.Fatal("expected existing plan to be bound to default permission group")
-	}
-}
-
-func TestSeedPermissionGroupsClearsDefaultGroupUserAccess(t *testing.T) {
-	db := openSchemaTestDB(t)
-	defaultGroup := models.PermissionGroup{Name: "Default", IsDefault: true}
-	manualGroup := models.PermissionGroup{Name: "Manual"}
-	if err := db.Create(&[]models.PermissionGroup{defaultGroup, manualGroup}).Error; err != nil {
-		t.Fatalf("create groups: %v", err)
-	}
-	var groups []models.PermissionGroup
-	if err := db.Order("id ASC").Find(&groups).Error; err != nil {
-		t.Fatalf("list groups: %v", err)
-	}
-	if err := db.Create(&[]models.PermissionGroupUserAccess{
-		{GroupID: groups[0].ID, UserID: 1},
-		{GroupID: groups[1].ID, UserID: 1},
-	}).Error; err != nil {
-		t.Fatalf("create group users: %v", err)
-	}
-
-	if err := SeedPermissionGroups(db); err != nil {
-		t.Fatalf("SeedPermissionGroups() error = %v", err)
-	}
-
-	var defaultRows int64
-	if err := db.Model(&models.PermissionGroupUserAccess{}).
-		Where("group_id = ?", groups[0].ID).
-		Count(&defaultRows).Error; err != nil {
-		t.Fatalf("count default rows: %v", err)
-	}
-	if defaultRows != 0 {
-		t.Fatalf("expected default group user access to be cleared, got %d", defaultRows)
-	}
-	var manualRows int64
-	if err := db.Model(&models.PermissionGroupUserAccess{}).
-		Where("group_id = ?", groups[1].ID).
-		Count(&manualRows).Error; err != nil {
-		t.Fatalf("count manual rows: %v", err)
-	}
-	if manualRows != 1 {
-		t.Fatalf("expected manual group user access to remain, got %d", manualRows)
-	}
-}
-
-func TestSeedPermissionGroupsInitializesDefaultAllModelsRule(t *testing.T) {
-	db := openSchemaTestDB(t)
-	if err := SeedPermissionGroups(db); err != nil {
-		t.Fatalf("SeedPermissionGroups() error = %v", err)
-	}
-
-	var defaultGroup models.PermissionGroup
-	if err := db.Where("is_default = ?", true).First(&defaultGroup).Error; err != nil {
-		t.Fatalf("get default group: %v", err)
-	}
-	var rule models.PermissionGroupModelRule
-	if err := db.Where("group_id = ? AND rule_type = ?", defaultGroup.ID, domainchannel.PermissionGroupModelRuleAll).
-		First(&rule).Error; err != nil {
-		t.Fatalf("expected default all-model rule: %v", err)
-	}
-}
-
-func TestSeedPermissionGroupsDoesNotRecreateDefaultAllRuleAfterAccessConfigured(t *testing.T) {
-	db := openSchemaTestDB(t)
-	defaultGroup := models.PermissionGroup{Name: "Default", IsDefault: true}
-	if err := db.Create(&defaultGroup).Error; err != nil {
-		t.Fatalf("create default group: %v", err)
-	}
-	manualGroup := models.PermissionGroup{Name: "Manual"}
-	if err := db.Create(&manualGroup).Error; err != nil {
-		t.Fatalf("create manual group: %v", err)
-	}
-	if err := db.Create(&models.PermissionGroupModelRule{
-		GroupID:  manualGroup.ID,
-		RuleType: domainchannel.PermissionGroupModelRuleVendor,
-		Value:    "openai",
-	}).Error; err != nil {
-		t.Fatalf("create existing rule: %v", err)
-	}
-
-	if err := SeedPermissionGroups(db); err != nil {
-		t.Fatalf("SeedPermissionGroups() error = %v", err)
-	}
-
-	var count int64
-	if err := db.Model(&models.PermissionGroupModelRule{}).
-		Where("group_id = ? AND rule_type = ?", defaultGroup.ID, domainchannel.PermissionGroupModelRuleAll).
-		Count(&count).Error; err != nil {
-		t.Fatalf("count default all rule: %v", err)
-	}
-	if count != 0 {
-		t.Fatalf("expected no default all rule to be recreated after access was configured, got %d", count)
 	}
 }
 
@@ -371,10 +264,6 @@ func openSchemaTestDB(t *testing.T) *gorm.DB {
 		t.Fatalf("open mysql: %v", err)
 	}
 	if err = db.AutoMigrate(
-		&models.PermissionGroup{},
-		&models.PermissionGroupUserAccess{},
-		&models.PermissionGroupModelAccess{},
-		&models.PermissionGroupModelRule{},
 		&models.BillingPlan{},
 		&models.BillingPrice{},
 	); err != nil {

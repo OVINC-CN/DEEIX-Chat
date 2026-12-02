@@ -1,15 +1,4 @@
 {
-  "admin": {
-    "defaultPermissionGroupDeleteNotAllowed": "The default permission group cannot be deleted.",
-    "permissionGroupNotFound": "Permission group not found.",
-    "invalidPermissionGroupName": "Permission group name is required.",
-    "invalidPermissionGroupRateMultiplier": "Invalid rate multiplier. Must be between 1 and 10000.",
-    "invalidPermissionGroupModels": "Permission group model configuration is invalid.",
-    "invalidPermissionGroupUsers": "Permission group member configuration is invalid.",
-    "defaultPermissionGroupUsersImplicit": "Default permission group members are managed automatically.",
-    "permissionGroupReferencedByPlan": "This permission group is referenced by a billing plan. Unbind it before deleting.",
-    "permissionGroupRepoUnavailable": "The permission group service is temporarily unavailable."
-  },
   "announcement": {
     "invalidId": "Invalid announcement ID.",
     "notFound": "Announcement not found."
@@ -98,7 +87,6 @@
     "reservationConflict": "This request has already been submitted.",
     "invalidPlan": "Invalid billing plan.",
     "planNotFound": "Billing plan not found.",
-    "invalidPermissionGroup": "Invalid permission group.",
     "invalidDailyUsageDateRange": "Invalid usage date range.",
     "invalidDailyUsageDays": "Invalid usage day count.",
     "invalidModelPricing": "Invalid model pricing.",
@@ -389,9 +377,6 @@
     "invalidId": "Invalid model vendor ID.",
     "notFound": "Model vendor not found."
   },
-  "permissionGroup": {
-    "invalidId": "Invalid permission group ID."
-  },
   "plan": {
     "invalidId": "Invalid plan ID."
   },
@@ -469,8 +454,7 @@
     "invalidBillingScope": "Invalid billing scope.",
     "invalidDateRange": "Invalid usage statistics date range.",
     "invalidRankBy": "Invalid usage ranking field.",
-    "invalidSection": "Invalid usage statistics section.",
-    "subjectConflict": "User and permission group filters cannot be used together."
+    "invalidSection": "Invalid usage statistics section."
   },
   "upstreamEmptyResponse": "The upstream returned an empty response. Try again later or ask an administrator to check the model route.",
   "upstreamRequestFailed": "The upstream request failed. Try again later or ask an administrator to check the model route.",
@@ -509,7 +493,7 @@
   "feature": {
     "disabled": "This feature is not available on this server.",
     "byFeature": {
-      "multiUser": "This server has a single account; user and group management are not available.",
+      "multiUser": "This server has a single account; user management are not available.",
       "registration": "Registration is not available on this server.",
       "identityProviders": "Third-party sign-in is not available on this server.",
       "accountSecurity": "Password, email, two-factor and session management are not available on this server.",

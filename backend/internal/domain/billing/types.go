@@ -64,7 +64,6 @@ type Plan struct {
 	PeriodCreditNanousd int64
 	SortOrder           int
 	IsActive            bool
-	PermissionGroupID   *uint
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
 }

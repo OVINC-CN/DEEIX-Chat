@@ -13,7 +13,6 @@ export const ADMIN_SECTIONS = [
   { id: "billing", label: "billing", href: "/billing", group: "configuration" },
   { id: "login", label: "loginSettings", href: "/login", group: "configuration", feature: "identityProviders" },
   { id: "conversation", label: "conversationSettings", href: "/conversation", group: "configuration" },
-  { id: "groups", href: "/groups", feature: "multiUser" },
   { id: "files", href: "/files" },
   { id: "announcements", href: "/announcements", feature: "announcements" },
 ] as const satisfies readonly { id: string; label?: string; href: string; group?: AdminNavGroup; feature?: Feature }[];

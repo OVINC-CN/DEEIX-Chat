@@ -754,7 +754,7 @@ func (h *Handler) UpdatePlan(c *gin.Context) {
 
 	item, err := h.service.UpdatePlan(c.Request.Context(), uint(planID), planUpdateInputFromRequest(req))
 	if err != nil {
-		if errors.Is(err, appbilling.ErrInvalidPermissionGroup) || errors.Is(err, appbilling.ErrInvalidBillingPlan) {
+		if errors.Is(err, appbilling.ErrInvalidBillingPlan) {
 			response.ErrorFrom(c, http.StatusBadRequest, err)
 			return
 		}

@@ -6,7 +6,7 @@ import "encoding/json"
 // 路由层据此拒绝不可用的功能；两者都不判断部署形态本身。
 // 契约见 docs/ARCHITECTURE.md §4：只增不删，键名即契约。
 type Capabilities struct {
-	// MultiUser 存在多个账号：账号管理、权限组。
+	// MultiUser 存在多个账号：账号管理。
 	MultiUser bool `json:"multiUser"`
 	// Registration 可自行注册账号。
 	Registration bool `json:"registration"`

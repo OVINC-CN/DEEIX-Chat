@@ -438,7 +438,6 @@ export interface BillingPlanResponse {
   name: string;
   periodCreditNanousd: number;
   periodCreditUSD: number;
-  permissionGroupID: number | null;
   prices: BillingPriceResponse[];
   sortOrder: number;
 }
@@ -496,7 +495,7 @@ export interface Capabilities {
   billingGating: boolean;
   /** IdentityProviders 第三方登录与身份绑定。 */
   identityProviders: boolean;
-  /** MultiUser 存在多个账号：账号管理、权限组。 */
+  /** MultiUser 存在多个账号：账号管理。 */
   multiUser: boolean;
   /** Registration 可自行注册账号。 */
   registration: boolean;
@@ -971,18 +970,6 @@ export interface CreateModelVendorRequest {
   name: string;
 }
 
-export interface CreatePermissionGroupRequest {
-  /** @maxLength 512 */
-  description?: string;
-  /** @maxLength 128 */
-  name: string;
-  /**
-   * @min 0
-   * @max 10000
-   */
-  rateMultiplierPercent?: number;
-}
-
 export interface CreateRedemptionCodeRequest {
   /**
    * @minLength 3
@@ -1118,16 +1105,6 @@ export interface DeleteFileResponse {
 
 export interface DeleteFileResponseDoc {
   data: DeleteFileResponse;
-  errorMsg: string;
-}
-
-export interface DeletePermissionGroupResponse {
-  deleted: boolean;
-  summary: PermissionGroupDeleteSummaryResponse;
-}
-
-export interface DeletePermissionGroupResponseDoc {
-  data: DeletePermissionGroupResponse;
   errorMsg: string;
 }
 
@@ -1360,25 +1337,6 @@ export interface GetFileProcessingStatusesRequest {
   fileIDs: string[];
 }
 
-export interface GroupModelsResponse {
-  modelIDs: number[];
-  rules: PermissionGroupModelRuleResponse[];
-}
-
-export interface GroupModelsResponseDoc {
-  data: GroupModelsResponse;
-  errorMsg: string;
-}
-
-export interface GroupUsersResponse {
-  userIDs: number[];
-}
-
-export interface GroupUsersResponseDoc {
-  data: GroupUsersResponse;
-  errorMsg: string;
-}
-
 export interface IdentityProviderDeleteResponse {
   deleted: boolean;
 }
@@ -1498,7 +1456,6 @@ export interface ImportUpstreamModelResultResponse {
 export interface ImportUpstreamModelsRequest {
   /** @minItems 1 */
   items: ImportUpstreamModelItemRequest[];
-  permissionGroupIDs?: number[];
 }
 
 export interface ImportUpstreamModelsResponse {
@@ -1955,18 +1912,6 @@ export interface ModelListResponseDoc {
     results: ModelResponse[];
     total: number;
   };
-  errorMsg: string;
-}
-
-export interface ModelPermissionGroupsResponse {
-  effectiveGroupIDs: number[];
-  manualGroupIDs: number[];
-  matchedGroupIDs: number[];
-  unassigned: boolean;
-}
-
-export interface ModelPermissionGroupsResponseDoc {
-  data: ModelPermissionGroupsResponse;
   errorMsg: string;
 }
 
@@ -2449,59 +2394,6 @@ export interface PaymentOrderResponse {
 export interface PaymentTypeResponse {
   name: string;
   type: string;
-}
-
-export interface PermissionGroupDataResponse {
-  group: PermissionGroupResponse;
-}
-
-export interface PermissionGroupDataResponseDoc {
-  data: PermissionGroupDataResponse;
-  errorMsg: string;
-}
-
-export interface PermissionGroupDeleteSummaryResponse {
-  manualModelCount: number;
-  manualUserCount: number;
-  planCount: number;
-  ruleCount: number;
-}
-
-export interface PermissionGroupListResponse {
-  results: PermissionGroupResponse[];
-}
-
-export interface PermissionGroupListResponseDoc {
-  data: PermissionGroupListResponse;
-  errorMsg: string;
-}
-
-export interface PermissionGroupModelRuleRequest {
-  /** @maxLength 32 */
-  type: string;
-  /** @maxLength 128 */
-  value?: string;
-}
-
-export interface PermissionGroupModelRuleResponse {
-  type: string;
-  value: string;
-}
-
-export interface PermissionGroupResponse {
-  createdAt: string;
-  description: string;
-  id: number;
-  isDefault: boolean;
-  manualModelCount: number;
-  manualUserCount: number;
-  modelCount: number;
-  name: string;
-  rateMultiplierPercent: number;
-  ruleModelCount: number;
-  subscriptionUserCount: number;
-  updatedAt: string;
-  userCount: number;
 }
 
 export interface PlanListResponseDoc {
@@ -3061,21 +2953,8 @@ export interface SetConversationStarRequest {
   starred: boolean;
 }
 
-export interface SetGroupModelsRequest {
-  modelIDs?: number[];
-  rules?: PermissionGroupModelRuleRequest[];
-}
-
-export interface SetGroupUsersRequest {
-  userIDs?: number[];
-}
-
 export interface SetMessageFeedbackRequest {
   feedback?: "up" | "down";
-}
-
-export interface SetModelPermissionGroupsRequest {
-  groupIDs?: number[];
 }
 
 export interface SetModelProtocolsRequest {
@@ -3327,7 +3206,6 @@ export interface UpdateBillingPlanRequest {
   name: string;
   /** @min 0 */
   periodCreditUSD: number;
-  permissionGroupID?: number | null;
 }
 
 export interface UpdateConversationLabelsRequest {
@@ -3428,18 +3306,6 @@ export interface UpdateModelVendorRequest {
   icon?: string;
   /** @maxLength 64 */
   name?: string;
-}
-
-export interface UpdatePermissionGroupRequest {
-  /** @maxLength 512 */
-  description?: string;
-  /** @maxLength 128 */
-  name: string;
-  /**
-   * @min 0
-   * @max 10000
-   */
-  rateMultiplierPercent?: number;
 }
 
 export interface UpdateUpstreamRequest {
@@ -5626,44 +5492,6 @@ export namespace Admin {
   }
 
   /**
-   * @description 返回平台模型的手动权限组与动态规则命中的有效权限组
-   * @tags admin
-   * @name ModelsPermissionGroupsList
-   * @summary 管理员列出模型权限组
-   * @request GET:/admin/models/{modelID}/permission-groups
-   * @secure
-   */
-  export namespace ModelsPermissionGroupsList {
-    export type RequestParams = {
-      /** 平台模型ID */
-      modelId: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = ModelPermissionGroupsResponseDoc;
-  }
-
-  /**
-   * @description 全量替换平台模型的手动权限组，不影响权限组动态规则
-   * @tags admin
-   * @name ModelsPermissionGroupsUpdate
-   * @summary 管理员设置模型手动权限组
-   * @request PUT:/admin/models/{modelID}/permission-groups
-   * @secure
-   */
-  export namespace ModelsPermissionGroupsUpdate {
-    export type RequestParams = {
-      /** 平台模型ID */
-      modelId: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = SetModelPermissionGroupsRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = ModelPermissionGroupsResponseDoc;
-  }
-
-  /**
    * @description 管理员分页查看订阅和充值支付单
    * @tags admin
    * @name PaymentOrdersList
@@ -5698,152 +5526,6 @@ export namespace Admin {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = PaymentOrderListResponseDoc;
-  }
-
-  /**
-   * @description 返回全部模型访问权限组，默认组优先
-   * @tags admin
-   * @name PermissionGroupsList
-   * @summary 管理员列出权限组
-   * @request GET:/admin/permission-groups
-   * @secure
-   */
-  export namespace PermissionGroupsList {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = PermissionGroupListResponseDoc;
-  }
-
-  /**
-   * @description 创建模型访问权限组并设置计费倍率
-   * @tags admin
-   * @name PermissionGroupsCreate
-   * @summary 管理员创建权限组
-   * @request POST:/admin/permission-groups
-   * @secure
-   */
-  export namespace PermissionGroupsCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = CreatePermissionGroupRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = PermissionGroupDataResponseDoc;
-  }
-
-  /**
-   * @description 删除权限组及其模型、用户关联；默认组和被套餐引用的权限组不可删除
-   * @tags admin
-   * @name PermissionGroupsDelete
-   * @summary 管理员删除权限组
-   * @request DELETE:/admin/permission-groups/{id}
-   * @secure
-   */
-  export namespace PermissionGroupsDelete {
-    export type RequestParams = {
-      /** 权限组ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = DeletePermissionGroupResponseDoc;
-  }
-
-  /**
-   * @description 更新权限组名称、说明与计费倍率
-   * @tags admin
-   * @name PermissionGroupsPartialUpdate
-   * @summary 管理员更新权限组
-   * @request PATCH:/admin/permission-groups/{id}
-   * @secure
-   */
-  export namespace PermissionGroupsPartialUpdate {
-    export type RequestParams = {
-      /** 权限组ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = UpdatePermissionGroupRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = PermissionGroupDataResponseDoc;
-  }
-
-  /**
-   * @description 返回权限组授权的平台模型 ID 集合
-   * @tags admin
-   * @name PermissionGroupsModelsList
-   * @summary 管理员列出权限组模型
-   * @request GET:/admin/permission-groups/{id}/models
-   * @secure
-   */
-  export namespace PermissionGroupsModelsList {
-    export type RequestParams = {
-      /** 权限组ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = GroupModelsResponseDoc;
-  }
-
-  /**
-   * @description 全量替换权限组授权的平台模型 ID 集合与动态访问规则
-   * @tags admin
-   * @name PermissionGroupsModelsUpdate
-   * @summary 管理员设置权限组模型
-   * @request PUT:/admin/permission-groups/{id}/models
-   * @secure
-   */
-  export namespace PermissionGroupsModelsUpdate {
-    export type RequestParams = {
-      /** 权限组ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = SetGroupModelsRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = GroupModelsResponseDoc;
-  }
-
-  /**
-   * @description 返回权限组内的用户 ID 集合
-   * @tags admin
-   * @name PermissionGroupsUsersList
-   * @summary 管理员列出权限组用户
-   * @request GET:/admin/permission-groups/{id}/users
-   * @secure
-   */
-  export namespace PermissionGroupsUsersList {
-    export type RequestParams = {
-      /** 权限组ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = GroupUsersResponseDoc;
-  }
-
-  /**
-   * @description 全量替换权限组内的用户 ID 集合
-   * @tags admin
-   * @name PermissionGroupsUsersUpdate
-   * @summary 管理员设置权限组用户
-   * @request PUT:/admin/permission-groups/{id}/users
-   * @secure
-   */
-  export namespace PermissionGroupsUsersUpdate {
-    export type RequestParams = {
-      /** 权限组ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = SetGroupUsersRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = GroupUsersResponseDoc;
   }
 
   /**
@@ -6109,7 +5791,7 @@ export namespace Admin {
   }
 
   /**
-   * @description 管理员按日期、统计对象、平台模型和计费范围查看全局费用、Token、调用次数及排名；用户与权限组筛选互斥
+   * @description 管理员按日期、统计对象、平台模型和计费范围查看全局费用、Token、调用次数及排名
    * @tags admin
    * @name UsageStatisticsList
    * @summary 管理员查询全局用量统计
@@ -6125,8 +5807,6 @@ export namespace Admin {
       end_date?: string;
       /** 模型排名指标：cost/tokens/calls */
       model_rank_by?: string;
-      /** 权限组ID，与 user_id 互斥 */
-      permission_group_id?: number;
       /** 平台模型名 */
       platform_model_name?: string;
       /** 返回范围：all/models/users */

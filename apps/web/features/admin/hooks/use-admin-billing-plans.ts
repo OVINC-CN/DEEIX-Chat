@@ -34,7 +34,6 @@ export function useAdminBillingPlans({ setPlans }: UseAdminBillingPlansOptions) 
         currency: "USD",
         billingInterval: planForm.billingInterval,
         periodCreditUSD: parsePrice(planForm.periodCredit),
-        permissionGroupID: Number(planForm.permissionGroupID) || undefined,
       });
       setPlans((current) => current.map((plan) => plan.id === data.plan.id ? data.plan : plan));
       invalidateAdminReferenceDataCache();

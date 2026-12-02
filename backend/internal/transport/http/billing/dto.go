@@ -109,13 +109,12 @@ type RedeemCodeRequest struct {
 
 // UpdateBillingPlanRequest 保存周期套餐。
 type UpdateBillingPlanRequest struct {
-	Name              string   `json:"name" binding:"required,min=1,max=64"`
-	Description       *string  `json:"description" binding:"required,max=255"`
-	PeriodCreditUSD   *float64 `json:"periodCreditUSD" binding:"required,gte=0"`
-	Currency          string   `json:"currency,omitempty" binding:"omitempty,max=16"`
-	AmountUSD         *float64 `json:"amountUSD" binding:"required,gte=0"`
-	BillingInterval   string   `json:"billingInterval" binding:"required,oneof=month year lifetime"`
-	PermissionGroupID *uint    `json:"permissionGroupID,omitempty" extensions:"x-nullable"`
+	Name            string   `json:"name" binding:"required,min=1,max=64"`
+	Description     *string  `json:"description" binding:"required,max=255"`
+	PeriodCreditUSD *float64 `json:"periodCreditUSD" binding:"required,gte=0"`
+	Currency        string   `json:"currency,omitempty" binding:"omitempty,max=16"`
+	AmountUSD       *float64 `json:"amountUSD" binding:"required,gte=0"`
+	BillingInterval string   `json:"billingInterval" binding:"required,oneof=month year lifetime"`
 }
 
 type nullableIntRequest struct {
@@ -184,7 +183,6 @@ type BillingPlanResponse struct {
 	PeriodCreditNanousd int64                  `json:"periodCreditNanousd"`
 	SortOrder           int                    `json:"sortOrder"`
 	IsActive            bool                   `json:"isActive"`
-	PermissionGroupID   *uint                  `json:"permissionGroupID" extensions:"x-nullable,!x-omitempty"`
 	Prices              []BillingPriceResponse `json:"prices"`
 }
 
@@ -736,7 +734,6 @@ func toPlanListResponse(views []appbilling.BillingPlanView) []BillingPlanRespons
 			PeriodCreditNanousd: v.PeriodCreditNanousd,
 			SortOrder:           v.SortOrder,
 			IsActive:            v.IsActive,
-			PermissionGroupID:   v.PermissionGroupID,
 			Prices:              prices,
 		})
 	}
@@ -1194,7 +1191,6 @@ func planUpdateInputFromRequest(req UpdateBillingPlanRequest) appbilling.PlanUpd
 		Currency:            req.Currency,
 		AmountCents:         usdToCents(*req.AmountUSD),
 		BillingInterval:     req.BillingInterval,
-		PermissionGroupID:   req.PermissionGroupID,
 	}
 }
 

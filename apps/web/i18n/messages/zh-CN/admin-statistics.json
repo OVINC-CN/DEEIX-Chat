@@ -25,12 +25,8 @@
     "subjectSelect": {
       "allUsers": "全部用户",
       "users": "用户",
-      "permissionGroups": "权限组",
       "searchUsers": "搜索用户名、昵称或邮箱",
-      "searchPermissionGroups": "搜索权限组",
       "emptyUsers": "没有匹配的用户。",
-      "emptyPermissionGroups": "没有匹配的权限组。",
-      "memberCount": "{count} 人",
       "loadFailed": "用户列表加载失败"
     }
   },

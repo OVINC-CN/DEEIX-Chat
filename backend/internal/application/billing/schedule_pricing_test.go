@@ -144,7 +144,6 @@ func TestBuildUsageLedgerAppliesSchedulePeriodAtBillingTime(t *testing.T) {
 		},
 	}
 	service := NewService(repo)
-	service.SetGroupRateMultiplierResolver(&groupRateResolverStub{percent: 100})
 
 	for _, tc := range []struct {
 		at     string
@@ -214,5 +213,29 @@ func TestUpsertModelPricingValidatesAndNormalizesSchedule(t *testing.T) {
 	cleared, err := service.UpsertModelPricing(t.Context(), ModelPricingInput{PlatformModelName: "chat-model", PricingMode: domainbilling.PricingModeToken, InputNanousdPerMTokens: 1})
 	if err != nil || cleared.SchedulePricingJSON != "{}" {
 		t.Fatalf("omitting the schedule must clear it to {}, got %q err=%v", cleared.SchedulePricingJSON, err)
+	}
+}
+
+func TestComposeRatePercent(t *testing.T) {
+	discounted := composeRatePercent(billingRateMultiplier{Numerator: 1, Denominator: 1}, 80)
+	if got := applyRateMultiplier(1000, discounted); got != 800 {
+		t.Fatalf("expected 80%% multiplier to yield 800, got %d", got)
+	}
+
+	composed := composeRatePercent(billingRateMultiplier{Numerator: 6, Denominator: 1}, 80)
+	if got := applyRateMultiplier(1000, composed); got != 4800 {
+		t.Fatalf("expected composed 6x * 80%% multiplier to yield 4800, got %d", got)
+	}
+}
+
+func TestComposeRatePercentIdentity(t *testing.T) {
+	base := billingRateMultiplier{Numerator: 2, Denominator: 1}
+	result := composeRatePercent(base, 100)
+	if result != base {
+		t.Fatalf("100%% should return base unchanged, got %+v", result)
+	}
+	result = composeRatePercent(base, 0)
+	if result != base {
+		t.Fatalf("0%% should return base unchanged, got %+v", result)
 	}
 }

@@ -34,13 +34,12 @@ const (
 
 // UserSubscriptionSnapshot 描述用户当前订阅的派生结果。
 type UserSubscriptionSnapshot struct {
-	UserID            uint
-	PlanID            *uint
-	PlanName          string
-	Tier              string
-	Status            string
-	ExpiresAt         *time.Time
-	PermissionGroupID *uint
+	UserID    uint
+	PlanID    *uint
+	PlanName  string
+	Tier      string
+	Status    string
+	ExpiresAt *time.Time
 }
 
 // UserBillingAccountSnapshot 描述用户按量余额的派生结果。
@@ -63,49 +62,10 @@ type Service struct {
 	modelPricingCatalog           modelPricingCatalogProvider
 	nativeToolCatalog             nativeToolCatalogProvider
 	auditWriter                   auditWriter
-	groupRateResolver             groupRateMultiplierResolver
-	permissionGroupLookup         permissionGroupLookup
-	permissionGroupPlanCounter    permissionGroupPlanCounter
 	redemptionCodeKeyring         *secretbox.Keyring
 }
 
-// groupRateMultiplierResolver 提供用户权限组计费倍率查询能力。
-type groupRateMultiplierResolver interface {
-	GetUserModelGroupRateMultiplierPercent(ctx context.Context, userID uint, platformModelID uint, extraGroupIDs []uint) (int, error)
-}
-
-type permissionGroupLookup interface {
-	PermissionGroupExists(ctx context.Context, id uint) (bool, error)
-	ListDefaultGroupIDs(ctx context.Context) ([]uint, error)
-}
-
-type permissionGroupPlanCounter interface {
-	CountPlansWithPermissionGroup(ctx context.Context, groupID uint) (int64, error)
-}
-
-// SetGroupRateMultiplierResolver 注入权限组计费倍率解析能力。
-func (s *Service) SetGroupRateMultiplierResolver(resolver groupRateMultiplierResolver) {
-	s.groupRateResolver = resolver
-}
-
-// SetPermissionGroupLookup 注入权限组存在性校验能力。
-func (s *Service) SetPermissionGroupLookup(lookup permissionGroupLookup) {
-	s.permissionGroupLookup = lookup
-}
-
-// resolveGroupRatePercent 返回用户权限组计费倍率百分比（100 = 1.0x）。
-func (s *Service) resolveGroupRatePercent(ctx context.Context, userID uint, platformModelID uint, subscriptionGroupID *uint) (int, error) {
-	if s.groupRateResolver == nil || userID == 0 {
-		return 100, nil
-	}
-	var extraGroupIDs []uint
-	if subscriptionGroupID != nil {
-		extraGroupIDs = append(extraGroupIDs, *subscriptionGroupID)
-	}
-	return s.groupRateResolver.GetUserModelGroupRateMultiplierPercent(ctx, userID, platformModelID, extraGroupIDs)
-}
-
-// composeRatePercent 按百分比叠加倍率（100 = 1.0x），权限组倍率与时段倍率共用。
+// composeRatePercent 按百分比叠加倍率（100 = 1.0x）。
 func composeRatePercent(base billingRateMultiplier, percent int) billingRateMultiplier {
 	if percent <= 0 || percent == 100 {
 		return base
@@ -310,7 +270,6 @@ type PlanUpdateInput struct {
 	Currency            string
 	AmountCents         int64
 	BillingInterval     string
-	PermissionGroupID   *uint
 }
 
 // PaymentOrderInput 定义创建支付单入参。
@@ -351,19 +310,7 @@ type BillingAccountBalanceInput struct {
 
 // NewService 创建服务。
 func NewService(repo repository.BillingRepository) *Service {
-	service := &Service{repo: repo}
-	if counter, ok := repo.(permissionGroupPlanCounter); ok {
-		service.permissionGroupPlanCounter = counter
-	}
-	return service
-}
-
-// CountPlansWithPermissionGroup 返回绑定指定权限组的套餐数量。
-func (s *Service) CountPlansWithPermissionGroup(ctx context.Context, groupID uint) (int64, error) {
-	if s.permissionGroupPlanCounter == nil {
-		return 0, ErrPermissionGroupReferenceCounterUnavailable
-	}
-	return s.permissionGroupPlanCounter.CountPlansWithPermissionGroup(ctx, groupID)
+	return &Service{repo: repo}
 }
 
 // SetModelPricingInvalidator 注入模型定价变更后的外部缓存失效回调。
@@ -547,7 +494,6 @@ func (s *Service) ListPlans(ctx context.Context) ([]BillingPlanView, error) {
 			PeriodCreditNanousd: item.PeriodCreditNanousd,
 			SortOrder:           item.SortOrder,
 			IsActive:            item.IsActive,
-			PermissionGroupID:   item.PermissionGroupID,
 			Prices:              priceMap[item.ID],
 		})
 	}
@@ -605,11 +551,9 @@ func (s *Service) ListCurrentSubscriptionSnapshots(
 		planID := subscription.PlanID
 		planCode := ""
 		planName := ""
-		var permGroupID *uint
 		if plan, ok := planMap[planID]; ok {
 			planCode = strings.TrimSpace(plan.Code)
 			planName = strings.TrimSpace(plan.Name)
-			permGroupID = plan.PermissionGroupID
 		}
 
 		status := strings.TrimSpace(subscription.Status)
@@ -620,13 +564,12 @@ func (s *Service) ListCurrentSubscriptionSnapshots(
 		}
 
 		results[userID] = UserSubscriptionSnapshot{
-			UserID:            userID,
-			PlanID:            &planID,
-			PlanName:          textutil.FirstNonEmpty(planName, strings.ToUpper(planCode)),
-			Tier:              textutil.FirstNonEmpty(planCode, "free"),
-			Status:            textutil.FirstNonEmpty(status, "free"),
-			ExpiresAt:         expiresAt,
-			PermissionGroupID: permGroupID,
+			UserID:    userID,
+			PlanID:    &planID,
+			PlanName:  textutil.FirstNonEmpty(planName, strings.ToUpper(planCode)),
+			Tier:      textutil.FirstNonEmpty(planCode, "free"),
+			Status:    textutil.FirstNonEmpty(status, "free"),
+			ExpiresAt: expiresAt,
 		}
 	}
 
@@ -1060,13 +1003,6 @@ func (s *Service) UpdatePlan(ctx context.Context, planID uint, input PlanUpdateI
 	if err != nil {
 		return nil, mapPlanMutationError(err)
 	}
-	permissionGroupID, err := s.resolvePlanPermissionGroupID(ctx, input.PermissionGroupID)
-	if err != nil {
-		return nil, err
-	}
-	if err := s.validatePermissionGroupID(ctx, permissionGroupID); err != nil {
-		return nil, err
-	}
 
 	plan := &domainbilling.Plan{
 		ID:                  current.ID,
@@ -1077,7 +1013,6 @@ func (s *Service) UpdatePlan(ctx context.Context, planID uint, input PlanUpdateI
 		PeriodCreditNanousd: clampNonNegative(input.PeriodCreditNanousd),
 		SortOrder:           current.SortOrder,
 		IsActive:            true,
-		PermissionGroupID:   permissionGroupID,
 	}
 	price := &domainbilling.Price{
 		PlanID:          current.ID,
@@ -1100,7 +1035,6 @@ func (s *Service) UpdatePlan(ctx context.Context, planID uint, input PlanUpdateI
 		PeriodCreditNanousd: plan.PeriodCreditNanousd,
 		SortOrder:           plan.SortOrder,
 		IsActive:            plan.IsActive,
-		PermissionGroupID:   plan.PermissionGroupID,
 		Prices: []BillingPriceView{
 			{
 				PlanID:          plan.ID,
@@ -1123,41 +1057,6 @@ func mapPlanMutationError(err error) error {
 	default:
 		return err
 	}
-}
-
-func (s *Service) resolvePlanPermissionGroupID(ctx context.Context, groupID *uint) (*uint, error) {
-	if groupID != nil {
-		return groupID, nil
-	}
-	if s.permissionGroupLookup == nil {
-		return nil, ErrInvalidPermissionGroup
-	}
-	defaultIDs, err := s.permissionGroupLookup.ListDefaultGroupIDs(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if len(defaultIDs) == 0 {
-		return nil, ErrInvalidPermissionGroup
-	}
-	defaultID := defaultIDs[0]
-	return &defaultID, nil
-}
-
-func (s *Service) validatePermissionGroupID(ctx context.Context, groupID *uint) error {
-	if groupID == nil {
-		return nil
-	}
-	if *groupID == 0 || s.permissionGroupLookup == nil {
-		return ErrInvalidPermissionGroup
-	}
-	exists, err := s.permissionGroupLookup.PermissionGroupExists(ctx, *groupID)
-	if err != nil {
-		return err
-	}
-	if !exists {
-		return ErrInvalidPermissionGroup
-	}
-	return nil
 }
 
 // RecordUsageWithAuthorization 按请求开始时的计费授权记录用量并结算预算。
@@ -1347,14 +1246,10 @@ func calcEstimatedTokenNanousd(input UsageEstimateInput, rates usageEstimateToke
 		calcNanousdByToken(clampNonNegative(input.OutputTokens), applyRateMultiplier(rates.output, multiplier))
 }
 
-// EstimateUsageNanousd 按模型定价与用户费率估算一次调用的成本，用于在上游调用前校验预算。
-// 与账本使用同一套单价、阶梯、速度档位与权限组倍率；免费模型或未配置价格返回 0。
-func (s *Service) EstimateUsageNanousd(ctx context.Context, userID uint, input UsageEstimateInput) (int64, error) {
+// EstimateUsageNanousd 按模型定价与适用倍率估算一次调用的成本，用于在上游调用前校验预算。
+// 与账本使用同一套单价、阶梯、速度档位与时段倍率；免费模型或未配置价格返回 0。
+func (s *Service) EstimateUsageNanousd(ctx context.Context, input UsageEstimateInput) (int64, error) {
 	platformModelName := strings.TrimSpace(input.PlatformModelName)
-	identity, err := s.resolvePlatformModelIdentity(ctx, platformModelName)
-	if err != nil && !errors.Is(err, repository.ErrNotFound) {
-		return 0, err
-	}
 	pricing, err := s.getResolvedModelPricing(ctx, platformModelName)
 	if err != nil && !errors.Is(err, repository.ErrNotFound) {
 		return 0, err
@@ -1372,19 +1267,6 @@ func (s *Service) EstimateUsageNanousd(ctx context.Context, userID uint, input U
 		isAnthropicFastMode(providerProtocol, "", requestSpeed),
 		resolveBillingServiceTier(providerProtocol, requestServiceTier),
 	)
-	snap, err := s.GetCurrentSubscriptionSnapshot(ctx, userID, time.Now())
-	if err != nil {
-		return 0, err
-	}
-	var subGroupID *uint
-	if snap != nil {
-		subGroupID = snap.PermissionGroupID
-	}
-	groupRatePercent, err := s.resolveGroupRatePercent(ctx, userID, identity.PlatformModelID, subGroupID)
-	if err != nil {
-		return 0, err
-	}
-	rateMultiplier = composeRatePercent(rateMultiplier, groupRatePercent)
 	if schedule := resolveSchedulePeriodJSON(pricing.SchedulePricingJSON, time.Now()); schedule != nil {
 		rateMultiplier = composeRatePercent(rateMultiplier, schedule.RatePercent)
 	}
@@ -1735,23 +1617,6 @@ func (s *Service) BuildUsageLedger(ctx context.Context, input UsagePricingInput)
 			return nil, err
 		}
 	}
-	var groupRatePercent int = 100
-	var subGroupID *uint
-	if mode != "self" {
-		snap, snapErr := s.GetCurrentSubscriptionSnapshot(ctx, input.UserID, time.Now())
-		if snapErr != nil {
-			return nil, snapErr
-		}
-		if snap != nil {
-			subGroupID = snap.PermissionGroupID
-		}
-		var grpErr error
-		groupRatePercent, grpErr = s.resolveGroupRatePercent(ctx, input.UserID, identity.PlatformModelID, subGroupID)
-		if grpErr != nil {
-			return nil, grpErr
-		}
-		rateMultiplier = composeRatePercent(rateMultiplier, groupRatePercent)
-	}
 	pricing, err := s.repo.GetModelPricing(ctx, platformModelName)
 	if err != nil && !errors.Is(err, repository.ErrNotFound) {
 		return nil, err
@@ -1934,7 +1799,7 @@ func (s *Service) BuildUsageLedger(ctx context.Context, input UsagePricingInput)
 			outputBilledNanousd = calcNanousdByToken(input.OutputTokens+input.ReasoningTokens, outputNanousdPerMTokens)
 		}
 	}
-	serviceItems, serviceBilledNanousd, err := s.buildUsageServiceItems(ctx, input.ServiceItems, mode, input.UserID, subGroupID)
+	serviceItems, serviceBilledNanousd, err := s.buildUsageServiceItems(ctx, input.ServiceItems, mode)
 	if err != nil {
 		return nil, err
 	}
@@ -2340,14 +2205,14 @@ func (s *Service) UpsertModelPricing(ctx context.Context, input ModelPricingInpu
 	return &view, nil
 }
 
-func (s *Service) buildUsageServiceItems(ctx context.Context, inputs []ServiceUsageInput, billingMode string, userID uint, subscriptionGroupID *uint) ([]domainbilling.UsageServiceItem, int64, error) {
+func (s *Service) buildUsageServiceItems(ctx context.Context, inputs []ServiceUsageInput, billingMode string) ([]domainbilling.UsageServiceItem, int64, error) {
 	if len(inputs) == 0 {
 		return []domainbilling.UsageServiceItem{}, 0, nil
 	}
 	results := make([]domainbilling.UsageServiceItem, 0, len(inputs))
 	var total int64
 	for _, input := range inputs {
-		item, err := s.buildUsageServiceItem(ctx, input, billingMode, userID, subscriptionGroupID)
+		item, err := s.buildUsageServiceItem(ctx, input, billingMode)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -2410,7 +2275,7 @@ func usageServiceItemSnapshots(items []domainbilling.UsageServiceItem) []map[str
 	return results
 }
 
-func (s *Service) buildUsageServiceItem(ctx context.Context, input ServiceUsageInput, billingMode string, userID uint, subscriptionGroupID *uint) (domainbilling.UsageServiceItem, error) {
+func (s *Service) buildUsageServiceItem(ctx context.Context, input ServiceUsageInput, billingMode string) (domainbilling.UsageServiceItem, error) {
 	usageSpeed := normalizeUsageSpeed(input.UsageSpeed)
 	requestSpeed := normalizeUsageSpeed(input.RequestSpeed)
 	billingSpeed := resolveBillingSpeed(input.ProviderProtocol, usageSpeed, requestSpeed)
@@ -2460,14 +2325,6 @@ func (s *Service) buildUsageServiceItem(ctx context.Context, input ServiceUsageI
 	identity, err := s.resolvePlatformModelIdentity(ctx, item.PlatformModelName)
 	if err != nil && !errors.Is(err, repository.ErrNotFound) {
 		return item, err
-	}
-	if billingMode != "self" {
-		groupRatePercent, err := s.resolveGroupRatePercent(ctx, userID, identity.PlatformModelID, subscriptionGroupID)
-		if err != nil {
-			return item, err
-		}
-		rateMultiplier = composeRatePercent(rateMultiplier, groupRatePercent)
-		item.RateMultiplier = billingRateMultiplierValue(rateMultiplier)
 	}
 	var pricing *domainbilling.ModelPricing
 	resolvedPlatformModelName := strings.TrimSpace(identity.PlatformModelName)
@@ -2621,7 +2478,6 @@ type UsageStatisticsFilter struct {
 	StartDate         time.Time
 	EndDate           time.Time
 	UserID            uint
-	PermissionGroupID uint
 	PlatformModelName string
 	BillingScope      string
 	Section           string
@@ -2631,9 +2487,6 @@ type UsageStatisticsFilter struct {
 
 // GetUsageStatistics 查询管理员仪表盘使用的全局用量统计。
 func (s *Service) GetUsageStatistics(ctx context.Context, filter UsageStatisticsFilter) (domainbilling.UsageStatistics, error) {
-	if filter.UserID > 0 && filter.PermissionGroupID > 0 {
-		return domainbilling.UsageStatistics{}, ErrInvalidUsageStatisticsSubject
-	}
 	statisticsRepo, ok := s.repo.(repository.UsageStatisticsRepository)
 	if !ok {
 		return domainbilling.UsageStatistics{}, errors.New("usage statistics repository unavailable")
@@ -2653,8 +2506,6 @@ func (s *Service) GetUsageStatistics(ctx context.Context, filter UsageStatistics
 		StartDate:         startDate,
 		EndDateExclusive:  endDate.AddDate(0, 0, 1),
 		UserID:            filter.UserID,
-		PermissionGroupID: filter.PermissionGroupID,
-		MembershipAt:      time.Now(),
 		PlatformModelName: strings.TrimSpace(filter.PlatformModelName),
 		BillingScope:      strings.TrimSpace(filter.BillingScope),
 		Granularity:       granularity,

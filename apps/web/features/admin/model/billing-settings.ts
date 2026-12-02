@@ -50,7 +50,6 @@ export type PlanFormState = {
   amount: string;
   billingInterval: string;
   periodCredit: string;
-  permissionGroupID: string;
 };
 
 export type ModelPricingExportEntry = {
@@ -255,21 +254,14 @@ export function createFormState(row: BillingModelPricingRow): PricingFormState {
   };
 }
 
-export function createPlanFormState(plan: AdminBillingPlanDTO, defaultPermissionGroupID?: number): PlanFormState {
+export function createPlanFormState(plan: AdminBillingPlanDTO): PlanFormState {
   const defaultPrice = plan.prices.find((item) => item.isDefault) || plan.prices[0];
-  let permissionGroupID = "";
-  if (plan.permissionGroupID != null) {
-    permissionGroupID = String(plan.permissionGroupID);
-  } else if (defaultPermissionGroupID) {
-    permissionGroupID = String(defaultPermissionGroupID);
-  }
   return {
     name: plan.name || "",
     description: plan.description || "",
     amount: String((defaultPrice?.amountCents ?? 0) / 100),
     billingInterval: defaultPrice?.billingInterval || "month",
     periodCredit: String(plan.periodCreditUSD ?? 0),
-    permissionGroupID,
   };
 }
 

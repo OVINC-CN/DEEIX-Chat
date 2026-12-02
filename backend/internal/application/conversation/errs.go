@@ -91,7 +91,7 @@ var (
 	ErrMessageParentDeleted    = apperr.New("conversation.message_parent_deleted", "parent message was deleted")
 	ErrModelRouteNotConfigured = apperr.NewMasked("llm.model_route_not_configured", "model route is not configured", "model route not configured")
 	// ErrModelAccessDenied 当前用户无权使用此模型。
-	ErrModelAccessDenied = apperr.NewMasked("llm.model_access_denied", "you do not have access to this model", "model access denied by group policy")
+	ErrModelAccessDenied = apperr.NewMasked("llm.model_access_denied", "you do not have access to this model", "model access denied by access scope")
 	// ErrUpstreamRequestFailed 上游请求失败。对外错误码与文案取决于上游错误特征，由 transport 按 MessageErrorCode /
 	// messageErrorSummary 逐次判定，因此不在这里声明。
 	ErrUpstreamRequestFailed = errors.New("upstream request failed")

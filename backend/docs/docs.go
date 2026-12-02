@@ -4480,123 +4480,6 @@ const docTemplate = `{
                 ]
             }
         },
-        "/admin/models/{modelID}/permission-groups": {
-            "get": {
-                "description": "返回平台模型的手动权限组与动态规则命中的有效权限组",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "admin"
-                ],
-                "summary": "管理员列出模型权限组",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "平台模型ID",
-                        "name": "modelID",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/ModelPermissionGroupsResponseDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            },
-            "put": {
-                "description": "全量替换平台模型的手动权限组，不影响权限组动态规则",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "admin"
-                ],
-                "summary": "管理员设置模型手动权限组",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "平台模型ID",
-                        "name": "modelID",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "权限组 ID 集合",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/SetModelPermissionGroupsRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/ModelPermissionGroupsResponseDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            }
-        },
         "/admin/payment-orders": {
             "get": {
                 "description": "管理员分页查看订阅和充值支付单",
@@ -4681,458 +4564,6 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/admin/permission-groups": {
-            "get": {
-                "description": "返回全部模型访问权限组，默认组优先",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "admin"
-                ],
-                "summary": "管理员列出权限组",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/PermissionGroupListResponseDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            },
-            "post": {
-                "description": "创建模型访问权限组并设置计费倍率",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "admin"
-                ],
-                "summary": "管理员创建权限组",
-                "parameters": [
-                    {
-                        "description": "权限组参数",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/CreatePermissionGroupRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/PermissionGroupDataResponseDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/admin/permission-groups/{id}": {
-            "delete": {
-                "description": "删除权限组及其模型、用户关联；默认组和被套餐引用的权限组不可删除",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "admin"
-                ],
-                "summary": "管理员删除权限组",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "权限组ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/DeletePermissionGroupResponseDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            },
-            "patch": {
-                "description": "更新权限组名称、说明与计费倍率",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "admin"
-                ],
-                "summary": "管理员更新权限组",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "权限组ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "权限组参数",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/UpdatePermissionGroupRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/PermissionGroupDataResponseDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/admin/permission-groups/{id}/models": {
-            "get": {
-                "description": "返回权限组授权的平台模型 ID 集合",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "admin"
-                ],
-                "summary": "管理员列出权限组模型",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "权限组ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/GroupModelsResponseDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            },
-            "put": {
-                "description": "全量替换权限组授权的平台模型 ID 集合与动态访问规则",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "admin"
-                ],
-                "summary": "管理员设置权限组模型",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "权限组ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "平台模型 ID 集合",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/SetGroupModelsRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/GroupModelsResponseDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/admin/permission-groups/{id}/users": {
-            "get": {
-                "description": "返回权限组内的用户 ID 集合",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "admin"
-                ],
-                "summary": "管理员列出权限组用户",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "权限组ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/GroupUsersResponseDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            },
-            "put": {
-                "description": "全量替换权限组内的用户 ID 集合",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "admin"
-                ],
-                "summary": "管理员设置权限组用户",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "权限组ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "用户 ID 集合",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/SetGroupUsersRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/GroupUsersResponseDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/AdminErrorDoc"
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/AdminErrorDoc"
                         }
@@ -5609,7 +5040,7 @@ const docTemplate = `{
         },
         "/admin/usage-statistics": {
             "get": {
-                "description": "管理员按日期、统计对象、平台模型和计费范围查看全局费用、Token、调用次数及排名；用户与权限组筛选互斥",
+                "description": "管理员按日期、统计对象、平台模型和计费范围查看全局费用、Token、调用次数及排名",
                 "consumes": [
                     "application/json"
                 ],
@@ -5637,12 +5068,6 @@ const docTemplate = `{
                         "type": "integer",
                         "description": "用户ID",
                         "name": "user_id",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "权限组ID，与 user_id 互斥",
-                        "name": "permission_group_id",
                         "in": "query"
                     },
                     {
@@ -14079,7 +13504,6 @@ const docTemplate = `{
                 "name",
                 "periodCreditNanousd",
                 "periodCreditUSD",
-                "permissionGroupID",
                 "prices",
                 "sortOrder"
             ],
@@ -14107,11 +13531,6 @@ const docTemplate = `{
                 },
                 "periodCreditUSD": {
                     "type": "number"
-                },
-                "permissionGroupID": {
-                    "type": "integer",
-                    "x-nullable": true,
-                    "x-omitempty": false
                 },
                 "prices": {
                     "type": "array",
@@ -14290,7 +13709,7 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "multiUser": {
-                    "description": "MultiUser 存在多个账号：账号管理、权限组。",
+                    "description": "MultiUser 存在多个账号：账号管理。",
                     "type": "boolean"
                 },
                 "registration": {
@@ -15788,27 +15207,6 @@ const docTemplate = `{
                 }
             }
         },
-        "CreatePermissionGroupRequest": {
-            "type": "object",
-            "required": [
-                "name"
-            ],
-            "properties": {
-                "description": {
-                    "type": "string",
-                    "maxLength": 512
-                },
-                "name": {
-                    "type": "string",
-                    "maxLength": 128
-                },
-                "rateMultiplierPercent": {
-                    "type": "integer",
-                    "maximum": 10000,
-                    "minimum": 0
-                }
-            }
-        },
         "CreateRedemptionCodeRequest": {
             "type": "object",
             "required": [
@@ -16098,36 +15496,6 @@ const docTemplate = `{
             "properties": {
                 "data": {
                     "$ref": "#/definitions/DeleteFileResponse"
-                },
-                "errorMsg": {
-                    "type": "string"
-                }
-            }
-        },
-        "DeletePermissionGroupResponse": {
-            "type": "object",
-            "required": [
-                "deleted",
-                "summary"
-            ],
-            "properties": {
-                "deleted": {
-                    "type": "boolean"
-                },
-                "summary": {
-                    "$ref": "#/definitions/PermissionGroupDeleteSummaryResponse"
-                }
-            }
-        },
-        "DeletePermissionGroupResponseDoc": {
-            "type": "object",
-            "required": [
-                "data",
-                "errorMsg"
-            ],
-            "properties": {
-                "data": {
-                    "$ref": "#/definitions/DeletePermissionGroupResponse"
                 },
                 "errorMsg": {
                     "type": "string"
@@ -16837,71 +16205,6 @@ const docTemplate = `{
                 }
             }
         },
-        "GroupModelsResponse": {
-            "type": "object",
-            "required": [
-                "modelIDs",
-                "rules"
-            ],
-            "properties": {
-                "modelIDs": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
-                },
-                "rules": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/PermissionGroupModelRuleResponse"
-                    }
-                }
-            }
-        },
-        "GroupModelsResponseDoc": {
-            "type": "object",
-            "required": [
-                "data",
-                "errorMsg"
-            ],
-            "properties": {
-                "data": {
-                    "$ref": "#/definitions/GroupModelsResponse"
-                },
-                "errorMsg": {
-                    "type": "string"
-                }
-            }
-        },
-        "GroupUsersResponse": {
-            "type": "object",
-            "required": [
-                "userIDs"
-            ],
-            "properties": {
-                "userIDs": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
-                }
-            }
-        },
-        "GroupUsersResponseDoc": {
-            "type": "object",
-            "required": [
-                "data",
-                "errorMsg"
-            ],
-            "properties": {
-                "data": {
-                    "$ref": "#/definitions/GroupUsersResponse"
-                },
-                "errorMsg": {
-                    "type": "string"
-                }
-            }
-        },
         "IdentityProviderDeleteResponse": {
             "type": "object",
             "required": [
@@ -17283,12 +16586,6 @@ const docTemplate = `{
                     "minItems": 1,
                     "items": {
                         "$ref": "#/definitions/ImportUpstreamModelItemRequest"
-                    }
-                },
-                "permissionGroupIDs": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
                     }
                 }
             }
@@ -18768,53 +18065,6 @@ const docTemplate = `{
                             "type": "integer"
                         }
                     }
-                },
-                "errorMsg": {
-                    "type": "string"
-                }
-            }
-        },
-        "ModelPermissionGroupsResponse": {
-            "type": "object",
-            "required": [
-                "effectiveGroupIDs",
-                "manualGroupIDs",
-                "matchedGroupIDs",
-                "unassigned"
-            ],
-            "properties": {
-                "effectiveGroupIDs": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
-                },
-                "manualGroupIDs": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
-                },
-                "matchedGroupIDs": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
-                },
-                "unassigned": {
-                    "type": "boolean"
-                }
-            }
-        },
-        "ModelPermissionGroupsResponseDoc": {
-            "type": "object",
-            "required": [
-                "data",
-                "errorMsg"
-            ],
-            "properties": {
-                "data": {
-                    "$ref": "#/definitions/ModelPermissionGroupsResponse"
                 },
                 "errorMsg": {
                     "type": "string"
@@ -20362,174 +19612,6 @@ const docTemplate = `{
                 },
                 "type": {
                     "type": "string"
-                }
-            }
-        },
-        "PermissionGroupDataResponse": {
-            "type": "object",
-            "required": [
-                "group"
-            ],
-            "properties": {
-                "group": {
-                    "$ref": "#/definitions/PermissionGroupResponse"
-                }
-            }
-        },
-        "PermissionGroupDataResponseDoc": {
-            "type": "object",
-            "required": [
-                "data",
-                "errorMsg"
-            ],
-            "properties": {
-                "data": {
-                    "$ref": "#/definitions/PermissionGroupDataResponse"
-                },
-                "errorMsg": {
-                    "type": "string"
-                }
-            }
-        },
-        "PermissionGroupDeleteSummaryResponse": {
-            "type": "object",
-            "required": [
-                "manualModelCount",
-                "manualUserCount",
-                "planCount",
-                "ruleCount"
-            ],
-            "properties": {
-                "manualModelCount": {
-                    "type": "integer"
-                },
-                "manualUserCount": {
-                    "type": "integer"
-                },
-                "planCount": {
-                    "type": "integer"
-                },
-                "ruleCount": {
-                    "type": "integer"
-                }
-            }
-        },
-        "PermissionGroupListResponse": {
-            "type": "object",
-            "required": [
-                "results"
-            ],
-            "properties": {
-                "results": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/PermissionGroupResponse"
-                    }
-                }
-            }
-        },
-        "PermissionGroupListResponseDoc": {
-            "type": "object",
-            "required": [
-                "data",
-                "errorMsg"
-            ],
-            "properties": {
-                "data": {
-                    "$ref": "#/definitions/PermissionGroupListResponse"
-                },
-                "errorMsg": {
-                    "type": "string"
-                }
-            }
-        },
-        "PermissionGroupModelRuleRequest": {
-            "type": "object",
-            "required": [
-                "type"
-            ],
-            "properties": {
-                "type": {
-                    "type": "string",
-                    "maxLength": 32
-                },
-                "value": {
-                    "type": "string",
-                    "maxLength": 128
-                }
-            }
-        },
-        "PermissionGroupModelRuleResponse": {
-            "type": "object",
-            "required": [
-                "type",
-                "value"
-            ],
-            "properties": {
-                "type": {
-                    "type": "string"
-                },
-                "value": {
-                    "type": "string"
-                }
-            }
-        },
-        "PermissionGroupResponse": {
-            "type": "object",
-            "required": [
-                "createdAt",
-                "description",
-                "id",
-                "isDefault",
-                "manualModelCount",
-                "manualUserCount",
-                "modelCount",
-                "name",
-                "rateMultiplierPercent",
-                "ruleModelCount",
-                "subscriptionUserCount",
-                "updatedAt",
-                "userCount"
-            ],
-            "properties": {
-                "createdAt": {
-                    "type": "string"
-                },
-                "description": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "isDefault": {
-                    "type": "boolean"
-                },
-                "manualModelCount": {
-                    "type": "integer"
-                },
-                "manualUserCount": {
-                    "type": "integer"
-                },
-                "modelCount": {
-                    "type": "integer"
-                },
-                "name": {
-                    "type": "string"
-                },
-                "rateMultiplierPercent": {
-                    "type": "integer"
-                },
-                "ruleModelCount": {
-                    "type": "integer"
-                },
-                "subscriptionUserCount": {
-                    "type": "integer"
-                },
-                "updatedAt": {
-                    "type": "string"
-                },
-                "userCount": {
-                    "type": "integer"
                 }
             }
         },
@@ -22292,34 +21374,6 @@ const docTemplate = `{
                 }
             }
         },
-        "SetGroupModelsRequest": {
-            "type": "object",
-            "properties": {
-                "modelIDs": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
-                },
-                "rules": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/PermissionGroupModelRuleRequest"
-                    }
-                }
-            }
-        },
-        "SetGroupUsersRequest": {
-            "type": "object",
-            "properties": {
-                "userIDs": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
-                }
-            }
-        },
         "SetMessageFeedbackRequest": {
             "type": "object",
             "properties": {
@@ -22329,17 +21383,6 @@ const docTemplate = `{
                         "up",
                         "down"
                     ]
-                }
-            }
-        },
-        "SetModelPermissionGroupsRequest": {
-            "type": "object",
-            "properties": {
-                "groupIDs": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
                 }
             }
         },
@@ -23031,10 +22074,6 @@ const docTemplate = `{
                 "periodCreditUSD": {
                     "type": "number",
                     "minimum": 0
-                },
-                "permissionGroupID": {
-                    "type": "integer",
-                    "x-nullable": true
                 }
             }
         },
@@ -23276,27 +22315,6 @@ const docTemplate = `{
                 "name": {
                     "type": "string",
                     "maxLength": 64
-                }
-            }
-        },
-        "UpdatePermissionGroupRequest": {
-            "type": "object",
-            "required": [
-                "name"
-            ],
-            "properties": {
-                "description": {
-                    "type": "string",
-                    "maxLength": 512
-                },
-                "name": {
-                    "type": "string",
-                    "maxLength": 128
-                },
-                "rateMultiplierPercent": {
-                    "type": "integer",
-                    "maximum": 10000,
-                    "minimum": 0
                 }
             }
         },

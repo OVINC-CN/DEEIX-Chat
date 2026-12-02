@@ -41,7 +41,6 @@ export function AdminBillingPage() {
         <BillingPlanSection
           plans={billing.plans}
           setPlans={billing.setPlans}
-          permissionGroups={billing.permissionGroups}
           loading={billing.loading}
         />
       </FeatureGate>

@@ -66,7 +66,7 @@ apps/*  →  packages/core  →  packages/api-contract  →  backend/docs/swagge
 
 | 键 | 含义  | 关闭时受影响的路由 |
 |---|---|---|
-| `multiUser` | 多个账号：账号管理、权限组 | `/admin/users*`、`/admin/user-auth-events`、`/admin/permission-groups*`、`/admin/models/:id/permission-groups` |
+| `multiUser` | 多个账号：账号管理 | `/admin/users*`、`/admin/user-auth-events` |
 | `registration` | 自行注册 | `/auth/register/*` |
 | `identityProviders` | 第三方登录与身份绑定 | `/auth/providers*`（公开与管理）、`/me/identities*` |
 | `accountSecurity` | 密码、邮箱、两步验证、会话、注销 | `/auth/password/*`、`/auth/2fa/*`、`/me/2fa*`、`/me/email/*`、`/me/delete/*`、`DELETE /me`、`/auth/sessions*`、`/auth/logout-all` |

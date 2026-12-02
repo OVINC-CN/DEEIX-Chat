@@ -35,16 +35,6 @@ var (
 	ErrInvalidBillingPlan = apperr.New("billing.invalid_plan", "invalid billing plan")
 	// ErrBillingPlanNotFound 计费套餐不存在。
 	ErrBillingPlanNotFound = apperr.New("billing.plan_not_found", "billing plan not found")
-	// ErrInvalidPermissionGroup 非法权限组。
-	ErrInvalidPermissionGroup = apperr.New("billing.invalid_permission_group", "invalid permission group")
-	// ErrInvalidUsageStatisticsSubject 表示用量统计的用户与权限组筛选条件冲突。
-	ErrInvalidUsageStatisticsSubject = apperr.New("usage_statistics.subject_conflict", "user and permission group filters are mutually exclusive")
-	// ErrPermissionGroupReferenceCounterUnavailable 权限组套餐引用检查能力不可用。
-	ErrPermissionGroupReferenceCounterUnavailable = apperr.NewMasked(
-		"internal.error",
-		"internal server error",
-		"permission group reference counter unavailable",
-	)
 	// ErrSubscriptionEntitlementActive 当前仍存在有效付费订阅权益。
 	ErrSubscriptionEntitlementActive = apperr.New("billing.subscription_entitlement_active", "subscription entitlement is active")
 	// ErrRedemptionCodeHashUnavailable 兑换码哈希密钥不可用。

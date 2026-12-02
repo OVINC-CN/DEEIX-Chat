@@ -6,14 +6,12 @@ import {
   getAdminBillingConfig,
   getAdminUsageStatistics,
   listAdminLLMModels,
-  listPermissionGroups,
   type AdminUsageStatisticsBillingScope,
   type AdminUsageStatisticsData,
   type AdminUsageStatisticsModelRankDTO,
   type AdminUsageStatisticsRankBy,
   type AdminUsageStatisticsSection,
   type AdminUsageStatisticsUserRankDTO,
-  type PermissionGroup,
 } from "@/features/admin/api";
 import { listAllAdminPages } from "@/features/admin/api/shared";
 import { resolveAdminErrorMessage } from "@/features/admin/utils/admin-error";
@@ -21,14 +19,12 @@ import { type ModelSelectOption, resolveModelOptionIconUrl } from "@/entities/mo
 import { resolveAccessToken } from "@/shared/auth/resolve-access-token";
 import { normalizeBillingDisplayCurrency, type BillingDisplayOptions } from "@/entities/billing";
 import type { AdminUserDTO } from "@/features/admin/api/admin-types";
-import { useCapabilities } from "@/shared/capabilities";
 
 export type AdminStatisticsRangePreset = "7" | "30" | "90" | "custom";
 export type AdminStatisticsRangeError = "incomplete" | "invalid" | "tooLong" | null;
 export type AdminStatisticsSubject =
   | { type: "all" }
-  | { type: "user"; user: AdminUserDTO }
-  | { type: "permission-group"; permissionGroup: PermissionGroup };
+  | { type: "user"; user: AdminUserDTO };
 
 function formatLocalDate(date: Date): string {
   const year = date.getFullYear();
@@ -68,7 +64,6 @@ function validateDateRange(startDate: string, endDate: string): AdminStatisticsR
 }
 
 export function useAdminStatistics() {
-  const { flags: capabilities } = useCapabilities();
   const t = useTranslations("adminStatistics");
   const initialRangeRef = React.useRef(recentDateRange(30));
   const [startDate, setStartDateState] = React.useState(initialRangeRef.current.startDate);
@@ -85,7 +80,6 @@ export function useAdminStatistics() {
   const [loading, setLoading] = React.useState(true);
   const [reloadKey, setReloadKey] = React.useState(0);
   const [modelOptions, setModelOptions] = React.useState<ModelSelectOption[]>([]);
-  const [permissionGroups, setPermissionGroups] = React.useState<PermissionGroup[]>([]);
   const [referenceLoading, setReferenceLoading] = React.useState(true);
   const [billingDisplay, setBillingDisplay] = React.useState<BillingDisplayOptions>({
     currency: "USD",
@@ -109,11 +103,7 @@ export function useAdminStatistics() {
       billingScope,
       reloadKey,
       subject.type,
-      subject.type === "user"
-        ? subject.user.id
-        : subject.type === "permission-group"
-          ? subject.permissionGroup.id
-          : 0,
+      subject.type === "user" ? subject.user.id : 0,
     ]),
     [billingScope, endDate, platformModelName, reloadKey, startDate, subject],
   );
@@ -125,10 +115,9 @@ export function useAdminStatistics() {
       try {
         const token = await resolveAccessToken();
         if (!token) return;
-        const [configResult, modelsResult, permissionGroupsResult] = await Promise.allSettled([
+        const [configResult, modelsResult] = await Promise.allSettled([
           getAdminBillingConfig(token),
           listAllAdminPages((options) => listAdminLLMModels(token, { ...options, onlyActive: false })),
-          capabilities.multiUser ? listPermissionGroups(token) : [],
         ]);
         if (cancelled) return;
         if (configResult.status === "fulfilled") {
@@ -155,10 +144,7 @@ export function useAdminStatistics() {
             ),
           );
         }
-        if (permissionGroupsResult.status === "fulfilled") {
-          setPermissionGroups(permissionGroupsResult.value);
-        }
-        const rejectedResult = [configResult, modelsResult, permissionGroupsResult].find((result) => result.status === "rejected");
+        const rejectedResult = [configResult, modelsResult].find((result) => result.status === "rejected");
         if (rejectedResult?.status === "rejected") {
           toast.error(t("toasts.referenceLoadFailed"), { description: resolveAdminErrorMessage(rejectedResult.reason) });
         }
@@ -173,7 +159,7 @@ export function useAdminStatistics() {
     return () => {
       cancelled = true;
     };
-  }, [capabilities.multiUser, t]);
+  }, [t]);
 
   React.useEffect(() => {
     if (rangeError) {
@@ -238,11 +224,7 @@ export function useAdminStatistics() {
           section,
           modelRankBy: modelRankingMetric,
           userRankBy: userRankingMetric,
-          ...(subject.type === "user"
-            ? { userID: subject.user.id }
-            : subject.type === "permission-group"
-              ? { permissionGroupID: subject.permissionGroup.id }
-              : {}),
+          userID: subject.type === "user" ? subject.user.id : undefined,
         });
         if (requestSequence === requestSequenceRef.current) {
           setStatistics((current) => section === "models" && current
@@ -303,7 +285,6 @@ export function useAdminStatistics() {
     referenceLoading,
     billingDisplay,
     modelOptions,
-    permissionGroups,
     startDate,
     endDate,
     rangePreset,

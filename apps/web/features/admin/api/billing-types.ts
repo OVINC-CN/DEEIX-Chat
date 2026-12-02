@@ -48,9 +48,8 @@ export type AdminOfficialPricingCatalogData = Omit<OpenRouterOfficialPricingData
   items: AdminOfficialPricingCatalogItemDTO[];
 };
 
-export type UpdateAdminBillingPlanRequest = Omit<UpdateBillingPlanRequest, "billingInterval" | "permissionGroupID"> & {
+export type UpdateAdminBillingPlanRequest = Omit<UpdateBillingPlanRequest, "billingInterval"> & {
   billingInterval: "month" | "year" | "lifetime" | string;
-  permissionGroupID?: number | null;
 };
 
 export type AdminBillingPlanData = Omit<BillingPlanDataResponse, "plan"> & {

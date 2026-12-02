@@ -7,9 +7,7 @@ import { toast } from "sonner";
 import {
   getAdminReferenceData,
   listAdminSettingsByNamespace,
-  listPermissionGroups,
 } from "@/features/admin/api";
-import type { PermissionGroup } from "@/features/admin/api/permission-groups";
 import type { AdminBillingConfigDTO, AdminBillingPlanDTO, AdminModelPricingDTO } from "@/features/admin/api/billing-types";
 import type { AdminLLMModelDTO } from "@/features/admin/api/llm-types";
 import { resolveAdminErrorMessage } from "@/features/admin/utils/admin-error";
@@ -20,7 +18,6 @@ import {
 } from "@/features/admin/model/billing-settings";
 import { resolveAccessToken } from "@/shared/auth/resolve-access-token";
 import { configuredSettingsMap } from "@/features/admin/utils/settings-meta";
-import { useCapabilities } from "@/shared/capabilities";
 
 type UseAdminBillingReferenceState = {
   plans: AdminBillingPlanDTO[];
@@ -36,7 +33,6 @@ type UseAdminBillingReferenceState = {
   setSavedPaymentSettings: React.Dispatch<React.SetStateAction<PaymentSettings>>;
   paymentConfiguredMap: Record<string, boolean>;
   setPaymentConfiguredMap: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
-  permissionGroups: PermissionGroup[];
   loading: boolean;
 };
 
@@ -53,7 +49,6 @@ const DEFAULT_BILLING_CONFIG: AdminBillingConfigDTO = {
 };
 
 export function useAdminBillingReference(): UseAdminBillingReferenceState {
-  const { flags: capabilities } = useCapabilities();
   const t = useTranslations("adminBilling.toast");
   const [plans, setPlans] = React.useState<AdminBillingPlanDTO[]>([]);
   const [models, setModels] = React.useState<AdminLLMModelDTO[]>([]);
@@ -62,7 +57,6 @@ export function useAdminBillingReference(): UseAdminBillingReferenceState {
   const [paymentSettings, setPaymentSettings] = React.useState<PaymentSettings>(PAYMENT_DEFAULTS);
   const [savedPaymentSettings, setSavedPaymentSettings] = React.useState<PaymentSettings>(PAYMENT_DEFAULTS);
   const [paymentConfiguredMap, setPaymentConfiguredMap] = React.useState<Record<string, boolean>>({});
-  const [permissionGroups, setPermissionGroups] = React.useState<PermissionGroup[]>([]);
   const [loading, setLoading] = React.useState(true);
 
   const reload = React.useCallback(async () => {
@@ -73,14 +67,12 @@ export function useAdminBillingReference(): UseAdminBillingReferenceState {
         toast.error(t("sessionExpired"), { description: t("sessionExpiredDescription") });
         return;
       }
-      const [referenceData, billingSettings, groups] = await Promise.all([
+      const [referenceData, billingSettings] = await Promise.all([
         getAdminReferenceData(token),
         listAdminSettingsByNamespace(token, "billing"),
-        capabilities.multiUser ? listPermissionGroups(token) : [],
       ]);
       const nextPaymentSettings = flattenPaymentSettings(billingSettings);
       const nextPaymentConfiguredMap = configuredSettingsMap({ billing: billingSettings });
-      setPermissionGroups(groups);
       setBillingConfig(referenceData.billingConfig.config);
       setPlans(referenceData.billingPlans);
       setModels(referenceData.models);
@@ -93,7 +85,7 @@ export function useAdminBillingReference(): UseAdminBillingReferenceState {
     } finally {
       setLoading(false);
     }
-  }, [capabilities.multiUser, t]);
+  }, [t]);
 
   React.useEffect(() => {
     void reload();
@@ -113,7 +105,6 @@ export function useAdminBillingReference(): UseAdminBillingReferenceState {
     setSavedPaymentSettings,
     paymentConfiguredMap,
     setPaymentConfiguredMap,
-    permissionGroups,
     loading,
   };
 }

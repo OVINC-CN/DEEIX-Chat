@@ -3,7 +3,6 @@ import enAdminAnnouncements from "@/i18n/messages/zh-CN/admin-announcements.json
 import enAdminBilling from "@/i18n/messages/zh-CN/admin-billing.json";
 import enAdminConversation from "@/i18n/messages/zh-CN/admin-conversation.json";
 import enAdminFiles from "@/i18n/messages/zh-CN/admin-files.json";
-import enAdminGroups from "@/i18n/messages/zh-CN/admin-groups.json";
 import enAdminLogin from "@/i18n/messages/zh-CN/admin-login.json";
 import enAdminLogs from "@/i18n/messages/zh-CN/admin-logs.json";
 import enAdminModels from "@/i18n/messages/zh-CN/admin-models.json";
@@ -39,7 +38,6 @@ const CHINESE_MESSAGES = {
   adminBilling: enAdminBilling,
   adminConversation: enAdminConversation,
   adminFiles: enAdminFiles,
-  adminGroups: enAdminGroups,
   adminLogin: enAdminLogin,
   adminLogs: enAdminLogs,
   adminModels: enAdminModels,

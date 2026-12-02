@@ -1,15 +1,4 @@
 {
-  "admin": {
-    "defaultPermissionGroupDeleteNotAllowed": "默认权限组不可删除。",
-    "permissionGroupNotFound": "权限组不存在。",
-    "invalidPermissionGroupName": "权限组名称不能为空。",
-    "invalidPermissionGroupRateMultiplier": "计费倍率无效，范围 1-10000。",
-    "invalidPermissionGroupModels": "权限组模型配置无效。",
-    "invalidPermissionGroupUsers": "权限组成员配置无效。",
-    "defaultPermissionGroupUsersImplicit": "默认权限组成员由系统自动维护。",
-    "permissionGroupReferencedByPlan": "该权限组已被计费套餐引用，请先解除绑定再删除。",
-    "permissionGroupRepoUnavailable": "权限组服务暂不可用，请稍后重试。"
-  },
   "announcement": {
     "invalidId": "公告 ID 无效。",
     "notFound": "公告不存在。"
@@ -98,7 +87,6 @@
     "reservationConflict": "该请求已提交，请勿重复发送。",
     "invalidPlan": "计费套餐无效。",
     "planNotFound": "计费套餐不存在。",
-    "invalidPermissionGroup": "权限组无效。",
     "invalidDailyUsageDateRange": "用量日期范围无效。",
     "invalidDailyUsageDays": "用量天数无效。",
     "invalidModelPricing": "模型定价无效。",
@@ -239,7 +227,7 @@
     "invalidRouteProtocolCombination": "当前协议组合不可用。同一绑定只能选择单个协议，或同时选择同一厂商的图像生成与图像编辑协议。",
     "systemPromptTooLong": "系统提示词不能超过 20000 个字符。",
     "invalidProtocolDefaultsConfig": "协议默认配置无效。",
-    "modelAccessDenied": "当前权限组无权使用此模型。",
+    "modelAccessDenied": "无权使用此模型。",
     "modelRouteNotConfigured": "模型路由未配置。",
     "modelIconInvalid": "模型图标引用无效，请使用内置图标名称、上传图标或 http(s) 图片 URL。",
     "modelIconFileInvalid": "图标文件无效，仅支持 PNG、JPEG 或 WebP。",
@@ -389,9 +377,6 @@
     "invalidId": "模型厂商 ID 无效。",
     "notFound": "模型厂商不存在。"
   },
-  "permissionGroup": {
-    "invalidId": "权限组 ID 无效。"
-  },
   "plan": {
     "invalidId": "套餐 ID 无效。"
   },
@@ -469,8 +454,7 @@
     "invalidBillingScope": "计费范围无效。",
     "invalidDateRange": "用量统计日期范围无效。",
     "invalidRankBy": "用量排序字段无效。",
-    "invalidSection": "用量统计分区无效。",
-    "subjectConflict": "用户和权限组筛选条件不能同时使用。"
+    "invalidSection": "用量统计分区无效。"
   },
   "upstreamEmptyResponse": "上游返回了空响应，请稍后重试或联系管理员检查模型路由。",
   "upstreamRequestFailed": "上游请求失败，请稍后重试或联系管理员检查模型路由。",
@@ -509,7 +493,7 @@
   "feature": {
     "disabled": "此服务器未提供该功能。",
     "byFeature": {
-      "multiUser": "此服务器只有一个账号，不提供账号与权限组管理。",
+      "multiUser": "此服务器只有一个账号，不提供账号管理。",
       "registration": "此服务器不开放注册。",
       "identityProviders": "此服务器不提供第三方登录。",
       "accountSecurity": "此服务器不提供密码、邮箱、两步验证与会话管理。",

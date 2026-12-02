@@ -199,7 +199,6 @@ export function AdminStatisticsPage() {
                   <FeatureGate feature="multiUser">
                     <AdminStatisticsSubjectFilter
                       value={statistics.subject}
-                      permissionGroups={statistics.permissionGroups}
                       disabled={statistics.referenceLoading || initialLoading}
                       label={t("filters.subject")}
                       triggerClassName={cn(statistics.subject.type !== "all" && "bg-accent/50")}

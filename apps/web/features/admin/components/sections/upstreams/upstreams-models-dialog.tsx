@@ -84,8 +84,6 @@ import {
   type NewBindingFormState,
   type RowDraft,
 } from "@/features/admin/model/upstreams-models";
-import { PermissionGroupSelector } from "@/features/admin/components/shared/permission-group-selector";
-import { FeatureGate } from "@/shared/capabilities";
 import { useAdminUpstreamsModelBinding } from "@/features/admin/hooks/use-admin-upstreams-model-binding";
 import {
   ROUTE_SORT_VALUES,
@@ -506,16 +504,12 @@ function RemoteModelsDialog({
   const [draftPlatformModelNames, setDraftPlatformModelNames] = React.useState<Map<string, string>>(new Map());
   const [query, setQuery] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<SyncPlanStatusKey | null>(null);
-  const [permissionGroupIDs, setPermissionGroupIDs] = React.useState<number[]>([]);
   const [syncConfirmationOpen, setSyncConfirmationOpen] = React.useState(false);
   const [tooltipPortalContainer, setTooltipPortalContainer] = React.useState<HTMLDivElement | null>(null);
   const {
     catalog,
     catalogError,
     catalogLoading: loading,
-    permissionGroups,
-    permissionGroupsError,
-    permissionGroupsLoading,
     reloadCatalog: loadRemoteModels,
     applySync,
   } = useAdminUpstreamsModelSync(open, upstream?.id ?? null);
@@ -553,19 +547,8 @@ function RemoteModelsDialog({
   }, [catalogError, onOpenChange, resolveErrorMessage, t]);
 
   React.useEffect(() => {
-    if (!permissionGroupsError) return;
-    toast.error(t("modelsDialog.permissionGroupsLoadFailed"), { description: resolveErrorMessage(permissionGroupsError) });
-  }, [permissionGroupsError, resolveErrorMessage, t]);
-
-  React.useEffect(() => {
-    if (!open) {
-      setPermissionGroupIDs([]);
-      setSyncConfirmationOpen(false);
-      return;
-    }
-    const defaultGroup = permissionGroups.find((group) => group.isDefault);
-    setPermissionGroupIDs(defaultGroup ? [defaultGroup.id] : []);
-  }, [open, permissionGroups]);
+    if (!open) setSyncConfirmationOpen(false);
+  }, [open]);
 
   function setDraftPlatformModelName(name: string, platformModelName: string) {
     setDraftPlatformModelNames((prev) => new Map(prev).set(name, platformModelName));
@@ -702,7 +685,6 @@ function RemoteModelsDialog({
         allowEmpty,
         expectedSnapshot: remoteSnapshotID,
         items,
-        permissionGroupIDs: permissionGroupIDs.length > 0 ? permissionGroupIDs : undefined,
       });
       const catalogSummary = formatCatalogSummary(result.catalog);
       const summaries = [catalogSummary];
@@ -1003,21 +985,6 @@ function RemoteModelsDialog({
             <div className="flex min-w-0 items-center text-xs text-muted-foreground">
               {catalogRows.length === 0 && !loading ? (
                 <span>{t("modelsDialog.remoteCatalogSummary", { total: remoteTotal ?? 0 })}</span>
-              ) : selectedRemoteItems.length > 0 ? (
-                <FeatureGate feature="multiUser">
-                  <PermissionGroupSelector
-                    variant="inline"
-                    groups={permissionGroups}
-                    selectedIDs={permissionGroupIDs}
-                    disabled={loading || importing}
-                    loading={permissionGroupsLoading}
-                    triggerPrefix={t("modelsDialog.importPermissionGroups")}
-                    placeholder={t("modelsDialog.permissionGroupsPlaceholder")}
-                    emptyLabel={t("modelsDialog.permissionGroupsEmpty")}
-                    autoBadgeLabel={t("modelsDialog.permissionGroupsAutoBadge")}
-                    onSelectedIDsChange={setPermissionGroupIDs}
-                  />
-                </FeatureGate>
               ) : null}
             </div>
             <div className="flex items-center gap-2">

@@ -25,12 +25,8 @@
     "subjectSelect": {
       "allUsers": "All users",
       "users": "Users",
-      "permissionGroups": "Permission groups",
       "searchUsers": "Search username, name, or email",
-      "searchPermissionGroups": "Search permission groups",
       "emptyUsers": "No matching users.",
-      "emptyPermissionGroups": "No matching permission groups.",
-      "memberCount": "{count} users",
       "loadFailed": "Could not load users"
     }
   },

@@ -9,7 +9,6 @@ import (
 	appchannel "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/channel"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/pagination"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/response"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/middleware"
 	"github.com/gin-gonic/gin"
 )
 
@@ -53,8 +52,7 @@ func NewHandler(service *appchannel.Service) *Handler {
 // @Failure 500 {object} ErrorDoc
 // @Router /models [get]
 func (h *Handler) ListPublicModels(c *gin.Context) {
-	userID := middleware.MustUserID(c)
-	items, err := h.service.ListActiveModels(c.Request.Context(), userID)
+	items, err := h.service.ListActiveModels(c.Request.Context())
 	if err != nil {
 		response.InternalError(c, err)
 		return
@@ -881,15 +879,12 @@ func (h *Handler) ImportUpstreamModels(c *gin.Context) {
 	}
 
 	data, err := h.service.ImportUpstreamModels(c.Request.Context(), upstreamID, appchannel.ImportUpstreamModelsInput{
-		Items:              items,
-		PermissionGroupIDs: req.PermissionGroupIDs,
+		Items: items,
 	})
 	if err != nil {
 		switch {
 		case errors.Is(err, appchannel.ErrUpstreamNotFound):
 			response.ErrorFrom(c, http.StatusNotFound, errUpstreamNotFound)
-		case errors.Is(err, appchannel.ErrInvalidPermissionGroupModels):
-			response.ErrorFrom(c, http.StatusBadRequest, err)
 		case errors.Is(err, appchannel.ErrInvalidAdapter):
 			response.ErrorFrom(c, http.StatusBadRequest, err)
 		case errors.Is(err, appchannel.ErrInvalidRouteProtocolCombination):

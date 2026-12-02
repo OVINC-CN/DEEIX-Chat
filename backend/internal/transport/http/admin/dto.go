@@ -8,7 +8,6 @@ import (
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/userview"
 	domainaudit "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/audit"
 	domainbilling "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/billing"
-	domainchannel "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/channel"
 	domainconversation "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
 	domainerrorlog "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/errorlog"
 	domainuser "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/user"
@@ -69,42 +68,6 @@ type ImportOpenWebUIUsersRequest struct {
 type CleanupLogsRequest struct {
 	Type   string `json:"type" binding:"required"`
 	Before string `json:"before" binding:"required"`
-}
-
-// CreatePermissionGroupRequest 创建权限组请求。
-type CreatePermissionGroupRequest struct {
-	Name                  string `json:"name" binding:"required,max=128"`
-	Description           string `json:"description,omitempty" binding:"max=512"`
-	RateMultiplierPercent int    `json:"rateMultiplierPercent,omitempty" binding:"min=0,max=10000"`
-}
-
-// UpdatePermissionGroupRequest 更新权限组请求。
-type UpdatePermissionGroupRequest struct {
-	Name                  string `json:"name" binding:"required,max=128"`
-	Description           string `json:"description,omitempty" binding:"max=512"`
-	RateMultiplierPercent int    `json:"rateMultiplierPercent,omitempty" binding:"min=0,max=10000"`
-}
-
-// SetGroupModelsRequest 设置权限组模型请求。
-type SetGroupModelsRequest struct {
-	ModelIDs []uint                            `json:"modelIDs,omitempty"`
-	Rules    []PermissionGroupModelRuleRequest `json:"rules,omitempty"`
-}
-
-// SetModelPermissionGroupsRequest 设置模型手动授权权限组请求。
-type SetModelPermissionGroupsRequest struct {
-	GroupIDs []uint `json:"groupIDs,omitempty"`
-}
-
-// PermissionGroupModelRuleRequest 设置权限组动态模型访问规则请求。
-type PermissionGroupModelRuleRequest struct {
-	Type  string `json:"type" binding:"required,max=32"`
-	Value string `json:"value,omitempty" binding:"max=128"`
-}
-
-// SetGroupUsersRequest 设置权限组用户请求。
-type SetGroupUsersRequest struct {
-	UserIDs []uint `json:"userIDs,omitempty"`
 }
 
 // ── 响应 DTO ────────────────────────────────────────────────────────────────
@@ -432,72 +395,6 @@ type ConversationEventResponse struct {
 	UpdatedAt         time.Time  `json:"updatedAt"`
 }
 
-// PermissionGroupResponse 权限组响应。
-type PermissionGroupResponse struct {
-	ID                    uint      `json:"id"`
-	Name                  string    `json:"name"`
-	Description           string    `json:"description"`
-	IsDefault             bool      `json:"isDefault"`
-	RateMultiplierPercent int       `json:"rateMultiplierPercent"`
-	ModelCount            int64     `json:"modelCount"`
-	ManualModelCount      int64     `json:"manualModelCount"`
-	RuleModelCount        int64     `json:"ruleModelCount"`
-	UserCount             int64     `json:"userCount"`
-	ManualUserCount       int64     `json:"manualUserCount"`
-	SubscriptionUserCount int64     `json:"subscriptionUserCount"`
-	CreatedAt             time.Time `json:"createdAt"`
-	UpdatedAt             time.Time `json:"updatedAt"`
-}
-
-// PermissionGroupListResponse 权限组列表响应。
-type PermissionGroupListResponse struct {
-	Results []PermissionGroupResponse `json:"results"`
-}
-
-// PermissionGroupDataResponse 单个权限组响应。
-type PermissionGroupDataResponse struct {
-	Group PermissionGroupResponse `json:"group"`
-}
-
-// GroupModelsResponse 权限组模型 ID 响应。
-type GroupModelsResponse struct {
-	ModelIDs []uint                             `json:"modelIDs"`
-	Rules    []PermissionGroupModelRuleResponse `json:"rules"`
-}
-
-// ModelPermissionGroupsResponse 模型权限组响应。
-type ModelPermissionGroupsResponse struct {
-	ManualGroupIDs    []uint `json:"manualGroupIDs"`
-	MatchedGroupIDs   []uint `json:"matchedGroupIDs"`
-	EffectiveGroupIDs []uint `json:"effectiveGroupIDs"`
-	Unassigned        bool   `json:"unassigned"`
-}
-
-// PermissionGroupModelRuleResponse 权限组动态模型访问规则响应。
-type PermissionGroupModelRuleResponse struct {
-	Type  string `json:"type"`
-	Value string `json:"value"`
-}
-
-// GroupUsersResponse 权限组用户 ID 响应。
-type GroupUsersResponse struct {
-	UserIDs []uint `json:"userIDs"`
-}
-
-// DeletePermissionGroupResponse 删除权限组响应。
-type DeletePermissionGroupResponse struct {
-	Deleted bool                                 `json:"deleted"`
-	Summary PermissionGroupDeleteSummaryResponse `json:"summary"`
-}
-
-// PermissionGroupDeleteSummaryResponse 删除权限组影响摘要。
-type PermissionGroupDeleteSummaryResponse struct {
-	ManualModelCount int64 `json:"manualModelCount"`
-	RuleCount        int64 `json:"ruleCount"`
-	ManualUserCount  int64 `json:"manualUserCount"`
-	PlanCount        int64 `json:"planCount"`
-}
-
 // ── Swagger 文档 DTO ────────────────────────────────────────────────────────
 
 // UserListResponseDoc 用户分页响应。
@@ -543,42 +440,6 @@ type ResetUserTwoFactorResponseDoc struct {
 type DeleteUserResponseDoc struct {
 	ErrorMsg string             `json:"errorMsg"`
 	Data     DeleteUserResponse `json:"data"`
-}
-
-// PermissionGroupListResponseDoc 权限组列表响应。
-type PermissionGroupListResponseDoc struct {
-	ErrorMsg string                      `json:"errorMsg"`
-	Data     PermissionGroupListResponse `json:"data"`
-}
-
-// PermissionGroupDataResponseDoc 权限组详情响应。
-type PermissionGroupDataResponseDoc struct {
-	ErrorMsg string                      `json:"errorMsg"`
-	Data     PermissionGroupDataResponse `json:"data"`
-}
-
-// GroupModelsResponseDoc 权限组模型 ID 响应。
-type GroupModelsResponseDoc struct {
-	ErrorMsg string              `json:"errorMsg"`
-	Data     GroupModelsResponse `json:"data"`
-}
-
-// ModelPermissionGroupsResponseDoc 模型权限组响应。
-type ModelPermissionGroupsResponseDoc struct {
-	ErrorMsg string                        `json:"errorMsg"`
-	Data     ModelPermissionGroupsResponse `json:"data"`
-}
-
-// GroupUsersResponseDoc 权限组用户 ID 响应。
-type GroupUsersResponseDoc struct {
-	ErrorMsg string             `json:"errorMsg"`
-	Data     GroupUsersResponse `json:"data"`
-}
-
-// DeletePermissionGroupResponseDoc 删除权限组响应。
-type DeletePermissionGroupResponseDoc struct {
-	ErrorMsg string                        `json:"errorMsg"`
-	Data     DeletePermissionGroupResponse `json:"data"`
 }
 
 // CleanupLogsResponseDoc 管理员日志清理响应。
@@ -1057,55 +918,6 @@ func toConversationEventResponse(item domainconversation.EventLog, label appadmi
 		CreatedAt:         item.CreatedAt,
 		UpdatedAt:         item.UpdatedAt,
 	}
-}
-
-func toPermissionGroupResponse(item domainchannel.PermissionGroup) PermissionGroupResponse {
-	return PermissionGroupResponse{
-		ID:                    item.ID,
-		Name:                  item.Name,
-		Description:           item.Description,
-		IsDefault:             item.IsDefault,
-		RateMultiplierPercent: item.RateMultiplierPercent,
-		ModelCount:            item.ModelCount,
-		ManualModelCount:      item.ManualModelCount,
-		RuleModelCount:        item.RuleModelCount,
-		UserCount:             item.UserCount,
-		ManualUserCount:       item.ManualUserCount,
-		SubscriptionUserCount: item.SubscriptionUserCount,
-		CreatedAt:             item.CreatedAt,
-		UpdatedAt:             item.UpdatedAt,
-	}
-}
-
-func toPermissionGroupDeleteSummaryResponse(item domainchannel.PermissionGroupDeleteSummary) PermissionGroupDeleteSummaryResponse {
-	return PermissionGroupDeleteSummaryResponse{
-		ManualModelCount: item.ManualModelCount,
-		RuleCount:        item.RuleCount,
-		ManualUserCount:  item.ManualUserCount,
-		PlanCount:        item.PlanCount,
-	}
-}
-
-func toPermissionGroupModelRuleResponses(rules []domainchannel.PermissionGroupModelRule) []PermissionGroupModelRuleResponse {
-	results := make([]PermissionGroupModelRuleResponse, 0, len(rules))
-	for _, rule := range rules {
-		results = append(results, PermissionGroupModelRuleResponse{
-			Type:  rule.RuleType,
-			Value: rule.Value,
-		})
-	}
-	return results
-}
-
-func toPermissionGroupModelRules(req []PermissionGroupModelRuleRequest) []domainchannel.PermissionGroupModelRule {
-	results := make([]domainchannel.PermissionGroupModelRule, 0, len(req))
-	for _, rule := range req {
-		results = append(results, domainchannel.PermissionGroupModelRule{
-			RuleType: rule.Type,
-			Value:    rule.Value,
-		})
-	}
-	return results
 }
 
 func toAppPatchUserInput(req PatchUserRequest) appadmin.PatchUserInput {

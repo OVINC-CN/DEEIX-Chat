@@ -120,13 +120,12 @@ Next.js 的 route group（`(app)`、`(auth)`、`(project)`、`(shell)`）只用�
 | `/admin/billing` | 计费与支付 |
 | `/admin/conversation` | 会话配置、参数策略和文件设置 |
 | `/admin/files` | 跳转到会话页的文件设置 |
-| `/admin/groups` | 跳转到账户页的权限组 |
 | `/admin/login` | 管理员登录与登录策略 |
 | `/admin/logs` | 日志与审计信息 |
 | `/admin/models` | 模型、路由、能力和官方原生工具 |
 | `/admin/statistics` | 统计信息 |
 | `/admin/upstreams` | 上游渠道 |
-| `/admin/users` | 用户与权限组 |
+| `/admin/users` | 用户管理 |
 
 新增管理后台页面时，必须同时在 `features/admin/model/admin-sections.ts` 的 `ADMIN_SECTIONS` 中登记，且路由段、`ADMIN_SECTIONS` 的 `id` 与 `features/admin/components/sections/<section>/` 目录同名，否则 `pnpm check:arch` 会失败。
 

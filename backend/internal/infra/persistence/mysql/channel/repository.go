@@ -1998,12 +1998,6 @@ func (r *Repo) DeleteUpstreamCascade(ctx context.Context, upstreamID uint) error
 		if err := tx.Where("upstream_model_id IN (?)", upstreamModelIDs).Delete(&models.LLMPlatformModelRoute{}).Error; err != nil {
 			return err
 		}
-		if err := tx.Where("rule_type = ? AND value = ?",
-			domainchannel.PermissionGroupModelRuleUpstream,
-			strconv.FormatUint(uint64(upstreamID), 10),
-		).Delete(&models.PermissionGroupModelRule{}).Error; err != nil {
-			return err
-		}
 		if err := tx.Where("upstream_id = ?", upstreamID).Delete(&models.LLMUpstreamModel{}).Error; err != nil {
 			return err
 		}
@@ -2025,9 +2019,6 @@ func (r *Repo) DeleteModelCascade(ctx context.Context, modelID uint) error {
 			return err
 		}
 		if err := tx.Where("platform_model_id = ?", item.ID).Delete(&models.LLMPlatformModelRoute{}).Error; err != nil {
-			return err
-		}
-		if err := tx.Where("platform_model_id = ?", item.ID).Delete(&models.PermissionGroupModelAccess{}).Error; err != nil {
 			return err
 		}
 		if err := tx.Delete(&models.LLMPlatformModel{}, modelID).Error; err != nil {

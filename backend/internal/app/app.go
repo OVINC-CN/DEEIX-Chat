@@ -95,21 +95,6 @@ type App struct {
 	shutdown *lifecycle.Shutdown
 }
 
-type subscriptionGroupAdapter struct {
-	billing *billing.Service
-}
-
-func (a *subscriptionGroupAdapter) GetUserSubscriptionGroupID(ctx context.Context, userID uint) (*uint, error) {
-	snap, err := a.billing.GetCurrentSubscriptionSnapshot(ctx, userID, time.Now())
-	if err != nil {
-		return nil, err
-	}
-	if snap == nil {
-		return nil, nil
-	}
-	return snap.PermissionGroupID, nil
-}
-
 type avatarContentOpener struct {
 	uploads *appupload.Service
 }
@@ -292,8 +277,6 @@ func NewApp() (*App, error) {
 	channelService.SetObjectStoreProvider(objectStoreProvider)
 	channelService.SetModelIconAssetRepository(channelRepo)
 	channelService.SetBillingModelPricingFilter(billingService)
-	channelService.SetPermissionGroupRepo(channelRepo)
-	channelService.SetSubscriptionGroupResolver(&subscriptionGroupAdapter{billing: billingService})
 	builtinModelCatalog, builtinModelCatalogErr := modelsdev.BuiltinSnapshot()
 	if builtinModelCatalogErr != nil {
 		log.Warn("builtin models.dev model catalog is invalid", zap.Error(builtinModelCatalogErr))
@@ -303,8 +286,6 @@ func NewApp() (*App, error) {
 		filecache.NewModelCatalogCache(runtimeCfg.Snapshot().StorageRootDir),
 		&builtinModelCatalog,
 	)
-	billingService.SetGroupRateMultiplierResolver(channelRepo)
-	billingService.SetPermissionGroupLookup(channelRepo)
 	billingService.SetModelPricingInvalidator(channelService.InvalidateModelCatalog)
 	billingService.SetPlatformModelIdentityResolver(channelService)
 	billingService.SetModelPricingCatalogProvider(channelService)
@@ -369,9 +350,6 @@ func NewApp() (*App, error) {
 	adminService.SetErrorLogService(errorLogService)
 	adminService.SetSubscriptionResolver(billingService)
 	adminService.SetOpenWebUIRowLoader(openwebui.NewRowLoader())
-	adminService.SetPermissionGroupRepo(channelRepo)
-	adminService.SetPermissionGroupModelLookup(channelRepo)
-	adminService.SetPermissionGroupBillingPlanReferenceChecker(billingService)
 	adminHandler := adminhttp.NewHandler(adminService)
 	adminModule := adminhttp.NewModule(adminHandler)
 	userSettingsRepo := usersettingsrepo.NewRepo(db)

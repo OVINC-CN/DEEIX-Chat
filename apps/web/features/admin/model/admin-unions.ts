@@ -49,8 +49,6 @@ export const isAdminLLMModelCbPolicyMode = isOneOf(ADMIN_LLM_MODEL_CB_POLICY_MOD
 export const ADMIN_USAGE_STATISTICS_RANK_BY = ["cost", "tokens", "calls"] as const;
 export const isAdminUsageStatisticsRankBy = isOneOf(ADMIN_USAGE_STATISTICS_RANK_BY);
 
-export const PERMISSION_GROUP_MODEL_RULE_TYPES = ["all", "vendor", "protocol", "upstream"] as const;
-export const isPermissionGroupModelRuleType = isOneOf(PERMISSION_GROUP_MODEL_RULE_TYPES);
 
 export const ADMIN_LOG_CLEANUP_TYPES = ["audit", "auth", "usage", "orders", "conversation", "errors"] as const;
 export const ADMIN_ERROR_LOG_STATUS_CLASSES = ["5xx", "stream"] as const;

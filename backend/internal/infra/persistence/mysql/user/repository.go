@@ -995,12 +995,6 @@ func (r *Repo) DeleteAccountHard(ctx context.Context, userID uint) error {
 					return db.Unscoped().Where("user_id = ?", userID).Delete(&models.UserSetting{}).Error
 				},
 			},
-			{
-				label: "permission_group_user_access",
-				run: func(db *gorm.DB) error {
-					return db.Unscoped().Where("user_id = ?", userID).Delete(&models.PermissionGroupUserAccess{}).Error
-				},
-			},
 			// 财务审计事实不在账号硬删除中清理：
 			// billing_usage_ledgers、billing_balance_transactions、billing_payment_orders
 			// 保留调用、余额和支付追溯快照。

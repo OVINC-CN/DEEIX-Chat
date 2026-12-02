@@ -27,7 +27,6 @@ type BillingPlanView struct {
 	PeriodCreditNanousd int64
 	SortOrder           int
 	IsActive            bool
-	PermissionGroupID   *uint
 	Prices              []BillingPriceView
 }
 

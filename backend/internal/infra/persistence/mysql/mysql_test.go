@@ -14,7 +14,7 @@ func TestMySQLBaseline(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		for _, step := range []func(*gorm.DB) error{schema.Migrate, schema.SeedLLMSettings, schema.SeedModelVendors, schema.SeedPermissionGroups, schema.SeedBillingCatalog} {
+		for _, step := range []func(*gorm.DB) error{schema.Migrate, schema.SeedLLMSettings, schema.SeedModelVendors, schema.SeedBillingCatalog} {
 			if err := step(db); err != nil {
 				t.Fatal(err)
 			}

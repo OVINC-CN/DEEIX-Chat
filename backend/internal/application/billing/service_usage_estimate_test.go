@@ -152,7 +152,7 @@ func TestEstimateUsageNanousdFollowsPricingMode(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			service := NewService(&billingRepositoryStub{mode: "usage", pricing: tc.pricing})
 
-			got, err := service.EstimateUsageNanousd(context.Background(), 1, tc.input)
+			got, err := service.EstimateUsageNanousd(context.Background(), tc.input)
 			if err != nil {
 				t.Fatalf("EstimateUsageNanousd() error = %v", err)
 			}

@@ -53,11 +53,9 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { FeatureGate, useFeature } from "@/shared/capabilities";
 import { resolveAutomaticModelContextWindow } from "@/features/admin/model/openrouter-model-catalog";
 import { useAdminModelsCapabilityContext } from "@/features/admin/hooks/use-admin-models-capability-context";
 import { useAdminModelsOpenrouterCatalog } from "@/features/admin/hooks/use-admin-models-openrouter-catalog";
-import { useAdminModelsPermissionGroups } from "@/features/admin/hooks/use-admin-models-permission-groups";
 import { useAdminModelsSheetSources } from "@/features/admin/hooks/use-admin-models-sheet-sources";
 import {
   type AdminModelSheetForm,
@@ -114,7 +112,6 @@ import {
   modelSourceBindDraftHasSelection,
   type ModelSourceBindDraftRow,
 } from "@/features/admin/model/models-source-binding";
-import { PermissionGroupSelector } from "@/features/admin/components/shared/permission-group-selector";
 import { ModelContextWindowField } from "@/features/admin/components/sections/models/models-context-window-field";
 import { ModelModalitiesField } from "@/features/admin/components/sections/models/models-modalities-field";
 import { ModelReasoningField } from "@/features/admin/components/sections/models/models-reasoning-field";
@@ -292,24 +289,11 @@ export function ModelSheet({ open, mode, target, models, vendors, displayGroups,
     upstreamModelsLoadingByID,
     loadUpstreamModels,
   } = useAdminModelsSheetSources({ open, mode, target });
-  const multiUser = useFeature("multiUser");
-  const {
-    permissionGroups,
-    manualPermissionGroupIDs,
-    setManualPermissionGroupIDs,
-    matchedPermissionGroupIDs,
-    effectivePermissionGroupIDs,
-    permissionGroupsUnassigned,
-    permissionGroupsLoading,
-    saveModelPermissionGroups,
-  } = useAdminModelsPermissionGroups({ open, mode, target, multiUser });
   const { pending, submit } = useAdminModelsSheetSubmit({
     mode,
     target,
     openRouterCatalog,
     loadOpenRouterCatalog,
-    manualPermissionGroupIDs,
-    saveModelPermissionGroups,
     onClose,
     onSuccess,
   });
@@ -553,8 +537,6 @@ export function ModelSheet({ open, mode, target, models, vendors, displayGroups,
   }
   const imageStreamEnabled = imageStreamEnabledFromCapabilities(form.capabilitiesJSON);
   const showImageStreamControl = routeProtocols.some((protocol) => IMAGE_MEDIA_PROTOCOLS.has(protocol.trim()));
-  const showPermissionGroupUnassigned =
-    !permissionGroupsLoading && permissionGroupsUnassigned && effectivePermissionGroupIDs.length === 0;
 
   function updateImageStreamEnabled(enabled: boolean) {
     const nextValue = setImageStreamEnabledInCapabilities(form.capabilitiesJSON, enabled);
@@ -1029,29 +1011,6 @@ export function ModelSheet({ open, mode, target, models, vendors, displayGroups,
                     </Select>
                   </div>
 
-                  <FeatureGate feature="multiUser">
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-normal text-muted-foreground">
-                        {t("sheet.permissionGroups")}
-                      </Label>
-                      <PermissionGroupSelector
-                        groups={permissionGroups}
-                        selectedIDs={manualPermissionGroupIDs}
-                        matchedIDs={matchedPermissionGroupIDs}
-                        disabled={pending}
-                        loading={permissionGroupsLoading}
-                        placeholder={t("sheet.permissionGroupsPlaceholder")}
-                        emptyLabel={t("sheet.permissionGroupsEmpty")}
-                        autoBadgeLabel={t("sheet.permissionGroupsAutoBadge")}
-                        onSelectedIDsChange={setManualPermissionGroupIDs}
-                      />
-                      <p className={cn("text-[11px] leading-4", showPermissionGroupUnassigned ? "text-destructive" : "text-muted-foreground")}>
-                        {showPermissionGroupUnassigned
-                          ? t("sheet.permissionGroupsUnassigned")
-                          : t("sheet.permissionGroupsDescription")}
-                      </p>
-                    </div>
-                  </FeatureGate>
 
                   <div className="space-y-1">
                     <Label className="text-xs font-normal text-muted-foreground" htmlFor="model-desc">{t("sheet.description")}</Label>

@@ -25,7 +25,7 @@ import type {
 
 export type BillingPlanPriceDTO = BillingPriceResponse;
 
-export type BillingPlanDTO = Omit<BillingPlanResponse, "permissionGroupID" | "prices"> & {
+export type BillingPlanDTO = Omit<BillingPlanResponse, "prices"> & {
   prices: BillingPlanPriceDTO[];
 };
 

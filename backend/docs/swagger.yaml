@@ -1094,10 +1094,6 @@ definitions:
         type: integer
       periodCreditUSD:
         type: number
-      permissionGroupID:
-        type: integer
-        x-nullable: true
-        x-omitempty: false
       prices:
         items:
           $ref: '#/definitions/BillingPriceResponse'
@@ -1113,7 +1109,6 @@ definitions:
     - name
     - periodCreditNanousd
     - periodCreditUSD
-    - permissionGroupID
     - prices
     - sortOrder
     type: object
@@ -1227,7 +1222,7 @@ definitions:
         description: IdentityProviders 第三方登录与身份绑定。
         type: boolean
       multiUser:
-        description: MultiUser 存在多个账号：账号管理、权限组。
+        description: MultiUser 存在多个账号：账号管理。
         type: boolean
       registration:
         description: Registration 可自行注册账号。
@@ -2296,21 +2291,6 @@ definitions:
     - key
     - name
     type: object
-  CreatePermissionGroupRequest:
-    properties:
-      description:
-        maxLength: 512
-        type: string
-      name:
-        maxLength: 128
-        type: string
-      rateMultiplierPercent:
-        maximum: 10000
-        minimum: 0
-        type: integer
-    required:
-    - name
-    type: object
   CreateRedemptionCodeRequest:
     properties:
       code:
@@ -2516,26 +2496,6 @@ definitions:
     properties:
       data:
         $ref: '#/definitions/DeleteFileResponse'
-      errorMsg:
-        type: string
-    required:
-    - data
-    - errorMsg
-    type: object
-  DeletePermissionGroupResponse:
-    properties:
-      deleted:
-        type: boolean
-      summary:
-        $ref: '#/definitions/PermissionGroupDeleteSummaryResponse'
-    required:
-    - deleted
-    - summary
-    type: object
-  DeletePermissionGroupResponseDoc:
-    properties:
-      data:
-        $ref: '#/definitions/DeletePermissionGroupResponse'
       errorMsg:
         type: string
     required:
@@ -3034,49 +2994,6 @@ definitions:
     required:
     - fileIDs
     type: object
-  GroupModelsResponse:
-    properties:
-      modelIDs:
-        items:
-          type: integer
-        type: array
-      rules:
-        items:
-          $ref: '#/definitions/PermissionGroupModelRuleResponse'
-        type: array
-    required:
-    - modelIDs
-    - rules
-    type: object
-  GroupModelsResponseDoc:
-    properties:
-      data:
-        $ref: '#/definitions/GroupModelsResponse'
-      errorMsg:
-        type: string
-    required:
-    - data
-    - errorMsg
-    type: object
-  GroupUsersResponse:
-    properties:
-      userIDs:
-        items:
-          type: integer
-        type: array
-    required:
-    - userIDs
-    type: object
-  GroupUsersResponseDoc:
-    properties:
-      data:
-        $ref: '#/definitions/GroupUsersResponse'
-      errorMsg:
-        type: string
-    required:
-    - data
-    - errorMsg
-    type: object
   IdentityProviderDeleteResponse:
     properties:
       deleted:
@@ -3342,10 +3259,6 @@ definitions:
         items:
           $ref: '#/definitions/ImportUpstreamModelItemRequest'
         minItems: 1
-        type: array
-      permissionGroupIDs:
-        items:
-          type: integer
         type: array
     required:
     - items
@@ -4402,38 +4315,6 @@ definitions:
         - results
         - total
         type: object
-      errorMsg:
-        type: string
-    required:
-    - data
-    - errorMsg
-    type: object
-  ModelPermissionGroupsResponse:
-    properties:
-      effectiveGroupIDs:
-        items:
-          type: integer
-        type: array
-      manualGroupIDs:
-        items:
-          type: integer
-        type: array
-      matchedGroupIDs:
-        items:
-          type: integer
-        type: array
-      unassigned:
-        type: boolean
-    required:
-    - effectiveGroupIDs
-    - manualGroupIDs
-    - matchedGroupIDs
-    - unassigned
-    type: object
-  ModelPermissionGroupsResponseDoc:
-    properties:
-      data:
-        $ref: '#/definitions/ModelPermissionGroupsResponse'
       errorMsg:
         type: string
     required:
@@ -5536,122 +5417,6 @@ definitions:
     required:
     - name
     - type
-    type: object
-  PermissionGroupDataResponse:
-    properties:
-      group:
-        $ref: '#/definitions/PermissionGroupResponse'
-    required:
-    - group
-    type: object
-  PermissionGroupDataResponseDoc:
-    properties:
-      data:
-        $ref: '#/definitions/PermissionGroupDataResponse'
-      errorMsg:
-        type: string
-    required:
-    - data
-    - errorMsg
-    type: object
-  PermissionGroupDeleteSummaryResponse:
-    properties:
-      manualModelCount:
-        type: integer
-      manualUserCount:
-        type: integer
-      planCount:
-        type: integer
-      ruleCount:
-        type: integer
-    required:
-    - manualModelCount
-    - manualUserCount
-    - planCount
-    - ruleCount
-    type: object
-  PermissionGroupListResponse:
-    properties:
-      results:
-        items:
-          $ref: '#/definitions/PermissionGroupResponse'
-        type: array
-    required:
-    - results
-    type: object
-  PermissionGroupListResponseDoc:
-    properties:
-      data:
-        $ref: '#/definitions/PermissionGroupListResponse'
-      errorMsg:
-        type: string
-    required:
-    - data
-    - errorMsg
-    type: object
-  PermissionGroupModelRuleRequest:
-    properties:
-      type:
-        maxLength: 32
-        type: string
-      value:
-        maxLength: 128
-        type: string
-    required:
-    - type
-    type: object
-  PermissionGroupModelRuleResponse:
-    properties:
-      type:
-        type: string
-      value:
-        type: string
-    required:
-    - type
-    - value
-    type: object
-  PermissionGroupResponse:
-    properties:
-      createdAt:
-        type: string
-      description:
-        type: string
-      id:
-        type: integer
-      isDefault:
-        type: boolean
-      manualModelCount:
-        type: integer
-      manualUserCount:
-        type: integer
-      modelCount:
-        type: integer
-      name:
-        type: string
-      rateMultiplierPercent:
-        type: integer
-      ruleModelCount:
-        type: integer
-      subscriptionUserCount:
-        type: integer
-      updatedAt:
-        type: string
-      userCount:
-        type: integer
-    required:
-    - createdAt
-    - description
-    - id
-    - isDefault
-    - manualModelCount
-    - manualUserCount
-    - modelCount
-    - name
-    - rateMultiplierPercent
-    - ruleModelCount
-    - subscriptionUserCount
-    - updatedAt
-    - userCount
     type: object
   PlanListResponseDoc:
     properties:
@@ -6930,24 +6695,6 @@ definitions:
     required:
     - starred
     type: object
-  SetGroupModelsRequest:
-    properties:
-      modelIDs:
-        items:
-          type: integer
-        type: array
-      rules:
-        items:
-          $ref: '#/definitions/PermissionGroupModelRuleRequest'
-        type: array
-    type: object
-  SetGroupUsersRequest:
-    properties:
-      userIDs:
-        items:
-          type: integer
-        type: array
-    type: object
   SetMessageFeedbackRequest:
     properties:
       feedback:
@@ -6955,13 +6702,6 @@ definitions:
         - up
         - down
         type: string
-    type: object
-  SetModelPermissionGroupsRequest:
-    properties:
-      groupIDs:
-        items:
-          type: integer
-        type: array
     type: object
   SetModelProtocolsRequest:
     properties:
@@ -7445,9 +7185,6 @@ definitions:
       periodCreditUSD:
         minimum: 0
         type: number
-      permissionGroupID:
-        type: integer
-        x-nullable: true
     required:
     - amountUSD
     - billingInterval
@@ -7622,21 +7359,6 @@ definitions:
       name:
         maxLength: 64
         type: string
-    type: object
-  UpdatePermissionGroupRequest:
-    properties:
-      description:
-        maxLength: 512
-        type: string
-      name:
-        maxLength: 128
-        type: string
-      rateMultiplierPercent:
-        maximum: 10000
-        minimum: 0
-        type: integer
-    required:
-    - name
     type: object
   UpdateUpstreamRequest:
     properties:
@@ -11987,81 +11709,6 @@ paths:
       summary: 管理员清理日志
       tags:
       - admin
-  /admin/models/{modelID}/permission-groups:
-    get:
-      consumes:
-      - application/json
-      description: 返回平台模型的手动权限组与动态规则命中的有效权限组
-      parameters:
-      - description: 平台模型ID
-        in: path
-        name: modelID
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/ModelPermissionGroupsResponseDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 管理员列出模型权限组
-      tags:
-      - admin
-    put:
-      consumes:
-      - application/json
-      description: 全量替换平台模型的手动权限组，不影响权限组动态规则
-      parameters:
-      - description: 平台模型ID
-        in: path
-        name: modelID
-        required: true
-        type: integer
-      - description: 权限组 ID 集合
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/SetModelPermissionGroupsRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/ModelPermissionGroupsResponseDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 管理员设置模型手动权限组
-      tags:
-      - admin
   /admin/payment-orders:
     get:
       consumes:
@@ -12126,295 +11773,6 @@ paths:
       security:
       - BearerAuth: []
       summary: 管理员查询支付订单记录
-      tags:
-      - admin
-  /admin/permission-groups:
-    get:
-      consumes:
-      - application/json
-      description: 返回全部模型访问权限组，默认组优先
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/PermissionGroupListResponseDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 管理员列出权限组
-      tags:
-      - admin
-    post:
-      consumes:
-      - application/json
-      description: 创建模型访问权限组并设置计费倍率
-      parameters:
-      - description: 权限组参数
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/CreatePermissionGroupRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/PermissionGroupDataResponseDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 管理员创建权限组
-      tags:
-      - admin
-  /admin/permission-groups/{id}:
-    delete:
-      consumes:
-      - application/json
-      description: 删除权限组及其模型、用户关联；默认组和被套餐引用的权限组不可删除
-      parameters:
-      - description: 权限组ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/DeletePermissionGroupResponseDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-        "409":
-          description: Conflict
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 管理员删除权限组
-      tags:
-      - admin
-    patch:
-      consumes:
-      - application/json
-      description: 更新权限组名称、说明与计费倍率
-      parameters:
-      - description: 权限组ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      - description: 权限组参数
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/UpdatePermissionGroupRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/PermissionGroupDataResponseDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 管理员更新权限组
-      tags:
-      - admin
-  /admin/permission-groups/{id}/models:
-    get:
-      consumes:
-      - application/json
-      description: 返回权限组授权的平台模型 ID 集合
-      parameters:
-      - description: 权限组ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/GroupModelsResponseDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 管理员列出权限组模型
-      tags:
-      - admin
-    put:
-      consumes:
-      - application/json
-      description: 全量替换权限组授权的平台模型 ID 集合与动态访问规则
-      parameters:
-      - description: 权限组ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      - description: 平台模型 ID 集合
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/SetGroupModelsRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/GroupModelsResponseDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 管理员设置权限组模型
-      tags:
-      - admin
-  /admin/permission-groups/{id}/users:
-    get:
-      consumes:
-      - application/json
-      description: 返回权限组内的用户 ID 集合
-      parameters:
-      - description: 权限组ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/GroupUsersResponseDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-        "409":
-          description: Conflict
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 管理员列出权限组用户
-      tags:
-      - admin
-    put:
-      consumes:
-      - application/json
-      description: 全量替换权限组内的用户 ID 集合
-      parameters:
-      - description: 权限组ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      - description: 用户 ID 集合
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/SetGroupUsersRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/GroupUsersResponseDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-        "409":
-          description: Conflict
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/AdminErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 管理员设置权限组用户
       tags:
       - admin
   /admin/redemptions:
@@ -12696,7 +12054,7 @@ paths:
     get:
       consumes:
       - application/json
-      description: 管理员按日期、统计对象、平台模型和计费范围查看全局费用、Token、调用次数及排名；用户与权限组筛选互斥
+      description: 管理员按日期、统计对象、平台模型和计费范围查看全局费用、Token、调用次数及排名
       parameters:
       - description: 开始日期(YYYY-MM-DD)，默认近30天
         in: query
@@ -12709,10 +12067,6 @@ paths:
       - description: 用户ID
         in: query
         name: user_id
-        type: integer
-      - description: 权限组ID，与 user_id 互斥
-        in: query
-        name: permission_group_id
         type: integer
       - description: 平台模型名
         in: query

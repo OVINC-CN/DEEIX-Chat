@@ -164,7 +164,6 @@ func (r *Repo) UpdatePlanWithDefaultPrice(ctx context.Context, plan *domainbilli
 			"description":           strings.TrimSpace(plan.Description),
 			"period_credit_nanousd": clampNonNegative(plan.PeriodCreditNanousd),
 			"is_active":             true,
-			"permission_group_id":   plan.PermissionGroupID,
 		}
 		if err := tx.Model(&models.BillingPlan{}).
 			Where("id = ?", plan.ID).
@@ -206,18 +205,6 @@ func (r *Repo) UpdatePlanWithDefaultPrice(ctx context.Context, plan *domainbilli
 		}
 		return dberror.Translate(tx.Model(&record).Updates(updates).Error)
 	})
-}
-
-// CountPlansWithPermissionGroup 统计绑定指定权限组的套餐数量。
-func (r *Repo) CountPlansWithPermissionGroup(ctx context.Context, groupID uint) (int64, error) {
-	var count int64
-	if err := r.db.WithContext(ctx).
-		Model(&models.BillingPlan{}).
-		Where("permission_group_id = ?", groupID).
-		Count(&count).Error; err != nil {
-		return 0, dberror.Translate(err)
-	}
-	return count, nil
 }
 
 // ListSubscriptionEntitlementsByUserIDs 查询一批用户从 now 起仍有效的当前与未来订阅权益。
@@ -1637,41 +1624,6 @@ func (r *Repo) usageStatisticsQuery(ctx context.Context, filter repository.Usage
 	if filter.UserID > 0 {
 		query = query.Where("user_id = ?", filter.UserID)
 	}
-	if filter.PermissionGroupID > 0 {
-		membershipAt := filter.MembershipAt
-		if membershipAt.IsZero() {
-			membershipAt = time.Now()
-		}
-		query = query.Where(`
-			EXISTS (
-				SELECT 1
-				FROM permission_groups AS permission_group
-				WHERE permission_group.id = ?
-					AND (
-						permission_group.is_default = ?
-						OR EXISTS (
-							SELECT 1
-							FROM permission_group_user_access AS manual_access
-							WHERE manual_access.group_id = permission_group.id
-								AND manual_access.user_id = billing_usage_ledgers.user_id
-						)
-						OR EXISTS (
-							SELECT 1
-							FROM billing_subscriptions AS subscription
-							JOIN billing_plans AS plan ON plan.id = subscription.plan_id
-							WHERE plan.permission_group_id = permission_group.id
-								AND subscription.user_id = billing_usage_ledgers.user_id
-								AND plan.deleted_at IS NULL
-								AND subscription.deleted_at IS NULL
-								AND plan.is_active = ?
-								AND subscription.status = ?
-								AND subscription.current_period_start_at <= ?
-								AND (subscription.current_period_end_at IS NULL OR subscription.current_period_end_at > ?)
-						)
-					)
-			)
-		`, filter.PermissionGroupID, true, true, "active", membershipAt, membershipAt)
-	}
 	if platformModelName := strings.TrimSpace(filter.PlatformModelName); platformModelName != "" {
 		query = query.Where("platform_model_name = ?", platformModelName)
 	}
@@ -3066,7 +3018,6 @@ func toPlanDomain(item models.BillingPlan) domainbilling.Plan {
 		PeriodCreditNanousd: item.PeriodCreditNanousd,
 		SortOrder:           item.SortOrder,
 		IsActive:            item.IsActive,
-		PermissionGroupID:   item.PermissionGroupID,
 		CreatedAt:           item.CreatedAt,
 		UpdatedAt:           item.UpdatedAt,
 	}

@@ -296,7 +296,7 @@ function entityCycles() {
   return [...unique.values()].map((cycle) => `entity import cycle ${cycle}`);
 }
 
-// "permission-group" -> "PermissionGroup".
+// "display-group" -> "DisplayGroup".
 function pascalCase(kebab) {
   return kebab
     .split("-")

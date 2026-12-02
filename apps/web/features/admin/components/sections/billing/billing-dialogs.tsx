@@ -39,7 +39,6 @@ import {
 import { normalizeSchedulePeriods, parseSchedulePricing, schedulePeriodsToForm } from "@/entities/billing";
 import { isRecord, parseJSON, type UnknownRecord } from "@/shared/lib/type-guards";
 import { BillingScheduleEditor } from "./billing-schedule-editor";
-import type { PermissionGroup } from "@/features/admin/api/permission-groups";
 
 function pricingFormToJSON(form: PricingFormState): string {
   const pricingMode = normalizePricingMode(form.pricingMode);
@@ -140,7 +139,6 @@ type PlanBillingDialogProps = {
   saving: boolean;
   planForm: PlanFormState | null;
   setPlanForm: React.Dispatch<React.SetStateAction<PlanFormState | null>>;
-  permissionGroups: PermissionGroup[];
   onOpenChange: (open: boolean) => void;
   onCancel: () => void;
   onSubmit: (event?: React.FormEvent<HTMLFormElement>) => void;
@@ -151,7 +149,6 @@ export function PlanBillingDialog({
   saving,
   planForm,
   setPlanForm,
-  permissionGroups,
   onOpenChange,
   onCancel,
   onSubmit,
@@ -206,25 +203,6 @@ export function PlanBillingDialog({
                     </div>
                   </div>
 
-                  <div className="space-y-1">
-                    <p className="text-xs text-muted-foreground">{t("plans.permissionGroup")}</p>
-                    <Select
-                      value={planForm.permissionGroupID}
-                      onValueChange={(value) => setPlanForm({ ...planForm, permissionGroupID: value })}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {permissionGroups.map((group) => (
-                          <SelectItem key={group.id} value={String(group.id)}>
-                            {group.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <p className="text-[11px] leading-5 text-muted-foreground">{t("plans.permissionGroupDescription")}</p>
-                  </div>
                 </>
               ) : null}
             </div>

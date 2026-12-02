@@ -79,27 +79,6 @@ func TestDeleteUserReturnsConflictForBuiltinKnowledgeBaseFileOwner(t *testing.T)
 	}
 }
 
-func TestGetUsageStatisticsRejectsConflictingSubjectFilters(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-
-	service := appadmin.NewService(&handlerUserServiceFake{}, handlerAuditServiceFake{})
-	service.SetUsageStatisticsService(handlerUsageStatisticsServiceFake{})
-	handler := NewHandler(service)
-	router := gin.New()
-	router.GET("/admin/usage-statistics", handler.GetUsageStatistics)
-
-	request := httptest.NewRequest(http.MethodGet, "/admin/usage-statistics?user_id=1&permission_group_id=2", nil)
-	recorder := httptest.NewRecorder()
-	router.ServeHTTP(recorder, request)
-
-	if recorder.Code != http.StatusBadRequest {
-		t.Fatalf("expected bad request, got status=%d body=%s", recorder.Code, recorder.Body.String())
-	}
-	if !strings.Contains(recorder.Body.String(), "usage_statistics.subject_conflict") {
-		t.Fatalf("expected stable subject conflict error code, got body=%s", recorder.Body.String())
-	}
-}
-
 func TestGetUsageStatisticsResolvesRankingMetrics(t *testing.T) {
 	tests := []struct {
 		name            string
@@ -228,12 +207,6 @@ func (s *handlerUserServiceFake) ListAuthEvents(context.Context, userapp.AuthEve
 }
 
 type handlerAuditServiceFake struct{}
-
-type handlerUsageStatisticsServiceFake struct{}
-
-func (handlerUsageStatisticsServiceFake) GetUsageStatistics(context.Context, appbilling.UsageStatisticsFilter) (domainbilling.UsageStatistics, error) {
-	return domainbilling.UsageStatistics{}, nil
-}
 
 type handlerUsageStatisticsCaptureFake struct {
 	filter *appbilling.UsageStatisticsFilter

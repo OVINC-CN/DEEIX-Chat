@@ -37,7 +37,7 @@ type defaultRouteResolver interface {
 // activeModelCatalogResolver 提供用户可见的静态模型目录。
 // 项目默认模型校验不应依赖瞬时路由健康或熔断状态。
 type activeModelCatalogResolver interface {
-	ListActiveModels(ctx context.Context, userID uint) ([]channel.ModelView, error)
+	ListActiveModels(ctx context.Context) ([]channel.ModelView, error)
 }
 
 type auditWriter interface {

@@ -1,8 +1,6 @@
 package schema
 
 import (
-	"errors"
-
 	domainchannel "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/channel"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/models"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/channelconfig"
@@ -55,10 +53,6 @@ func Models() []any {
 		&models.AnnouncementUserState{},
 		&models.SystemSetting{},
 		&models.UserSetting{},
-		&models.PermissionGroup{},
-		&models.PermissionGroupModelAccess{},
-		&models.PermissionGroupModelRule{},
-		&models.PermissionGroupUserAccess{},
 	}
 }
 
@@ -219,79 +213,8 @@ func SeedLLMSettings(db *gorm.DB) error {
 	return nil
 }
 
-// SeedPermissionGroups 在内置默认权限组不存在时插入。
-func SeedPermissionGroups(db *gorm.DB) error {
-	return db.Transaction(func(tx *gorm.DB) error {
-		defaultGroup, err := ensureSingleDefaultPermissionGroup(tx)
-		if err != nil {
-			return err
-		}
-		if err := clearDefaultPermissionGroupUsers(tx); err != nil {
-			return err
-		}
-		return seedInitialDefaultModelAccessRule(tx, defaultGroup.ID)
-	})
-}
-
-func ensureSingleDefaultPermissionGroup(db *gorm.DB) (*models.PermissionGroup, error) {
-	defaultGroups := make([]models.PermissionGroup, 0)
-	if err := db.Where("is_default = ?", true).Order("id ASC").Find(&defaultGroups).Error; err != nil {
-		return nil, err
-	}
-	if len(defaultGroups) == 0 {
-		defaultGroup := models.PermissionGroup{
-			Name:        "Default",
-			Description: "All users implicitly belong to this group",
-			IsDefault:   true,
-		}
-		if err := db.Create(&defaultGroup).Error; err != nil {
-			return nil, err
-		}
-		return &defaultGroup, nil
-	}
-	defaultGroup := defaultGroups[0]
-	if len(defaultGroups) > 1 {
-		if err := db.Model(&models.PermissionGroup{}).
-			Where("is_default = ? AND id <> ?", true, defaultGroup.ID).
-			Update("is_default", false).Error; err != nil {
-			return nil, err
-		}
-	}
-	return &defaultGroup, nil
-}
-
-func seedInitialDefaultModelAccessRule(db *gorm.DB, defaultGroupID uint) error {
-	if defaultGroupID == 0 {
-		return nil
-	}
-	var manualCount int64
-	if err := db.Model(&models.PermissionGroupModelAccess{}).Count(&manualCount).Error; err != nil {
-		return err
-	}
-	if manualCount > 0 {
-		return nil
-	}
-	var ruleCount int64
-	if err := db.Model(&models.PermissionGroupModelRule{}).Count(&ruleCount).Error; err != nil {
-		return err
-	}
-	if ruleCount > 0 {
-		return nil
-	}
-	rule := models.PermissionGroupModelRule{
-		GroupID:  defaultGroupID,
-		RuleType: domainchannel.PermissionGroupModelRuleAll,
-		Value:    "",
-	}
-	return db.Where(rule).FirstOrCreate(&rule).Error
-}
-
 // SeedBillingCatalog 在计费目录为空时插入默认套餐与价格。
 func SeedBillingCatalog(db *gorm.DB) error {
-	defaultGroupID, err := defaultPermissionGroupID(db)
-	if err != nil {
-		return err
-	}
 	var planCount int64
 	if err := db.Model(&models.BillingPlan{}).Count(&planCount).Error; err != nil {
 		return err
@@ -301,7 +224,7 @@ func SeedBillingCatalog(db *gorm.DB) error {
 		return err
 	}
 	if planCount > 0 || priceCount > 0 {
-		return bindBillingPlansToDefaultGroup(db, defaultGroupID)
+		return nil
 	}
 
 	plans := []models.BillingPlan{
@@ -313,7 +236,6 @@ func SeedBillingCatalog(db *gorm.DB) error {
 			PeriodCreditNanousd: 1000000000,
 			SortOrder:           10,
 			IsActive:            true,
-			PermissionGroupID:   copyUintPointer(defaultGroupID),
 		},
 		{
 			Code:                "pro",
@@ -323,7 +245,6 @@ func SeedBillingCatalog(db *gorm.DB) error {
 			PeriodCreditNanousd: 30000000000,
 			SortOrder:           20,
 			IsActive:            true,
-			PermissionGroupID:   copyUintPointer(defaultGroupID),
 		},
 		{
 			Code:                "max",
@@ -333,7 +254,6 @@ func SeedBillingCatalog(db *gorm.DB) error {
 			PeriodCreditNanousd: 75000000000,
 			SortOrder:           30,
 			IsActive:            true,
-			PermissionGroupID:   copyUintPointer(defaultGroupID),
 		},
 		{
 			Code:                "ultra",
@@ -343,7 +263,6 @@ func SeedBillingCatalog(db *gorm.DB) error {
 			PeriodCreditNanousd: 300000000000,
 			SortOrder:           40,
 			IsActive:            true,
-			PermissionGroupID:   copyUintPointer(defaultGroupID),
 		},
 	}
 	return db.Transaction(func(tx *gorm.DB) error {
@@ -364,42 +283,6 @@ func SeedBillingCatalog(db *gorm.DB) error {
 		}
 		return tx.Create(&prices).Error
 	})
-}
-
-func defaultPermissionGroupID(db *gorm.DB) (*uint, error) {
-	var group models.PermissionGroup
-	if err := db.Where("is_default = ?", true).Order("id ASC").First(&group).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, nil
-		}
-		return nil, err
-	}
-	return &group.ID, nil
-}
-
-func bindBillingPlansToDefaultGroup(db *gorm.DB, defaultGroupID *uint) error {
-	if defaultGroupID == nil {
-		return nil
-	}
-	return db.Model(&models.BillingPlan{}).
-		Where("permission_group_id IS NULL").
-		Update("permission_group_id", *defaultGroupID).Error
-}
-
-func clearDefaultPermissionGroupUsers(db *gorm.DB) error {
-	defaultGroupIDs := db.Model(&models.PermissionGroup{}).
-		Select("id").
-		Where("is_default = ?", true)
-	return db.Where("group_id IN (?)", defaultGroupIDs).
-		Delete(&models.PermissionGroupUserAccess{}).Error
-}
-
-func copyUintPointer(value *uint) *uint {
-	if value == nil {
-		return nil
-	}
-	copied := *value
-	return &copied
 }
 
 // MySQL supports functional indexes. NULL excludes inactive or unkeyed rows

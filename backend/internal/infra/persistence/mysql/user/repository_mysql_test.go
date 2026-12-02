@@ -134,28 +134,15 @@ func TestDeleteAccountHardRemovesUserScopedAssociations(t *testing.T) {
 	}
 
 	user := models.User{
-		PublicID:    "u_permission_group",
-		Username:    "permission-group-user",
-		DisplayName: "Permission Group User",
-		Email:       "permission-group-user@example.com",
+		PublicID:    "u_associations",
+		Username:    "account-user",
+		DisplayName: "Account User",
+		Email:       "account-user@example.com",
 		Role:        "user",
 		Status:      "active",
 	}
 	if err = db.Create(&user).Error; err != nil {
 		t.Fatalf("seed user: %v", err)
-	}
-	group := models.PermissionGroup{
-		Name:                  "Pro",
-		RateMultiplierPercent: 80,
-	}
-	if err = db.Create(&group).Error; err != nil {
-		t.Fatalf("seed permission group: %v", err)
-	}
-	if err = db.Create(&models.PermissionGroupUserAccess{
-		GroupID: group.ID,
-		UserID:  user.ID,
-	}).Error; err != nil {
-		t.Fatalf("seed permission group user access: %v", err)
 	}
 	// Simulate legacy tables that are present on an upgraded installation.
 	if err := db.AutoMigrate(&models.ConversationProject{}, &models.Skill{}, &models.ConversationProjectSkill{}, &models.LLMUserProvider{}); err != nil {
@@ -214,12 +201,6 @@ func TestDeleteAccountHardRemovesUserScopedAssociations(t *testing.T) {
 	}
 
 	var count int64
-	if err = db.Model(&models.PermissionGroupUserAccess{}).Where("user_id = ?", user.ID).Count(&count).Error; err != nil {
-		t.Fatalf("count permission group user access: %v", err)
-	}
-	if count != 0 {
-		t.Fatalf("permission group user access count = %d, want 0", count)
-	}
 	for label, item := range map[string]any{
 		"conversation projects":      &models.ConversationProject{},
 		"project Skill associations": &models.ConversationProjectSkill{},

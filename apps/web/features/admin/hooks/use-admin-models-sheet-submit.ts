@@ -75,8 +75,6 @@ type UseAdminModelsSheetSubmitOptions = {
   target: AdminLLMModelDTO | null;
   openRouterCatalog: OpenRouterCatalogState;
   loadOpenRouterCatalog: (accessToken?: string) => Promise<AdminOfficialPricingCatalogItemDTO[] | null>;
-  manualPermissionGroupIDs: number[];
-  saveModelPermissionGroups: (accessToken: string, modelID: number) => Promise<void>;
   onClose: () => void;
   onSuccess: () => void;
 };
@@ -98,8 +96,6 @@ export function useAdminModelsSheetSubmit({
   target,
   openRouterCatalog,
   loadOpenRouterCatalog,
-  manualPermissionGroupIDs,
-  saveModelPermissionGroups,
   onClose,
   onSuccess,
 }: UseAdminModelsSheetSubmitOptions) {
@@ -220,9 +216,6 @@ export function useAdminModelsSheetSubmit({
           cbDurationMin,
           cbWindowMin,
         });
-        if (manualPermissionGroupIDs.length > 0) {
-          await saveModelPermissionGroups(token, data.model.id);
-        }
         if (bindDraftResult.status === "valid" && bindDraftResult.payloads.length > 0) {
           let failedCount = 0;
           let lastBindError: unknown = null;
@@ -269,7 +262,6 @@ export function useAdminModelsSheetSubmit({
         cbWindowMin,
       };
       await updateAdminLLMModel(token, target.id, payload);
-      await saveModelPermissionGroups(token, target.id);
       invalidateAdminReferenceDataCache();
 
       onClose();

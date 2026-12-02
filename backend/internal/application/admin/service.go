@@ -81,20 +81,17 @@ type authSecurityService interface {
 
 // Service 聚合后台域服务依赖。
 type Service struct {
-	userService                                userService
-	auditService                               auditService
-	usageLogService                            usageLogService
-	usageStatisticsService                     usageStatisticsService
-	orderLogService                            orderLogService
-	conversationEventSvc                       conversationEventService
-	logCleanupService                          logCleanupService
-	errorLogService                            errorLogService
-	authSecurityService                        authSecurityService
-	subscriptionResolver                       subscriptionResolver
-	openWebUIRowLoader                         openWebUIRowLoader
-	permissionGroupRepo                        permissionGroupRepo
-	permissionGroupModelLookup                 permissionGroupModelLookup
-	permissionGroupBillingPlanReferenceChecker permissionGroupBillingPlanReferenceChecker
+	userService            userService
+	auditService           auditService
+	usageLogService        usageLogService
+	usageStatisticsService usageStatisticsService
+	orderLogService        orderLogService
+	conversationEventSvc   conversationEventService
+	logCleanupService      logCleanupService
+	errorLogService        errorLogService
+	authSecurityService    authSecurityService
+	subscriptionResolver   subscriptionResolver
+	openWebUIRowLoader     openWebUIRowLoader
 }
 
 type subscriptionResolver interface {

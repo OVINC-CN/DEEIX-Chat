@@ -49,9 +49,6 @@ var gatedRoutes = []struct {
 	{"multiUser", "DELETE", "/admin/users/1"},
 	{"multiUser", "POST", "/admin/users/import/openwebui"},
 	{"multiUser", "GET", "/admin/user-auth-events"},
-	{"multiUser", "GET", "/admin/permission-groups"},
-	{"multiUser", "PUT", "/admin/permission-groups/1/users"},
-	{"multiUser", "GET", "/admin/models/1/permission-groups"},
 
 	{"registration", "POST", "/auth/register/email/start"},
 	{"registration", "POST", "/auth/register/email/complete"},

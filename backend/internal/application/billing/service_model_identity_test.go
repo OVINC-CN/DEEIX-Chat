@@ -144,75 +144,15 @@ func TestAuthorizeUsageRejectsLegacyDurationPricingForNonVideoModel(t *testing.T
 	}
 }
 
-func TestUpdatePlanRejectsUnknownPermissionGroup(t *testing.T) {
-	repo := &billingRepositoryStub{
-		plans: []domainbilling.Plan{{ID: 1, Code: "pro", Name: "Pro"}},
-	}
-	service := NewService(repo)
-	groupID := uint(99)
-	service.SetPermissionGroupLookup(permissionGroupLookupStub{})
-
-	_, err := service.UpdatePlan(context.Background(), 1, PlanUpdateInput{
-		Name:              "Pro",
-		PermissionGroupID: &groupID,
-	})
-	if !errors.Is(err, ErrInvalidPermissionGroup) {
-		t.Fatalf("expected invalid permission group error, got %v", err)
-	}
-}
-
-func TestUpdatePlanDefaultsPermissionGroup(t *testing.T) {
-	defaultGroupID := uint(7)
-	repo := &billingRepositoryStub{
-		plans: []domainbilling.Plan{{ID: 1, Code: "pro", Name: "Pro"}},
-	}
-	service := NewService(repo)
-	service.SetPermissionGroupLookup(permissionGroupLookupStub{
-		validIDs:   map[uint]struct{}{defaultGroupID: {}},
-		defaultIDs: []uint{defaultGroupID},
-	})
-
-	view, err := service.UpdatePlan(context.Background(), 1, PlanUpdateInput{
-		Name: "Pro",
-	})
+func TestUpdatePlanSavesPriceAndCredit(t *testing.T) {
+	repo := &billingRepositoryStub{plans: []domainbilling.Plan{{ID: 1, Code: "pro", Name: "Pro"}}}
+	view, err := NewService(repo).UpdatePlan(context.Background(), 1, PlanUpdateInput{Name: "Pro", PeriodCreditNanousd: 9000, AmountCents: 99})
 	if err != nil {
-		t.Fatalf("UpdatePlan() error = %v", err)
+		t.Fatal(err)
 	}
-	if view.PermissionGroupID == nil || *view.PermissionGroupID != defaultGroupID {
-		t.Fatalf("PermissionGroupID = %v, want %d", view.PermissionGroupID, defaultGroupID)
+	if view.Name != "Pro" || repo.updatedPlan.PeriodCreditNanousd != 9000 || repo.updatedPrice.AmountCents != 99 {
+		t.Fatalf("unexpected update: plan=%+v price=%+v", repo.updatedPlan, repo.updatedPrice)
 	}
-	if repo.updatedPlan == nil || repo.updatedPlan.PermissionGroupID == nil || *repo.updatedPlan.PermissionGroupID != defaultGroupID {
-		t.Fatalf("updated plan PermissionGroupID = %v, want %d", repo.updatedPlan, defaultGroupID)
-	}
-}
-
-func TestUpdatePlanRejectsMissingDefaultPermissionGroup(t *testing.T) {
-	repo := &billingRepositoryStub{
-		plans: []domainbilling.Plan{{ID: 1, Code: "pro", Name: "Pro"}},
-	}
-	service := NewService(repo)
-	service.SetPermissionGroupLookup(permissionGroupLookupStub{})
-
-	_, err := service.UpdatePlan(context.Background(), 1, PlanUpdateInput{
-		Name: "Pro",
-	})
-	if !errors.Is(err, ErrInvalidPermissionGroup) {
-		t.Fatalf("expected invalid permission group error, got %v", err)
-	}
-}
-
-type permissionGroupLookupStub struct {
-	validIDs   map[uint]struct{}
-	defaultIDs []uint
-}
-
-func (s permissionGroupLookupStub) PermissionGroupExists(_ context.Context, id uint) (bool, error) {
-	_, ok := s.validIDs[id]
-	return ok, nil
-}
-
-func (s permissionGroupLookupStub) ListDefaultGroupIDs(context.Context) ([]uint, error) {
-	return s.defaultIDs, nil
 }
 
 type billingRepositoryStub struct {
