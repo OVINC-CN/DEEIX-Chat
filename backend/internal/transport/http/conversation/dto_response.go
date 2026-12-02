@@ -2,12 +2,12 @@ package conversation
 
 import (
 	"encoding/json"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/pkg/textutil"
 	"strings"
 	"time"
 
+	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/pkg/textutil"
+
 	appconversation "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/conversation"
-	appembedding "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/embedding"
 	appprocessing "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/processing"
 	appupload "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/upload"
 	model "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
@@ -227,21 +227,20 @@ func ToAdminConversationExportResponse(item *appconversation.ConversationExportR
 
 // ConversationProjectResponse 对外会话项目响应 DTO。
 type ConversationProjectResponse struct {
-	PublicID                string    `json:"publicID"`
-	Name                    string    `json:"name"`
-	Description             string    `json:"description"`
-	SystemPrompt            string    `json:"systemPrompt"`
-	DefaultModel            string    `json:"defaultModel"`
-	MCPDefaultMode          string    `json:"mcpDefaultMode"`
-	DefaultMCPToolIDs       []uint    `json:"defaultMCPToolIDs"`
-	DefaultSkillIDs         []uint    `json:"defaultSkillIDs"`
-	DefaultKnowledgeBaseIDs []string  `json:"defaultKnowledgeBaseIDs"`
-	Color                   string    `json:"color"`
-	Icon                    string    `json:"icon"`
-	SortOrder               int       `json:"sortOrder"`
-	Status                  string    `json:"status"`
-	CreatedAt               time.Time `json:"createdAt"`
-	UpdatedAt               time.Time `json:"updatedAt"`
+	PublicID          string    `json:"publicID"`
+	Name              string    `json:"name"`
+	Description       string    `json:"description"`
+	SystemPrompt      string    `json:"systemPrompt"`
+	DefaultModel      string    `json:"defaultModel"`
+	MCPDefaultMode    string    `json:"mcpDefaultMode"`
+	DefaultMCPToolIDs []uint    `json:"defaultMCPToolIDs"`
+	DefaultSkillIDs   []uint    `json:"defaultSkillIDs"`
+	Color             string    `json:"color"`
+	Icon              string    `json:"icon"`
+	SortOrder         int       `json:"sortOrder"`
+	Status            string    `json:"status"`
+	CreatedAt         time.Time `json:"createdAt"`
+	UpdatedAt         time.Time `json:"updatedAt"`
 }
 
 func toConversationProjectResponse(item *model.ConversationProject) ConversationProjectResponse {
@@ -249,21 +248,20 @@ func toConversationProjectResponse(item *model.ConversationProject) Conversation
 		return ConversationProjectResponse{}
 	}
 	return ConversationProjectResponse{
-		PublicID:                item.PublicID,
-		Name:                    item.Name,
-		Description:             item.Description,
-		SystemPrompt:            item.SystemPrompt,
-		DefaultModel:            item.DefaultModel,
-		MCPDefaultMode:          item.MCPDefaultMode,
-		DefaultMCPToolIDs:       append([]uint{}, item.DefaultMCPToolIDs...),
-		DefaultSkillIDs:         append([]uint{}, item.DefaultSkillIDs...),
-		DefaultKnowledgeBaseIDs: append([]string{}, item.DefaultKnowledgeBaseIDs...),
-		Color:                   item.Color,
-		Icon:                    item.Icon,
-		SortOrder:               item.SortOrder,
-		Status:                  item.Status,
-		CreatedAt:               item.CreatedAt,
-		UpdatedAt:               item.UpdatedAt,
+		PublicID:          item.PublicID,
+		Name:              item.Name,
+		Description:       item.Description,
+		SystemPrompt:      item.SystemPrompt,
+		DefaultModel:      item.DefaultModel,
+		MCPDefaultMode:    item.MCPDefaultMode,
+		DefaultMCPToolIDs: append([]uint{}, item.DefaultMCPToolIDs...),
+		DefaultSkillIDs:   append([]uint{}, item.DefaultSkillIDs...),
+		Color:             item.Color,
+		Icon:              item.Icon,
+		SortOrder:         item.SortOrder,
+		Status:            item.Status,
+		CreatedAt:         item.CreatedAt,
+		UpdatedAt:         item.UpdatedAt,
 	}
 }
 
@@ -459,19 +457,13 @@ type FileObjectResponse struct {
 	ProcessingErrorCode    string     `json:"processingErrorCode"`
 	ProcessingErrorMessage string     `json:"processingErrorMessage"`
 	ExtractStatus          string     `json:"extractStatus"`
-	EmbedStatus            string     `json:"embedStatus"`
-	EmbedError             string     `json:"embedError"`
-	ChunkCount             int        `json:"chunkCount"`
-	RAGOptOut              bool       `json:"ragOptOut"`
-	CanVectorize           bool       `json:"canVectorize"`
-	VectorizationReason    string     `json:"vectorizationReason"`
 	LastAccessedAt         *time.Time `json:"lastAccessedAt" extensions:"x-nullable,!x-omitempty"`
 	ExpiresAt              *time.Time `json:"expiresAt" extensions:"x-nullable,!x-omitempty"`
 	CreatedAt              time.Time  `json:"createdAt"`
 	UpdatedAt              time.Time  `json:"updatedAt"`
 }
 
-func toFileObjectResponse(item *model.FileObject, capability appembedding.FileVectorizationCapability) FileObjectResponse {
+func toFileObjectResponse(item *model.FileObject) FileObjectResponse {
 	return FileObjectResponse{
 		FileID:                 item.FileID,
 		Purpose:                item.Purpose,
@@ -487,12 +479,6 @@ func toFileObjectResponse(item *model.FileObject, capability appembedding.FileVe
 		ProcessingErrorCode:    item.ProcessingErrorCode,
 		ProcessingErrorMessage: appprocessing.HumanizeFileProcessingError(item.FileCategory, item.ProcessingErrorCode, item.ProcessingErrorMessage),
 		ExtractStatus:          item.ExtractStatus,
-		EmbedStatus:            item.EmbedStatus,
-		EmbedError:             item.EmbedError,
-		ChunkCount:             item.ChunkCount,
-		RAGOptOut:              item.RAGOptOut,
-		CanVectorize:           capability.CanVectorize,
-		VectorizationReason:    capability.Reason,
 		LastAccessedAt:         item.LastAccessedAt,
 		ExpiresAt:              item.ExpiresAt,
 		CreatedAt:              item.CreatedAt,
@@ -1407,79 +1393,42 @@ type ConversationRunStatusResponse struct {
 
 // ---------- 文件处理状态 ----------
 
-// FileEmbeddingSkipResponse 表示未提交向量化的文件及原因。
-type FileEmbeddingSkipResponse struct {
-	FileID string `json:"fileID"`
-	Reason string `json:"reason"`
-}
-
-// FileEmbeddingSubmissionResponse 表示定向向量化任务提交结果。
-type FileEmbeddingSubmissionResponse struct {
-	SubmittedFileIDs []string                    `json:"submittedFileIDs"`
-	Skipped          []FileEmbeddingSkipResponse `json:"skipped"`
-}
-
-func toFileEmbeddingSubmissionResponse(result appembedding.TargetedSubmissionResult) FileEmbeddingSubmissionResponse {
-	skipped := make([]FileEmbeddingSkipResponse, 0, len(result.Skipped))
-	for _, item := range result.Skipped {
-		skipped = append(skipped, FileEmbeddingSkipResponse{FileID: item.FileID, Reason: item.Reason})
-	}
-	return FileEmbeddingSubmissionResponse{
-		SubmittedFileIDs: result.SubmittedFileIDs,
-		Skipped:          skipped,
-	}
-}
-
 // FileProcessingStatusResponse 文件处理状态响应 DTO。
 type FileProcessingStatusResponse struct {
-	FileID              string     `json:"fileID"`
-	DetectedMIME        string     `json:"detectedMIME"`
-	FileCategory        string     `json:"fileCategory"`
-	ProcessingStatus    string     `json:"processingStatus"`
-	ProcessingReady     bool       `json:"processingReady"`
-	ExtractStatus       string     `json:"extractStatus"`
-	EmbedStatus         string     `json:"embedStatus"`
-	PreviewText         string     `json:"previewText"`
-	OCRUsed             bool       `json:"ocrUsed"`
-	RAGReady            bool       `json:"ragReady"`
-	RAGReason           string     `json:"ragReason"`
-	ErrorCode           string     `json:"errorCode"`
-	ErrorMessage        string     `json:"errorMessage"`
-	ExtractChars        int        `json:"extractChars"`
-	ExtractPages        int        `json:"extractPages"`
-	ChunkCount          int        `json:"chunkCount"`
-	EmbedError          string     `json:"embedError"`
-	CanVectorize        bool       `json:"canVectorize"`
-	VectorizationReason string     `json:"vectorizationReason"`
-	StartedAt           *time.Time `json:"startedAt" extensions:"x-nullable,!x-omitempty"`
-	CompletedAt         *time.Time `json:"completedAt" extensions:"x-nullable,!x-omitempty"`
-	UpdatedAt           time.Time  `json:"updatedAt"`
+	FileID           string     `json:"fileID"`
+	DetectedMIME     string     `json:"detectedMIME"`
+	FileCategory     string     `json:"fileCategory"`
+	ProcessingStatus string     `json:"processingStatus"`
+	ProcessingReady  bool       `json:"processingReady"`
+	ExtractStatus    string     `json:"extractStatus"`
+	PreviewText      string     `json:"previewText"`
+	OCRUsed          bool       `json:"ocrUsed"`
+	ErrorCode        string     `json:"errorCode"`
+	ErrorMessage     string     `json:"errorMessage"`
+	ExtractChars     int        `json:"extractChars"`
+	ExtractPages     int        `json:"extractPages"`
+	StartedAt        *time.Time `json:"startedAt" extensions:"x-nullable,!x-omitempty"`
+	CompletedAt      *time.Time `json:"completedAt" extensions:"x-nullable,!x-omitempty"`
+	UpdatedAt        time.Time  `json:"updatedAt"`
 }
 
 func toFileProcessingStatusResponse(d *appprocessing.FileProcessingStatusDTO) FileProcessingStatusResponse {
 	return FileProcessingStatusResponse{
-		FileID:              d.FileID,
-		DetectedMIME:        d.DetectedMIME,
-		FileCategory:        d.FileCategory,
-		ProcessingStatus:    d.ProcessingStatus,
-		ProcessingReady:     d.ProcessingReady,
-		ExtractStatus:       d.ExtractStatus,
-		EmbedStatus:         d.EmbedStatus,
-		PreviewText:         d.PreviewText,
-		OCRUsed:             d.OCRUsed,
-		RAGReady:            d.RAGReady,
-		RAGReason:           d.RAGReason,
-		ErrorCode:           d.ErrorCode,
-		ErrorMessage:        appprocessing.HumanizeFileProcessingError(d.FileCategory, d.ErrorCode, d.ErrorMessage),
-		ExtractChars:        d.ExtractChars,
-		ExtractPages:        d.ExtractPages,
-		ChunkCount:          d.ChunkCount,
-		EmbedError:          d.EmbedError,
-		CanVectorize:        d.CanVectorize,
-		VectorizationReason: d.VectorizationReason,
-		StartedAt:           d.StartedAt,
-		CompletedAt:         d.CompletedAt,
-		UpdatedAt:           d.UpdatedAt,
+		FileID:           d.FileID,
+		DetectedMIME:     d.DetectedMIME,
+		FileCategory:     d.FileCategory,
+		ProcessingStatus: d.ProcessingStatus,
+		ProcessingReady:  d.ProcessingReady,
+		ExtractStatus:    d.ExtractStatus,
+		PreviewText:      d.PreviewText,
+		OCRUsed:          d.OCRUsed,
+		ErrorCode:        d.ErrorCode,
+		ErrorMessage:     appprocessing.HumanizeFileProcessingError(d.FileCategory, d.ErrorCode, d.ErrorMessage),
+		ExtractChars:     d.ExtractChars,
+		ExtractPages:     d.ExtractPages,
+		StartedAt:        d.StartedAt,
+		CompletedAt:      d.CompletedAt,
+		UpdatedAt:        d.UpdatedAt,
 	}
 }
 
@@ -1518,8 +1467,6 @@ type ChatFilePolicyResponse struct {
 	FullContextMaxBytes    int64    `json:"fullContextMaxBytes"`
 	FullContextMaxTokens   int      `json:"fullContextMaxTokens"`
 	FullContextPDFMaxPages int      `json:"fullContextPDFMaxPages"`
-	RAGAvailable           bool     `json:"ragAvailable"`
-	RAGAvailabilityReason  string   `json:"ragAvailabilityReason"`
 	CapabilityMode         string   `json:"capabilityMode"`
 	FileMode               string   `json:"fileMode"`
 }
@@ -1536,8 +1483,6 @@ func toChatFilePolicyResponse(d *appconversation.ChatFilePolicyDTO) ChatFilePoli
 		FullContextMaxBytes:    d.FullContextMaxBytes,
 		FullContextMaxTokens:   d.FullContextMaxTokens,
 		FullContextPDFMaxPages: d.FullContextPDFMaxPages,
-		RAGAvailable:           d.RAGAvailable,
-		RAGAvailabilityReason:  d.RAGAvailabilityReason,
 		CapabilityMode:         d.CapabilityMode,
 		FileMode:               d.FileMode,
 	}
@@ -1567,12 +1512,6 @@ type DeleteFileResponseDoc struct {
 type FileUpdateResponseDoc struct {
 	ErrorMsg string             `json:"errorMsg"`
 	Data     FileObjectResponse `json:"data"`
-}
-
-// FileEmbeddingSubmissionResponseDoc 文件向量化提交响应文档。
-type FileEmbeddingSubmissionResponseDoc struct {
-	ErrorMsg string                          `json:"errorMsg"`
-	Data     FileEmbeddingSubmissionResponse `json:"data"`
 }
 
 // FileProcessingStatusResponseDoc 单文件处理状态响应文档。

@@ -151,23 +151,6 @@ func joinTraceParts(parts ...string) string {
 	return strings.Join(items, "；")
 }
 
-func traceNameScope(names []string) string {
-	cleaned := make([]string, 0, len(names))
-	for _, name := range names {
-		value := strings.TrimSpace(name)
-		if value != "" {
-			cleaned = append(cleaned, value)
-		}
-	}
-	if len(cleaned) == 0 {
-		return ""
-	}
-	if len(cleaned) <= 3 {
-		return "（" + strings.Join(cleaned, "、") + "）"
-	}
-	return fmt.Sprintf("（%s 等 %d 个）", strings.Join(cleaned[:2], "、"), len(cleaned))
-}
-
 func traceErrorSummary(err error) string {
 	detail := traceErrorDetail(err)
 	if strings.Contains(detail, "不支持图片输入") {
@@ -2021,34 +2004,6 @@ func attachmentTracePayloadMap(payload attachmentTracePayload) *tracePayload {
 	return &tracePayload{
 		FileMode: payload.FileMode, FileNames: payload.FileNames, FileRefs: payload.FileRefs,
 		FileGroups: payload.FileGroups, FileGroupRefs: payload.FileGroupRefs,
-		TraceStage: &stage,
-	}
-}
-
-func buildRAGProcessTrace(
-	query string,
-	fileObjs []model.FileObject,
-	chunks []model.RAGChunk,
-) (string, string, *tracePayload) {
-	if len(fileObjs) == 0 {
-		return "", "", nil
-	}
-	names := make([]string, 0, len(fileObjs))
-	for _, item := range fileObjs {
-		name := strings.TrimSpace(item.FileName)
-		if name == "" {
-			name = strings.TrimSpace(item.FileID)
-		}
-		names = append(names, name)
-	}
-	citations := make([]traceCitation, 0, len(chunks))
-	for _, chunk := range chunks {
-		citations = append(citations, traceCitation{FileName: chunk.FileName, FileID: chunk.FileID, ChunkIndex: chunk.ChunkIndex, Score: chunk.Score, Preview: textutil.CompactSnippet(chunk.Content, 100), Modality: chunk.Modality})
-	}
-	detail := fmt.Sprintf("检索已完成，共检索 %d 个文件，命中 %d 个段落。", len(names), len(chunks))
-	stage := traceStage{Kind: processTraceKindRetrieval, Status: processTraceStatusCompleted, FileCount: len(names), ChunkCount: len(chunks)}
-	return fmt.Sprintf("检索到 %d 段相关内容", len(chunks)), formatTraceStep("内容检索", detail), &tracePayload{
-		Query: textutil.CompactSnippet(query, 240), FileNames: names, HitChunkCount: len(chunks), Citations: citations,
 		TraceStage: &stage,
 	}
 }

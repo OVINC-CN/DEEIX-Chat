@@ -84,7 +84,7 @@
     "dedupeTitle": "Dedupe rule",
     "dedupeDescription": "Dedupe by email. Existing users are not modified or overwritten.",
     "dsnLabel": "DB connection string",
-    "dsnPlaceholder": "postgres://... or /data/openwebui.db",
+    "dsnPlaceholder": "user:password@tcp(host:3306)/openwebui",
     "creditMultiplierLabel": "Credit multiplier",
     "cancel": "Cancel",
     "preview": "Preview",

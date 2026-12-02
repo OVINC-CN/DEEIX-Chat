@@ -35,7 +35,6 @@ type TemporaryChatInput struct {
 	AllowRawOptions         bool
 	SelectedToolIDs         []uint
 	SkillIDs                []uint
-	KnowledgeBaseIDs        []string
 	HTMLVisualPromptEnabled bool
 	UIComponentIDs          []uint
 	// UIBlockVersion 是客户端能渲染的块格式版本；0 按静态格式处理。
@@ -136,16 +135,12 @@ func (s *Service) StreamTemporaryChat(
 		return nil, err
 	}
 	recordSkillPromptTrace(traceRecorder, skillPrompts)
-	knowledgeContext, knowledgeSources, err := s.prepareTemporaryKnowledgeContext(ctx, input, traceRecorder)
-	if err != nil {
-		traceRecorder.fail(err)
-		return nil, err
-	}
-	knowledgeContext.UIStates = resolveTemporaryUIStates(cfg, input.Messages, input.UIStates)
+	var userContext userContextInput
+	userContext.UIStates = resolveTemporaryUIStates(cfg, input.Messages, input.UIStates)
 	promptPlan := buildPromptPlan(ctx, promptPlanInput{
 		BaseMessages:   messages,
 		TurnDocuments:  attachmentContext.documents,
-		DynamicContext: knowledgeContext,
+		DynamicContext: userContext,
 		SkillPrompts:   skillPrompts,
 		ToolRuntime:    toolRuntime,
 		Config:         cfg,
@@ -276,7 +271,6 @@ func (s *Service) StreamTemporaryChat(
 	temporaryAssistant.TokenUsage = outputTokens
 	temporaryAssistant.LatencyMS = firstTokenLatencyMS
 	temporaryAssistant.Status = "success"
-	temporaryAssistant.KnowledgeSources = knowledgeSources
 	temporaryAssistant.UpdatedAt = now
 	if generateErr != nil {
 		traceRecorder.fail(generateErr)
@@ -399,20 +393,6 @@ func ValidateTemporaryChatInput(input TemporaryChatInput) error {
 	}
 	if len(input.Attachments) > TemporaryChatMaxAttachments {
 		return ErrTooManyMessageFiles
-	}
-	if len(input.KnowledgeBaseIDs) > 8 {
-		return ErrInvalidMessageContent
-	}
-	seenKnowledgeBases := make(map[string]struct{}, len(input.KnowledgeBaseIDs))
-	for _, publicID := range input.KnowledgeBaseIDs {
-		normalized := strings.TrimSpace(publicID)
-		if normalized == "" || len([]rune(normalized)) > 32 {
-			return ErrInvalidMessageContent
-		}
-		if _, exists := seenKnowledgeBases[normalized]; exists {
-			return ErrInvalidMessageContent
-		}
-		seenKnowledgeBases[normalized] = struct{}{}
 	}
 	attachmentCounts := make(map[int]int)
 	for _, attachment := range input.Attachments {

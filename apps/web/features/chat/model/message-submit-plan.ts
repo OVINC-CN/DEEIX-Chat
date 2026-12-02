@@ -36,7 +36,6 @@ export type ChatSubmissionPlan = {
   platformModelName: string;
   selectedToolIDs: number[];
   selectedSkills: SkillSummaryDTO[];
-  selectedKnowledgeBaseIDs: string[];
   uiComponentIDs: number[];
   htmlVisualPromptEnabled: boolean;
   sanitizedOptions: ConversationOptions;
@@ -80,7 +79,6 @@ export function planChatSubmission(input: {
   options: ConversationOptions;
   selectedToolIDs: number[];
   selectedSkills: SkillSummaryDTO[];
-  selectedKnowledgeBaseIDs: string[];
   uiComponentIDs: number[];
   htmlVisualPromptEnabled: boolean;
   visibleConversationScopeKey: string;
@@ -96,7 +94,6 @@ export function planChatSubmission(input: {
   const requestOptions = mergeChatOptionsOverride(baseRequestOptions, input.optionsOverride);
   const selectedToolIDs = queuedSubmission?.selectedToolIDs ?? input.selectedToolIDs;
   const selectedSkills = queuedSubmission?.selectedSkills ?? input.selectedSkills;
-  const selectedKnowledgeBaseIDs = queuedSubmission?.selectedKnowledgeBaseIDs ?? input.selectedKnowledgeBaseIDs;
   const uiComponentIDs = queuedSubmission?.uiComponentIDs ?? input.uiComponentIDs;
   const htmlVisualPromptEnabled = queuedSubmission?.htmlVisualPromptEnabled ?? input.htmlVisualPromptEnabled;
   const targetConversationScopeKey = queuedSubmission?.conversationScopeKey ?? input.visibleConversationScopeKey;
@@ -211,7 +208,6 @@ export function planChatSubmission(input: {
       platformModelName,
       selectedToolIDs,
       selectedSkills,
-      selectedKnowledgeBaseIDs,
       uiComponentIDs,
       htmlVisualPromptEnabled,
       sanitizedOptions,

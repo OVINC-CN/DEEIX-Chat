@@ -26,7 +26,6 @@ export function useChatSubmitStream({
   modelOptions,
   selectedToolIDs,
   selectedSkills,
-  selectedKnowledgeBaseIDs,
   uiComponentIDs,
   htmlVisualPromptEnabled,
   options,
@@ -73,7 +72,6 @@ export function useChatSubmitStream({
   modelOptions: ChatModelOption[];
   selectedToolIDs: number[];
   selectedSkills: SkillSummaryDTO[];
-  selectedKnowledgeBaseIDs: string[];
   uiComponentIDs: number[];
   htmlVisualPromptEnabled: boolean;
   options: ConversationOptions;
@@ -125,7 +123,6 @@ export function useChatSubmitStream({
     modelOptions,
     selectedToolIDs,
     selectedSkills,
-    selectedKnowledgeBaseIDs,
     uiComponentIDs,
     htmlVisualPromptEnabled,
     options,

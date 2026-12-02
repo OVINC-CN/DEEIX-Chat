@@ -48,7 +48,6 @@ apps/web/
 │   ├── chat/                  # 对话工作区
 │   ├── desktop/               # 桌面端启动、服务器设置、更新提示、标签栏
 │   ├── files/                 # 文件管理与处理状态
-│   ├── knowledge-bases/       # 知识库
 │   ├── library/               # 指令库：技能与提示词
 │   ├── recent/                # 最近会话
 │   ├── settings/              # 用户设置
@@ -96,7 +95,7 @@ apps/web/
 
 - `components/`：页面外壳、section、表格、弹窗、图表和编辑器等业务组件。`components/` 根目录只放 feature 的顶层入口（如 `app-files.tsx`、`admin-shell.tsx`）；其余组件放在 `components/sections/`，被多个 section 复用的放在 `components/shared/`（按职责命名，不加 feature 前缀，如 `sortable-list.tsx`）。多页面 feature（`admin`、`settings`）按 `components/sections/<section>/` 组织：入口为 `<domain>-<section>.tsx`（如 `admin-users.tsx`、`settings-account.tsx`），其余文件以 `<section>-` 为前缀（如 `tools-mcp-order-sheet.tsx`）。
 - `context/`：业务域内部共享的上下文状态。
-- `hooks/`：加载、筛选、提交、乐观更新、轮询和批量操作等状态编排；组件不直接调用 API 函数。文件名为 `use-<domain>-<purpose>.ts`，导出的 hook 以 `use<Domain>` 开头；`<domain>` 取 feature 目录名的单数（`files` → `file`、`knowledge-bases` → `knowledge-base`、`announcements` → `announcement`，`library` 为不可数的区域名、保持原样，`settings` 作为产品术语保留复数），`entities/<entity>` 取实体名。管理侧 hook 还需带上 section：`use-admin-<section>-<purpose>.ts`，导出 `useAdmin<Section>...`。映射表见 `scripts/check-architecture.mjs` 的 `FEATURE_DOMAINS`。
+- `hooks/`：加载、筛选、提交、乐观更新、轮询和批量操作等状态编排；组件不直接调用 API 函数。文件名为 `use-<domain>-<purpose>.ts`，导出的 hook 以 `use<Domain>` 开头；`<domain>` 取 feature 目录名的单数（`files` → `file`、`announcements` → `announcement`，`library` 为不可数的区域名、保持原样，`settings` 作为产品术语保留复数），`entities/<entity>` 取实体名。管理侧 hook 还需带上 section：`use-admin-<section>-<purpose>.ts`，导出 `useAdmin<Section>...`。映射表见 `scripts/check-architecture.mjs` 的 `FEATURE_DOMAINS`。
 - `model/`：纯业务模型、常量、映射和排序规则，不放 React 副作用和展示文案。
 - `types/`：业务域内部的 UI 状态和表单类型，不重复定义后端传输契约。
 - `utils/`：业务域内部的格式化和展示工具。
@@ -118,7 +117,6 @@ Next.js 的 route group（`(app)`、`(auth)`、`(project)`、`(shell)`）只用�
 | `/chat` | 对话工作区 |
 | `/recent` | 最近会话 |
 | `/files` | 文件管理 |
-| `/knowledge-bases` | 知识库管理 |
 | `/library` | 指令库（技能与提示词） |
 | `/share` | 公开分享内容 |
 | `/preview/image-loading` | 开发用图片生成加载态预览 |
@@ -135,7 +133,6 @@ Next.js 的 route group（`(app)`、`(auth)`、`(project)`、`(shell)`）只用�
 | `/admin/conversation` | 会话配置与参数策略 |
 | `/admin/files` | 文件、提取、OCR、RAG 和存储配额 |
 | `/admin/groups` | 权限组 |
-| `/admin/knowledge-bases` | 平台知识库 |
 | `/admin/login` | 管理员登录与登录策略 |
 | `/admin/logs` | 日志与审计信息 |
 | `/admin/models` | 模型、路由、能力和官方原生工具 |
@@ -217,7 +214,7 @@ cp deploy/config.example.yaml config.yaml
 pnpm dev
 ```
 
-如果本机没有 PostgreSQL 和 Redis，可以启动完整本地依赖：
+如果本机没有 MySQL 和 Redis，可以启动完整本地依赖：
 
 ```bash
 cd deploy && docker compose -f docker-compose.full.yml up -d

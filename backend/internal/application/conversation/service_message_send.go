@@ -9,11 +9,8 @@ import (
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/channel"
 	appcompact "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/compact"
 	appcm "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/contentmoderation"
-	apprag "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/rag"
 	model "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
-	domainmemory "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/memory"
 	platformtracing "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/observability/tracing"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/pkg/textutil"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/pkg/traceid"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/ports/llm"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/background"
@@ -93,66 +90,6 @@ func emitEvent(onEvent func(string, map[string]any) error, eventType string, pay
 		return
 	}
 	_ = onEvent(eventType, payload)
-}
-
-func normalizeRAGFallbackReason(status apprag.RetrieveStatus, fallback string) string {
-	value := strings.TrimSpace(string(status))
-	if value == "" || value == string(apprag.RetrieveStatusHit) {
-		return fallback
-	}
-	return value
-}
-
-func processTraceRetrievalStatus(reason string) string {
-	switch strings.TrimSpace(reason) {
-	case string(apprag.RetrieveStatusLowScore):
-		return processTraceStatusLowScore
-	case string(apprag.RetrieveStatusEmpty):
-		return processTraceStatusEmpty
-	default:
-		return processTraceStatusIncomplete
-	}
-}
-
-func processTraceFallbackMode(hasFullText bool) string {
-	if hasFullText {
-		return processTraceFallbackFullText
-	}
-	return processTraceFallbackUnavailable
-}
-
-const knowledgeBaseNoEvidenceNotice = "An explicitly selected knowledge base returned no sufficiently relevant evidence for this request. Do not claim that the answer is supported by the knowledge base. If you answer from general knowledge, state that limitation clearly."
-
-func ragFileObjectNames(items []model.FileObject) []string {
-	names := make([]string, 0, len(items))
-	for _, item := range items {
-		name := strings.TrimSpace(item.FileName)
-		if name == "" {
-			name = strings.TrimSpace(item.FileID)
-		}
-		if name != "" {
-			names = append(names, name)
-		}
-	}
-	return names
-}
-
-func buildRAGFallbackProcessTracePayload(
-	query string,
-	fileObjs []model.FileObject,
-	result apprag.RetrieveResult,
-	reason string,
-	hasFullTextFallback bool,
-	err error,
-
-) *tracePayload {
-	normalizedReason := strings.TrimSpace(textutil.FirstNonEmpty(reason, result.Reason))
-	stage := traceStage{Kind: processTraceKindRetrieval, Status: processTraceRetrievalStatus(reason), Fallback: processTraceFallbackMode(hasFullTextFallback), FileCount: len(fileObjs), CandidateCount: result.CandidateCount, FilteredCount: result.FilteredCount, MaxScore: result.MaxScore, Reason: normalizedReason}
-	payload := &tracePayload{Query: textutil.CompactSnippet(query, 240), FileNames: ragFileObjectNames(fileObjs), Status: strings.TrimSpace(reason), Reason: strings.TrimSpace(result.Reason), CandidateCount: result.CandidateCount, FilteredCount: result.FilteredCount, MaxScore: result.MaxScore, Stages: []traceStage{stage}}
-	if err != nil {
-		payload.Error = ragFallbackErrorMessage(result.Status, err)
-	}
-	return payload
 }
 
 func (s *Service) sendMessageInternal(
@@ -401,37 +338,16 @@ func (s *Service) sendMessageInternal(
 	cfg := s.cfg.Snapshot()
 	compactPolicy := s.resolveContextCompactionPolicy(ctx, cfg, input.UserID)
 
-	// 并行预取：Snapshot + UserMemory 提前加载，隐藏 DB 延迟。
-	type prefetchData struct {
-		snapshot     *model.ContextSnapshot
-		userMemories []domainmemory.UserMemory
+	var snapshot *model.ContextSnapshot
+	if compactPolicy.EffectiveEnabled() {
+		snapshot, _ = s.getCachedSnapshot(ctx, input.ConversationID)
 	}
-	prefetchCh := make(chan prefetchData, 1)
-	go func() {
-		var r prefetchData
-		if compactPolicy.EffectiveEnabled() {
-			r.snapshot, _ = s.getCachedSnapshot(ctx, input.ConversationID)
-		}
-		if s.memoryRecorder != nil {
-			r.userMemories, _ = s.getCachedUserMemories(ctx, input.UserID)
-		}
-		prefetchCh <- r
-	}()
-
-	// 读取用户的文件处理模式偏好（auto / full_context / rag）。
-	fileMode := "auto"
-	capability := s.resolveChatFileCapability(ctx)
-	if fm, fmErr := s.getUserSettingCached(ctx, input.UserID, "chat.file_mode"); fmErr == nil && fm != "" {
-		fileMode = fm
-	}
-
-	// 收集并行预取结果，再规划本轮可发送的 PromptScope。
-	prefetch := <-prefetchCh
+	fileMode, _ := s.getUserSettingCached(ctx, input.UserID, "chat.file_mode")
 	if err = s.loadMessageBranchContext(
 		ctx,
 		input.ConversationID,
 		branchState,
-		prefetch.snapshot,
+		snapshot,
 	); err != nil {
 		if s.logger != nil {
 			s.logger.Warn("conversation_context_load_failed",
@@ -456,10 +372,10 @@ func (s *Service) sendMessageInternal(
 		UserID:           input.UserID,
 		RunID:            runID,
 		Messages:         contextMessages,
-		ExistingSnapshot: prefetch.snapshot,
+		ExistingSnapshot: snapshot,
 		PromptTokenEstimate: estimatePromptScopeTokens(
 			contextMessages,
-			prefetch.snapshot,
+			snapshot,
 			compactPolicy,
 			reasoningContentPassback,
 		),
@@ -481,7 +397,7 @@ func (s *Service) sendMessageInternal(
 			return nil, compactErr
 		}
 		if preflightSnapshot != nil {
-			prefetch.snapshot = preflightSnapshot
+			snapshot = preflightSnapshot
 			s.invalidateSnapshotCache(input.ConversationID)
 			_ = s.repo.UpdateConversationLastResponseID(ctx, input.ConversationID, "")
 			s.persistSnapshotContextArtifact(ctx, snapshotContextArtifactInput{
@@ -497,22 +413,9 @@ func (s *Service) sendMessageInternal(
 			}
 		}
 	}
-	promptScope := buildPromptScope(contextMessages, prefetch.snapshot, compactPolicy)
+	promptScope := buildPromptScope(contextMessages, snapshot, compactPolicy)
 	promptMessages := promptScope.activeMessages()
-	ragQuery := buildRAGQuery(promptMessages, input.Content, cfg.RAGQueryHistoryTurns)
 	historicalScope := promptScope.historicalMessageScope(input.ConversationID, input.UserID, userMessage.ID)
-
-	// 语义召回必须先限定到当前活跃分支，再由向量存储执行 Top-K，避免 sibling 分支占用名额。
-	// 召回仍与附件和 RAG 处理并行，200ms 超时后按原行为优雅跳过。
-	var recallCh chan []model.MessageChunk
-	if cfg.EmbeddingEnabled && cfg.SemanticContextEnabled && historicalScope.Valid() {
-		recallCh = make(chan []model.MessageChunk, 1)
-		go func() {
-			recallCtx, cancel := context.WithTimeout(ctx, semanticRecallDeadline)
-			defer cancel()
-			recallCh <- s.recallSemanticContext(recallCtx, historicalScope, input.Content)
-		}()
-	}
 
 	conversationFileIDs := collectConversationFileIDs(promptMessages, input.FileIDs)
 	conversationAttachments, err := s.resolveConversationFileContext(ctx, input.UserID, conversationFileIDs, input.FileIDs)
@@ -560,32 +463,13 @@ func (s *Service) sendMessageInternal(
 		}
 	}
 
-	fileContextPlan := buildConversationFileContextPlan(conversationAttachments, fileMode, cfg, route.UpstreamModel, route.ModelCapabilitiesJSON, capability.RAGAvailable)
+	fileContextPlan := buildConversationFileContextPlan(conversationAttachments, cfg)
 	if imageProcessing.Routed {
 		fileContextPlan = withoutCurrentImageAttachments(fileContextPlan)
 	}
-	if !cfg.KnowledgeBaseEnabled {
-		// 知识库功能已被后台关闭：视同未选择知识库，检索与后续“知识库未命中/不可用”的
-		// 判定、提示一并跳过，避免存量引用阻塞发送或注入误导性提示。
-		input.KnowledgeBaseIDs = nil
-	}
-	knowledgeBaseFiles, err := s.resolveKnowledgeBaseRAGFiles(
-		ctx,
-		input.UserID,
-		input.KnowledgeBaseIDs,
-		cfg.RAGEnabled && cfg.EmbeddingEnabled && capability.RAGAvailable,
-	)
-	if err != nil {
-		retErr = err
-		return nil, err
-	}
-
-	contextAssembler := NewContextAssembler(0)
 	userCtx := userContextInput{ImageAnalyses: imageProcessing.Analyses}
 	// 组件状态只认本轮实际发送的历史：被压缩快照覆盖的消息已不在提示词里，其上的组件状态不再注入。
 	userCtx.UIStates = resolveBranchUIStates(cfg, promptMessages, input.UIStates)
-	var prefixMemories []domainmemory.UserMemory
-	preferencePrompt := ""
 	if promptScope.Snapshot != nil {
 		if snapshotSummary := strings.TrimSpace(promptScope.Snapshot.SummaryText); snapshotSummary != "" {
 			userCtx.Snapshot = &snapshotContext{
@@ -594,17 +478,6 @@ func (s *Service) sendMessageInternal(
 				ToTurn:   promptScope.Snapshot.ToTurn,
 				Strategy: promptScope.Snapshot.Strategy,
 			}
-		}
-	}
-	if len(prefetch.userMemories) > 0 {
-		prefMems := filterMemoriesByScope(prefetch.userMemories, "preference")
-		if len(prefMems) > 0 {
-			prefixMemories = prefMems
-			preferencePrompt = buildPreferencePrompt(prefMems, 400)
-		}
-		otherMems := filterMemoriesByScope(prefetch.userMemories, "profile", "custom")
-		if len(otherMems) > 0 {
-			userCtx.Memory = s.selectRelevantUserMemories(ctx, input.UserID, input.Content, otherMems, 5)
 		}
 	}
 	// 文件上下文展示按本次路由的最终决定呈现（原生 PDF、模型不支持的图片），而不只是路由无关的文件规划；
@@ -616,61 +489,12 @@ func (s *Service) sendMessageInternal(
 		traceRecorder.appendProcessSection(fileTrace.summary, fileTrace.markdown, fileTrace.payload, messageTraceStatusStreaming)
 	}
 
-	rag, err := s.retrieveMessageRAGContext(ctx, messageRAGRetrievalInput{
-		input:              input,
-		cfg:                cfg,
-		query:              ragQuery,
-		fileContextPlan:    fileContextPlan,
-		knowledgeBaseFiles: knowledgeBaseFiles,
-		contextAssembler:   contextAssembler,
-		traceRecorder:      traceRecorder,
-	})
-	if err != nil {
-		retErr = err
-		return nil, err
-	}
-	ragFallbacks := rag.fallbacks
-	ragContextChunks := rag.chunks
-	userCtx.RAGNotice = rag.notice
-	// 检索失败或未命中后的全文回退取决于本轮问题，只随本轮动态上下文发送；
-	// 确定性的全文文件已由 placeTurnDocuments 写入所属轮次。
-	userCtx.Files = ragFallbackEvidenceAttachments(rag.retrievalFallbacks)
-	// 检索命中的图片随本轮消息发送，但不进入稳定上下文：它随查询变化，不能参与前缀缓存指纹。
-	turnImageAttachments := append(append([]AttachmentInput{}, fileContextPlan.FullAttachments...), rag.imageEvidence...)
-	userCtx.Attachments = imageAttachmentsForCurrentUser(turnImageAttachments)
-	userCtx.RAGChunks = ragContextChunks
-	userCtx.UnretrievedFiles = rag.unretrieved
-	assistantMessage.KnowledgeSources = messageKnowledgeSourcesFromRAGChunks(ragContextChunks)
-	// 语义召回注入：收集异步结果（与 RAG 解耦，独立运行）。
-	// recallCh 为 nil 时（未启用语义召回或当前分支没有历史消息）直接跳过。
-	//
-	// 必须阻塞等待（不用 select default），原因：
-	//   - 无附件时 hydrateAttachmentsForSend 几乎瞬间返回（~5ms），
-	//     非阻塞会在 goroutine 完成前（~50-200ms）直接跳过，导致召回永远触发不了。
-	//   - goroutine 持有 200ms context deadline，recallSemanticContext 失败时返回空列表，
-	//     因此 <-recallCh 最多阻塞 semanticRecallDeadline（200ms），不会死锁。
-	//   - 有附件时 goroutine 早已完成（附件处理 >1s >> 200ms），等待开销为零。
-	if recallCh != nil {
-		userCtx.RecallChunks = <-recallCh // 阻塞等待，最多 semanticRecallDeadline（200ms）
-	}
+	userCtx.Attachments = imageAttachmentsForCurrentUser(fileContextPlan.FullAttachments)
 	userCtx.HistoricalArtifacts = s.recallHistoricalContextArtifacts(ctx, historicalContextRecallInput{
 		Scope:              historicalScope,
 		HasCurrentSnapshot: promptScope.Snapshot != nil,
 		Query:              input.Content,
-		CurrentRAGChunks:   ragContextChunks,
-		CurrentFallbacks:   ragFallbackEvidenceAttachments(ragFallbacks),
 		CurrentRecall:      userCtx.RecallChunks,
-	})
-	userCtx.CurrentArtifacts = s.persistPromptContextArtifacts(ctx, promptContextArtifactInput{
-		ConversationID: input.ConversationID,
-		UserID:         input.UserID,
-		MessageID:      assistantMessage.ID,
-		RunID:          run.RunID,
-		Query:          ragQuery,
-		RAGChunks:      ragContextChunks,
-		RAGFallbacks:   ragFallbacks,
-		RecallChunks:   userCtx.RecallChunks,
-		Memories:       userCtx.Memory,
 	})
 	skillPrompts, err := s.resolveSkillPrompts(ctx, input)
 	if err != nil {
@@ -693,7 +517,6 @@ func (s *Service) sendMessageInternal(
 		ConversationFiles:       fileContextPlan.Attachments,
 		NativeInputs:            nativeInputCache,
 		DynamicContext:          userCtx,
-		PreferencePrompt:        preferencePrompt,
 		SkillPrompts:            skillPrompts,
 		ToolRuntime:             toolRuntime,
 		SkipImageAttachments:    imageAttachmentRoutingActive,
@@ -717,7 +540,6 @@ func (s *Service) sendMessageInternal(
 		tools:                  toolRuntime.definitions,
 		promptCacheSessionKey:  promptCacheSessionKey,
 		statefulContextConfig:  buildPromptContextConfigSignature(cfg),
-		statefulContextState:   buildPromptContextStateSignature(prefixMemories),
 		normalizedBranchReason: normalizedBranchReason,
 		attributionReferer:     attributionReferer,
 		attributionTitle:       attributionTitle,
@@ -1158,7 +980,7 @@ func (s *Service) sendMessageInternal(
 		UserID:              input.UserID,
 		RunID:               runID,
 		Messages:            compactMessages,
-		ExistingSnapshot:    prefetch.snapshot,
+		ExistingSnapshot:    snapshot,
 		PromptTokenEstimate: plan.fullContextPromptTokens + effectiveOutputTokens,
 		ContextModelName:    route.UpstreamModel,
 		CapabilitiesJSON:    route.ModelCapabilitiesJSON,
@@ -1247,22 +1069,4 @@ func (s *Service) sendMessageInternal(
 		})
 	}
 	return result, nil
-}
-
-func messageKnowledgeSourcesFromRAGChunks(chunks []model.RAGChunk) []model.MessageKnowledgeSource {
-	if len(chunks) == 0 {
-		return nil
-	}
-	sources := make([]model.MessageKnowledgeSource, 0, len(chunks))
-	for _, chunk := range chunks {
-		sources = append(sources, model.MessageKnowledgeSource{
-			FileName:   strings.TrimSpace(chunk.FileName),
-			FileID:     strings.TrimSpace(chunk.FileID),
-			ChunkIndex: chunk.ChunkIndex,
-			Score:      chunk.Score,
-			Preview:    textutil.CompactSnippet(chunk.Content, 100),
-			Modality:   chunk.Modality,
-		})
-	}
-	return sources
 }

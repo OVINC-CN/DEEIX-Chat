@@ -14,7 +14,7 @@ import (
 // 本地模式：服务器作为桌面应用的 sidecar 运行，只服务这台机器上的这一个用户。
 //
 // 设计原则是"和服务器部署使用完全相同的代码与安全策略，只把基础设施换成本地资源"：
-//   - 存储：SQLite + sqlite-vec + 进程内缓存 + 本地文件目录，全部落在 dataDir 下
+//   - 存储：专用 MySQL 数据库、进程内缓存与本地文件目录
 //   - 网络：只监听 127.0.0.1，端口由操作系统分配，父进程通过握手拿到实际端口
 //   - 密钥：JWT 密钥与数据加密密钥按安装实例生成一次，0600 存于 dataDir，
 //     因此 Env 保持 prod，生产级校验（密钥强度、CORS 白名单）全部生效
@@ -68,9 +68,11 @@ func (c *Config) ApplyLocalMode(dataDir string) error {
 	// 前端由桌面壳自己承载，服务器不再提供静态文件。
 	c.FrontendDistDir = ""
 
-	c.DatabaseDriver = "sqlite"
-	c.SQLiteDSN = ""
-	c.SQLitePath = filepath.Join(dataDir, "deeix.db")
+	c.DatabaseDriver = "mysql"
+	c.MySQLDSN = strings.TrimSpace(os.Getenv("LOCAL_MYSQL_DSN"))
+	if c.MySQLDSN == "" {
+		return errors.New("local mode requires LOCAL_MYSQL_DSN for a dedicated desktop database")
+	}
 	c.CacheDriver = "memory"
 	c.StorageBackend = "local"
 	c.StorageRootDir = filepath.Join(dataDir, "storage")

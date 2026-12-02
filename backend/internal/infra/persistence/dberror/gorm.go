@@ -4,13 +4,9 @@ import (
 	"errors"
 
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/repository"
-	sqlite3 "github.com/mattn/go-sqlite3"
+	"github.com/go-sql-driver/mysql"
 	"gorm.io/gorm"
 )
-
-type sqlStateError interface {
-	SQLState() string
-}
 
 // IsRecordNotFound 判断底层错误是否表示记录不存在。
 func IsRecordNotFound(err error) bool {
@@ -25,20 +21,8 @@ func IsUniqueConstraint(err error) bool {
 	if errors.Is(err, gorm.ErrDuplicatedKey) {
 		return true
 	}
-	var stateErr sqlStateError
-	if errors.As(err, &stateErr) && stateErr.SQLState() == "23505" {
-		return true
-	}
-	var sqliteErr sqlite3.Error
-	if !errors.As(err, &sqliteErr) || sqliteErr.Code != sqlite3.ErrConstraint {
-		return false
-	}
-	switch sqliteErr.ExtendedCode {
-	case sqlite3.ErrConstraintUnique, sqlite3.ErrConstraintPrimaryKey, sqlite3.ErrConstraintRowID:
-		return true
-	default:
-		return false
-	}
+	var mysqlErr *mysql.MySQLError
+	return errors.As(err, &mysqlErr) && mysqlErr.Number == 1062
 }
 
 // Translate 将通用数据库错误映射为仓储契约错误。

@@ -2,14 +2,13 @@ package channel_test
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 
 	appchannel "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/channel"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/config"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/models"
-	channelrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/postgres/channel"
-	"gorm.io/driver/sqlite"
+	channelrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/channel"
+	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/testdata/mysqltest"
 	"gorm.io/gorm"
 )
 
@@ -307,13 +306,13 @@ func TestUpsertUpstreamModelAppliesOnlyExplicitRouteOverrides(t *testing.T) {
 
 func openModelProtocolsTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "channel.db")), &gorm.Config{})
+	db, err := mysqltest.Open(t)
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open mysql: %v", err)
 	}
 	sqlDB, err := db.DB()
 	if err != nil {
-		t.Fatalf("resolve sqlite database: %v", err)
+		t.Fatalf("resolve mysql database: %v", err)
 	}
 	t.Cleanup(func() { _ = sqlDB.Close() })
 	if err = db.AutoMigrate(

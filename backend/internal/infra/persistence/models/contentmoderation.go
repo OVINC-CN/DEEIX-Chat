@@ -16,16 +16,16 @@ type ContentModerationEvent struct {
 	Model               string    `gorm:"size:128;not null;default:'';index:idx_content_moderation_events_model;comment:审核模型"`
 	PolicyVersion       int64     `gorm:"not null;default:0;comment:策略版本"`
 	Result              string    `gorm:"size:32;not null;default:'';index:idx_content_moderation_events_result;comment:结果(passed/hit/failed_open)"`
-	CategoriesJSON      string    `gorm:"type:text;not null;default:'[]';comment:命中分类JSON"`
-	CategoryScoresJSON  string    `gorm:"type:text;not null;default:'{}';comment:分类分数JSON"`
+	CategoriesJSON      string    `gorm:"type:longtext;not null;default:('[]');comment:命中分类JSON"`
+	CategoryScoresJSON  string    `gorm:"type:longtext;not null;default:('{}');comment:分类分数JSON"`
 	LatencyMS           int64     `gorm:"not null;default:0;comment:审核延迟毫秒"`
 	ErrorCode           string    `gorm:"size:64;not null;default:'';index:idx_content_moderation_events_error_code;comment:错误码"`
 	ErrorMessage        string    `gorm:"size:255;not null;default:'';comment:错误信息"`
-	ContentLocationJSON string    `gorm:"type:text;not null;default:'{}';comment:内容位置JSON"`
+	ContentLocationJSON string    `gorm:"type:longtext;not null;default:('{}');comment:内容位置JSON"`
 	ContentSummary      string    `gorm:"size:255;not null;default:'';index:idx_content_moderation_events_content_summary;comment:内容摘要"`
-	EncryptedText       string    `gorm:"type:text;not null;default:'';comment:命中文本AES-GCM密文"`
+	EncryptedText       string    `gorm:"type:longtext;not null;default:('');comment:命中文本AES-GCM密文"`
 	ImageCount          int       `gorm:"not null;default:0;comment:隔离图片数量"`
-	ImageMetaJSON       string    `gorm:"type:text;not null;default:'[]';comment:隔离图片元数据JSON"`
+	ImageMetaJSON       string    `gorm:"type:longtext;not null;default:('[]');comment:隔离图片元数据JSON"`
 	ContentExpiresAt    time.Time `gorm:"not null;index:idx_content_moderation_events_content_expires_at;comment:原文密文过期时间"`
 	MetadataExpiresAt   time.Time `gorm:"not null;index:idx_content_moderation_events_metadata_expires_at;comment:元数据过期时间"`
 }

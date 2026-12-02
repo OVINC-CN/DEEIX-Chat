@@ -40,38 +40,36 @@ type Conversation struct {
 
 // ConversationProject 表示用户会话项目分组。
 type ConversationProject struct {
-	ID                      uint
-	UserID                  uint
-	PublicID                string
-	Name                    string
-	Description             string
-	SystemPrompt            string
-	DefaultModel            string
-	MCPDefaultMode          string
-	DefaultMCPToolIDs       []uint
-	DefaultSkillIDs         []uint
-	DefaultKnowledgeBaseIDs []string
-	Color                   string
-	Icon                    string
-	SortOrder               int
-	Status                  string
-	CreatedAt               time.Time
-	UpdatedAt               time.Time
+	ID                uint
+	UserID            uint
+	PublicID          string
+	Name              string
+	Description       string
+	SystemPrompt      string
+	DefaultModel      string
+	MCPDefaultMode    string
+	DefaultMCPToolIDs []uint
+	DefaultSkillIDs   []uint
+	Color             string
+	Icon              string
+	SortOrder         int
+	Status            string
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
 }
 
 // ConversationProjectPatch 表示项目分组的局部更新。
 type ConversationProjectPatch struct {
-	Name                    *string
-	Description             *string
-	SystemPrompt            *string
-	DefaultModel            *string
-	MCPDefaultMode          *string
-	DefaultMCPToolIDs       *[]uint
-	DefaultSkillIDs         *[]uint
-	DefaultKnowledgeBaseIDs *[]string
-	Color                   *string
-	Icon                    *string
-	Status                  *string
+	Name              *string
+	Description       *string
+	SystemPrompt      *string
+	DefaultModel      *string
+	MCPDefaultMode    *string
+	DefaultMCPToolIDs *[]uint
+	DefaultSkillIDs   *[]uint
+	Color             *string
+	Icon              *string
+	Status            *string
 }
 
 // ConversationShare 表示会话公开分享快照。
@@ -325,21 +323,6 @@ const (
 	// FileErrorCodeNoExtractableText 是空文本终态对应的错误码。
 	FileErrorCodeNoExtractableText = "no_extractable_text"
 )
-
-// IsFileProcessing 统一判断文件是否仍处于服务端处理阶段。
-func IsFileProcessing(file FileObject) bool {
-	switch file.ProcessingStatus {
-	case FileProcessingStatusUploaded,
-		FileProcessingStatusQueued,
-		FileProcessingStatusExtracting,
-		FileProcessingStatusEmbedding:
-		return true
-	default:
-		return file.ExtractStatus == FileSubprocessStatusProcessing ||
-			file.EmbedStatus == FileSubprocessStatusQueued ||
-			file.EmbedStatus == FileSubprocessStatusProcessing
-	}
-}
 
 // FileObjectProcessing 表示 file_objects 中的服务端处理状态。
 type FileObjectProcessing struct {

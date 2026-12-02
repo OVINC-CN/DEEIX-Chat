@@ -53,12 +53,12 @@ branding:
   favicon_url: /favicon.png
   
 database:
-  # Required. PostgreSQL is used for this profile.
-  driver: postgres
-  postgres:
-    # Required when database.driver is postgres.
-    # Optional. docker-compose.full.yml overrides this value with the bundled PostgreSQL service.
-    dsn: "postgres://deeix_chat:deeix_chat_2026@postgres:5432/deeix_chat?sslmode=disable&TimeZone=Asia/Shanghai"
+  # Required. MySQL is used for this profile.
+  driver: mysql
+  mysql:
+    # Required when database.driver is mysql.
+    # Optional. docker-compose.full.yml overrides this value with the bundled MySQL service.
+    dsn: "deeix_chat:deeix_chat_2026@tcp(mysql:3306)/deeix_chat?charset=utf8mb4&parseTime=true"
     max_open_conns: 30
     max_idle_conns: 10
     conn_max_lifetime_minutes: 60

@@ -48,12 +48,9 @@ func TestTableNamesUseRestructuredDomains(t *testing.T) {
 		ChatRunEvent{},
 		ChatContextRecord{},
 		FileObject{},
-		FileChunk{},
-		MessageChunk{},
 		UserStorageQuota{},
 		MCPServer{},
 		MCPTool{},
-		UserMemory{},
 		AuditLog{},
 		ErrorLog{},
 		Announcement{},
@@ -88,7 +85,6 @@ func TestTableNamesUseRestructuredDomains(t *testing.T) {
 		"conversation_tool_calls":           {},
 		"conversation_context_snapshots":    {},
 		"conversation_context_artifacts":    {},
-		"message_chunks":                    {},
 	}
 
 	for _, item := range models {

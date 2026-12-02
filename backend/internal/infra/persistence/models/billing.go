@@ -17,7 +17,7 @@ type BillingPlan struct {
 	Code                string `gorm:"size:32;not null;uniqueIndex:idx_billing_plans_code;comment:套餐编码"`
 	Name                string `gorm:"size:64;not null;default:'';comment:套餐名称"`
 	Description         string `gorm:"size:255;not null;default:'';comment:套餐说明"`
-	FeatureJSON         string `gorm:"type:text;not null;default:'';comment:能力配置JSON"`
+	FeatureJSON         string `gorm:"type:longtext;not null;default:('');comment:能力配置JSON"`
 	PeriodCreditNanousd int64  `gorm:"not null;default:0;comment:周期用量额度(纳美元)"`
 	SortOrder           int    `gorm:"not null;default:0;comment:排序权重"`
 	IsActive            bool   `gorm:"not null;default:false;index:idx_billing_plans_active;comment:是否启用"`
@@ -87,10 +87,10 @@ type PaymentOrder struct {
 	Cycles             int        `gorm:"not null;default:1;comment:购买周期数"`
 	ExternalPaymentID  string     `gorm:"size:128;not null;default:'';index:idx_billing_payment_orders_external_payment_id;comment:外部支付ID"`
 	ExternalCheckoutID string     `gorm:"size:128;not null;default:'';index:idx_billing_payment_orders_external_checkout_id;comment:外部收银台ID"`
-	CheckoutURL        string     `gorm:"type:text;not null;default:'';comment:收银台跳转地址"`
+	CheckoutURL        string     `gorm:"type:longtext;not null;default:('');comment:收银台跳转地址"`
 	PaidAt             *time.Time `gorm:"comment:支付完成时间"`
 	ExpiredAt          *time.Time `gorm:"comment:支付单过期时间"`
-	SnapshotJSON       string     `gorm:"type:text;not null;default:'';comment:支付单快照JSON"`
+	SnapshotJSON       string     `gorm:"type:longtext;not null;default:('');comment:支付单快照JSON"`
 }
 
 // TableName 指定表名。
@@ -160,7 +160,7 @@ func (UsageReservation) TableName() string {
 type RedemptionCode struct {
 	BaseModel
 	CodeHash        string     `gorm:"size:64;not null;uniqueIndex:idx_billing_redemption_codes_hash;comment:兑换码HMAC-SHA256哈希"`
-	CodeEncrypted   string     `gorm:"type:text;not null;default:'';comment:AES-GCM加密后的兑换码明文"`
+	CodeEncrypted   string     `gorm:"type:longtext;not null;default:('');comment:AES-GCM加密后的兑换码明文"`
 	CodeHint        string     `gorm:"size:32;not null;default:'';comment:兑换码展示提示，不包含完整明文"`
 	Mode            string     `gorm:"size:16;not null;default:'usage';index:idx_billing_redemption_codes_mode;comment:适用计费模式(usage/period)"`
 	RewardType      string     `gorm:"size:32;not null;default:'balance';index:idx_billing_redemption_codes_reward_type;comment:奖励类型(balance/subscription)"`
@@ -193,7 +193,7 @@ type Redemption struct {
 	SubscriptionID       uint   `gorm:"not null;default:0;index:idx_billing_redemptions_subscription_id;comment:创建的订阅ID"`
 	BalanceTransactionID uint   `gorm:"not null;default:0;index:idx_billing_redemptions_balance_tx_id;comment:余额流水ID"`
 	RefNo                string `gorm:"size:128;not null;default:'';index:idx_billing_redemptions_ref_no;comment:兑换流水号"`
-	SnapshotJSON         string `gorm:"type:text;not null;default:'{}';comment:兑换奖励快照JSON"`
+	SnapshotJSON         string `gorm:"type:longtext;not null;default:('{}');comment:兑换奖励快照JSON"`
 }
 
 // TableName 指定表名。
@@ -215,8 +215,8 @@ type ModelPricing struct {
 	OutputNanousdPerMTokens     int64  `gorm:"not null;default:0;comment:输出token单价(每百万token,纳美元)"`
 	CallNanousdPerCall          int64  `gorm:"not null;default:0;comment:按次单价(每次,纳美元)"`
 	DurationNanousdPerSecond    int64  `gorm:"not null;default:0;comment:按秒单价(每秒,纳美元)"`
-	TieredPricingJSON           string `gorm:"type:text;not null;default:'{}';comment:阶梯计费配置JSON"`
-	SchedulePricingJSON         string `gorm:"type:text;not null;default:'{}';comment:时段倍率配置JSON"`
+	TieredPricingJSON           string `gorm:"type:longtext;not null;default:('{}');comment:阶梯计费配置JSON"`
+	SchedulePricingJSON         string `gorm:"type:longtext;not null;default:('{}');comment:时段倍率配置JSON"`
 }
 
 // TableName 指定表名。
@@ -227,8 +227,8 @@ func (ModelPricing) TableName() string {
 // UsageLedger 记录每日消费与Token使用量，保留计费快照用于审计追溯。
 type UsageLedger struct {
 	BaseModel
-	UserID              uint      `gorm:"not null;index:idx_billing_usage_ledgers_user_id;index:idx_billing_usage_ledgers_user_date,priority:1;index:idx_billing_usage_ledgers_user_billing_at,priority:1;uniqueIndex:idx_billing_usage_ledgers_user_ref_no,priority:1;comment:用户ID"`
-	RefNo               string    `gorm:"size:128;not null;default:'';uniqueIndex:idx_billing_usage_ledgers_user_ref_no,priority:2,where:ref_no <> '';comment:运行级幂等编号(与计费授权编号一致)"`
+	UserID              uint      `gorm:"not null;index:idx_billing_usage_ledgers_user_id;index:idx_billing_usage_ledgers_user_date,priority:1;index:idx_billing_usage_ledgers_user_billing_at,priority:1;comment:用户ID"`
+	RefNo               string    `gorm:"size:128;not null;default:'';comment:运行级幂等编号(与计费授权编号一致)"`
 	ConversationID      uint      `gorm:"not null;index:idx_billing_usage_ledgers_conversation_id;comment:会话ID"`
 	ProviderProtocol    string    `gorm:"size:64;not null;default:'';index:idx_billing_usage_ledgers_provider_protocol;comment:协议适配器快照"`
 	UpstreamName        string    `gorm:"size:128;not null;default:'';comment:上游名称"`
@@ -236,7 +236,7 @@ type UsageLedger struct {
 	RoutedBindingCode   string    `gorm:"size:64;not null;default:'';index:idx_billing_usage_ledgers_routed_binding_code;comment:实际路由上游模型绑定编码"`
 	UpstreamModelName   string    `gorm:"size:256;not null;default:'';comment:上游真实模型名"`
 	IsFreeModel         bool      `gorm:"not null;default:false;index:idx_billing_usage_ledgers_is_free_model;comment:是否免费模型用量"`
-	BillingAt           time.Time `gorm:"index:idx_billing_usage_ledgers_billing_at;index:idx_billing_usage_ledgers_user_billing_at,priority:2;comment:计费归属时间"`
+	BillingAt           time.Time `gorm:"autoCreateTime;index:idx_billing_usage_ledgers_billing_at;index:idx_billing_usage_ledgers_user_billing_at,priority:2;comment:计费归属时间"`
 	UsageDate           time.Time `gorm:"type:date;not null;index:idx_billing_usage_ledgers_usage_date;index:idx_billing_usage_ledgers_user_date,priority:2;comment:消费日期"`
 	InputTokens         int64     `gorm:"not null;default:0;comment:输入Token"`
 	CacheReadTokens     int64     `gorm:"not null;default:0;comment:缓存读取Token"`
@@ -253,7 +253,7 @@ type UsageLedger struct {
 	BilledCurrency      string    `gorm:"size:16;not null;default:'USD';comment:计费币种"`
 	BilledNanousd       int64     `gorm:"not null;default:0;comment:账单金额(纳美元)"`
 	BalanceAfterNanousd *int64    `gorm:"comment:调用结算后按量余额(纳美元)"`
-	PricingSnapshotJSON string    `gorm:"type:text;not null;default:'';comment:计费快照JSON"`
+	PricingSnapshotJSON string    `gorm:"type:longtext;not null;default:('');comment:计费快照JSON"`
 }
 
 // TableName 指定表名。

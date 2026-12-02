@@ -1,18 +1,11 @@
 package conversation
 
 import (
-	"context"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"strings"
 
-	apprag "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/rag"
-	domainchannel "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/channel"
 	model "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
-	domainknowledgebase "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/knowledgebase"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/config"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/tokenestimate"
 )
 
 const (
@@ -36,7 +29,6 @@ type attachmentSnapshotRef struct {
 type conversationFileContextPlan struct {
 	Attachments     []AttachmentInput
 	FullAttachments []AttachmentInput
-	RAGAttachments  []AttachmentInput
 	Skipped         []AttachmentInput
 }
 
@@ -125,16 +117,6 @@ func bindAttachmentMessageRoles(items []AttachmentInput, messages []model.Messag
 	return result
 }
 
-func filterAttachmentsByContextMode(items []AttachmentInput, contextMode string) []AttachmentInput {
-	result := make([]AttachmentInput, 0)
-	for _, item := range items {
-		if strings.EqualFold(strings.TrimSpace(item.ContextMode), strings.TrimSpace(contextMode)) {
-			result = append(result, item)
-		}
-	}
-	return result
-}
-
 func isStableTextAttachment(item AttachmentInput) bool {
 	if strings.EqualFold(strings.TrimSpace(item.ContextMode), fileContextModeDirectImage) {
 		return false
@@ -170,11 +152,7 @@ func attachmentProcessTraceItems(items []AttachmentInput) []AttachmentInput {
 
 func buildConversationFileContextPlan(
 	attachments []AttachmentInput,
-	fileMode string,
 	cfg config.Config,
-	capabilityModelName string,
-	capabilitiesJSON string,
-	ragAvailable bool,
 ) conversationFileContextPlan {
 	plan := conversationFileContextPlan{
 		Attachments: make([]AttachmentInput, 0, len(attachments)),
@@ -188,28 +166,7 @@ func buildConversationFileContextPlan(
 			continue
 		}
 
-		useRAG := shouldUseRAGForAttachment(item, fileMode, cfg, capabilityModelName, capabilitiesJSON, ragAvailable)
-		if useRAG {
-			item.ContextMode = fileContextModeRAG
-			plan.Attachments = append(plan.Attachments, item)
-			plan.RAGAttachments = append(plan.RAGAttachments, item)
-			continue
-		}
-
-		canUseFullContext := canUseAttachmentFullContext(item, cfg)
-		if fileMode == "rag" && !canRetrieveAttachment(item, ragAvailable) {
-			if canUseFullContext {
-				item.ContextMode = fileContextModeRAGFallback
-				plan.Attachments = append(plan.Attachments, item)
-				plan.FullAttachments = append(plan.FullAttachments, item)
-				continue
-			}
-			item.ContextMode = fileContextModeSkipped
-			plan.Attachments = append(plan.Attachments, item)
-			plan.Skipped = append(plan.Skipped, item)
-			continue
-		}
-		if !canUseFullContext {
+		if !canUseAttachmentFullContext(item, cfg) {
 			item.ContextMode = fileContextModeSkipped
 			plan.Attachments = append(plan.Attachments, item)
 			plan.Skipped = append(plan.Skipped, item)
@@ -220,140 +177,6 @@ func buildConversationFileContextPlan(
 		plan.FullAttachments = append(plan.FullAttachments, item)
 	}
 	return plan
-}
-
-func shouldUseRAGForAttachment(item AttachmentInput, fileMode string, cfg config.Config, capabilityModelName string, capabilitiesJSON string, ragAvailable bool) bool {
-	if !cfg.RAGEnabled || !cfg.EmbeddingEnabled {
-		return false
-	}
-	if !canRetrieveAttachment(item, ragAvailable) {
-		return false
-	}
-	switch fileMode {
-	case "rag":
-		return true
-	case "full_context":
-		return false
-	default:
-		if !canUseAttachmentFullContext(item, cfg) {
-			return true
-		}
-		if cfg.ContextTokenBudgetEnabled {
-			budget := domainchannel.EffectiveContextBudgetFromCapabilitiesWithFallback(capabilityModelName, capabilitiesJSON, cfg.ContextWindowFallbackTokens)
-			fileTokens := int(tokenestimate.Estimate(item.ExtractedText))
-			return budget > 0 && fileTokens > budget*2/5
-		}
-		return false
-	}
-}
-
-func canRetrieveAttachment(item AttachmentInput, ragAvailable bool) bool {
-	return ragAvailable &&
-		strings.TrimSpace(item.FileID) != "" &&
-		!item.RAGOptOut &&
-		strings.EqualFold(strings.TrimSpace(item.EmbedStatus), "ready")
-}
-
-func fileContextPlanRAGObjects(items []AttachmentInput) []model.FileObject {
-	result := make([]model.FileObject, 0, len(items))
-	for _, item := range items {
-		result = append(result, model.FileObject{
-			ID:           item.FileObjID,
-			FileID:       item.FileID,
-			FileName:     item.FileName,
-			MimeType:     item.MimeType,
-			DetectedMIME: item.DetectedMIME,
-			FileCategory: item.FileCategory,
-			StoragePath:  item.StoragePath,
-			EmbedStatus:  item.EmbedStatus,
-			ChunkCount:   item.ChunkCount,
-			UpdatedAt:    item.FileUpdatedAt,
-		})
-	}
-	return result
-}
-
-func (s *Service) resolveKnowledgeBaseRAGFiles(
-	ctx context.Context,
-	userID uint,
-	publicIDs []string,
-	ragAvailable bool,
-) ([]model.FileObject, error) {
-	if len(publicIDs) == 0 {
-		return nil, nil
-	}
-	if !s.cfg.Snapshot().KnowledgeBaseEnabled {
-		// 知识库功能已被后台关闭：静默忽略引用，保证存量会话仍可正常发送。
-		return nil, nil
-	}
-	if !ragAvailable || s.knowledgeBaseResolver == nil || s.ragSvc == nil {
-		return nil, ErrKnowledgeBaseUnavailable
-	}
-	bases, files, err := s.knowledgeBaseResolver.ResolveFiles(ctx, userID, publicIDs)
-	if err != nil {
-		if errors.Is(err, domainknowledgebase.ErrReferenceUnavailable) {
-			return nil, ErrInvalidKnowledgeBaseReference
-		}
-		return nil, err
-	}
-	for _, base := range bases {
-		if base.ReadyFileCount == 0 {
-			return nil, ErrKnowledgeBaseNotReady
-		}
-	}
-	ready := make([]model.FileObject, 0, len(files))
-	seen := make(map[uint]struct{}, len(files))
-	for _, file := range files {
-		if file.ID == 0 || !file.ProcessingReady || file.RAGOptOut || !strings.EqualFold(strings.TrimSpace(file.EmbedStatus), "ready") || file.ChunkCount <= 0 {
-			continue
-		}
-		if _, exists := seen[file.ID]; exists {
-			continue
-		}
-		seen[file.ID] = struct{}{}
-		ready = append(ready, file)
-	}
-	if len(ready) == 0 {
-		return nil, ErrKnowledgeBaseNotReady
-	}
-	return ready, nil
-}
-
-func mergeRAGFileObjects(groups ...[]model.FileObject) []model.FileObject {
-	count := 0
-	for _, group := range groups {
-		count += len(group)
-	}
-	result := make([]model.FileObject, 0, count)
-	seen := make(map[uint]struct{}, count)
-	for _, group := range groups {
-		for _, item := range group {
-			if item.ID == 0 {
-				continue
-			}
-			if _, exists := seen[item.ID]; exists {
-				continue
-			}
-			seen[item.ID] = struct{}{}
-			result = append(result, item)
-		}
-	}
-	return result
-}
-
-func splitRetrievalFallbackAttachments(items []AttachmentInput, cfg config.Config) ([]AttachmentInput, []AttachmentInput) {
-	fallbacks := make([]AttachmentInput, 0, len(items))
-	skipped := make([]AttachmentInput, 0)
-	for _, item := range items {
-		if canUseAttachmentFullContext(item, cfg) {
-			item.ContextMode = fileContextModeRAGFallback
-			fallbacks = append(fallbacks, item)
-			continue
-		}
-		item.ContextMode = fileContextModeSkipped
-		skipped = append(skipped, item)
-	}
-	return fallbacks, skipped
 }
 
 // 附件检索状态
@@ -367,106 +190,10 @@ func splitRetrievalFallbackAttachments(items []AttachmentInput, cfg config.Confi
 //   - 相关性未命中（无结果、低于阈值、部分命中）：只报告本轮上传的附件，历史文件与本轮问题无关很正常。
 // 只处理用户提交的附件；助手生成的文件不是附件，不报告。
 
-const (
-	attachmentRetrievalNoMatch = "rag_no_match"
-)
+const ()
 
 // unretrievedAttachment 是本轮按问题检索但没有提供任何内容的附件。
 type unretrievedAttachment struct {
 	Attachment AttachmentInput
 	Reason     string
-}
-
-// isRetrievalSystemFailure 区分检索系统故障与相关性未命中。
-func isRetrievalSystemFailure(reason string) bool {
-	switch strings.TrimSpace(reason) {
-	case string(apprag.RetrieveStatusEmpty), string(apprag.RetrieveStatusLowScore), attachmentRetrievalNoMatch:
-		return false
-	default:
-		return true
-	}
-}
-
-// collectUnretrievedAttachments 从没有拿到内容的检索附件中挑出需要告知模型的部分。
-// attachments 应为本轮既无检索片段、也无法回退全文的附件。
-func collectUnretrievedAttachments(attachments []AttachmentInput, reason string) []unretrievedAttachment {
-	reason = strings.TrimSpace(reason)
-	includeHistory := isRetrievalSystemFailure(reason)
-	result := make([]unretrievedAttachment, 0, len(attachments))
-	seen := make(map[string]struct{}, len(attachments))
-	for _, att := range attachments {
-		if !att.Current && !strings.EqualFold(strings.TrimSpace(att.MessageRole), "user") {
-			continue
-		}
-		if !att.Current && !includeHistory {
-			continue
-		}
-		id := stableAttachmentSourceID(att)
-		if _, duplicated := seen[id]; duplicated {
-			continue
-		}
-		seen[id] = struct{}{}
-		result = append(result, unretrievedAttachment{Attachment: att, Reason: reason})
-	}
-	return result
-}
-
-// attachmentsWithoutRetrievedChunks 返回检索部分命中时没有任何片段的附件。
-func attachmentsWithoutRetrievedChunks(attachments []AttachmentInput, chunks []model.RAGChunk) []AttachmentInput {
-	hit := make(map[string]struct{}, len(chunks))
-	for _, chunk := range chunks {
-		if strings.TrimSpace(chunk.Content) != "" || chunk.Modality == model.FileChunkModalityImage {
-			hit[strings.TrimSpace(chunk.FileID)] = struct{}{}
-		}
-	}
-	result := make([]AttachmentInput, 0)
-	for _, att := range attachments {
-		if _, ok := hit[strings.TrimSpace(att.FileID)]; ok {
-			continue
-		}
-		result = append(result, att)
-	}
-	return result
-}
-
-func appendRAGFallbackSkippedTrace(traceRecorder *messageTraceRecorder, skipped []AttachmentInput, reason string) {
-	if traceRecorder == nil || len(skipped) == 0 {
-		return
-	}
-	names := make([]string, 0, len(skipped))
-	for _, item := range skipped {
-		name := strings.TrimSpace(item.FileName)
-		if name == "" {
-			name = strings.TrimSpace(item.FileID)
-		}
-		if name != "" {
-			names = append(names, name)
-		}
-	}
-	traceRecorder.appendProcessSection(
-		"部分文件未纳入",
-		formatTraceStep(
-			"内容检索",
-			fmt.Sprintf("%s，文件超出预算或没有可用提取文本，暂未纳入%s。", ragFallbackReasonLabel(reason), traceNameScope(names)),
-		),
-		&tracePayload{Reason: strings.TrimSpace(reason), FileNames: names, Stages: []traceStage{{Kind: processTraceKindRetrieval, Status: processTraceStatusSkipped, FileCount: len(names)}}},
-		messageTraceStatusStreaming,
-	)
-}
-
-func ragFallbackReasonLabel(reason string) string {
-	switch strings.TrimSpace(reason) {
-	case "rag_empty":
-		return "检索未命中"
-	case "rag_low_score":
-		return "检索结果低于相似度阈值"
-	case "rag_timeout":
-		return "检索超时"
-	case "rag_unavailable":
-		return "检索不可用"
-	case "rag_error":
-		return "检索失败"
-	default:
-		return strings.TrimSpace(reason)
-	}
 }

@@ -5,7 +5,6 @@ import { useTranslations } from "next-intl";
 import {
   formatBytes,
   formatDateTime,
-  resolveEmbedStatusLabel,
   resolveExtractStatusLabel,
   resolveFileProcessingBadge,
 } from "@/entities/file";
@@ -37,8 +36,6 @@ export function ContentMeta({ file, container }: ContentMetaProps) {
     processingErrorCode: file.processingErrorCode,
     processingErrorMessage: file.processingErrorMessage,
     extractStatus: file.extractStatus,
-    embedStatus: file.embedStatus,
-    embedError: file.embedError,
   }, (key, values) => tStatus(key, values));
   const metaRows = [
     { label: t("id"), value: file.fileID, mono: true },
@@ -46,8 +43,6 @@ export function ContentMeta({ file, container }: ContentMetaProps) {
     { label: t("detectedMime"), value: file.detectedMIME || file.mimeType || t("unknown") },
     { label: t("processingStatus"), value: processingBadge.label },
     { label: t("extractStatus"), value: resolveExtractStatusLabel(file.extractStatus, (key, values) => tStatus(key, values)) },
-    { label: t("embedStatus"), value: resolveEmbedStatusLabel(file.embedStatus, (key, values) => tStatus(key, values)) },
-    ...(file.chunkCount > 0 ? [{ label: t("chunks"), value: `${file.chunkCount}` }] : []),
     { label: t("size"), value: formatBytes(file.sizeBytes) },
     { label: t("purpose"), value: file.purpose || t("unset") },
     { label: t("createdAt"), value: formatDateTime(file.createdAt, locale) },
@@ -55,7 +50,6 @@ export function ContentMeta({ file, container }: ContentMetaProps) {
     { label: t("expiresAt"), value: formatDateTime(file.expiresAt, locale) },
     { label: t("sha256"), value: file.sha256, mono: true },
     ...(file.processingErrorMessage ? [{ label: t("failureReason"), value: file.processingErrorMessage }] : []),
-    ...(file.embedError ? [{ label: t("embedError"), value: file.embedError }] : []),
   ];
 
   return (

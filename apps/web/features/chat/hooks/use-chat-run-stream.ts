@@ -75,7 +75,6 @@ export function useChatRunStream({
       platformModelName,
       selectedToolIDs,
       selectedSkills,
-      selectedKnowledgeBaseIDs,
       uiComponentIDs,
       uiStates,
       htmlVisualPromptEnabled,
@@ -96,7 +95,6 @@ export function useChatRunStream({
       platformModelName: string;
       selectedToolIDs: number[];
       selectedSkills: SkillSummaryDTO[];
-      selectedKnowledgeBaseIDs: string[];
       uiComponentIDs: number[];
       uiStates?: MessageUIStateInput[];
       htmlVisualPromptEnabled: boolean;
@@ -260,7 +258,6 @@ export function useChatRunStream({
           controls,
           selectedToolIDs: selectedToolIDs.length > 0 ? selectedToolIDs : undefined,
           skillIDs: selectedSkills.length > 0 ? selectedSkills.map((skill) => skill.id) : undefined,
-          knowledgeBaseIDs: selectedKnowledgeBaseIDs,
           htmlVisualPrompt: htmlVisualPromptEnabled || undefined,
           uiComponentIDs: uiComponentIDs.length > 0 ? uiComponentIDs : undefined,
           uiBlockVersion: uiComponentIDs.length > 0 ? UI_BLOCK_FORMAT_VERSION : undefined,

@@ -13,7 +13,7 @@ apps/web (Next.js static export — the same bundle the Go server serves)
         ▼
 apps/desktop/src-tauri (Rust)
         ├── tabs               src/tabs.rs       one window, one webview per server, tab strip webview
-        ├── sidecar            src/sidecar.rs    bundled Go server for local mode (loopback, SQLite)
+        ├── sidecar            src/sidecar.rs    bundled Go server for local mode (loopback, MySQL)
         ├── session            src/session.rs    server choice + keychain + refresh (token never exposed to JS)
         ├── tray               src/tray.rs       show / quit, left click restores the window
         ├── menu               src/menu.rs       macOS menu bar: File ▸ Close Tab ⌘W / Close Window ⇧⌘W
@@ -114,13 +114,13 @@ server.
 | | Local | Remote |
 | --- | --- | --- |
 | Server | the Go server bundled as a sidecar, started by the shell | a DEEIX Chat deployment the user points the app at |
-| Data | SQLite + local files under the app data dir (`local/`) | on that server |
+| Data | Dedicated MySQL database + local files under the app data dir (`local/`) | on that server |
 | Account | one passwordless owner, signed in via a one-time grant from the sidecar handshake | the server's accounts, password or OAuth |
 | Network | `127.0.0.1:<ephemeral>` only; port changes each launch | whatever the user pinned |
 | Keychain key | `refresh-token:local` | `refresh-token:<origin>` |
 
 Both modes run **the same server code with the same security policy**: local
-mode is the SQLite deployment profile with per-install secrets, production
+mode requires `LOCAL_MYSQL_DSN` pointing to a dedicated MySQL 8.4 database and runs with per-install secrets, production
 validation, and a CORS allowlist limited to the webview. Nothing in the API is
 weaker locally. The only local-only endpoint is `POST /api/v1/auth/local/exchange`,
 which is mounted solely in local mode and accepts a grant that (a) is printed once
@@ -141,15 +141,7 @@ the process on demand if it exits, and kills it on app exit.
 
 Binary: `scripts/build-sidecar.mjs` builds `backend/cmd/server` for the current
 Rust target triple into `src-tauri/binaries/` (git-ignored). `pnpm dev` and
-`pnpm build` run it first; CI runs it once per matrix leg because SQLite links
-through cgo. The script downloads `go-sqlite3` itself and takes the SQLite
-headers sqlite-vec needs from that module, so a fresh runner without a system
-SQLite works. To check the Windows build from macOS:
-
-```bash
-brew install mingw-w64
-CC=x86_64-w64-mingw32-gcc node scripts/build-sidecar.mjs --target x86_64-pc-windows-msvc
-```
+`pnpm build` run it first. The sidecar builds with CGO disabled. To cross-compile for Windows, run `node scripts/build-sidecar.mjs --target x86_64-pc-windows-msvc`.
 
 Which features the local server offers is declared by `GET /api/v1/capabilities`
 and enforced by the server (`404 feature.disabled`); the web app renders from
@@ -366,7 +358,7 @@ What a local `pnpm build` costs once caches are warm, and where it goes:
 
 | Step | Unchanged | Changed | Notes |
 | --- | --- | --- | --- |
-| Go sidecar | ~3 s | ~20 s | Go build cache; `-tags nopostgres,noredis,nos3,noswagger,nomsgpack,nootlp` compiles out drivers and the OTLP trace exporter that local mode does not use. cgo needs a C compiler and SQLite headers; `build-sidecar.mjs` takes the headers from the `go-sqlite3` module so Windows works without a system SQLite |
+| Go sidecar | ~3 s | ~20 s | Go build cache; CGO disabled |
 | Web (`next build`) | **0.3 s** | ~35 s | runs through `turbo`, so an untouched frontend is a cache hit |
 | Rust app crate | ~1 s | ~60 s | recompiles whenever `out/` changed (assets are embedded); fat LTO, the shipped profile |
 | `.app` | ~1 s | | |

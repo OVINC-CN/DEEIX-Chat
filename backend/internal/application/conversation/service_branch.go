@@ -361,42 +361,6 @@ func estimateDomainMessageTokens(message model.Message, includeReasoningContent 
 	return tokens
 }
 
-func buildRAGQuery(contextMessages []model.Message, currentContent string, historyTurns int) string {
-	current := strings.TrimSpace(currentContent)
-	if historyTurns <= 0 || len(contextMessages) == 0 {
-		return current
-	}
-
-	recentUserSnippets := make([]string, 0, historyTurns)
-	for i := len(contextMessages) - 2; i >= 0 && len(recentUserSnippets) < historyTurns; i-- {
-		item := contextMessages[i]
-		if item.Role != "user" {
-			continue
-		}
-		snippet := textutil.CompactSnippet(item.Content, 240)
-		if snippet == "" {
-			continue
-		}
-		recentUserSnippets = append(recentUserSnippets, snippet)
-	}
-	if len(recentUserSnippets) == 0 {
-		return current
-	}
-	for left, right := 0, len(recentUserSnippets)-1; left < right; left, right = left+1, right-1 {
-		recentUserSnippets[left], recentUserSnippets[right] = recentUserSnippets[right], recentUserSnippets[left]
-	}
-
-	var builder strings.Builder
-	builder.WriteString(current)
-	builder.WriteString("\n\nRecent user context:\n")
-	for _, snippet := range recentUserSnippets {
-		builder.WriteString("- ")
-		builder.WriteString(snippet)
-		builder.WriteString("\n")
-	}
-	return strings.TrimSpace(builder.String())
-}
-
 func buildMessagePath(messages []model.Message, leafID uint) []model.Message {
 	if leafID == 0 || len(messages) == 0 {
 		return []model.Message{}

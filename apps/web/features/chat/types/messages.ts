@@ -17,9 +17,6 @@ export type MessageAttachment = {
   processingErrorCode?: string;
   processingErrorMessage?: string;
   extractStatus?: string;
-  embedStatus?: string;
-  ragReady?: boolean;
-  ragReason?: string;
   ocrUsed?: boolean;
 };
 

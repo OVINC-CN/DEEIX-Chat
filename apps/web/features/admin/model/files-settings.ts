@@ -12,7 +12,7 @@ export type VisibilityRule =
   | { all: VisibilityRule[] }
   | { any: VisibilityRule[] };
 
-export type ServiceName = "tika" | "docling" | "mineru" | "tesseract" | "rapidocr" | "embedding";
+export type ServiceName = "tika" | "docling" | "mineru" | "tesseract" | "rapidocr";
 
 export type SettingsValueField = {
   namespace: string;
@@ -79,10 +79,6 @@ export const OCR_ENGINES = {
   LLM: "llm",
 } as const;
 
-export const EMBEDDING_MODES = {
-  OFF: "false",
-  ON: "true",
-} as const;
 
 export const FULL_CONTEXT_LIMIT_MODES = {
   OFF: "false",
@@ -150,14 +146,6 @@ const MINERU_MIME_REQUIREMENTS: Record<MinerUFileType, Record<string, MinerUMIME
   },
 };
 
-export const EMBEDDING_READY_RULE: VisibilityRule = {
-  all: [
-    { field: "file.embedding_enabled", equals: EMBEDDING_MODES.ON },
-    { field: "file.embedding_host", nonEmpty: true },
-    { field: "file.rag_model", nonEmpty: true },
-  ],
-};
-
 export const OCR_ENABLED_RULE: VisibilityRule = {
   any: [
     { field: "extract.image_ocr_enabled", equals: "true" },
@@ -171,7 +159,6 @@ export const SERVICE_LABELS: Record<ServiceName, string> = {
   mineru: "MinerU",
   tesseract: "Tesseract OCR",
   rapidocr: "RapidOCR",
-  embedding: "Embedding",
 };
 
 export const SERVICE_DIRTY_FIELDS: Record<ServiceName, string[]> = {
@@ -180,7 +167,6 @@ export const SERVICE_DIRTY_FIELDS: Record<ServiceName, string[]> = {
   mineru: ["extract.engine", "extract.mineru_source", "extract.mineru_file_types", "extract.mineru_base_url", "extract.mineru_timeout_seconds", "extract.mineru_auth_token"],
   tesseract: ["extract.tesseract_ocr_base_url", "extract.tesseract_ocr_timeout_seconds", "extract.tesseract_ocr_auth_token"],
   rapidocr: ["extract.rapidocr_base_url", "extract.rapidocr_timeout_seconds", "extract.rapidocr_auth_token"],
-  embedding: ["file.embedding_enabled", "file.embedding_host", "file.embedding_protocol", "file.embedding_key", "file.rag_model", "file.embedding_timeout_seconds"],
 };
 
 export const INITIAL_SERVICE_STATES: Record<ServiceName, ServiceState> = {
@@ -189,7 +175,6 @@ export const INITIAL_SERVICE_STATES: Record<ServiceName, ServiceState> = {
   mineru: { data: null, loading: false, action: "" },
   tesseract: { data: null, loading: false, action: "" },
   rapidocr: { data: null, loading: false, action: "" },
-  embedding: { data: null, loading: false, action: "" },
 };
 
 export const SETTINGS_GROUPS: SettingsGroup[] = [
@@ -749,179 +734,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       },
     ],
   },
-  {
-    key: "embedding",
-    title: "Vector retrieval",
-    description: "Configures whether the external Embedding service is enabled. Changing the model marks old vectors stale.",
-    fields: [
-      {
-        namespace: "file",
-        key: "embedding_enabled",
-        label: "Enable Embedding",
-        description: "Enable file vectorization and vector retrieval. Related pipelines are disabled when off.",
-        type: "bool",
-      },
-      {
-        namespace: "file",
-        key: "embedding_host",
-        label: "Embedding service URL *",
-        description: "Base URL of the Embedding service, for example https://api.openai.com/v1 or https://generativelanguage.googleapis.com/v1beta.",
-        type: "string",
-        placeholder: "Service URL",
-        visibleWhen: { field: "file.embedding_enabled", equals: EMBEDDING_MODES.ON },
-        subgroupKey: "embedding_service",
-        subgroupTitle: "Service configuration",
-        subgroupDescription: "Choose the request protocol that matches the service. Text always works; image inputs require a multimodal protocol.",
-        runtimeService: "embedding",
-      },
-      {
-        namespace: "file",
-        key: "embedding_protocol",
-        label: "Request protocol",
-        description: "Wire format of the Embedding service. Gemini, Voyage, and Jina accept image inputs, so images are vectorized directly instead of through OCR text.",
-        type: "select",
-        options: [
-          { label: "OpenAI-compatible", value: "openai" },
-          { label: "Gemini", value: "gemini" },
-          { label: "Voyage AI", value: "voyage" },
-          { label: "Jina AI", value: "jina" },
-        ],
-        visibleWhen: { field: "file.embedding_enabled", equals: EMBEDDING_MODES.ON },
-        subgroupKey: "embedding_service",
-      },
-      {
-        namespace: "file",
-        key: "embedding_key",
-        label: "Embedding auth key",
-        description: "Auth key used when calling the Embedding service.",
-        type: "password",
-        placeholder: "Auth key",
-        visibleWhen: { field: "file.embedding_enabled", equals: EMBEDDING_MODES.ON },
-        subgroupKey: "embedding_service",
-      },
-      {
-        namespace: "file",
-        key: "rag_model",
-        label: "Embedding model *",
-        description: "Model name used for vectorization.",
-        type: "string",
-        placeholder: "Model name",
-        visibleWhen: { field: "file.embedding_enabled", equals: EMBEDDING_MODES.ON },
-        subgroupKey: "embedding_service",
-      },
-      {
-        namespace: "file",
-        key: "embedding_timeout_seconds",
-        label: "Embedding timeout",
-        description: "Maximum wait time for one Embedding API request, in seconds.",
-        type: "int",
-        placeholder: "Timeout (seconds)",
-        visibleWhen: { field: "file.embedding_enabled", equals: EMBEDDING_MODES.ON },
-        subgroupKey: "embedding_service",
-      },
-      {
-        namespace: "file",
-        key: "embedding_output_dimensions",
-        label: "Vector dimensions",
-        description: "Vector dimensions used consistently for storage and retrieval.",
-        type: "int",
-        placeholder: "Vector dimensions",
-        visibleWhen: { field: "file.embedding_enabled", equals: EMBEDDING_MODES.ON },
-      },
-      {
-        namespace: "file",
-        key: "embedding_dimensions_policy",
-        label: "Dimensions request policy",
-        description: "Choose whether requests include dimensions. The configured vector dimensions are always used to validate responses.",
-        type: "select",
-        options: [
-          { label: "Send dimensions", value: "send" },
-          { label: "Omit dimensions", value: "omit" },
-        ],
-        visibleWhen: { field: "file.embedding_enabled", equals: EMBEDDING_MODES.ON },
-      },
-      {
-        namespace: "file",
-        key: "embedding_normalize",
-        label: "Normalize vectors",
-        description: "Normalize vectors before storage and retrieval.",
-        type: "bool",
-        visibleWhen: { field: "file.embedding_enabled", equals: EMBEDDING_MODES.ON },
-      },
-      {
-        namespace: "file",
-        key: "embed_trigger_on_upload",
-        label: "Auto-vectorize",
-        description: "Trigger Embedding asynchronously after file upload completes.",
-        type: "bool",
-        visibleWhen: { field: "file.embedding_enabled", equals: EMBEDDING_MODES.ON },
-      },
-      {
-        namespace: "file",
-        key: "embed_batch_size",
-        label: "Batch size",
-        description: "Number of text chunks sent in one Embedding API request.",
-        type: "int",
-        placeholder: "Batch size",
-        visibleWhen: { field: "file.embedding_enabled", equals: EMBEDDING_MODES.ON },
-      },
-      {
-        namespace: "file",
-        key: "embed_chunk_size_tokens",
-        label: "Chunk size",
-        description: "Document vectorization chunk size, estimated by tokens.",
-        type: "int",
-        placeholder: "Chunk size (tokens)",
-        visibleWhen: { field: "file.embedding_enabled", equals: EMBEDDING_MODES.ON },
-      },
-      {
-        namespace: "file",
-        key: "embed_chunk_overlap_tokens",
-        label: "Chunk overlap",
-        description: "Token overlap between adjacent chunks.",
-        type: "int",
-        placeholder: "Chunk overlap (tokens)",
-        visibleWhen: { field: "file.embedding_enabled", equals: EMBEDDING_MODES.ON },
-      },
-    ],
-  },
-  {
-    key: "semantic",
-    title: "Semantic enhancement",
-    description: "Semantic recall for historical messages based on vector retrieval. Requires message embedding to be ready.",
-    fields: [
-      {
-        namespace: "chat",
-        key: "message_embedding_enabled",
-        label: "Message embedding",
-        description: "Generate message vectors asynchronously after each conversation turn. Requires an available Embedding service.",
-        type: "bool",
-      },
-      {
-        namespace: "chat",
-        key: "semantic_context_enabled",
-        label: "Semantic context recall",
-        description: "Recall historically relevant snippets and inject them into context before sending a message.",
-        type: "bool",
-      },
-    ],
-  },
-  {
-    key: "rag",
-    title: "RAG",
-    description: "Controls retrieval, similarity thresholds, injection budget, and readiness wait strategy.",
-    fields: [
-      { namespace: "chat", key: "rag_enabled", label: "RAG", description: "Allow files to enter the retrieval-augmented pipeline. Requires an available Embedding service.", type: "bool" },
-      { namespace: "file", key: "rag_top_k", label: "Retrieved chunks", description: "Number of RAG chunks returned and injected.", type: "int", placeholder: "Chunk count", visibleWhen: { all: [EMBEDDING_READY_RULE, { field: "chat.rag_enabled", equals: "true" }] } },
-      { namespace: "chat", key: "rag_min_similarity", label: "Similarity threshold", description: "Minimum similarity threshold for injecting retrieved chunks.", type: "string", placeholder: "Similarity threshold", visibleWhen: { all: [EMBEDDING_READY_RULE, { field: "chat.rag_enabled", equals: "true" }] } },
-      { namespace: "chat", key: "rag_token_budget", label: "Injected token budget", description: "Token budget available for injecting retrieved chunks into context.", type: "int", placeholder: "Token budget", visibleWhen: { all: [EMBEDDING_READY_RULE, { field: "chat.rag_enabled", equals: "true" }] } },
-      { namespace: "chat", key: "rag_fetch_multiplier", label: "Fetch multiplier", description: "Candidate fetch multiplier. The system fetches more candidates before reranking and filtering.", type: "int", placeholder: "Fetch multiplier", visibleWhen: { all: [EMBEDDING_READY_RULE, { field: "chat.rag_enabled", equals: "true" }] } },
-      { namespace: "chat", key: "rag_wait_ready_ms", label: "Ready wait", description: "Maximum wait time for vectorization readiness before sending a request, in milliseconds.", type: "int", placeholder: "Wait time (ms)", visibleWhen: { all: [EMBEDDING_READY_RULE, { field: "chat.rag_enabled", equals: "true" }] } },
-      { namespace: "chat", key: "rag_query_history_turns", label: "Query history turns", description: "Recent user turns included when generating the retrieval query.", type: "int", placeholder: "History turns", visibleWhen: { all: [EMBEDDING_READY_RULE, { field: "chat.rag_enabled", equals: "true" }] } },
-      { namespace: "chat", key: "rag_retrieval_cache_ttl_seconds", label: "Retrieval cache TTL", description: "RAG retrieval result cache duration, in seconds.", type: "int", placeholder: "Cache duration (seconds)", visibleWhen: { all: [EMBEDDING_READY_RULE, { field: "chat.rag_enabled", equals: "true" }] } },
-      { namespace: "chat", key: "rag_hybrid_enabled", label: "Hybrid retrieval (BM25 + vector)", description: "Run vector retrieval and full-text retrieval in parallel, then merge results with RRF.", type: "bool", visibleWhen: { all: [EMBEDDING_READY_RULE, { field: "chat.rag_enabled", equals: "true" }] } },
-    ],
-  },
+
 ];
 
 export function usesTika(policy: string): boolean {
@@ -1157,14 +970,6 @@ export function flattenSettings(groups: SettingsGroup[], grouped: SettingsGroupe
   return result;
 }
 
-export function isEmbeddingServiceConfigured(settings: Record<string, string>): boolean {
-  return (
-    settings["file.embedding_enabled"] === EMBEDDING_MODES.ON &&
-    Boolean((settings["file.rag_model"] ?? "").trim()) &&
-    Boolean((settings["file.embedding_host"] ?? "").trim())
-  );
-}
-
 export function applySettingsDefaults(next: Record<string, string>): Record<string, string> {
   const result = { ...next };
   result["extract.tika_source"] = TIKA_SERVICE_SOURCES.EXTERNAL;
@@ -1176,20 +981,8 @@ export function applySettingsDefaults(next: Record<string, string>): Record<stri
   if (!["true", "false"].includes(result["extract.pdf_ocr_fallback_enabled"] ?? "")) {
     result["extract.pdf_ocr_fallback_enabled"] = "false";
   }
-  if (!["true", "false"].includes(result["file.embedding_enabled"] ?? "")) {
-    result["file.embedding_enabled"] = EMBEDDING_MODES.OFF;
-  }
   if (!["true", "false"].includes(result["file.full_context_limit_enabled"] ?? "")) {
     result["file.full_context_limit_enabled"] = FULL_CONTEXT_LIMIT_MODES.ON;
-  }
-  if (!["true", "false"].includes(result["chat.rag_enabled"] ?? "")) {
-    result["chat.rag_enabled"] = "false";
-  }
-  if (!["true", "false"].includes(result["chat.message_embedding_enabled"] ?? "")) {
-    result["chat.message_embedding_enabled"] = "false";
-  }
-  if (!["true", "false"].includes(result["chat.semantic_context_enabled"] ?? "")) {
-    result["chat.semantic_context_enabled"] = "false";
   }
   if (usesTika(result["extract.engine"] ?? "")) {
     if (!(result["extract.tika_timeout_seconds"] ?? "").trim()) {
@@ -1260,63 +1053,6 @@ export function applySettingsDefaults(next: Record<string, string>): Record<stri
   if (ocrEngine === OCR_ENGINES.LLM) {
     if (!(result["extract.llm_ocr_timeout_seconds"] ?? "").trim()) {
       result["extract.llm_ocr_timeout_seconds"] = "60";
-    }
-  }
-  if (result["file.embedding_enabled"] === EMBEDDING_MODES.ON) {
-    if (!(result["file.embedding_timeout_seconds"] ?? "").trim()) {
-      result["file.embedding_timeout_seconds"] = "60";
-    }
-    if (!(result["file.embedding_output_dimensions"] ?? "").trim()) {
-      result["file.embedding_output_dimensions"] = "1536";
-    }
-    if (!["true", "false"].includes(result["file.embedding_normalize"] ?? "")) {
-      result["file.embedding_normalize"] = "true";
-    }
-    if (!["true", "false"].includes(result["file.embed_trigger_on_upload"] ?? "")) {
-      result["file.embed_trigger_on_upload"] = "true";
-    }
-    if (!(result["file.embed_batch_size"] ?? "").trim()) {
-      result["file.embed_batch_size"] = "20";
-    }
-    if (!(result["file.embed_chunk_size_tokens"] ?? "").trim()) {
-      result["file.embed_chunk_size_tokens"] = "1024";
-    }
-    if (!(result["file.embed_chunk_overlap_tokens"] ?? "").trim()) {
-      result["file.embed_chunk_overlap_tokens"] = "64";
-    }
-  }
-  if (!isEmbeddingServiceConfigured(result)) {
-    result["chat.rag_enabled"] = "false";
-    result["chat.message_embedding_enabled"] = "false";
-    result["chat.semantic_context_enabled"] = "false";
-  }
-  if (result["chat.message_embedding_enabled"] !== "true") {
-    result["chat.semantic_context_enabled"] = "false";
-  }
-  if (result["chat.rag_enabled"] === "true") {
-    if (!(result["file.rag_top_k"] ?? "").trim()) {
-      result["file.rag_top_k"] = "5";
-    }
-    if (!(result["chat.rag_min_similarity"] ?? "").trim()) {
-      result["chat.rag_min_similarity"] = "0.45";
-    }
-    if (!(result["chat.rag_token_budget"] ?? "").trim()) {
-      result["chat.rag_token_budget"] = "2000";
-    }
-    if (!(result["chat.rag_fetch_multiplier"] ?? "").trim()) {
-      result["chat.rag_fetch_multiplier"] = "3";
-    }
-    if (!(result["chat.rag_wait_ready_ms"] ?? "").trim()) {
-      result["chat.rag_wait_ready_ms"] = "3000";
-    }
-    if (!(result["chat.rag_query_history_turns"] ?? "").trim()) {
-      result["chat.rag_query_history_turns"] = "0";
-    }
-    if (!(result["chat.rag_retrieval_cache_ttl_seconds"] ?? "").trim()) {
-      result["chat.rag_retrieval_cache_ttl_seconds"] = "120";
-    }
-    if (!["true", "false"].includes(result["chat.rag_hybrid_enabled"] ?? "")) {
-      result["chat.rag_hybrid_enabled"] = "false";
     }
   }
   return result;

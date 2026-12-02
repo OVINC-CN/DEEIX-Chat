@@ -95,7 +95,6 @@ export function useChatRuntime({
   modelOptions,
   selectedToolIDs,
   selectedSkills,
-  selectedKnowledgeBaseIDs,
   uiComponentIDs,
   htmlVisualPromptEnabled,
   options,
@@ -133,7 +132,6 @@ export function useChatRuntime({
   modelOptions: ChatModelOption[];
   selectedToolIDs: number[];
   selectedSkills: SkillSummaryDTO[];
-  selectedKnowledgeBaseIDs: string[];
   uiComponentIDs: number[];
   htmlVisualPromptEnabled: boolean;
   options: ConversationOptions;
@@ -214,7 +212,6 @@ export function useChatRuntime({
     modelOptions,
     selectedToolIDs,
     selectedSkills,
-    selectedKnowledgeBaseIDs,
     uiComponentIDs,
     htmlVisualPromptEnabled,
     options,

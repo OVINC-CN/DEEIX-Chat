@@ -1,13 +1,13 @@
 # DEEIX Chat Backend
 
-DEEIX Chat 后端是 Go API 服务，负责认证、用户、对话、模型渠道、模型能力、文件处理、知识库、MCP 工具、官方原生工具、记忆、计费、支付、系统设置、审计日志与可观测性等核心业务。
+DEEIX Chat 后端是 Go API 服务，负责认证、用户、对话、模型渠道、模型能力、文件处理、MCP 工具、官方原生工具、计费、支付、系统设置、审计日志与可观测性等核心业务。
 
 ## 技术栈
 
 - Go 1.26.8
 - Gin
 - Gorm
-- PostgreSQL + pgvector 或 SQLite + sqlite-vec
+- MySQL 8.4
 - Redis 或进程内 memory cache
 - Swagger (`swag`)
 - S3 兼容对象存储（可选）
@@ -112,22 +112,16 @@ backend/
 
 默认读取仓库根目录下的 `config.yaml`，常用配置也支持环境变量覆盖。从 `backend/` 目录启动时会读取 `../config.yaml`。也可以通过 `CONFIG_FILE` 指定配置文件路径。配置模板在 `deploy/`，下面的复制命令从仓库根目录执行，并选择其中一个方案。
 
-默认开发配置（外部 PostgreSQL + Redis）：
+默认开发配置（外部 MySQL + Redis）：
 
 ```bash
 cp deploy/config.example.yaml config.yaml
 ```
 
-完整 Compose 配置（应用、PostgreSQL、Redis）：
+完整 Compose 配置（应用、MySQL、Redis）：
 
 ```bash
 cp deploy/config.full.example.yaml config.yaml
-```
-
-SQLite + 进程内缓存配置：
-
-```bash
-cp deploy/config.sqlite.example.yaml config.yaml
 ```
 
 关键配置：
@@ -138,7 +132,7 @@ cp deploy/config.sqlite.example.yaml config.yaml
 - `FRONTEND_DIST_DIR`：静态前端目录；Docker 镜像默认使用 `/app/frontend/out`
 - `JWT_SECRET`：JWT 签名密钥
 - `MCP_USER_CONTEXT_SECRET`：MCP 用户上下文签名密钥；启用 `${DEEIX_SIGNED_USER_CONTEXT}` 时必须配置，并应与外部 MCP 网关共享
-- `POSTGRES_DSN`：PostgreSQL DSN
+- `MYSQL_DSN`：MySQL DSN
 - `REDIS_ADDR` / `REDIS_USERNAME` / `REDIS_PASSWORD` / `REDIS_DB` / `REDIS_TLS_ENABLED` / `REDIS_TLS_INSECURE_SKIP_VERIFY`：Redis 连接配置；`REDIS_TLS_INSECURE_SKIP_VERIFY` 会跳过证书校验，除非非标准 TLS 端点要求，否则保持关闭
 - `STORAGE_BACKEND`：`local` 或 `s3`
 - `GEOIP_PROVIDER`：`ipwhois`、`ipinfo`、`mmdb` 或 `none`
@@ -223,11 +217,11 @@ https://pay.example.com/epay/submit.php
 
 除 `make` 和 `go` 命令外，下面的 Docker 命令均在 `deploy/` 目录内执行（compose 挂载的是 `deploy/config.yaml`）。根据使用场景选择一种依赖方案。
 
-使用本机或外部 PostgreSQL、Redis：
+使用本机或外部 MySQL、Redis：
 
 ```bash
 cp deploy/config.example.yaml config.yaml
-# 按本机环境修改 database.postgres.dsn 和 database.redis.*
+# 按本机环境修改 database.mysql.dsn 和 database.redis.*
 ```
 
 使用完整本地依赖栈：
@@ -236,14 +230,6 @@ cp deploy/config.example.yaml config.yaml
 cd deploy
 cp config.full.example.yaml config.yaml
 docker compose -f docker-compose.full.yml up -d
-```
-
-使用 SQLite 和进程内缓存：
-
-```bash
-cd deploy
-cp config.sqlite.example.yaml config.yaml
-docker compose -f docker-compose.sqlite.yml up -d
 ```
 
 启动后端（仓库根目录）：
@@ -327,16 +313,6 @@ go run ./cmd/catalog-snapshot -models-dev-input api.json  # 从本地文件生�
 
 刷新默认关闭，构建时按需开启：发布镜像（`.github/workflows/image.yml`）传 `--build-arg REFRESH_CATALOG_SNAPSHOTS=true`，桌面端发布设 `DEEIX_REFRESH_CATALOG_SNAPSHOTS=1`，两者都以 `-keep-on-error` 先刷新一次再编译，拉取或校验失败（条目数异常偏少）时保留仓库中已提交的快照，构建不受外部服务影响。直接 `docker build .` 用仓库中的快照，不访问网络。
 
-## 向量存储
-
-Embedding 输出支持 64–4096 维。系统会通过 OpenAI-compatible `dimensions` 参数请求目标维度，并校验上游实际返回的向量长度；维度不一致时明确失败，不会通过截断或补零伪装成目标维度。PostgreSQL 按模型原始维度保存向量，SQLite 因 vec0 固定槽限制在持久化边界补零至 4096 维。文件、历史消息和用户记忆向量都会记录模型、服务端点与维度共同生成的空间签名，检索只使用当前向量空间的数据。
-
-PostgreSQL 使用 4000 维 `halfvec` HNSW 表达式索引召回候选，再按完整 4096 维向量精确重排；这样既避开标准 `vector` ANN 的维度限制，也不会用降维距离作为最终排序结果。使用 PostgreSQL 时需安装 pgvector 0.8.0 或更高版本，以支持 `halfvec`、HNSW 迭代扫描和 4096 维 `vector` 存储；启用向量能力时，版本不满足要求会在启动迁移阶段明确失败。
-
-从旧版本升级时，PostgreSQL 会移除 `vector(1536)` 的固定维度约束，但不会扩展或重写已有向量行；SQLite 的 `FLOAT[1536]` vec0 表会迁移为固定 4096 维并在尾部补零。旧 PostgreSQL IVFFlat 索引会通过并发 DDL 替换为 HNSW 候选索引。没有向量签名的既有文件会进入待重建状态，旧历史消息和用户记忆向量在重新生成前不会参与语义检索。大型 PostgreSQL 实例首次构建 HNSW 索引仍可能消耗较多时间与数据库资源，应在维护窗口升级并先完成数据库备份。
-
-管理员切换 Embedding 模型、服务地址或输出维度时，系统只将不属于新空间的文件标记为待重建，不修改原始文件。后台重建按固定并发执行并按文件任务签名原子发布；新空间任务领取后，旧任务即使更晚完成也不能覆盖新分片或状态。1536 与 4096 可以双向切换，但切换完成前相关文件暂不参与新空间检索。
-
 ## GeoIP
 
 默认使用 HTTP GeoIP 服务：
@@ -365,7 +341,7 @@ geoip:
 文件链路支持三类上下文策略：
 
 - 图片：模型支持图片输入时直接传原图上下文；模型声明不支持图片时，在所属轮次说明「当前模型不支持该类型的输入」，不发送图片。开启图片 OCR 后进入 OCR 文本提取链路。
-- 文本类文件：小文件可全文注入；超出阈值时按配置走 RAG 或回退策略。
+- 文本类文件按全文上限与 Token 预算纳入聊天上下文。
 - PDF/Office 等文档：通过内置提取、Tika、Docling、MinerU 或 OCR 引擎提取文本；PDF OCR 回退可单独控制。满足原生输入条件的 PDF 改为原生发送（见下文）。
 
 ### 原生输入
@@ -391,7 +367,7 @@ PDF 原生发送需同时满足：
 
 所有原生文件（PDF、音频、视频）单次请求最多 5 个、合计不超过 14MB（base64 后仍在 Gemini 内联 20MB 上限内）。文件一律以 base64 内嵌在请求体中，不使用各家 Files API。原生文件随提交它的那一轮发送，所属轮次的 `<documents>` 中保留文件名说明；路由故障转移时按新路由重新判断。PDF 上下文预算按每页 2000 token 偏高估算。
 
-每条回复的「处理完成 → 文件上下文」按实际发出请求的路由展示每个文件的处理方式：直读（图片内容块）、原生（原生 PDF、音频、视频）、预算 / 全文（提取文本）、检索（RAG 片段）、不支持（模型或路由不支持该类型输入）、未纳入。路由故障转移后，展示会更新为新路由的决定。上下文规划中原生文件的来源类型为 `file_native`，提取文本为 `file_full`。
+每条回复的「处理完成 → 文件上下文」按实际发出请求的路由展示每个文件的处理方式：直读（图片内容块）、原生（原生 PDF、音频、视频）、预算 / 全文（提取文本）、不支持（模型或路由不支持该类型输入）、未纳入。路由故障转移后，展示会更新为新路由的决定。上下文规划中原生文件的来源类型为 `file_native`，提取文本为 `file_full`。
 
 普通会话中，每个附件都随提交它的那一轮发送给模型：能全文注入的放全文，按问题检索的大文件和无法读取的文件只留一句说明，模型由此始终知道附件存在。按问题检索的文件如果本轮没有拿到任何片段、也无法回退全文，会在本轮的补充上下文中以 `<attachment_status>` 列出完整文件名、本轮/历史标记和检索结果（如 `rag_error`、`rag_timeout`、`rag_empty`、`rag_low_score`、`rag_no_match`），并提示模型不得仅凭文件名声称已读取内容。检索失败或超时时列出全部未取到内容的用户附件；未命中或部分命中时只列出本轮上传的附件，避免长对话中每轮重复。助手生成的文件不在此列。该状态只随本轮发送，不进入可缓存的提示词前缀，也不扩大文件访问范围。
 
@@ -400,10 +376,6 @@ MinerU 可在设置中选择处理的文件类型；云端 MinerU 支持 `.doc/.
 OCR 引擎配置由后台文件设置管理，当前支持 RapidOCR、Tesseract OCR、Paddle OCR、腾讯云 OCR、阿里云 OCR、Mistral OCR 与 LLM OCR。服务地址、鉴权密钥和超时时间按具体引擎配置。
 
 用户文件存储配额由运行时设置 `storage:user_storage_quota_bytes` 管理。后台 `/admin/files` 页面中的 `storage:max_upload_file_bytes`、`storage:user_storage_quota_bytes`、`file:image_max_bytes`、`file:doc_max_bytes` 和 `file:file_full_context_max_bytes` 统一按 MB 输入，设置值在 API、数据库和运行时内部统一按字节保存与计算；值为 `0` 表示不限制。非零时，上传、分享克隆和文件复用链路都会按用户维度校验并同步最新配额。前端 `/files` 页支持单个删除和批量删除，后端会在删除后释放对应配额。
-
-## 知识库
-
-知识库是独立于文件管理页面的检索集合。后端按 `domain/knowledgebase -> application/knowledgebase -> repository.KnowledgeBaseRepository -> infra/persistence/postgres/knowledgebase -> transport/http/knowledgebase` 分层，用户与管理员接口统一使用 `/api/v1/knowledge-bases` 资源路径。知识库只关联文件对象，不复制文件内容；删除知识库时仅在用户明确选择后清理未被其他资源引用的文件。
 
 ## 模型能力与官方原生工具
 
@@ -469,7 +441,7 @@ OpenAI 的 `X-Client-Request-Id` 要求每次请求使用唯一值，应配置�
 }
 ```
 
-官方 OpenAI 也可以用 `promptCache.enabled=false` 显式关闭。缓存策略完全由模型能力配置控制，用户消息请求中的同名 Options 会被忽略。启用显式缓存时，官方 OpenAI 默认发送消息块断点；兼容中转站必须再声明 `messageBreakpoints=true` 才会收到 `prompt_cache_breakpoint`。DEEIX 会把最后一条非空的前导 system 消息和每条非空历史 user 消息保留为断点；本轮 user、动态 RAG、本轮图片及其他当前轮上下文始终不标记。旧轮次断点必须继续保留，避免删除 marker 后改写后续缓存前缀；正常连续对话每轮只为上一轮 user 新增一个断点。OpenAI 每个请求最多创建 4 个新写入，并从最近 50 个对话断点中读取最长匹配前缀。该历史策略只作用于 explicit 模式，不改变仅使用稳定 `prompt_cache_key` 的 implicit 行为：
+官方 OpenAI 也可以用 `promptCache.enabled=false` 显式关闭。缓存策略完全由模型能力配置控制，用户消息请求中的同名 Options 会被忽略。启用显式缓存时，官方 OpenAI 默认发送消息块断点；兼容中转站必须再声明 `messageBreakpoints=true` 才会收到 `prompt_cache_breakpoint`。DEEIX 会把最后一条非空的前导 system 消息和每条非空历史 user 消息保留为断点；本轮 user、本轮图片及其他当前轮上下文始终不标记。旧轮次断点必须继续保留，避免删除 marker 后改写后续缓存前缀；正常连续对话每轮只为上一轮 user 新增一个断点。OpenAI 每个请求最多创建 4 个新写入，并从最近 50 个对话断点中读取最长匹配前缀。该历史策略只作用于 explicit 模式，不改变仅使用稳定 `prompt_cache_key` 的 implicit 行为：
 
 ```json
 {
@@ -527,11 +499,11 @@ OpenRouter 快速配置只要求基础 `prompt`、`completion` 有效；无法�
 OpenTelemetry Trace 为可选能力，当前覆盖：
 
 - Gin HTTP 请求，跳过 `/healthz`
-- PostgreSQL Gorm callback
+- MySQL Gorm callback
 - Redis 命令
 - S3 Put/Open/Delete，其中 Open 覆盖完整 reader 生命周期
 - 出站 HTTP：LLM、MCP、Embedding、OAuth/OIDC、GeoIP、文件提取/OCR
-- 会话关键路径：发送、RAG 检索、LLM 生成、工具执行、持久化
+- 会话关键路径：发送、LLM 生成、工具执行、持久化
 
 Trace 不记录 prompt、文件内容、工具参数、API Key 或鉴权密钥。
 

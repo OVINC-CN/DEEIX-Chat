@@ -24,7 +24,6 @@ import enConversation from "@/i18n/messages/zh-CN/conversation.json";
 import enErrors from "@/i18n/messages/zh-CN/errors.json";
 import enFiles from "@/i18n/messages/zh-CN/files.json";
 import enGuide from "@/i18n/messages/zh-CN/guide.json";
-import enKnowledgeBases from "@/i18n/messages/zh-CN/knowledge-bases.json";
 import enLogin from "@/i18n/messages/zh-CN/login.json";
 import enLibrary from "@/i18n/messages/zh-CN/library.json";
 import enUIComponents from "@/i18n/messages/zh-CN/ui-components.json";
@@ -49,7 +48,6 @@ const CHINESE_MESSAGES = {
   recent: enRecent,
   share: enShare,
   files: enFiles,
-  knowledgeBases: enKnowledgeBases,
   settings: enSettings,
   adminAnnouncements: enAdminAnnouncements,
   adminBilling: enAdminBilling,

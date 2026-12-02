@@ -1,6 +1,5 @@
 import type {
   DeleteFileResponse,
-  FileEmbeddingSubmissionResponse,
   FileListResponse,
   FileObjectResponse,
   FileProcessingStatusResponse,
@@ -11,7 +10,6 @@ import type {
 export type FileObjectDTO = FileObjectResponse;
 
 export type FileProcessingStatusDTO = FileProcessingStatusResponse;
-export type FileEmbeddingSubmissionDTO = FileEmbeddingSubmissionResponse;
 
 export type FileExtractDTO = {
   fileID: string;
@@ -33,8 +31,6 @@ export type ChatFilePolicyDTO = {
   fullContextMaxBytes: number;
   fullContextMaxTokens: number;
   fullContextPDFMaxPages: number;
-  ragAvailable: boolean;
-  ragAvailabilityReason: string;
   capabilityMode: "full_context_only" | "full_context_and_rag";
   fileMode: "auto" | "full_context" | "rag";
 };

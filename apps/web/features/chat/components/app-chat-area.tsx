@@ -301,10 +301,8 @@ export function AppChatArea() {
   const {
     selectedToolIDs,
     selectedSkills,
-    selectedKnowledgeBaseIDs,
     setSelectedToolIDs,
     setSelectedSkills,
-    setSelectedKnowledgeBaseIDs,
   } = useChatComposerSelection({
     conversationKey: selectionConversationKey,
     createdConversationID: locallyCreatedConversationID,
@@ -348,21 +346,15 @@ export function AppChatArea() {
     () => (newConversationProject?.defaultSkillIDs ?? []).slice(0, mcpMaxSelectedTools),
     [mcpMaxSelectedTools, newConversationProject],
   );
-  const newConversationDefaultKnowledgeBaseIDs = React.useMemo(
-    () => (newConversationProject?.defaultKnowledgeBaseIDs ?? []).slice(0, 8),
-    [newConversationProject],
-  );
-  const { onSelectedKnowledgeBasesChange, onSelectedSkillsChange, onSelectedToolsChange: applySelectedToolsChange } = useChatConversationDefaults({
+  const { onSelectedSkillsChange, onSelectedToolsChange: applySelectedToolsChange } = useChatConversationDefaults({
     conversationID,
     contextKey: newConversationSelectionKey,
     defaultsPending: newConversationDefaultsPending,
     defaultMCPToolIDs: newConversationDefaultMCPToolIDs,
     defaultSkillIDs: newConversationDefaultSkillIDs,
-    defaultKnowledgeBaseIDs: newConversationDefaultKnowledgeBaseIDs,
     mcpDefaultsPending: toolsLoading || !defaultToolsReady,
     setSelectedToolIDs,
     setSelectedSkills,
-    setSelectedKnowledgeBaseIDs,
   });
   const onSelectedToolsChange = React.useCallback((nextToolIDs: number[]) => {
     if (hasMultipleImageAttachmentProcessors(nextToolIDs, availableTools)) {
@@ -380,8 +372,6 @@ export function AppChatArea() {
     uploadingAttachments,
     maxFilesPerMessage,
     fileMode,
-    ragAvailable,
-    ragAvailabilityReason,
     releaseAttachments,
     transferAttachments,
     onRemoveAttachment,
@@ -434,7 +424,6 @@ export function AppChatArea() {
     modelOptions,
     selectedToolIDs,
     selectedSkills,
-    selectedKnowledgeBaseIDs,
     uiComponentIDs: effectiveUIComponentIDs,
     htmlVisualPromptEnabled: htmlVisualPrompt.enabled,
     options: requestOptions,
@@ -640,7 +629,6 @@ export function AppChatArea() {
     options: requestOptions,
     selectedToolIDs: temporarySelectedToolIDs,
     selectedSkillIDs: temporarySelectedSkillIDs,
-    selectedKnowledgeBaseIDs,
     uiComponentIDs: effectiveUIComponentIDs,
     htmlVisualPromptEnabled: htmlVisualPrompt.enabled,
     attachments,
@@ -731,8 +719,6 @@ export function AppChatArea() {
     uploading: temporaryMode ? false : uploading,
     isConversationMode: composerConversationMode,
     fileMode,
-    ragAvailable,
-    ragAvailabilityReason,
     sendShortcut,
     inputHeight,
     attachments,
@@ -745,7 +731,6 @@ export function AppChatArea() {
     availableTools: temporaryMode ? temporaryAvailableTools : availableTools,
     selectedToolIDs: temporaryMode ? temporarySelectedToolIDs : selectedToolIDs,
     selectedSkills,
-    selectedKnowledgeBaseIDs,
     defaultToolIDs,
     uiComponents: uiComponents ?? EMPTY_LIST,
     uiComponentsLoading,
@@ -769,7 +754,6 @@ export function AppChatArea() {
     onSelectedToolsChange,
     maxSelectedSkills: mcpMaxSelectedTools,
     onSelectedSkillsChange,
-    onSelectedKnowledgeBasesChange,
     onDefaultToolsChange: onDefaultToolIDsChange,
     onHTMLVisualPromptChange: htmlVisualPrompt.setEnabled,
     onOptionsChange: setModelOptions,

@@ -20,7 +20,6 @@ import { useFilePage } from "@/features/files/hooks/use-file-page";
 import { cn } from "@/lib/utils";
 import { useDialogSnapshot } from "@/shared/hooks/use-dialog-snapshot";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
-import { canManuallyVectorizeFile } from "@/entities/file";
 
 export function AppFiles() {
   const tCommon = useTranslations("common.actions");
@@ -41,8 +40,6 @@ export function AppFiles() {
     selectedFileIDs,
     bulkDeleteOpen,
     bulkDeleting,
-    vectorizing,
-    vectorizingFileIDs,
     hasMore,
     query,
     sortKey,
@@ -80,17 +77,10 @@ export function AppFiles() {
     onBulkDeleteRequest,
     onClearBulkDelete,
     onConfirmBulkDelete,
-    onVectorizeFile,
-    onVectorizeSelected,
     onBackToList,
-    onToggleRagOptOut,
   } = useFilePage();
   const stableDeleteTarget = useDialogSnapshot(deleteTarget);
   const selectedCount = selectedFileIDs.length;
-  const selectedFileIDSet = new Set(selectedFileIDs);
-  const vectorizableSelectedCount = files.filter(
-    (file) => selectedFileIDSet.has(file.fileID) && canManuallyVectorizeFile(file),
-  ).length;
   const sidebarCollapsed = !isMobileViewport && isSidebarCollapsed;
   const selectAllDisabled = loading || files.length === 0 || bulkDeleting;
   const contentDeleting = Boolean(selectedFile && deletingFileID === selectedFile.fileID);
@@ -118,10 +108,8 @@ export function AppFiles() {
               sortKey={sortKey}
               uploading={uploading}
               selectedCount={selectedCount}
-              vectorizableSelectedCount={vectorizableSelectedCount}
               selectAllDisabled={selectAllDisabled}
               bulkDeleteDisabled={bulkDeleting}
-              vectorizing={vectorizing}
               collapsed={sidebarCollapsed}
               showCollapseButton={!isMobileViewport}
               onToggleCollapsed={onToggleSidebarCollapsed}
@@ -132,7 +120,6 @@ export function AppFiles() {
               onSelectLoaded={onSelectLoadedFiles}
               onClearSelection={onClearFileSelection}
               onBulkDeleteRequest={onBulkDeleteRequest}
-              onVectorizeSelected={onVectorizeSelected}
               onUpload={onOpenUploadPicker}
             />
 
@@ -146,7 +133,6 @@ export function AppFiles() {
                 loadingMore={loadingMore}
                 hasMore={hasMore}
                 syncing={syncing}
-                vectorizingFileIDs={vectorizingFileIDs}
                 renamingFileID={renamingFileID}
                 renameValue={renameValue}
                 onSelect={onSelectFile}
@@ -156,7 +142,6 @@ export function AppFiles() {
                 onRenameValueChange={onRenameValueChange}
                 onRenameCommit={onRenameCommit}
                 onRenameCancel={onRenameCancel}
-                onVectorize={(fileID) => void onVectorizeFile(fileID)}
                 onDeleteRequest={onDeleteRequest}
               />
             ) : null}
@@ -172,13 +157,10 @@ export function AppFiles() {
             file={selectedFile}
             preview={preview}
             deleting={contentDeleting}
-            vectorizing={selectedFile ? vectorizingFileIDs.includes(selectedFile.fileID) : false}
             onBack={mobileView === "detail" ? onBackToList : undefined}
             onOpen={openPreview}
             onDownload={downloadPreview}
             onDeleteRequest={onDeleteRequest}
-            onToggleRagOptOut={onToggleRagOptOut}
-            onVectorize={onVectorizeFile}
           />
           <ContentPreview
             file={selectedFile}

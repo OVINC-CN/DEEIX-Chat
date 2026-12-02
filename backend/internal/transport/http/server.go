@@ -23,9 +23,7 @@ import (
 	channelhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/channel"
 	contentmoderationhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/contentmoderation"
 	conversationhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/conversation"
-	knowledgebasehttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/knowledgebase"
 	mcphttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/mcp"
-	memoryhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/memory"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/middleware"
 	personalproviderhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/personalprovider"
 	promptpresethttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/promptpreset"
@@ -60,7 +58,6 @@ type Modules struct {
 	Channel           *channelhttp.Module
 	Conversation      *conversationhttp.Module
 	MCP               *mcphttp.Module
-	Memory            *memoryhttp.Module
 	Billing           *billinghttp.Module
 	Admin             *adminhttp.Module
 	ContentModeration *contentmoderationhttp.Module
@@ -68,7 +65,6 @@ type Modules struct {
 	PromptPreset      *promptpresethttp.Module
 	Skill             *skillhttp.Module
 	UIComponent       *uicomponenthttp.Module
-	KnowledgeBase     *knowledgebasehttp.Module
 	Settings          *settingshttp.Module
 	User              *userhttp.Module
 	UserSettings      *usersettingshttp.Module
@@ -92,7 +88,6 @@ func (m Modules) hasAdminRoutes() bool {
 		m.PromptPreset != nil ||
 		m.Skill != nil ||
 		m.UIComponent != nil ||
-		m.KnowledgeBase != nil ||
 		m.ContentModeration != nil ||
 		m.PersonalProvider != nil
 }
@@ -218,9 +213,6 @@ func NewEngine(cfg *config.Runtime, log *zap.Logger, modules Modules, hc HealthC
 	if modules.Channel != nil {
 		modules.Channel.RegisterRoutes(authRequired)
 	}
-	if modules.Memory != nil {
-		modules.Memory.RegisterRoutes(authRequired)
-	}
 	if modules.MCP != nil {
 		modules.MCP.RegisterRoutes(authRequired)
 	}
@@ -238,9 +230,6 @@ func NewEngine(cfg *config.Runtime, log *zap.Logger, modules Modules, hc HealthC
 	}
 	if modules.UIComponent != nil {
 		modules.UIComponent.RegisterRoutes(authRequired)
-	}
-	if modules.KnowledgeBase != nil {
-		modules.KnowledgeBase.RegisterRoutes(authRequired)
 	}
 	if modules.UserSettings != nil {
 		modules.UserSettings.RegisterRoutes(authRequired)
@@ -289,9 +278,6 @@ func NewEngine(cfg *config.Runtime, log *zap.Logger, modules Modules, hc HealthC
 		}
 		if modules.UIComponent != nil {
 			modules.UIComponent.RegisterAdminRoutes(adminGroup)
-		}
-		if modules.KnowledgeBase != nil {
-			modules.KnowledgeBase.RegisterAdminRoutes(adminGroup)
 		}
 		if modules.PersonalProvider != nil {
 			modules.PersonalProvider.RegisterAdminRoutes(adminGroup)

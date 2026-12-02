@@ -47,7 +47,7 @@ apps/*  →  packages/core  →  packages/api-contract  →  backend/docs/swagge
 
 桌面端把 Go 后端作为 sidecar 打进安装包，用户可以不部署任何东西直接使用。设计约束：
 
-- **同一份后端代码、同一套安全策略。** 本地模式 = SQLite 部署方案 + 按安装实例生成的密钥（0600）+ `Env=prod` 的全部生产校验。后端只新增 `--local --data-dir` 两个标志和一个仅在本地模式挂载的 grant 兑换端点，不存在任何"本地就放宽"的分支。
+- **同一份后端代码、同一套安全策略。** 本地模式 = 专用 MySQL 数据库（LOCAL_MYSQL_DSN） + 按安装实例生成的密钥（0600）+ `Env=prod` 的全部生产校验。后端只新增 `--local --data-dir` 两个标志和一个仅在本地模式挂载的 grant 兑换端点，不存在任何"本地就放宽"的分支。
 - **只监听回环、端口随机。** 父进程通过 stdout 上的一行握手 JSON 拿到端口与一次性登录 grant；stdout 之后不再写任何东西（日志走 stderr）。
 - **grant 单次、两分钟、只在 Rust 手里。** 桌面壳用它换会话并把 refresh token 存入 keychain，webview 从头到尾看不到 grant。要拿新 grant 只能重启 sidecar 进程——这是刻意的，grant 不可通过网络签发。
 - **本地用户无密码。** `PasswordEnabled=false`，密码登录对它天然不可用；也不会触发首次登录引导。
@@ -86,7 +86,7 @@ apps/*  →  packages/core  →  packages/api-contract  →  backend/docs/swagge
 - **凭据投递方式由后端按请求头决定，不由客户端的构建标志决定。** 客户端发送 `X-Client-Platform: desktop|mobile` 时，后端把 refresh token 放进响应体（客户端存入 keychain / SecureStore）；不带该头时使用 HttpOnly cookie。两条路径共用同一套轮换与吊销逻辑。
 - **协议版本协商。** 后端暴露 `serverVersion` 与客户端协议版本；客户端启动时协商，不兼容则明确提示，而不是让功能随机失效。
 - **后端不为单一客户端开特例。** 桌面与移动端复用同一套：服务器发现 → 登录 → refresh 续期 → 深链接回调。
-- **功能显隐来自服务器声明。** 部署形态差异来自能力声明：客户端启动时读取 `GET /api/v1/capabilities`（失败则视为全部可用），组件通过 `useFeature` / `<FeatureGate>`、页面通过 `useSectionGuard` 决定显示什么；管理员运行时开关（如知识库）通过 `useFeaturePolicy` 读取。`isDesktopApp()` 只允许用于调用原生能力，不允许用于功能显隐（`apps/web/scripts/check-architecture.mjs` 对管理页、设置页和引用能力模块的文件做检查）。
+- **功能显隐来自服务器声明。** 部署形态差异来自能力声明：客户端启动时读取 `GET /api/v1/capabilities`（失败则视为全部可用），组件通过 `useFeature` / `<FeatureGate>`、页面通过 `useSectionGuard` 决定显示什么；管理员运行时开关（如处理步骤显示）通过 `useFeaturePolicy` 读取。`isDesktopApp()` 只允许用于调用原生能力，不允许用于功能显隐（`apps/web/scripts/check-architecture.mjs` 对管理页、设置页和引用能力模块的文件做检查）。
 
 ### 服务器能力声明（capabilities）
 

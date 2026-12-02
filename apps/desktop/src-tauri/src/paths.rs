@@ -9,7 +9,7 @@
 //   webview2/            optional Fixed Version WebView2 runtime
 //   data/instance-id     identity of this copy (keychain + single-instance)
 //   data/tabs.json       open tabs
-//   data/local/          bundled server (SQLite, uploads)
+//   data/local/          bundled server (uploads and per-install credentials)
 //   data/tmp/            sidecar temp files, cleared on start
 //   data/webview/        WebView2 user data (cookies, cache, storage)
 

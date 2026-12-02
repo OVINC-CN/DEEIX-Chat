@@ -2,7 +2,6 @@
 
 import * as React from "react";
 
-import { listVisibleKnowledgeBases } from "@/shared/api/knowledge-bases";
 import { listVisibleSkills } from "@/shared/api/skills";
 import type { SkillSummaryDTO } from "@/shared/api/skills-types";
 import { resolveAccessToken } from "@/shared/auth/resolve-access-token";
@@ -13,29 +12,23 @@ export function useChatConversationDefaults({
   defaultsPending,
   defaultMCPToolIDs,
   defaultSkillIDs,
-  defaultKnowledgeBaseIDs,
   mcpDefaultsPending,
   setSelectedToolIDs,
   setSelectedSkills,
-  setSelectedKnowledgeBaseIDs,
 }: {
   conversationID: string | null;
   contextKey: string;
   defaultsPending: boolean;
   defaultMCPToolIDs: number[];
   defaultSkillIDs: number[];
-  defaultKnowledgeBaseIDs: string[];
   mcpDefaultsPending: boolean;
   setSelectedToolIDs: React.Dispatch<React.SetStateAction<number[]>>;
   setSelectedSkills: React.Dispatch<React.SetStateAction<SkillSummaryDTO[]>>;
-  setSelectedKnowledgeBaseIDs: React.Dispatch<React.SetStateAction<string[]>>;
 }) {
   const appliedMCPDefaultsKeyRef = React.useRef("");
   const appliedSkillDefaultsKeyRef = React.useRef("");
   const manuallyChangedMCPKeyRef = React.useRef("");
   const manuallyChangedSkillKeyRef = React.useRef("");
-  const appliedKnowledgeBaseDefaultsKeyRef = React.useRef("");
-  const manuallyChangedKnowledgeBaseKeyRef = React.useRef("");
 
   React.useEffect(() => {
     if (conversationID || mcpDefaultsPending || defaultsPending) {
@@ -96,48 +89,6 @@ export function useChatConversationDefaults({
     };
   }, [conversationID, contextKey, defaultSkillIDs, defaultsPending, setSelectedSkills]);
 
-  React.useEffect(() => {
-    if (
-      conversationID ||
-      defaultsPending ||
-      appliedKnowledgeBaseDefaultsKeyRef.current === contextKey ||
-      manuallyChangedKnowledgeBaseKeyRef.current === contextKey
-    ) {
-      return;
-    }
-    if (defaultKnowledgeBaseIDs.length === 0) {
-      appliedKnowledgeBaseDefaultsKeyRef.current = contextKey;
-      setSelectedKnowledgeBaseIDs([]);
-      return;
-    }
-
-    let cancelled = false;
-    void (async () => {
-      try {
-        const token = await resolveAccessToken();
-        if (!token) return;
-        const available = await listVisibleKnowledgeBases(token, {
-          ids: defaultKnowledgeBaseIDs.slice(0, 8),
-          pageSize: Math.max(1, Math.min(8, defaultKnowledgeBaseIDs.length)),
-        });
-        if (cancelled || manuallyChangedKnowledgeBaseKeyRef.current === contextKey) return;
-        const readyIDs = new Set(
-          available.results.filter((item) => item.readyFileCount > 0).map((item) => item.publicID),
-        );
-        appliedKnowledgeBaseDefaultsKeyRef.current = contextKey;
-        setSelectedKnowledgeBaseIDs(defaultKnowledgeBaseIDs.filter((id) => readyIDs.has(id)).slice(0, 8));
-      } catch {
-        if (!cancelled && manuallyChangedKnowledgeBaseKeyRef.current !== contextKey) {
-          appliedKnowledgeBaseDefaultsKeyRef.current = contextKey;
-          setSelectedKnowledgeBaseIDs([]);
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [conversationID, contextKey, defaultKnowledgeBaseIDs, defaultsPending, setSelectedKnowledgeBaseIDs]);
-
   const onSelectedToolsChange = React.useCallback((toolIDs: number[]) => {
     if (!conversationID) {
       manuallyChangedMCPKeyRef.current = contextKey;
@@ -152,14 +103,7 @@ export function useChatConversationDefaults({
     setSelectedSkills(skills);
   }, [conversationID, contextKey, setSelectedSkills]);
 
-  const onSelectedKnowledgeBasesChange = React.useCallback((ids: string[]) => {
-    if (!conversationID) {
-      manuallyChangedKnowledgeBaseKeyRef.current = contextKey;
-    }
-    setSelectedKnowledgeBaseIDs(ids.slice(0, 8));
-  }, [conversationID, contextKey, setSelectedKnowledgeBaseIDs]);
-
-  return { onSelectedKnowledgeBasesChange, onSelectedSkillsChange, onSelectedToolsChange };
+  return { onSelectedSkillsChange, onSelectedToolsChange };
 }
 
 async function listVisibleSkillsByIDs(accessToken: string, skillIDs: number[]): Promise<SkillSummaryDTO[]> {

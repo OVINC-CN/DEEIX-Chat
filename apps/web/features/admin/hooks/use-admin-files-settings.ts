@@ -4,7 +4,6 @@ import { toast } from "sonner";
 
 import {
   getAdminDoclingRuntime,
-  getAdminEmbeddingRuntime,
   getAdminMinerURuntime,
   getAdminRapidOCRRuntime,
   getAdminTesseractRuntime,
@@ -15,11 +14,9 @@ import {
 import {
   applySettingsDefaults,
   denormalizeMBValue,
-  EMBEDDING_MODES,
   EXTRACT_ENGINE_POLICIES,
   flattenSettings,
   INITIAL_SERVICE_STATES,
-  isEmbeddingServiceConfigured,
   isSettingsValueField,
   normalizeMinerUFileTypes,
   OCR_ENGINES,
@@ -48,23 +45,9 @@ const SERVICE_LOADERS: Record<ServiceName, (token: string) => Promise<ServiceRun
   mineru: getAdminMinerURuntime,
   tesseract: getAdminTesseractRuntime,
   rapidocr: getAdminRapidOCRRuntime,
-  embedding: getAdminEmbeddingRuntime,
 };
 
-/**
- * Files/extraction/embedding settings: loading, per-field change rules (which
- * cascade dependent toggles off), validation and saving one group at a time,
- * plus on-demand runtime probes for the external extraction services. The
- * embedding status callbacks come from `useAdminFilesEmbeddingStatus` so a save
- * that changes the embedding setup can refresh or clear that panel.
- */
-export function useAdminFilesSettings({
-  loadEmbeddingStatus,
-  clearEmbeddingStatus,
-}: {
-  loadEmbeddingStatus: () => Promise<void>;
-  clearEmbeddingStatus: () => void;
-}) {
+export function useAdminFilesSettings() {
   const t = useTranslations("adminFiles");
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
@@ -117,17 +100,12 @@ export function useAdminFilesSettings({
       setSettingsMap(flattened);
       setSavedMap(flattened);
       setServiceStates(INITIAL_SERVICE_STATES);
-      if (flattened["file.embedding_enabled"] === EMBEDDING_MODES.ON) {
-        void loadEmbeddingStatus();
-      } else {
-        clearEmbeddingStatus();
-      }
     } catch (error) {
       toast.error(t("toast.loadFailed"), { description: resolveAdminErrorMessage(error, t("toast.unknownError")) });
     } finally {
       setLoading(false);
     }
-  }, [clearEmbeddingStatus, loadEmbeddingStatus, t]);
+  }, [t]);
 
   React.useEffect(() => {
     void loadSettings();
@@ -147,11 +125,8 @@ export function useAdminFilesSettings({
   }, [savedMap, settingsMap]);
 
   const handleFieldChange = React.useCallback((fieldID: string, value: string) => {
-    if (fieldID === "file.embedding_enabled" && value !== EMBEDDING_MODES.ON) {
-      clearEmbeddingStatus();
-    }
     setSettingsMap((prev) => {
-      let next = { ...prev, [fieldID]: value };
+      const next = { ...prev, [fieldID]: value };
       if (fieldID === "extract.engine" && value === EXTRACT_ENGINE_POLICIES.MINERU) {
         next["extract.mineru_file_types"] = normalizeMinerUFileTypes(next["extract.mineru_file_types"] ?? "");
       }
@@ -169,35 +144,9 @@ export function useAdminFilesSettings({
           next["extract.mistral_ocr_timeout_seconds"] = "60";
         }
       }
-      if ((fieldID === "file.embedding_enabled" || fieldID === "file.embedding_host" || fieldID === "file.rag_model") && !isEmbeddingServiceConfigured(next)) {
-        next = {
-          ...next,
-          "chat.rag_enabled": "false",
-          "chat.message_embedding_enabled": "false",
-          "chat.semantic_context_enabled": "false",
-        };
-      }
-      if (fieldID === "chat.rag_enabled" && value === "true" && !isEmbeddingServiceConfigured(next)) {
-        toast.error(t("toast.cannotEnable"), { description: t("validation.embeddingRequired") });
-        return prev;
-      }
-      if ((fieldID === "chat.message_embedding_enabled" || fieldID === "chat.semantic_context_enabled") && value === "true" && !isEmbeddingServiceConfigured(next)) {
-        toast.error(t("toast.cannotEnable"), { description: t("validation.embeddingRequired") });
-        return prev;
-      }
-      if (fieldID === "chat.semantic_context_enabled" && value === "true" && next["chat.message_embedding_enabled"] !== "true") {
-        toast.error(t("toast.cannotEnable"), { description: t("validation.messageEmbeddingRequired") });
-        return prev;
-      }
-      if (next["chat.message_embedding_enabled"] !== "true") {
-        next = {
-          ...next,
-          "chat.semantic_context_enabled": "false",
-        };
-      }
       return next;
     });
-  }, [clearEmbeddingStatus, t]);
+  }, []);
 
   const handleSaveAllowedMIMETypes = React.useCallback(
     async (nextValue: string) => {
@@ -287,28 +236,6 @@ export function useAdminFilesSettings({
         toast.error(t("toast.saveFailed"), { description: t("validation.llmOCRModelRequired") });
         return;
       }
-      if (draftSettingsMap["file.embedding_enabled"] === EMBEDDING_MODES.ON && !draftSettingsMap["file.rag_model"]?.trim()) {
-        toast.error(t("toast.saveFailed"), { description: t("validation.embeddingModelRequired") });
-        return;
-      }
-      if (draftSettingsMap["file.embedding_enabled"] === EMBEDDING_MODES.ON && !draftSettingsMap["file.embedding_host"]?.trim()) {
-        toast.error(t("toast.saveFailed"), { description: t("validation.embeddingHostRequired") });
-        return;
-      }
-      const savingRAG = group.fields.some((field) => field.namespace === "chat" && field.key === "rag_enabled");
-      if (savingRAG && draftSettingsMap["chat.rag_enabled"] === "true" && !isEmbeddingServiceConfigured(draftSettingsMap)) {
-        toast.error(t("toast.saveFailed"), { description: t("validation.embeddingRequired") });
-        return;
-      }
-      const savingSemanticEnhancement = group.fields.some((field) => field.namespace === "chat" && (field.key === "message_embedding_enabled" || field.key === "semantic_context_enabled"));
-      if (savingSemanticEnhancement && draftSettingsMap["chat.message_embedding_enabled"] === "true" && !isEmbeddingServiceConfigured(draftSettingsMap)) {
-        toast.error(t("toast.saveFailed"), { description: t("validation.embeddingRequired") });
-        return;
-      }
-      if (savingSemanticEnhancement && draftSettingsMap["chat.semantic_context_enabled"] === "true" && draftSettingsMap["chat.message_embedding_enabled"] !== "true") {
-        toast.error(t("toast.saveFailed"), { description: t("validation.messageEmbeddingRequiredBeforeSemantic") });
-        return;
-      }
       const nextSettingsMap = applySettingsDefaults(draftSettingsMap);
 
       const items: PatchSettingItem[] = resolveVisibleFields(group, nextSettingsMap)
@@ -321,17 +248,6 @@ export function useAdminFilesSettings({
             ? denormalizeMBValue(nextSettingsMap[resolveFieldID(field)] ?? "")
             : (nextSettingsMap[resolveFieldID(field)] ?? ""),
         }));
-      if (group.fields.some((field) => field.namespace === "file" && (field.key === "embedding_enabled" || field.key === "embedding_host" || field.key === "rag_model")) && !isEmbeddingServiceConfigured(nextSettingsMap)) {
-        const existingKeys = new Set(items.map((item) => `${item.namespace}.${item.key}`));
-        for (const item of [
-          { namespace: "chat", key: "rag_enabled", value: "false" },
-          { namespace: "chat", key: "message_embedding_enabled", value: "false" },
-          { namespace: "chat", key: "semantic_context_enabled", value: "false" },
-        ] satisfies PatchSettingItem[]) {
-          if (!existingKeys.has(`${item.namespace}.${item.key}`)) items.push(item);
-        }
-      }
-
       if (group.fields.some((field) => field.namespace === "extract") && usesTika(nextSettingsMap["extract.engine"] ?? "")) {
         const existingKeys = new Set(items.map((item) => `${item.namespace}.${item.key}`));
         for (const item of [
@@ -413,10 +329,6 @@ export function useAdminFilesSettings({
         return;
       }
 
-      const embeddingModelWillChange =
-        items.some((item) => item.namespace === "file" && item.key === "rag_model" && item.value !== (savedMap["file.rag_model"] ?? "")) ||
-        items.some((item) => item.namespace === "file" && item.key === "embedding_output_dimensions" && item.value !== (savedMap["file.embedding_output_dimensions"] ?? ""));
-
       setSaving(true);
       try {
         const token = await resolveAccessToken();
@@ -430,34 +342,14 @@ export function useAdminFilesSettings({
         setSettingsMap(flattened);
         setSavedMap(flattened);
         setServiceStates(INITIAL_SERVICE_STATES);
-        if (embeddingModelWillChange) {
-          toast.warning(t("toast.embeddingModelChanged"), {
-            description: t("toast.embeddingModelChangedDescription"),
-            duration: 8000,
-          });
-        } else {
-          toast.success(t("toast.groupUpdated", { group: t(`groups.${group.key}.title`) }));
-        }
-        if (
-          embeddingModelWillChange ||
-          group.fields.some((field) =>
-            field.namespace === "file" &&
-            (field.key === "embedding_enabled" || field.key === "rag_model" || field.key === "embedding_host")
-          )
-        ) {
-          if (flattened["file.embedding_enabled"] === EMBEDDING_MODES.ON) {
-            void loadEmbeddingStatus();
-          } else {
-            clearEmbeddingStatus();
-          }
-        }
+        toast.success(t("toast.groupUpdated", { group: t(`groups.${group.key}.title`) }));
       } catch (error) {
         toast.error(t("toast.saveFailed"), { description: resolveAdminErrorMessage(error, t("toast.unknownError")) });
       } finally {
         setSaving(false);
       }
     },
-    [clearEmbeddingStatus, configuredMap, dirtyFieldIDs, loadEmbeddingStatus, savedMap, settingsMap, t],
+    [configuredMap, dirtyFieldIDs, savedMap, settingsMap, t],
   );
 
   return {

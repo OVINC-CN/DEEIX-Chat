@@ -19,17 +19,12 @@ type Service struct {
 	repo        repository.SettingsRepository
 	keyring     *secretbox.Keyring
 	authSafety  authSafetyService
-	vectorStore vectorStoreAvailabilityService
 	auditWriter auditWriter
 	runtime     *config.Runtime
 }
 
 type authSafetyService interface {
 	HasActiveSuperAdminIdentity(ctx context.Context) (bool, error)
-}
-
-type vectorStoreAvailabilityService interface {
-	VectorStoreAvailable(ctx context.Context) (bool, error)
 }
 
 type auditWriter interface {
@@ -43,10 +38,6 @@ func NewService(repo repository.SettingsRepository, keyring *secretbox.Keyring) 
 
 func (s *Service) SetAuthSafetyService(service authSafetyService) {
 	s.authSafety = service
-}
-
-func (s *Service) SetVectorStoreAvailabilityService(service vectorStoreAvailabilityService) {
-	s.vectorStore = service
 }
 
 // SetAuditWriter 注入系统设置审计写入器。
@@ -353,15 +344,7 @@ func (s *Service) BatchUpdate(ctx context.Context, patches []PatchItem) (map[str
 	if err != nil {
 		return nil, err
 	}
-	patches, err = s.applyEmbeddingDependentCascades(ctx, patches)
-	if err != nil {
-		return nil, err
-	}
-
 	if err := s.validateFileProcessingSettings(ctx, patches); err != nil {
-		return nil, err
-	}
-	if err := s.validateEmbeddingDependentSettings(ctx, patches); err != nil {
 		return nil, err
 	}
 	if err := s.validateBillingPaymentSettings(ctx, patches); err != nil {
@@ -646,55 +629,6 @@ func validateEmailVerificationSMTPSettings(next map[string]string) error {
 	return validateSettingValue("auth", "smtp_port", next["auth:smtp_port"])
 }
 
-func (s *Service) applyEmbeddingDependentCascades(ctx context.Context, patches []PatchItem) ([]PatchItem, error) {
-	hasEmbeddingPatch := false
-	for _, item := range patches {
-		if item.Namespace == "file" && (item.Key == "embedding_enabled" || item.Key == "embedding_host" || item.Key == "embedding_protocol" || item.Key == "rag_model") {
-			hasEmbeddingPatch = true
-			break
-		}
-	}
-	if !hasEmbeddingPatch {
-		return patches, nil
-	}
-
-	next, err := s.loadEffectiveSettings(ctx, "chat", "file")
-	if err != nil {
-		return nil, err
-	}
-	applyPatchesToEffectiveSettings(next, patches, "chat", "file")
-	if embeddingServiceReady(next) {
-		return patches, nil
-	}
-
-	hasRAGPatch := false
-	hasMessagePatch := false
-	hasSemanticPatch := false
-	for _, item := range patches {
-		if item.Namespace != "chat" {
-			continue
-		}
-		switch item.Key {
-		case "rag_enabled":
-			hasRAGPatch = true
-		case "message_embedding_enabled":
-			hasMessagePatch = true
-		case "semantic_context_enabled":
-			hasSemanticPatch = true
-		}
-	}
-	if !hasRAGPatch {
-		patches = append(patches, PatchItem{Namespace: "chat", Key: "rag_enabled", Value: "false"})
-	}
-	if !hasMessagePatch {
-		patches = append(patches, PatchItem{Namespace: "chat", Key: "message_embedding_enabled", Value: "false"})
-	}
-	if !hasSemanticPatch {
-		patches = append(patches, PatchItem{Namespace: "chat", Key: "semantic_context_enabled", Value: "false"})
-	}
-	return patches, nil
-}
-
 func patchValueIsTrue(patches []PatchItem, namespace string, key string) bool {
 	for _, item := range patches {
 		if item.Namespace == namespace && item.Key == key {
@@ -713,62 +647,6 @@ func upsertPatch(patches []PatchItem, next PatchItem) []PatchItem {
 		}
 	}
 	return append(patches, next)
-}
-
-func (s *Service) validateEmbeddingDependentSettings(ctx context.Context, patches []PatchItem) error {
-	requiresValidation := false
-	for _, item := range patches {
-		if item.Namespace == "file" {
-			switch item.Key {
-			case "embedding_enabled", "embedding_host", "embedding_protocol", "rag_model":
-				requiresValidation = true
-			}
-		}
-		if item.Namespace == "chat" {
-			switch item.Key {
-			case "rag_enabled", "message_embedding_enabled", "semantic_context_enabled":
-				requiresValidation = true
-			}
-		}
-	}
-	if !requiresValidation {
-		return nil
-	}
-
-	next, err := s.loadEffectiveSettings(ctx, "chat", "file")
-	if err != nil {
-		return err
-	}
-	applyPatchesToEffectiveSettings(next, patches, "chat", "file")
-
-	embeddingEnabled, _ := strconv.ParseBool(next["file:embedding_enabled"])
-	ragEnabled, _ := strconv.ParseBool(next["chat:rag_enabled"])
-	messageEmbeddingEnabled, _ := strconv.ParseBool(next["chat:message_embedding_enabled"])
-	semanticContextEnabled, _ := strconv.ParseBool(next["chat:semantic_context_enabled"])
-	if semanticContextEnabled && !messageEmbeddingEnabled {
-		return newSettingValidationError(settingCodeEmbeddingInvalid, SettingValidationDetails{
-			Field: "chat:message_embedding_enabled", Rule: "dependency", Param: "chat:semantic_context_enabled=true",
-		})
-	}
-	if embeddingEnabled || ragEnabled || messageEmbeddingEnabled || semanticContextEnabled {
-		if !embeddingServiceReady(next) {
-			return newSettingValidationError(settingCodeEmbeddingInvalid, SettingValidationDetails{
-				Field: "file:embedding_enabled", Rule: "dependency", Param: "embedding_service_ready",
-			})
-		}
-		if s.vectorStore != nil {
-			available, err := s.vectorStore.VectorStoreAvailable(ctx)
-			if err != nil {
-				return err
-			}
-			if !available {
-				return newSettingValidationError(settingCodeEmbeddingInvalid, SettingValidationDetails{
-					Field: "file:embedding_enabled", Rule: "dependency", Param: "vector_store_available",
-				})
-			}
-		}
-	}
-	return nil
 }
 
 func (s *Service) validateBillingPaymentSettings(ctx context.Context, patches []PatchItem) error {
@@ -841,11 +719,4 @@ func requireSettingFields(values map[string]string, fields []requiredSettingFiel
 		return settingValidationForFields(settingCodeBillingPaymentInvalid, missing, "required_together", "billing:payment_providers")
 	}
 	return nil
-}
-
-func embeddingServiceReady(settings map[string]string) bool {
-	embeddingEnabled, _ := strconv.ParseBool(settings["file:embedding_enabled"])
-	return embeddingEnabled &&
-		strings.TrimSpace(settings["file:rag_model"]) != "" &&
-		strings.TrimSpace(settings["file:embedding_host"]) != ""
 }

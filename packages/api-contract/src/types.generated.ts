@@ -61,14 +61,6 @@ export interface ActiveSessionResponse {
   updatedAt: string;
 }
 
-export interface AddKnowledgeBaseFilesRequest {
-  /**
-   * @maxItems 100
-   * @minItems 1
-   */
-  fileIDs: string[];
-}
-
 export interface AdminAnnouncementListResponseDoc {
   data: {
     results: AnnouncementResponse[];
@@ -642,8 +634,6 @@ export interface ChatFilePolicyResponse {
   imageMaxBytes: number;
   maxMessageFiles: number;
   maxUploadFileBytes: number;
-  ragAvailabilityReason: string;
-  ragAvailable: boolean;
 }
 
 export interface ChatFilePolicyResponseDoc {
@@ -1030,7 +1020,6 @@ export interface ConversationProjectListResponseDoc {
 export interface ConversationProjectResponse {
   color: string;
   createdAt: string;
-  defaultKnowledgeBaseIDs: string[];
   defaultMCPToolIDs: number[];
   defaultModel: string;
   defaultSkillIDs: number[];
@@ -1192,8 +1181,6 @@ export interface CreateCheckoutRequest {
 export interface CreateConversationProjectRequest {
   /** @maxLength 32 */
   color?: string;
-  /** @maxItems 8 */
-  defaultKnowledgeBaseIDs: string[];
   /** @maxItems 128 */
   defaultMCPToolIDs?: number[];
   /** @maxLength 128 */
@@ -1562,91 +1549,6 @@ export interface EmailVerificationStartResponseDoc {
   errorMsg: string;
 }
 
-export interface EmbeddingIndexStatusResponse {
-  /** ActiveCount 是 PendingCount 中仍在正常排队或执行的任务数。 */
-  activeCount: number;
-  /** EmptyCount 是提取完成但无文本的文件数；这些文件不参与自动重建。 */
-  emptyCount: number;
-  failedCount: number;
-  modelSignature: string;
-  needsReindex: boolean;
-  /** PendingCount 是尚未索引的可向量化文件与排队、执行中的任务之和。 */
-  pendingCount: number;
-  readyCount: number;
-  /** ReindexRunning 表示补建任务仍在后台执行；多实例部署时只反映处理本次请求的实例。 */
-  reindexRunning: boolean;
-  staleCount: number;
-  /** StalledCount 是 PendingCount 中排队或执行超过停滞阈值、可以重新提交的任务数。 */
-  stalledCount: number;
-  /** UnsupportedCount 是当前配置下类型无法向量化的文件数，不计入待处理。 */
-  unsupportedCount: number;
-}
-
-export interface EmbeddingIndexStatusResponseDoc {
-  data: EmbeddingIndexStatusResponse;
-  errorMsg: string;
-}
-
-export interface EmbeddingReindexResponse {
-  message: string;
-  submitted: number;
-}
-
-export interface EmbeddingReindexResponseDoc {
-  data: EmbeddingReindexResponse;
-  errorMsg: string;
-}
-
-export interface EmbeddingTaskListResponseDoc {
-  data: {
-    results: EmbeddingTaskResponse[];
-    total: number;
-  };
-  errorMsg: string;
-}
-
-export interface EmbeddingTaskResponse {
-  /** EmbedError 是失败原因：处理流水线失败时取处理错误，否则取向量化错误。 */
-  embedError: string;
-  /** EmbedStatus 取值 none、queued、processing、failed、stale、empty。 */
-  embedStatus: string;
-  fileID: string;
-  fileName: string;
-  mimeType: string;
-  retryBlockedReason: string;
-  /** Retryable 为 false 时 RetryBlockedReason 说明原因，取值与向量化提交的 skipped.reason 一致。 */
-  retryable: boolean;
-  sizeBytes: number;
-  /** Stalled 表示排队或执行超过停滞阈值，重试会重新投递任务。 */
-  stalled: boolean;
-  updatedAt: string;
-  userID: number;
-  userLabel: string;
-}
-
-export interface EmbeddingTaskRetryRequest {
-  /**
-   * @maxItems 100
-   * @minItems 1
-   */
-  fileIDs: string[];
-}
-
-export interface EmbeddingTaskRetryResponse {
-  skipped: EmbeddingTaskSkipResponse[];
-  submittedFileIDs: string[];
-}
-
-export interface EmbeddingTaskRetryResponseDoc {
-  data: EmbeddingTaskRetryResponse;
-  errorMsg: string;
-}
-
-export interface EmbeddingTaskSkipResponse {
-  fileID: string;
-  reason: string;
-}
-
 export interface Envelope {
   data: any;
   details?: any;
@@ -1689,27 +1591,11 @@ export interface FeaturePolicyResponse {
   desktopDownloadEnabled: boolean;
   /** DesktopDownloadURL 为桌面端下载页地址；入口关闭时为空串。 */
   desktopDownloadURL: string;
-  knowledgeBaseEnabled: boolean;
   processTraceEnabled: boolean;
 }
 
 export interface FeaturePolicyResponseDoc {
   data: FeaturePolicyResponse;
-  errorMsg: string;
-}
-
-export interface FileEmbeddingSkipResponse {
-  fileID: string;
-  reason: string;
-}
-
-export interface FileEmbeddingSubmissionResponse {
-  skipped: FileEmbeddingSkipResponse[];
-  submittedFileIDs: string[];
-}
-
-export interface FileEmbeddingSubmissionResponseDoc {
-  data: FileEmbeddingSubmissionResponse;
   errorMsg: string;
 }
 
@@ -1740,12 +1626,8 @@ export interface FileListResponseDoc {
 
 export interface FileObjectResponse {
   sha256: string;
-  canVectorize: boolean;
-  chunkCount: number;
   createdAt: string;
   detectedMIME: string;
-  embedError: string;
-  embedStatus: string;
   expiresAt: string | null;
   extractStatus: string;
   fileCategory: string;
@@ -1758,20 +1640,14 @@ export interface FileObjectResponse {
   processingReady: boolean;
   processingStatus: string;
   purpose: string;
-  ragOptOut: boolean;
   sizeBytes: number;
   status: string;
   updatedAt: string;
-  vectorizationReason: string;
 }
 
 export interface FileProcessingStatusResponse {
-  canVectorize: boolean;
-  chunkCount: number;
   completedAt: string | null;
   detectedMIME: string;
-  embedError: string;
-  embedStatus: string;
   errorCode: string;
   errorMessage: string;
   extractChars: number;
@@ -1783,11 +1659,8 @@ export interface FileProcessingStatusResponse {
   previewText: string;
   processingReady: boolean;
   processingStatus: string;
-  ragReady: boolean;
-  ragReason: string;
   startedAt: string | null;
   updatedAt: string;
-  vectorizationReason: string;
 }
 
 export interface FileProcessingStatusResponseDoc {
@@ -1815,19 +1688,6 @@ export interface GetConversationRunStatusesRequest {
 }
 
 export interface GetFileProcessingStatusesRequest {
-  /**
-   * @maxItems 100
-   * @minItems 1
-   */
-  fileIDs: string[];
-}
-
-export interface GetKnowledgeBaseFileProcessingSnapshotRequest {
-  /** @maxItems 100 */
-  fileIDs: string[];
-}
-
-export interface GetKnowledgeBaseFileProcessingStatusesRequest {
   /**
    * @maxItems 100
    * @minItems 1
@@ -1991,136 +1851,6 @@ export interface ImportUpstreamModelsResponseDoc {
   errorMsg: string;
 }
 
-export interface KnowledgeBaseDataResponse {
-  knowledgeBase: KnowledgeBaseResponse;
-}
-
-export interface KnowledgeBaseDeleteDataResponse {
-  deleted: boolean;
-  deletedFileCount?: number;
-}
-
-export interface KnowledgeBaseDeleteResponseDoc {
-  data: KnowledgeBaseDeleteDataResponse;
-  errorMsg: string;
-}
-
-export interface KnowledgeBaseFileDataResponse {
-  file: KnowledgeBaseFileResponse;
-}
-
-export interface KnowledgeBaseFileEmbeddingSkipResponse {
-  fileID: string;
-  reason: string;
-}
-
-export interface KnowledgeBaseFileEmbeddingSubmissionResponse {
-  skipped: KnowledgeBaseFileEmbeddingSkipResponse[];
-  submittedFileIDs: string[];
-}
-
-export interface KnowledgeBaseFileEmbeddingSubmissionResponseDoc {
-  data: KnowledgeBaseFileEmbeddingSubmissionResponse;
-  errorMsg: string;
-}
-
-export interface KnowledgeBaseFileMutationDataResponse {
-  updated: boolean;
-}
-
-export interface KnowledgeBaseFileMutationResponseDoc {
-  data: KnowledgeBaseFileMutationDataResponse;
-  errorMsg: string;
-}
-
-export interface KnowledgeBaseFilePageResponseDoc {
-  data: {
-    results: KnowledgeBaseFileResponse[];
-    total: number;
-  };
-  errorMsg: string;
-}
-
-export interface KnowledgeBaseFileProcessingSnapshotResponse {
-  knowledgeBase: KnowledgeBaseResponse;
-  statuses: KnowledgeBaseFileProcessingStatusResponse[];
-}
-
-export interface KnowledgeBaseFileProcessingStatusResponse {
-  canVectorize: boolean;
-  chunkCount: number;
-  detectedMIME: string;
-  embedError: string;
-  embedStatus: string;
-  extractStatus: string;
-  fileCategory: string;
-  fileID: string;
-  processing: boolean;
-  processingReady: boolean;
-  processingStatus: string;
-  ragOptOut: boolean;
-  updatedAt: string;
-  vectorizationReason: string;
-}
-
-export interface KnowledgeBaseFileResponse {
-  canVectorize: boolean;
-  chunkCount: number;
-  createdAt: string;
-  detectedMIME: string;
-  embedError: string;
-  embedStatus: string;
-  extractStatus: string;
-  fileCategory: string;
-  fileID: string;
-  fileName: string;
-  mimeType: string;
-  processing: boolean;
-  processingReady: boolean;
-  processingStatus: string;
-  ragOptOut: boolean;
-  sizeBytes: number;
-  updatedAt: string;
-  vectorizationReason: string;
-}
-
-export interface KnowledgeBaseFileResponseDoc {
-  data: KnowledgeBaseFileDataResponse;
-  errorMsg: string;
-}
-
-export interface KnowledgeBasePageResponseDoc {
-  data: {
-    results: KnowledgeBaseResponse[];
-    total: number;
-  };
-  errorMsg: string;
-}
-
-export interface KnowledgeBaseResponse {
-  createdAt: string;
-  description: string;
-  enabled: boolean;
-  fileCount: number;
-  name: string;
-  processingFileCount: number;
-  publicID: string;
-  readyFileCount: number;
-  revision: number;
-  scope: "builtin" | "user";
-  sortOrder: number;
-  updatedAt: string;
-}
-
-export interface KnowledgeBaseResponseDoc {
-  data: KnowledgeBaseDataResponse;
-  errorMsg: string;
-}
-
-export interface KnowledgebaseErrorDoc {
-  errorMsg: string;
-}
-
 export interface LocalGrantExchangeRequest {
   grant: string;
 }
@@ -2246,14 +1976,6 @@ export interface MediaVideoRequest {
   prompt: string;
   /** @maxLength 32 */
   sourceMessagePublicID?: string;
-}
-
-export interface MemoryErrorDoc {
-  data: any;
-  details?: any;
-  errorCode?: string;
-  errorMsg: string;
-  requestId?: string;
 }
 
 export interface MessageBillingCostResponse {
@@ -2993,15 +2715,6 @@ export interface PatchItem {
   value?: string;
 }
 
-export interface PatchKnowledgeBaseRequest {
-  /** @maxLength 255 */
-  description?: string;
-  enabled?: boolean;
-  /** @maxLength 80 */
-  name?: string;
-  sortOrder?: number;
-}
-
 export interface PatchMeRequest {
   /** @maxLength 2048 */
   appearancePreferences?: string;
@@ -3023,13 +2736,6 @@ export interface PatchMeRequest {
 export interface PatchMeResponseDoc {
   data: MeResponse;
   errorMsg: string;
-}
-
-export interface PatchMyKnowledgeBaseRequest {
-  /** @maxLength 255 */
-  description?: string;
-  /** @maxLength 80 */
-  name?: string;
 }
 
 export interface PatchPromptPresetRequest {
@@ -3335,15 +3041,6 @@ export interface PersonalproviderErrorDoc {
 
 export interface PlanListResponseDoc {
   data: BillingPlanResponse[];
-  errorMsg: string;
-}
-
-export interface PlatformFileDeleteDataResponse {
-  deleted: boolean;
-}
-
-export interface PlatformFileDeleteResponseDoc {
-  data: PlatformFileDeleteDataResponse;
   errorMsg: string;
 }
 
@@ -3939,8 +3636,6 @@ export interface SendMessageRequest {
   /** @maxItems 20 */
   fileIDs?: string[];
   htmlVisualPrompt?: boolean;
-  /** @maxItems 8 */
-  knowledgeBaseIDs: string[];
   /** @maxLength 128 */
   model?: string;
   /** Options 为高级参数 JSON：仅管理员生效；普通用户只保留原生工具选择（tools）。 */
@@ -4178,22 +3873,6 @@ export interface StorageQuotaResponse {
   userID: number;
 }
 
-export interface SubmitFileEmbeddingsRequest {
-  /**
-   * @maxItems 100
-   * @minItems 1
-   */
-  fileIDs: string[];
-}
-
-export interface SubmitPlatformFileEmbeddingsRequest {
-  /**
-   * @maxItems 100
-   * @minItems 1
-   */
-  fileIDs: string[];
-}
-
 export interface SubscribeRequest {
   /**
    * @min 1
@@ -4284,8 +3963,6 @@ export interface TemporaryChatMessageRequest {
   clientRunID: string;
   controls?: Record<string, any>;
   htmlVisualPrompt?: boolean;
-  /** @maxItems 8 */
-  knowledgeBaseIDs?: string[];
   /**
    * @maxItems 100
    * @minItems 1
@@ -4527,8 +4204,6 @@ export interface UpdateConversationLabelsRequest {
 export interface UpdateConversationProjectRequest {
   /** @maxLength 32 */
   color?: string;
-  /** @maxItems 8 */
-  defaultKnowledgeBaseIDs: string[];
   /** @maxItems 128 */
   defaultMCPToolIDs?: number[];
   /** @maxLength 128 */
@@ -4566,7 +4241,6 @@ export interface UpdateCurrentSessionLocationResponseDoc {
 
 export interface UpdateFileRequest {
   fileName?: string;
-  ragOptOut?: boolean;
 }
 
 export interface UpdateMessageRequest {
@@ -4794,10 +4468,6 @@ export interface UpsertIdentityProviderRequest {
   userinfoURL?: string;
 }
 
-export interface UpsertMemoryResponse {
-  saved: boolean;
-}
-
 export interface UpsertModelPricingRequest {
   /** @min 0 */
   cacheReadUSDPerMTokens: number;
@@ -4869,19 +4539,6 @@ export interface UpsertUpstreamModelRequest {
 
 export interface UpsertUpstreamModelResponseDoc {
   data: UpstreamModelDataResponse;
-  errorMsg: string;
-}
-
-export interface UpsertUserMemoryRequest {
-  /** @maxLength 128 */
-  memoryKey: string;
-  scope: "profile" | "preference" | "custom";
-  /** @maxLength 10000 */
-  value: string;
-}
-
-export interface UpsertUserMemoryResponseDoc {
-  data: UpsertMemoryResponse;
   errorMsg: string;
 }
 
@@ -5321,22 +4978,6 @@ export interface UserListResponseDoc {
   errorMsg: string;
 }
 
-export interface UserMemoryListResponseDoc {
-  data: UserMemoryResponse[];
-  errorMsg: string;
-}
-
-export interface UserMemoryResponse {
-  createdAt: string;
-  id: number;
-  memoryKey: string;
-  scope: string;
-  updatedAt: string;
-  updatedBy: string;
-  userID: number;
-  value: string;
-}
-
 export interface UserSettingsPatchSettingsRequest {
   settings: Record<string, string>;
 }
@@ -5348,22 +4989,6 @@ export interface UserSettingsResponse {
 export interface UserSettingsResponseDoc {
   data: UserSettingsResponse;
   errorMsg: string;
-}
-
-export interface WriteKnowledgeBaseRequest {
-  /** @maxLength 255 */
-  description?: string;
-  enabled?: boolean;
-  /** @maxLength 80 */
-  name: string;
-  sortOrder?: number;
-}
-
-export interface WriteMyKnowledgeBaseRequest {
-  /** @maxLength 255 */
-  description?: string;
-  /** @maxLength 80 */
-  name: string;
 }
 
 export interface WritePromptPresetRequest {
@@ -6155,367 +5780,6 @@ export namespace Admin {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = ErrorLogListResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesList
-   * @summary 查询内置知识库
-   * @request GET:/admin/knowledge-bases
-   * @secure
-   */
-  export namespace KnowledgeBasesList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 可用状态 */
-      enabled?: boolean;
-      /** 知识库ID */
-      id?: string[];
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 搜索关键词 */
-      q?: string;
-      /** 排序方式(default/name/created/updated/files) */
-      sort?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBasePageResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesCreate
-   * @summary 创建内置知识库
-   * @request POST:/admin/knowledge-bases
-   * @secure
-   */
-  export namespace KnowledgeBasesCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = WriteKnowledgeBaseRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseResponseDoc;
-  }
-
-  /**
-   * @description 分页返回供内置知识库复用的全部平台资料
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesFilesList
-   * @summary 查询平台资料
-   * @request GET:/admin/knowledge-bases/files
-   * @secure
-   */
-  export namespace KnowledgeBasesFilesList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 文件名搜索关键词 */
-      q?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFilePageResponseDoc;
-  }
-
-  /**
-   * @description 上传平台级资料，不占用管理员个人存储额度
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesFilesCreate
-   * @summary 上传内置知识库资料
-   * @request POST:/admin/knowledge-bases/files
-   * @secure
-   */
-  export namespace KnowledgeBasesFilesCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = {
-      /**
-       * 文件
-       * @format binary
-       */
-      file: File;
-    };
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFileResponseDoc;
-  }
-
-  /**
-   * @description 为管理员选中的平台资料提交向量化任务，最多100个；重复提交会幂等跳过
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesFilesEmbeddingsCreate
-   * @summary 批量提交平台资料向量化
-   * @request POST:/admin/knowledge-bases/files/embeddings
-   * @secure
-   */
-  export namespace KnowledgeBasesFilesEmbeddingsCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = SubmitPlatformFileEmbeddingsRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFileEmbeddingSubmissionResponseDoc;
-  }
-
-  /**
-   * @description 仅允许删除未被任何知识库、会话或账户资料引用的平台资料
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesFilesDelete
-   * @summary 删除平台资料
-   * @request DELETE:/admin/knowledge-bases/files/{file_id}
-   * @secure
-   */
-  export namespace KnowledgeBasesFilesDelete {
-    export type RequestParams = {
-      /** 文件ID */
-      fileId: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = PlatformFileDeleteResponseDoc;
-  }
-
-  /**
-   * @description 仅允许管理员读取平台资料池中的文件
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesFilesContentList
-   * @summary 获取平台资料内容
-   * @request GET:/admin/knowledge-bases/files/{file_id}/content
-   * @secure
-   */
-  export namespace KnowledgeBasesFilesContentList {
-    export type RequestParams = {
-      /** 文件ID */
-      fileId: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = Blob;
-  }
-
-  /**
-   * No description
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesDetail
-   * @summary 查询内置知识库详情
-   * @request GET:/admin/knowledge-bases/{id}
-   * @secure
-   */
-  export namespace KnowledgeBasesDetail {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesDelete
-   * @summary 删除内置知识库
-   * @request DELETE:/admin/knowledge-bases/{id}
-   * @secure
-   */
-  export namespace KnowledgeBasesDelete {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {
-      /** 是否同步删除不再被其他资源引用的知识库文件 */
-      delete_files?: boolean;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseDeleteResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesPartialUpdate
-   * @summary 更新内置知识库
-   * @request PATCH:/admin/knowledge-bases/{id}
-   * @secure
-   */
-  export namespace KnowledgeBasesPartialUpdate {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = PatchKnowledgeBaseRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseResponseDoc;
-  }
-
-  /**
-   * @description 分页返回尚未关联到指定内置知识库的平台资料
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesAvailableFilesList
-   * @summary 查询可加入内置知识库的文件
-   * @request GET:/admin/knowledge-bases/{id}/available-files
-   * @secure
-   */
-  export namespace KnowledgeBasesAvailableFilesList {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 文件名搜索关键词 */
-      q?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFilePageResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesFilesList2
-   * @summary 查询内置知识库文件
-   * @request GET:/admin/knowledge-bases/{id}/files
-   * @originalName knowledgeBasesFilesList
-   * @duplicate
-   * @secure
-   */
-  export namespace KnowledgeBasesFilesList2 {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFilePageResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesFilesCreate2
-   * @summary 将平台资料加入内置知识库
-   * @request POST:/admin/knowledge-bases/{id}/files
-   * @originalName knowledgeBasesFilesCreate
-   * @duplicate
-   * @secure
-   */
-  export namespace KnowledgeBasesFilesCreate2 {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = AddKnowledgeBaseFilesRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFileMutationResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesFilesProcessingSnapshotCreate
-   * @summary 查询内置知识库处理快照
-   * @request POST:/admin/knowledge-bases/{id}/files/processing/snapshot
-   * @secure
-   */
-  export namespace KnowledgeBasesFilesProcessingSnapshotCreate {
-    export type RequestParams = {
-      /** 知识库公开ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = GetKnowledgeBaseFileProcessingSnapshotRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFileProcessingSnapshotResponse;
-  }
-
-  /**
-   * No description
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesFilesProcessingStatusesCreate
-   * @summary 批量查询内置知识库文件处理状态
-   * @request POST:/admin/knowledge-bases/{id}/files/processing/statuses
-   * @secure
-   */
-  export namespace KnowledgeBasesFilesProcessingStatusesCreate {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = GetKnowledgeBaseFileProcessingStatusesRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFileProcessingStatusResponse[];
-  }
-
-  /**
-   * No description
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesFilesDelete2
-   * @summary 将文件移出内置知识库
-   * @request DELETE:/admin/knowledge-bases/{id}/files/{file_id}
-   * @originalName knowledgeBasesFilesDelete
-   * @duplicate
-   * @secure
-   */
-  export namespace KnowledgeBasesFilesDelete2 {
-    export type RequestParams = {
-      /** 文件ID */
-      fileId: string;
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFileMutationResponseDoc;
-  }
-
-  /**
-   * @description 仅允许读取仍与指定内置知识库关联的文件
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesFilesContentList2
-   * @summary 获取内置知识库文件内容
-   * @request GET:/admin/knowledge-bases/{id}/files/{file_id}/content
-   * @originalName knowledgeBasesFilesContentList
-   * @duplicate
-   * @secure
-   */
-  export namespace KnowledgeBasesFilesContentList2 {
-    export type RequestParams = {
-      /** 文件ID */
-      fileId: string;
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = Blob;
   }
 
   /**
@@ -8116,104 +7380,6 @@ export namespace Admin {
   }
 
   /**
-   * @description 为尚未索引、失效、失败及停滞的文件补建向量，已就绪的文件不会重建。已有文本的文件直接向量化；处理失败或排队停滞的文件重新提取后再向量化；include_empty=true 时无文本文件也重新提取，适用于更换 OCR 引擎后
-   * @tags admin/settings
-   * @name SettingsEmbeddingReindexCreate
-   * @summary 补建向量索引
-   * @request POST:/admin/settings/embedding/reindex
-   * @secure
-   */
-  export namespace SettingsEmbeddingReindexCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 是否同时重新提取无文本文件 */
-      include_empty?: boolean;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = EmbeddingReindexResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags admin/settings
-   * @name SettingsEmbeddingRuntimeList
-   * @summary 查询 Embedding 服务运行状态
-   * @request GET:/admin/settings/embedding/runtime
-   * @secure
-   */
-  export namespace SettingsEmbeddingRuntimeList {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = Envelope;
-  }
-
-  /**
-   * No description
-   * @tags admin/settings
-   * @name SettingsEmbeddingStatusList
-   * @summary 查询向量索引健康状态
-   * @request GET:/admin/settings/embedding/status
-   * @secure
-   */
-  export namespace SettingsEmbeddingStatusList {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = EmbeddingIndexStatusResponseDoc;
-  }
-
-  /**
-   * @description 按分组分页列出全平台文件的向量化任务，并返回每个文件当前能否重试
-   * @tags admin/settings
-   * @name SettingsEmbeddingTasksList
-   * @summary 查询全平台向量化任务
-   * @request GET:/admin/settings/embedding/tasks
-   * @secure
-   */
-  export namespace SettingsEmbeddingTasksList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 任务分组 */
-      bucket:
-        | "ready"
-        | "pending"
-        | "failed"
-        | "stale"
-        | "empty"
-        | "unsupported";
-      /** 页码 */
-      page?: number;
-      /** 每页数量 */
-      page_size?: number;
-      /** 按文件 ID 或文件名搜索 */
-      query?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = EmbeddingTaskListResponseDoc;
-  }
-
-  /**
-   * @description 管理员跨用户重试失败、待处理、失效或无文本文件的向量化任务；不可重试的文件在 skipped 中返回原因
-   * @tags admin/settings
-   * @name SettingsEmbeddingTasksRetryCreate
-   * @summary 重试指定文件的向量化任务
-   * @request POST:/admin/settings/embedding/tasks/retry
-   * @secure
-   */
-  export namespace SettingsEmbeddingTasksRetryCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = EmbeddingTaskRetryRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = EmbeddingTaskRetryResponseDoc;
-  }
-
-  /**
    * No description
    * @tags admin/settings
    * @name SettingsMineruRuntimeList
@@ -8658,7 +7824,7 @@ export namespace Admin {
   }
 
   /**
-   * @description 从 OpenWebUI SQLite 或 PostgreSQL 数据库读取用户，按 email 去重导入；已存在用户不会修改
+   * @description 从已导入 MySQL 的 OpenWebUI 用户表读取用户，按 email 去重导入；已存在用户不会修改
    * @tags admin
    * @name UsersImportOpenwebuiCreate
    * @summary 管理员导入 OpenWebUI 用户
@@ -10304,22 +9470,6 @@ export namespace Files {
   }
 
   /**
-   * @description 为当前用户已完成文本提取的文件提交向量化任务，最多100个；重复提交会幂等跳过
-   * @tags chat
-   * @name EmbeddingsCreate
-   * @summary 批量提交指定文件向量化
-   * @request POST:/files/embeddings
-   * @secure
-   */
-  export namespace EmbeddingsCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = SubmitFileEmbeddingsRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = FileEmbeddingSubmissionResponseDoc;
-  }
-
-  /**
    * @description 一次查询当前用户多个文件的处理状态
    * @tags chat
    * @name ProcessingStatusesCreate
@@ -10355,7 +9505,7 @@ export namespace Files {
   }
 
   /**
-   * @description 修改文件名或 RAG 检索开关，file_name 和 rag_opt_out 至少填一个
+   * @description 修改文件名
    * @tags chat
    * @name FilesPartialUpdate
    * @summary 更新文件属性
@@ -10428,289 +9578,6 @@ export namespace Files {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = FileProcessingStatusResponseDoc;
-  }
-}
-
-export namespace KnowledgeBases {
-  /**
-   * No description
-   * @tags knowledge-bases
-   * @name KnowledgeBasesList
-   * @summary 查询当前用户可用知识库
-   * @request GET:/knowledge-bases
-   * @secure
-   */
-  export namespace KnowledgeBasesList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 知识库ID */
-      id?: string[];
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 搜索关键词 */
-      q?: string;
-      /** 排序方式(default/name/created/updated/files) */
-      sort?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBasePageResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags knowledge-bases
-   * @name MineList
-   * @summary 查询我的知识库
-   * @request GET:/knowledge-bases/mine
-   * @secure
-   */
-  export namespace MineList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 可用状态 */
-      enabled?: boolean;
-      /** 知识库ID */
-      id?: string[];
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 搜索关键词 */
-      q?: string;
-      /** 排序方式(default/name/created/updated/files) */
-      sort?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBasePageResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags knowledge-bases
-   * @name MineCreate
-   * @summary 创建个人知识库
-   * @request POST:/knowledge-bases/mine
-   * @secure
-   */
-  export namespace MineCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = WriteMyKnowledgeBaseRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags knowledge-bases
-   * @name MineDelete
-   * @summary 删除个人知识库
-   * @request DELETE:/knowledge-bases/mine/{id}
-   * @secure
-   */
-  export namespace MineDelete {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {
-      /** 是否同步删除不再被其他资源引用的知识库文件 */
-      delete_files?: boolean;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseDeleteResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags knowledge-bases
-   * @name MinePartialUpdate
-   * @summary 更新个人知识库
-   * @request PATCH:/knowledge-bases/mine/{id}
-   * @secure
-   */
-  export namespace MinePartialUpdate {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = PatchMyKnowledgeBaseRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseResponseDoc;
-  }
-
-  /**
-   * @description 分页返回当前用户尚未关联到指定个人知识库的有效文件
-   * @tags knowledge-bases
-   * @name MineAvailableFilesList
-   * @summary 查询可加入个人知识库的文件
-   * @request GET:/knowledge-bases/mine/{id}/available-files
-   * @secure
-   */
-  export namespace MineAvailableFilesList {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 文件名搜索关键词 */
-      q?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFilePageResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags knowledge-bases
-   * @name MineFilesCreate
-   * @summary 将已有文件加入个人知识库
-   * @request POST:/knowledge-bases/mine/{id}/files
-   * @secure
-   */
-  export namespace MineFilesCreate {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = AddKnowledgeBaseFilesRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFileMutationResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags knowledge-bases
-   * @name MineFilesDelete
-   * @summary 将文件移出个人知识库
-   * @request DELETE:/knowledge-bases/mine/{id}/files/{file_id}
-   * @secure
-   */
-  export namespace MineFilesDelete {
-    export type RequestParams = {
-      /** 文件ID */
-      fileId: string;
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFileMutationResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags knowledge-bases
-   * @name KnowledgeBasesDetail
-   * @summary 查询知识库详情
-   * @request GET:/knowledge-bases/{id}
-   * @secure
-   */
-  export namespace KnowledgeBasesDetail {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags knowledge-bases
-   * @name FilesList
-   * @summary 查询知识库文件
-   * @request GET:/knowledge-bases/{id}/files
-   * @secure
-   */
-  export namespace FilesList {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFilePageResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags knowledge-bases
-   * @name FilesProcessingSnapshotCreate
-   * @summary 查询当前用户可见知识库处理快照
-   * @request POST:/knowledge-bases/{id}/files/processing/snapshot
-   * @secure
-   */
-  export namespace FilesProcessingSnapshotCreate {
-    export type RequestParams = {
-      /** 知识库公开ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = GetKnowledgeBaseFileProcessingSnapshotRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFileProcessingSnapshotResponse;
-  }
-
-  /**
-   * No description
-   * @tags knowledge-bases
-   * @name FilesProcessingStatusesCreate
-   * @summary 批量查询知识库文件处理状态
-   * @request POST:/knowledge-bases/{id}/files/processing/statuses
-   * @secure
-   */
-  export namespace FilesProcessingStatusesCreate {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = GetKnowledgeBaseFileProcessingStatusesRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFileProcessingStatusResponse[];
-  }
-
-  /**
-   * @description 仅允许读取当前用户可见且仍与知识库关联的文件
-   * @tags knowledge-bases
-   * @name FilesContentList
-   * @summary 获取知识库文件内容
-   * @request GET:/knowledge-bases/{id}/files/{file_id}/content
-   * @secure
-   */
-  export namespace FilesContentList {
-    export type RequestParams = {
-      /** 文件ID */
-      fileId: string;
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = Blob;
   }
 }
 
@@ -11249,59 +10116,6 @@ export namespace Me {
     export type RequestBody = PatchUsernameRequest;
     export type RequestHeaders = {};
     export type ResponseBody = PatchMeResponseDoc;
-  }
-}
-
-export namespace Memories {
-  /**
-   * @description 查询当前用户的长期个性化记忆
-   * @tags memory
-   * @name ProfileList
-   * @summary 查询用户个性化记忆
-   * @request GET:/memories/profile
-   * @secure
-   */
-  export namespace ProfileList {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = UserMemoryListResponseDoc;
-  }
-
-  /**
-   * @description 新增或更新当前用户的长期个性化记忆
-   * @tags memory
-   * @name ProfileUpdate
-   * @summary 更新用户个性化记忆
-   * @request PUT:/memories/profile
-   * @secure
-   */
-  export namespace ProfileUpdate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = UpsertUserMemoryRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = UpsertUserMemoryResponseDoc;
-  }
-
-  /**
-   * @description 删除当前用户的指定 key 长期记忆
-   * @tags memory
-   * @name ProfileDelete
-   * @summary 删除用户个性化记忆
-   * @request DELETE:/memories/profile/{memory_key}
-   * @secure
-   */
-  export namespace ProfileDelete {
-    export type RequestParams = {
-      /** 记忆 Key */
-      memoryKey: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = UpsertUserMemoryResponseDoc;
   }
 }
 

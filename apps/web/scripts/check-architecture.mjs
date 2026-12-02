@@ -22,7 +22,6 @@ const FEATURE_DOMAINS = {
   chat: "chat",
   desktop: "desktop",
   files: "file",
-  "knowledge-bases": "knowledge-base",
   library: "library",
   recent: "recent",
   settings: "settings",
@@ -332,7 +331,7 @@ function entityCycles() {
   return [...unique.values()].map((cycle) => `entity import cycle ${cycle}`);
 }
 
-// "knowledge-base" -> "KnowledgeBase".
+// "permission-group" -> "PermissionGroup".
 function pascalCase(kebab) {
   return kebab
     .split("-")

@@ -11,7 +11,7 @@ type ConversationMessageUIState struct {
 	ConversationID uint      `gorm:"not null;default:0;index:idx_chat_message_ui_state_conversation_id;comment:会话ID"`
 	MessageID      uint      `gorm:"not null;default:0;uniqueIndex:idx_chat_message_ui_state_message_block,priority:1;index:idx_chat_message_ui_state_message_id;comment:助手消息ID"`
 	BlockID        string    `gorm:"size:64;not null;default:'';uniqueIndex:idx_chat_message_ui_state_message_block,priority:2;comment:组件块ID"`
-	StateJSON      string    `gorm:"type:text;not null;default:'{}';comment:组件状态快照JSON(仅存与初始值不同的键)"`
+	StateJSON      string    `gorm:"type:longtext;not null;default:('{}');comment:组件状态快照JSON(仅存与初始值不同的键)"`
 	CreatedAt      time.Time `gorm:"comment:创建时间"`
 	UpdatedAt      time.Time `gorm:"comment:更新时间"`
 }

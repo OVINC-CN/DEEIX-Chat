@@ -1,12 +1,9 @@
 "use client";
 
-import { BookOpen, ChevronDown, type LucideIcon, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -17,23 +14,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { useShellProjectDialogDefaults } from "@/features/shell/hooks/use-shell-project-dialog-defaults";
 import type { ProjectDraft } from "@/features/shell/types/project";
-import { cn } from "@/lib/utils";
 import { useDialogSnapshot } from "@/shared/hooks/use-dialog-snapshot";
-import { useFeaturePolicy } from "@/shared/hooks/use-feature-policy";
 
 
-
-type ProjectDefaultOption<T extends string | number> = {
-  id: T;
-  label: string;
-  detail: string;
-  disabled?: boolean;
-};
 
 export function ProjectDialog({
   draft,
@@ -47,7 +32,6 @@ export function ProjectDialog({
   onSubmit: () => void | Promise<void>;
 }) {
   const t = useTranslations("recent.projects");
-  const { knowledgeBaseEnabled } = useFeaturePolicy();
   const [submitting, setSubmitting] = React.useState(false);
   const stableDraft = useDialogSnapshot(draft);
   const open = Boolean(draft);
@@ -61,7 +45,6 @@ export function ProjectDialog({
     }
   }, [draft]);
 
-  const { knowledgeBaseCatalog } = useShellProjectDialogDefaults({ open, draft, setDraft, knowledgeBaseEnabled });
   const handleSubmit = React.useCallback<React.FormEventHandler<HTMLFormElement>>(
     async (event) => {
       event.preventDefault();
@@ -127,35 +110,6 @@ export function ProjectDialog({
                 />
               </div>
 
-              <div className="grid gap-4">
-                {knowledgeBaseEnabled ? (
-                  <ProjectDefaultSelector
-                    icon={BookOpen}
-                    label={t("selectKnowledgeBases")}
-                    emptyLabel={t("knowledgeBaseDefaultsEmpty")}
-                    searchPlaceholder={t("searchKnowledgeBases")}
-                    options={knowledgeBaseCatalog.items.map((item) => ({
-                      id: item.publicID,
-                      label: item.name,
-                      detail: `${item.scope === "builtin" ? t("builtinKnowledgeBase") : t("personalKnowledgeBase")} · ${t("knowledgeBaseFileCount", { count: item.readyFileCount })}`,
-                      disabled: item.readyFileCount === 0,
-                    }))}
-                    selectedIDs={stableDraft?.defaultKnowledgeBaseIDs ?? []}
-                    selectionLimit={8}
-                    loading={knowledgeBaseCatalog.loading && knowledgeBaseCatalog.items.length === 0}
-                    searching={knowledgeBaseCatalog.loading}
-                    loadingMore={knowledgeBaseCatalog.loadingMore}
-                    hasMore={knowledgeBaseCatalog.hasMore}
-                    disabled={submitting}
-                    onQueryChange={knowledgeBaseCatalog.setQuery}
-                    onLoadMore={knowledgeBaseCatalog.loadMore}
-                    onChange={(defaultKnowledgeBaseIDs) => {
-                      setDraft((current) => current ? { ...current, defaultKnowledgeBaseIDs } : current);
-                    }}
-                  />
-                ) : null}
-
-              </div>
             </div>
 
             <DialogFooter className="shrink-0 px-4 py-3">
@@ -170,187 +124,5 @@ export function ProjectDialog({
         </DialogHeightTransition>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function ProjectDefaultSelector<T extends string | number>({
-  icon: Icon,
-  label,
-  emptyLabel,
-  searchPlaceholder,
-  options,
-  selectedIDs,
-  selectionLimit,
-  loading,
-  searching = false,
-  loadingMore = false,
-  hasMore = false,
-  disabled,
-  exclusiveOption,
-  onQueryChange,
-  onLoadMore,
-  onChange,
-}: {
-  icon: LucideIcon;
-  label: string;
-  emptyLabel: string;
-  searchPlaceholder: string;
-  options: ProjectDefaultOption<T>[];
-  selectedIDs: T[];
-  selectionLimit: number;
-  loading: boolean;
-  searching?: boolean;
-  loadingMore?: boolean;
-  hasMore?: boolean;
-  disabled: boolean;
-  exclusiveOption?: {
-    active: boolean;
-    icon: LucideIcon;
-    label: string;
-    detail: string;
-    onChange: (active: boolean) => void;
-  };
-  onQueryChange?: (query: string) => void;
-  onLoadMore?: () => void;
-  onChange: (ids: T[]) => void;
-}) {
-  const t = useTranslations("recent.projects");
-  const [open, setOpen] = React.useState(false);
-  const [query, setQuery] = React.useState("");
-  const selectedIDSet = React.useMemo(() => new Set(selectedIDs), [selectedIDs]);
-  const normalizedQuery = query.trim().toLowerCase();
-  const filteredOptions = normalizedQuery
-    ? options.filter((option) => `${option.label} ${option.detail}`.toLowerCase().includes(normalizedQuery))
-    : options;
-  const showExclusiveOption = Boolean(
-    exclusiveOption && (
-      !normalizedQuery ||
-      `${exclusiveOption.label} ${exclusiveOption.detail}`.toLowerCase().includes(normalizedQuery)
-    ),
-  );
-  const TriggerIcon = exclusiveOption?.active ? exclusiveOption.icon : Icon;
-  const triggerLabel = exclusiveOption?.active
-    ? exclusiveOption.label
-    : selectedIDs.length > 0
-      ? t("defaultsSelected", { count: selectedIDs.length })
-      : emptyLabel;
-
-  return (
-    <div className="min-w-0 space-y-1">
-      <p className="block text-xs text-muted-foreground">{label}</p>
-      <Popover
-        modal
-        open={open}
-        onOpenChange={(nextOpen) => {
-          setOpen(nextOpen);
-          if (!nextOpen) {
-            setQuery("");
-            onQueryChange?.("");
-          }
-        }}
-      >
-        <PopoverTrigger asChild>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-8 w-full justify-between px-3 font-normal shadow-none"
-            disabled={disabled || loading}
-          >
-            <span className="flex min-w-0 items-center gap-2">
-              {loading ? <Spinner className="size-3.5" /> : <TriggerIcon className="size-3.5 text-muted-foreground" strokeWidth={1.7} />}
-              <span className="truncate">{triggerLabel}</span>
-            </span>
-            <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.7} />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent align="start" sideOffset={6} className="w-[min(24rem,calc(100vw-3rem))] p-1.5">
-          <div className="relative mb-1.5">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" strokeWidth={1.7} />
-            <Input
-              value={query}
-              placeholder={searchPlaceholder}
-              className="h-8 pl-8 text-xs"
-              onChange={(event) => {
-                setQuery(event.target.value);
-                onQueryChange?.(event.target.value);
-              }}
-            />
-          </div>
-          <div className="max-h-64 touch-pan-y space-y-0.5 overflow-y-auto overscroll-contain">
-            {showExclusiveOption && exclusiveOption ? (
-              <>
-                <label className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-accent">
-                  <Checkbox
-                    checked={exclusiveOption.active}
-                    onCheckedChange={(checked) => {
-                      exclusiveOption.onChange(checked === true);
-                      setOpen(false);
-                    }}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-xs font-medium text-foreground">{exclusiveOption.label}</span>
-                    <span className="block truncate text-[11px] text-muted-foreground">{exclusiveOption.detail}</span>
-                  </span>
-                </label>
-                <div className="mx-2 my-1 h-px bg-border/60" />
-              </>
-            ) : null}
-            {filteredOptions.map((option) => {
-              const selected = selectedIDSet.has(option.id);
-              const unavailable = option.disabled === true && !selected;
-              return (
-                <label
-                  key={option.id}
-                  className={cn(
-                    "flex min-h-9 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors",
-                    unavailable ? "cursor-not-allowed opacity-45" : "cursor-pointer hover:bg-accent",
-                  )}
-                >
-                  <Checkbox
-                    checked={selected}
-                    disabled={unavailable}
-                    onCheckedChange={(checked) => {
-                      if (checked !== true) {
-                        onChange(selectedIDs.filter((id) => id !== option.id));
-                        return;
-                      }
-                      if (selectedIDs.length >= selectionLimit) {
-                        toast.error(t("defaultsSelectionLimit", { limit: selectionLimit }));
-                        return;
-                      }
-                      onChange([...selectedIDs, option.id]);
-                    }}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-xs font-medium text-foreground">{option.label}</span>
-                    {option.detail ? <span className="block truncate text-[11px] text-muted-foreground">{option.detail}</span> : null}
-                  </span>
-                </label>
-              );
-            })}
-            {searching ? (
-              <div className="flex h-8 items-center justify-center">
-                <Spinner className="size-3" />
-              </div>
-            ) : null}
-            {!searching && filteredOptions.length === 0 && !showExclusiveOption ? (
-              <p className="px-2 py-6 text-center text-xs text-muted-foreground">{t("defaultsNoResults")}</p>
-            ) : null}
-            {!searching && hasMore ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-8 w-full text-[11px] text-muted-foreground"
-                disabled={loadingMore}
-                onClick={onLoadMore}
-              >
-                {loadingMore ? <Spinner className="size-3" /> : t("loadMore")}
-              </Button>
-            ) : null}
-          </div>
-        </PopoverContent>
-      </Popover>
-    </div>
   );
 }

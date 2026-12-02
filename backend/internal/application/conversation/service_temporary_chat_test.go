@@ -140,11 +140,6 @@ func TestValidateTemporaryChatInput(t *testing.T) {
 			UserID: 1, SessionID: "session", ClientRunID: "run", Model: "model",
 			Messages: []TemporaryChatMessage{{Role: "system", Content: "secret"}},
 		},
-		"duplicate knowledge base": {
-			UserID: 1, SessionID: "session", ClientRunID: "run", Model: "model",
-			KnowledgeBaseIDs: []string{"kb-one", "kb-one"},
-			Messages:         []TemporaryChatMessage{{Role: "user", Content: "hello"}},
-		},
 	}
 	for name, input := range tests {
 		t.Run(name, func(t *testing.T) {

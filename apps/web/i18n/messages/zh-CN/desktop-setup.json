@@ -11,7 +11,7 @@
   },
   "back": "返回",
   "toasts": {
-    "localStartFailed": "本地服务启动失败",
+    "localStartFailed": "本地服务启动失败，请检查 LOCAL_MYSQL_DSN 是否指向可连接的专用 MySQL 数据库",
     "invalidUrl": "请输入完整地址，需包含 https:// 或 http://",
     "unexpectedStatus": "服务器返回状态码 {status}",
     "networkError": "无法连接服务器",

@@ -23,7 +23,7 @@ type NavigationCommandItem = NavigationItemBase & {
 };
 
 type NavigationLinkItem = NavigationItemBase & {
-  id: "recent" | "files" | "knowledgeBases" | "library" | "skillsPrompt";
+  id: "recent" | "files" | "library" | "skillsPrompt";
   kind: "link";
   href: string;
 };

@@ -436,7 +436,6 @@ func (s *Service) cloneSharedFiles(
 		if err = s.repo.CloneFileObjectProcessingState(ctx, source.ID, target.ID, targetUserID); err != nil {
 			return nil, err
 		}
-		s.cloneOrTriggerEmbedding(ctx, source, target)
 		cloned[sourceFileID] = target
 	}
 	return cloned, nil

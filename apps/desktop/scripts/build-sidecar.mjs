@@ -2,15 +2,11 @@
 //
 // Tauri's `bundle.externalBin` expects `<name>-<rust-target-triple>` next to
 // the config (e.g. binaries/deeix-chat-server-aarch64-apple-darwin) and strips
-// the suffix when bundling. The server links SQLite through cgo, so it is
-// always built natively on the platform that bundles it; CI runs this once per
-// matrix leg. Pass --target <triple> when cross-building on macOS (x86_64 on an
-// arm64 runner works because Apple ships both toolchains).
-//
+// the suffix when bundling.
 // Usage: node scripts/build-sidecar.mjs [--target <rust-triple>]
 
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -55,10 +51,7 @@ if (process.env.DEEIX_REFRESH_CATALOG_SNAPSHOTS === "1") {
 
 console.log(`Building sidecar ${triple} (GOOS=${goos} GOARCH=${goarch}) → ${output}`);
 
-// Local mode only uses SQLite, the memory cache and local storage; the other
-// drivers, the Swagger UI, gin's msgpack binding and the OTLP trace exporter
-// (with its gRPC/protobuf stack) are compiled out. Keep in sync with ci.yml.
-const tags = "nopostgres,noredis,nos3,noswagger,nomsgpack,nootlp";
+const tags = "noredis,nos3,noswagger,nomsgpack,nootlp";
 
 execFileSync("go", ["build", "-trimpath", "-tags", tags, "-ldflags", ldflags, "-o", output, "./cmd/server"], {
   cwd: backendDir,
@@ -67,43 +60,9 @@ execFileSync("go", ["build", "-trimpath", "-tags", tags, "-ldflags", ldflags, "-
     ...process.env,
     GOOS: goos,
     GOARCH: goarch,
-    CGO_ENABLED: "1",
-    // Setting CGO_CFLAGS replaces cgo's defaults rather than adding to them,
-    // so -O2 -g has to be repeated here.
-    CGO_CFLAGS: ["-O2 -g", sqliteIncludeFlags(), process.env.CGO_CFLAGS].filter(Boolean).join(" "),
+    CGO_ENABLED: "0",
   },
 });
-
-/**
- * sqlite-vec's cgo bindings include <sqlite3.h> and <sqlite3ext.h>. Those
- * headers are not available on Windows and differ by distribution elsewhere,
- * so they are taken from the driver's own module, whose bundled amalgamation
- * they match exactly.
- */
-function sqliteIncludeFlags() {
-  const mod = "github.com/mattn/go-sqlite3";
-  // `go list -m` reports no directory for a module that is not in the module
-  // cache yet (a fresh runner); go build would download it, but only later.
-  execFileSync("go", ["mod", "download", mod], { cwd: backendDir, stdio: "inherit" });
-  const moduleDir = execFileSync("go", ["list", "-m", "-f", "{{.Dir}}", mod], {
-    cwd: backendDir,
-    encoding: "utf8",
-  }).trim();
-  if (!moduleDir) {
-    console.error(`Cannot locate ${mod} in the module cache.`);
-    process.exit(1);
-  }
-  // The module cache is read-only, so copies inherit mode 0444 and a second
-  // build could not overwrite them.
-  const includeDir = join(outDir, ".sqlite-include");
-  rmSync(includeDir, { recursive: true, force: true });
-  mkdirSync(includeDir, { recursive: true });
-  copyFileSync(join(moduleDir, "sqlite3-binding.h"), join(includeDir, "sqlite3.h"));
-  copyFileSync(join(moduleDir, "sqlite3ext.h"), join(includeDir, "sqlite3ext.h"));
-  // Forward slashes: gcc accepts them on Windows too, and they survive
-  // CGO_CFLAGS being split on whitespace without any escaping concerns.
-  return `-I${includeDir.replaceAll("\\", "/")}`;
-}
 
 function hostTriple() {
   try {

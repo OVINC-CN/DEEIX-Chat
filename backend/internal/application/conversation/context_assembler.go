@@ -1,10 +1,8 @@
 package conversation
 
 import (
-	"fmt"
 	"strings"
 
-	model "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/ports/llm"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/tokenestimate"
 )
@@ -70,24 +68,6 @@ func NewContextAssembler(budget int64) *ContextAssembler {
 		budget:       budget,
 		seenChunkIDs: make(map[string]bool),
 	}
-}
-
-// DeduplicateRAGChunks 过滤掉已见过（fileID+chunkIndex 相同）的 chunk，并将新 chunk 标记为已见。
-// 对 RAG 结果和语义召回结果分别调用，可在请求粒度内去重。
-func (a *ContextAssembler) DeduplicateRAGChunks(chunks []model.RAGChunk) []model.RAGChunk {
-	if len(chunks) == 0 {
-		return chunks
-	}
-	result := make([]model.RAGChunk, 0, len(chunks))
-	for _, c := range chunks {
-		key := fmt.Sprintf("%s/%d", c.FileID, c.ChunkIndex)
-		if a.seenChunkIDs[key] {
-			continue
-		}
-		a.seenChunkIDs[key] = true
-		result = append(result, c)
-	}
-	return result
 }
 
 // Add 添加一个槽位。Priority 为 0 时使用 slotPriority 默认值。

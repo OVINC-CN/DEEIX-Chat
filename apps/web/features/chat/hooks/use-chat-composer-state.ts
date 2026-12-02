@@ -26,9 +26,6 @@ type PersistedAttachment = Pick<
   | "processingErrorCode"
   | "processingErrorMessage"
   | "extractStatus"
-  | "embedStatus"
-  | "ragReady"
-  | "ragReason"
   | "ocrUsed"
 >;
 
@@ -67,9 +64,6 @@ function sanitizeAttachments(items: PendingAttachment[]): PersistedAttachment[] 
     processingErrorCode: item.processingErrorCode,
     processingErrorMessage: item.processingErrorMessage,
     extractStatus: item.extractStatus,
-    embedStatus: item.embedStatus,
-    ragReady: item.ragReady,
-    ragReason: item.ragReason,
     ocrUsed: item.ocrUsed,
   }));
 }

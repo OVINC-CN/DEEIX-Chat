@@ -1,13 +1,12 @@
 package schema
 
 import (
-	"strings"
 	"testing"
 	"time"
 
 	domainchannel "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/channel"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/models"
-	"gorm.io/driver/sqlite"
+	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/testdata/mysqltest"
 	"gorm.io/gorm"
 )
 
@@ -28,10 +27,9 @@ func (legacyMCPTool) TableName() string {
 }
 
 func TestMigrateLeavesLegacyMCPToolMetadataPendingConfirmation(t *testing.T) {
-	dbName := strings.NewReplacer("/", "_", " ", "_").Replace(t.Name())
-	db, err := gorm.Open(sqlite.Open("file:"+dbName+"?mode=memory&cache=shared"), &gorm.Config{})
+	db, err := mysqltest.Open(t)
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open mysql: %v", err)
 	}
 	if err = db.AutoMigrate(&legacyMCPTool{}); err != nil {
 		t.Fatalf("migrate legacy MCP tool: %v", err)
@@ -67,10 +65,9 @@ func TestMigrateLeavesLegacyMCPToolMetadataPendingConfirmation(t *testing.T) {
 }
 
 func TestBackfillContextArtifactMessageIDsUsesAssistantRunOwner(t *testing.T) {
-	dbName := strings.NewReplacer("/", "_", " ", "_").Replace(t.Name())
-	db, err := gorm.Open(sqlite.Open("file:"+dbName+"?mode=memory&cache=shared"), &gorm.Config{})
+	db, err := mysqltest.Open(t)
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open mysql: %v", err)
 	}
 	t.Cleanup(func() {
 		sqlDB, dbErr := db.DB()
@@ -372,10 +369,9 @@ func TestSeedPermissionGroupsDoesNotRecreateDefaultAllRuleAfterAccessConfigured(
 }
 
 func TestSeedModelVendorsPromotesBuiltInsPreservesEditsAndBackfillsExistingKeys(t *testing.T) {
-	dbName := strings.NewReplacer("/", "_", " ", "_").Replace(t.Name())
-	db, err := gorm.Open(sqlite.Open("file:"+dbName+"?mode=memory&cache=shared"), &gorm.Config{})
+	db, err := mysqltest.Open(t)
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open mysql: %v", err)
 	}
 	if err = db.AutoMigrate(&models.LLMModelVendor{}, &models.LLMPlatformModel{}); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -398,7 +394,7 @@ func TestSeedModelVendorsPromotesBuiltInsPreservesEditsAndBackfillsExistingKeys(
 	}
 
 	var openAI models.LLMModelVendor
-	if err = db.Where("key = ?", "openai").First(&openAI).Error; err != nil {
+	if err = db.Where("`key` = ?", "openai").First(&openAI).Error; err != nil {
 		t.Fatalf("load OpenAI vendor: %v", err)
 	}
 	if openAI.Name != customized.Name || openAI.Icon != customized.Icon || openAI.SortOrder != customized.SortOrder {
@@ -408,14 +404,14 @@ func TestSeedModelVendorsPromotesBuiltInsPreservesEditsAndBackfillsExistingKeys(
 		t.Fatalf("expected matching custom vendor to be promoted to built-in, got %#v", openAI)
 	}
 	var custom models.LLMModelVendor
-	if err = db.Where("key = ?", "acme-ai").First(&custom).Error; err != nil {
+	if err = db.Where("`key` = ?", "acme-ai").First(&custom).Error; err != nil {
 		t.Fatalf("load backfilled vendor: %v", err)
 	}
 	if custom.Name != "acme-ai" || custom.BuiltIn {
 		t.Fatalf("unexpected backfilled vendor: %#v", custom)
 	}
 	var legacy models.LLMModelVendor
-	if err = db.Where("key = ?", "OpenAI").First(&legacy).Error; err != nil {
+	if err = db.Where("`key` = ?", "OpenAI").First(&legacy).Error; err != nil {
 		t.Fatalf("load legacy vendor with duplicate display name: %v", err)
 	}
 	if legacy.Name != "OpenAI" || legacy.BuiltIn {
@@ -425,10 +421,9 @@ func TestSeedModelVendorsPromotesBuiltInsPreservesEditsAndBackfillsExistingKeys(
 
 func openSchemaTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	dbName := strings.NewReplacer("/", "_", " ", "_").Replace(t.Name())
-	db, err := gorm.Open(sqlite.Open("file:"+dbName+"?mode=memory&cache=shared"), &gorm.Config{})
+	db, err := mysqltest.Open(t)
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open mysql: %v", err)
 	}
 	if err = db.AutoMigrate(
 		&models.PermissionGroup{},
@@ -441,39 +436,4 @@ func openSchemaTestDB(t *testing.T) *gorm.DB {
 		t.Fatalf("migrate: %v", err)
 	}
 	return db
-}
-
-func TestInvalidateUnsignedFileEmbeddingsQueuesOnlyLegacyVectors(t *testing.T) {
-	dbName := strings.NewReplacer("/", "_", " ", "_").Replace(t.Name())
-	db, err := gorm.Open(sqlite.Open("file:"+dbName+"?mode=memory&cache=shared"), &gorm.Config{})
-	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
-	}
-	if err = db.AutoMigrate(&models.FileObject{}, &models.FileChunk{}); err != nil {
-		t.Fatalf("migrate file models: %v", err)
-	}
-	files := []models.FileObject{
-		{FileID: "file_legacy_vector", UserID: 1, Status: "active", EmbedStatus: "ready"},
-		{FileID: "file_signed_vector", UserID: 1, Status: "active", EmbedStatus: "ready"},
-	}
-	if err = db.Create(&files).Error; err != nil {
-		t.Fatalf("create files: %v", err)
-	}
-	chunks := []models.FileChunk{
-		{FileObjID: files[0].ID, UserID: 1, Content: "legacy", EmbeddingSignature: ""},
-		{FileObjID: files[1].ID, UserID: 1, Content: "signed", EmbeddingSignature: "model@4096"},
-	}
-	if err = db.Create(&chunks).Error; err != nil {
-		t.Fatalf("create chunks: %v", err)
-	}
-	if err = invalidateUnsignedFileEmbeddings(db); err != nil {
-		t.Fatalf("invalidate unsigned file embeddings: %v", err)
-	}
-	var statuses []string
-	if err = db.Model(&models.FileObject{}).Order("id ASC").Pluck("embed_status", &statuses).Error; err != nil {
-		t.Fatalf("load embed statuses: %v", err)
-	}
-	if len(statuses) != 2 || statuses[0] != "stale" || statuses[1] != "ready" {
-		t.Fatalf("unexpected embed statuses: %#v", statuses)
-	}
 }

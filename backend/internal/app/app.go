@@ -22,18 +22,14 @@ import (
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/compact"
 	appcontentmoderation "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/contentmoderation"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/conversation"
-	appembedding "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/embedding"
 	apperrorlog "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/errorlog"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/extraction"
-	appknowledgebase "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/knowledgebase"
 	applogcleanup "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/logcleanup"
 	appmcp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/mcp"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/memory"
 	appstorage "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/objectstorage"
 	apppersonalprovider "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/personalprovider"
 	appprocessing "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/processing"
 	apppromptpreset "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/promptpreset"
-	apprag "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/rag"
 	appruntime "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/runtime"
 	appsecretrotation "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/secretrotation"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/settings"
@@ -46,7 +42,6 @@ import (
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/catalogdata"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/config"
 	moderationclient "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/contentmoderation"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/embedding"
 	extractionengines "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/extraction/engines"
 	extractionprobe "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/extraction/probe"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/geoip"
@@ -64,25 +59,23 @@ import (
 	stripepayment "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/payment/stripe"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence"
 	filecache "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/filecache"
-	announcementrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/postgres/announcement"
-	auditrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/postgres/audit"
-	billingrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/postgres/billing"
-	channelrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/postgres/channel"
-	contentmoderationrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/postgres/contentmoderation"
-	conversationrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/postgres/conversation"
-	errorlogrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/postgres/errorlog"
-	knowledgebaserepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/postgres/knowledgebase"
-	logcleanuprepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/postgres/logcleanup"
-	mcprepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/postgres/mcp"
-	memoryrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/postgres/memory"
-	personalproviderrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/postgres/personalprovider"
-	promptpresetrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/postgres/promptpreset"
-	secretrotationrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/postgres/secretrotation"
-	settingsrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/postgres/settings"
-	skillrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/postgres/skill"
-	uicomponentrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/postgres/uicomponent"
-	userrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/postgres/user"
-	usersettingsrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/postgres/usersettings"
+	announcementrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/announcement"
+	auditrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/audit"
+	billingrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/billing"
+	channelrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/channel"
+	contentmoderationrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/contentmoderation"
+	conversationrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/conversation"
+	errorlogrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/errorlog"
+	logcleanuprepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/logcleanup"
+	mcprepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/mcp"
+	personalproviderrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/personalprovider"
+	promptpresetrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/promptpreset"
+	secretrotationrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/secretrotation"
+	settingsrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/settings"
+	skillrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/skill"
+	uicomponentrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/uicomponent"
+	userrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/user"
+	usersettingsrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/usersettings"
 	platformruntime "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/runtime"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/background"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/lifecycle"
@@ -95,9 +88,7 @@ import (
 	channelhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/channel"
 	contentmoderationhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/contentmoderation"
 	conversationhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/conversation"
-	knowledgebasehttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/knowledgebase"
 	mcphttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/mcp"
-	memoryhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/memory"
 	personalproviderhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/personalprovider"
 	promptpresethttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/promptpreset"
 	settingshttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/settings"
@@ -121,7 +112,6 @@ type App struct {
 	identityProviderClient *identityprovider.Client
 	llmClient              *llm.Client
 	mcpClient              *mcp.Client
-	embeddingClient        *embedding.Client
 	mediaArtifactClient    *mediaartifact.Client
 	moderationClient       *moderationclient.Client
 	conversationService    *conversation.Service
@@ -274,17 +264,6 @@ func NewAppWithOptions(opts Options) (*App, error) {
 		return nil, fmt.Errorf("apply settings: %w", err)
 	}
 
-	// 启动时补全旧版模型签名以兼容已有向量。后续真正修改模型、
-	// 维度或服务地址时，设置处理器会切换到包含服务地址的新空间签名。
-	if startCfg := runtimeCfg.Snapshot(); startCfg.EmbeddingModelSignature == "" && startCfg.RAGModel != "" {
-		initialSig := appembedding.ComputeModelSignature(startCfg.RAGModel, startCfg.EmbeddingOutputDimensions)
-		if _, seedErr := settingsService.BatchUpdate(context.Background(), []settings.PatchItem{
-			{Namespace: "file", Key: "embedding_model_signature", Value: initialSig},
-		}); seedErr == nil {
-			_ = runtimeSettings.ApplyTo(context.Background(), runtimeCfg)
-		}
-	}
-
 	userRepo := userrepo.NewRepo(db)
 	userService := user.NewService(userRepo)
 	billingRepo := billingrepo.NewRepo(db)
@@ -361,11 +340,6 @@ func NewAppWithOptions(opts Options) (*App, error) {
 	}
 	authHandler := authhttp.NewHandler(authService)
 	authModule := authhttp.NewModule(authHandler)
-	memoryRepo := memoryrepo.NewRepo(db)
-	memoryService := memory.NewService(memoryRepo)
-	memoryService.SetAuditWriter(auditService)
-	memoryHandler := memoryhttp.NewHandler(memoryService)
-	memoryModule := memoryhttp.NewModule(memoryHandler)
 	channelRepo := channelrepo.NewRepo(db)
 	channelCache := cacheBackend.Channel()
 	trustedOutboundPolicy := cfg.TrustedOutboundPolicy()
@@ -401,26 +375,19 @@ func NewAppWithOptions(opts Options) (*App, error) {
 	channelHandler := channelhttp.NewHandler(channelService)
 	channelModule := channelhttp.NewModule(channelHandler)
 	conversationRepo := conversationrepo.NewRepo(db)
-	settingsService.SetVectorStoreAvailabilityService(conversationRepo)
 	conversationCache := cacheBackend.Conversation()
 	mcpRepo := mcprepo.NewRepo(db)
-	embedClient := embedding.New(trustedOutboundPolicy)
 	compactService := compact.NewServiceWithRuntime(runtimeCfg, conversationRepo, log)
 	extractionService := extraction.NewServiceWithRuntime(runtimeCfg, extractionFactories)
 	extractionService.SetObjectStoreProvider(objectStoreProvider)
-	embeddingService := appembedding.NewServiceWithRuntime(runtimeCfg, conversationRepo, extractionService, embedClient, log)
-	memoryService.SetEmbeddingProvider(embeddingService)
-	settingsHandler.SetEmbeddingService(embeddingService)
 	processingService := appprocessing.NewServiceWithRuntime(appprocessing.Dependencies{
 		Config:           runtimeCfg,
 		Repository:       conversationRepo,
 		Cache:            conversationCache,
 		ExtractService:   extractionService,
-		EmbeddingService: embeddingService,
 		Logger:           log,
 		ExtractorVersion: appprocessing.DefaultExtractorVersion,
 	})
-	settingsHandler.SetAdminFileEmbeddingSubmitter(processingService)
 	uploadService := appupload.NewServiceWithRuntime(
 		runtimeCfg,
 		conversationRepo,
@@ -430,7 +397,6 @@ func NewAppWithOptions(opts Options) (*App, error) {
 		appprocessing.DefaultExtractorVersion,
 	)
 	uploadService.SetObjectStoreProvider(objectStoreProvider)
-	ragService := apprag.NewServiceWithRuntime(runtimeCfg, conversationRepo, conversationCache, embedClient)
 	// 用户自带 Key：组合路由在平台路由前识别 personal: 引用，其余原样交给平台。
 	personalProviderService := apppersonalprovider.NewService(runtimeCfg, personalproviderrepo.NewRepo(db), llmClient)
 	personalProviderService.SetAuditWriter(auditService)
@@ -442,17 +408,14 @@ func NewAppWithOptions(opts Options) (*App, error) {
 		Repository:               conversationRepo,
 		Cache:                    conversationCache,
 		RouteResolver:            personalRouteResolver,
-		MemoryRecorder:           memoryService,
 		LLMClient:                llmClient,
 		MediaDownloader:          mediaArtifactClient,
 		UntrustedMediaDownloader: untrustedMediaArtifactClient,
 		MCPClient:                mcpClient,
 		CompactService:           compactService,
-		EmbeddingService:         embeddingService,
 		ProcessingService:        processingService,
 		UploadService:            uploadService,
 		ExtractService:           extractionService,
-		RAGService:               ragService,
 		Logger:                   log,
 	})
 	conversationService.SetBillingService(billingService)
@@ -471,7 +434,6 @@ func NewAppWithOptions(opts Options) (*App, error) {
 	userService.SetAvatarFileValidator(uploadService)
 	userService.SetActivityStatsRepository(billingRepo)
 	authService.SetAvatarFileValidator(uploadService)
-	memoryService.SetCacheInvalidator(conversationService.InvalidateMemoryCache)
 	shutdownSignal := lifecycle.NewShutdown()
 	conversationHandler := conversationhttp.NewHandler(conversationService, uploadService, processingService, runtimeCfg, shutdownSignal)
 	conversationModule := conversationhttp.NewModule(conversationHandler)
@@ -498,7 +460,6 @@ func NewAppWithOptions(opts Options) (*App, error) {
 	adminHandler.SetConversationExporter(conversationService)
 	adminModule := adminhttp.NewModule(adminHandler)
 	contentModerationHandler.SetUserLabelResolver(adminService)
-	settingsHandler.SetUserLabelResolver(adminService)
 	userSettingsRepo := usersettingsrepo.NewRepo(db)
 	userSettingsService := usersettings.NewService(userSettingsRepo)
 	userSettingsService.SetCacheRefresher(conversationService.RefreshUserSettingCache)
@@ -524,18 +485,6 @@ func NewAppWithOptions(opts Options) (*App, error) {
 	uiComponentService.SetAuditWriter(auditService)
 	conversationService.SetUIComponentResolver(uiComponentService)
 	uiComponentModule := uicomponenthttp.NewModule(uicomponenthttp.NewHandler(uiComponentService))
-	knowledgeBaseRepo := knowledgebaserepo.NewRepo(db)
-	knowledgeBaseService := appknowledgebase.NewService(knowledgeBaseRepo)
-	knowledgeBaseService.SetAuditWriter(auditService)
-	knowledgeBaseService.SetFileCleaner(uploadService)
-	knowledgeBaseService.SetFileContentOpener(uploadService)
-	knowledgeBaseService.SetFileUploader(uploadService)
-	knowledgeBaseService.SetFileEmbeddingSubmitter(processingService)
-	knowledgeBaseService.SetLogger(log)
-	conversationService.SetKnowledgeBaseResolver(knowledgeBaseService)
-	knowledgeBaseHandler := knowledgebasehttp.NewHandler(knowledgeBaseService, runtimeCfg)
-	knowledgeBaseModule := knowledgebasehttp.NewModule(knowledgeBaseHandler)
-
 	hc := newHealthChecker(db, cacheBackend)
 	rateLimiter := cacheBackend.RateLimiter()
 	personalProviderHandler := personalproviderhttp.NewHandler(personalProviderService)
@@ -547,7 +496,6 @@ func NewAppWithOptions(opts Options) (*App, error) {
 		Channel:           channelModule,
 		Conversation:      conversationModule,
 		MCP:               mcpModule,
-		Memory:            memoryModule,
 		Billing:           billingModule,
 		Admin:             adminModule,
 		ContentModeration: contentModerationModule,
@@ -555,7 +503,6 @@ func NewAppWithOptions(opts Options) (*App, error) {
 		PromptPreset:      promptPresetModule,
 		Skill:             skillModule,
 		UIComponent:       uiComponentModule,
-		KnowledgeBase:     knowledgeBaseModule,
 		Settings:          settingsModule,
 		UserSettings:      userSettingsModule,
 		User:              userModule,
@@ -577,10 +524,6 @@ func NewAppWithOptions(opts Options) (*App, error) {
 	}
 
 	backgroundCtx, backgroundCancel := context.WithCancel(context.Background())
-	if _, reconcileErr := embeddingService.ReconcileIndex(backgroundCtx); reconcileErr != nil {
-		log.Warn("embedding index reconciliation failed", zap.Error(reconcileErr))
-	}
-	embeddingService.StartBackgroundWorkers(backgroundCtx)
 	conversationService.StartBackgroundWorkers(backgroundCtx)
 	contentModerationService.StartBackgroundWorkers(backgroundCtx)
 	channelService.StartModelIconAssetCleanup(backgroundCtx)
@@ -606,7 +549,6 @@ func NewAppWithOptions(opts Options) (*App, error) {
 		identityProviderClient: identityProviderClient,
 		llmClient:              llmClient,
 		mcpClient:              mcpClient,
-		embeddingClient:        embedClient,
 		mediaArtifactClient:    mediaArtifactClient,
 		moderationClient:       moderationClient,
 		conversationService:    conversationService,
@@ -788,9 +730,6 @@ func (a *App) Close() {
 	}
 	if a.mcpClient != nil {
 		a.mcpClient.CloseIdleConnections()
-	}
-	if a.embeddingClient != nil {
-		a.embeddingClient.CloseIdleConnections()
 	}
 	if a.mediaArtifactClient != nil {
 		a.mediaArtifactClient.CloseIdleConnections()

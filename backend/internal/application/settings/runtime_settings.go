@@ -113,14 +113,6 @@ func (r *RuntimeSettings) normalizeConfig(cfg *config.Config) {
 	if !cfg.EmailVerificationEnabled || (!cfg.UsernameLoginEnabled && !cfg.EmailLoginEnabled) {
 		cfg.PasswordResetEnabled = false
 	}
-	if !cfg.EmbeddingEnabled || strings.TrimSpace(cfg.EmbeddingHost) == "" || strings.TrimSpace(cfg.RAGModel) == "" {
-		cfg.RAGEnabled = false
-		cfg.MessageEmbeddingEnabled = false
-		cfg.SemanticContextEnabled = false
-	}
-	if !cfg.MessageEmbeddingEnabled {
-		cfg.SemanticContextEnabled = false
-	}
 	if cfg.TokenTTLHours <= 0 {
 		cfg.TokenTTLHours = 24
 	}
@@ -201,14 +193,6 @@ func toOptionalInt64(s string, fallback int64) int64 {
 
 func toBool(s string, fallback bool) bool {
 	v, err := strconv.ParseBool(s)
-	if err != nil {
-		return fallback
-	}
-	return v
-}
-
-func toFloat(s string, fallback float64) float64 {
-	v, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
 	if err != nil {
 		return fallback
 	}

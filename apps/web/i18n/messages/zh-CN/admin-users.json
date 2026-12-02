@@ -84,7 +84,7 @@
     "dedupeTitle": "去重规则",
     "dedupeDescription": "按 email 去重；已存在用户不会修改或覆盖。",
     "dsnLabel": "DB 连接地址",
-    "dsnPlaceholder": "postgres://... 或 /data/openwebui.db",
+    "dsnPlaceholder": "user:password@tcp(host:3306)/openwebui",
     "creditMultiplierLabel": "积分转换比例",
     "cancel": "取消",
     "preview": "预览",

@@ -2,11 +2,12 @@ package openwebui
 
 import (
 	"context"
-	"net/url"
 	"strings"
 
+	driver "github.com/go-sql-driver/mysql"
+
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/repository"
-	"gorm.io/driver/sqlite"
+	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 )
 
@@ -62,21 +63,13 @@ func openDB(dsn string) (*gorm.DB, error) {
 	if trimmed == "" {
 		return nil, repository.ErrInvalidInput
 	}
-	lower := strings.ToLower(trimmed)
-	if strings.HasPrefix(lower, "postgres://") || strings.HasPrefix(lower, "postgresql://") {
-		if _, err := url.Parse(trimmed); err != nil {
-			return nil, repository.ErrInvalidInput
-		}
-		return openPostgres(trimmed)
+
+	cfg, err := driver.ParseDSN(trimmed)
+	if err != nil || cfg.DBName == "" {
+		return nil, repository.ErrInvalidInput
 	}
-	const sqliteScheme = "sqlite://"
-	if strings.HasPrefix(lower, sqliteScheme) {
-		trimmed = trimmed[len(sqliteScheme):]
-		if strings.TrimSpace(trimmed) == "" {
-			return nil, repository.ErrInvalidInput
-		}
-	}
-	return gorm.Open(sqlite.Open(trimmed), &gorm.Config{})
+	cfg.ParseTime = true
+	return gorm.Open(mysql.Open(cfg.FormatDSN()), &gorm.Config{})
 }
 
 func importQuery(hasCredit bool) string {
@@ -86,8 +79,8 @@ func importQuery(hasCredit bool) string {
        u.name as "display_name",
        u.email as "email",
        coalesce(c.credit, 0) as "balance"
-from "user" as u
-         left join "credit" as c
+from user as u
+         left join credit as c
               on u.id = c.user_id`
 	}
 	return `select u.id as "public_id",
@@ -95,5 +88,5 @@ from "user" as u
        u.name as "display_name",
        u.email as "email",
        0 as "balance"
-from "user" as u`
+from user as u`
 }

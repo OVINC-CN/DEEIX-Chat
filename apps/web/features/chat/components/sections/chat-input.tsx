@@ -34,7 +34,6 @@ import {
 } from "@/components/ui/input-group";
 import { Plus as PlusIcon } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { ChatKnowledgeBases } from "@/features/chat/components/sections/chat-knowledge-bases";
 import { ChatMCP } from "@/features/chat/components/sections/chat-mcp";
 import { ChatUIComponents } from "@/features/chat/components/sections/chat-ui-components";
 import { ChatModelConfig } from "@/features/chat/components/sections/chat-model-config";
@@ -57,7 +56,6 @@ import {
 import { useOptionalAuthSession } from "@/shared/auth/auth-session-context";
 import { ChatMentionMenuPortal } from "@/features/chat/components/shared/chat-mention-menu";
 import { useChatMentionMenu } from "@/features/chat/hooks/use-chat-mention-menu";
-import { MAX_SELECTED_KNOWLEDGE_BASES } from "@/features/chat/hooks/use-chat-knowledge-base-catalog";
 import { useChatPreviewSync } from "@/features/chat/hooks/use-chat-preview-sync";
 import { isMediaSubmitTask, resolveChatSubmitDecision } from "@/features/chat/model/chat-task";
 import type {
@@ -78,7 +76,6 @@ import type { SkillSummaryDTO } from "@/shared/api/skills-types";
 import type { UIComponentDTO } from "@/shared/api/ui-components-types";
 import { StreamdownRender } from "@/shared/components/markdown/streamdown-render";
 import { useDialogSnapshot } from "@/shared/hooks/use-dialog-snapshot";
-import { useFeaturePolicy } from "@/shared/hooks/use-feature-policy";
 import { useScrollFadeFallbackRef } from "@/shared/hooks/use-scroll-fade-fallback-ref";
 import type { BillingDisplayCurrency } from "@/entities/billing";
 import {
@@ -96,7 +93,7 @@ const TEMPORARY_NOTICE_TRANSITION = {
   duration: 0.22,
   ease: [0.16, 1, 0.3, 1] as const,
 };
-const TEMPORARY_MENTION_KINDS = ["model", "knowledge", "tool", "skill", "prompt"] as const;
+const TEMPORARY_MENTION_KINDS = ["model", "tool", "skill", "prompt"] as const;
 
 type QueuedComposerMessage = {
   id: string;
@@ -110,9 +107,6 @@ type ChatInputProps = {
   sending: boolean;
   uploading: boolean;
   isConversationMode: boolean;
-  fileMode?: "auto" | "full_context" | "rag";
-  ragAvailable: boolean | null;
-  ragAvailabilityReason: string;
   sendShortcut?: SendShortcut;
   inputHeight?: "compact" | "standard" | "loose";
   attachments: PendingAttachment[];
@@ -125,7 +119,6 @@ type ChatInputProps = {
   availableTools: MCPToolDTO[];
   selectedToolIDs: number[];
   selectedSkills: SkillSummaryDTO[];
-  selectedKnowledgeBaseIDs: string[];
   defaultToolIDs: number[];
   uiComponents: UIComponentDTO[];
   uiComponentsLoading: boolean;
@@ -149,7 +142,6 @@ type ChatInputProps = {
   onModelCatalogRefresh?: () => void | Promise<void>;
   onSelectedToolsChange: (toolIDs: number[]) => void;
   onSelectedSkillsChange: (skills: SkillSummaryDTO[]) => void;
-  onSelectedKnowledgeBasesChange: (ids: string[]) => void;
   onSelectedUIComponentsChange: (ids: number[]) => void;
   onDefaultToolsChange: (toolIDs: number[]) => void | Promise<void>;
   onHTMLVisualPromptChange: (enabled: boolean) => void;
@@ -208,9 +200,6 @@ function ChatInputComponent({
   sending,
   uploading,
   isConversationMode,
-  fileMode,
-  ragAvailable,
-  ragAvailabilityReason,
   sendShortcut = "ctrl_enter",
   inputHeight = "standard",
   attachments,
@@ -223,7 +212,6 @@ function ChatInputComponent({
   availableTools,
   selectedToolIDs,
   selectedSkills,
-  selectedKnowledgeBaseIDs,
   defaultToolIDs,
   uiComponents,
   uiComponentsLoading,
@@ -247,7 +235,6 @@ function ChatInputComponent({
   onModelCatalogRefresh,
   onSelectedToolsChange,
   onSelectedSkillsChange,
-  onSelectedKnowledgeBasesChange,
   onSelectedUIComponentsChange,
   onDefaultToolsChange,
   onHTMLVisualPromptChange,
@@ -268,14 +255,12 @@ function ChatInputComponent({
 }: ChatInputProps) {
   const tChat = useTranslations("chat");
   const tComposer = useTranslations("chat.composer");
-  const { knowledgeBaseEnabled } = useFeaturePolicy();
   const tFileStatus = useTranslations("files.status");
   const [_toolsMenuHovered, setToolsMenuHovered] = React.useState(false);
   const [toolsMenuOpen, setToolsMenuOpen] = React.useState(false);
   const [editingQueuedMessageID, setEditingQueuedMessageID] = React.useState<string | null>(null);
   const [editingQueuedMessageContent, setEditingQueuedMessageContent] = React.useState("");
   const [_hoveredTool, setHoveredTool] = React.useState<"upload" | "screenshot" | null>(null);
-  const [ragWarnDismissed, setRagWarnDismissed] = React.useState(false);
   const [previewAttachment, setPreviewAttachment] = React.useState<PendingAttachment | null>(null);
   const [markdownPreview, setMarkdownPreview] = React.useState(false);
   const stablePreviewAttachment = useDialogSnapshot(previewAttachment);
@@ -307,13 +292,6 @@ function ChatInputComponent({
     textareaRef,
   });
 
-  // Only relevant in RAG mode: all document attachments opted out of RAG.
-  const docAttachments = attachments.filter((a) => a.fileCategory !== "image");
-  const allRagOptOut =
-    fileMode === "rag" &&
-    docAttachments.length > 0 &&
-    docAttachments.every((a) => a.ragOptOut === true);
-  const showRagWarn = allRagOptOut && !ragWarnDismissed;
 
   const closePreviewDialog = React.useCallback((open: boolean) => {
     if (!open) {
@@ -501,15 +479,6 @@ function ChatInputComponent({
   } = useChatMentionMenu({
     attachments,
     availableTools,
-    // Same gate as the composer's knowledge-base button, plus any RAG outage: the button explains an
-    // outage, while @ simply does not offer knowledge bases that cannot be searched.
-    knowledgeBasesDisabled: isMediaMode || !knowledgeBaseEnabled || ragAvailable === false,
-    maxSelectedKnowledgeBases: MAX_SELECTED_KNOWLEDGE_BASES,
-    selectedKnowledgeBaseIDs,
-    onSelectedKnowledgeBasesChange,
-    onKnowledgeBaseLimitReached: () => {
-      toast.error(tComposer("knowledgeBaseLimit", { limit: MAX_SELECTED_KNOWLEDGE_BASES }));
-    },
     defaultFileLabel: tComposer("mention.fileFallback"),
     disabled: loading || uploading || modelLoading || modelDisabled,
     draft,
@@ -820,20 +789,6 @@ function ChatInputComponent({
 
           {hasComposerAttachments ? (
             <div className="w-full space-y-1 px-2.5 pt-1">
-              {showRagWarn ? (
-                <div className="flex items-center gap-2 rounded-lg border border-amber-200/70 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-700 dark:border-amber-700/40 dark:bg-amber-950/30 dark:text-amber-400">
-                  <span className="shrink-0">⚠</span>
-                  <span className="flex-1">{tComposer("ragAllDisabled")}</span>
-                  <button
-                    type="button"
-                    className="shrink-0 text-amber-500 hover:text-amber-700 dark:text-amber-500 dark:hover:text-amber-300"
-                    onClick={() => setRagWarnDismissed(true)}
-                    aria-label={tComposer("closeHint")}
-                  >
-                    ✕
-                  </button>
-                </div>
-              ) : null}
               <AttachmentGroup
                 ref={attachmentScrollFadeRef}
                 className="max-h-[196px] w-full flex-col gap-2 overflow-y-auto scroll-fade-12 px-1.5 pb-1 pt-1 [-ms-overflow-style:none] [scrollbar-width:none] max-sm:scroll-fade-none sm:max-h-none sm:flex-row sm:scroll-fade-x sm:overflow-x-auto sm:overflow-y-visible sm:pr-1.5 [&::-webkit-scrollbar]:hidden"
@@ -869,14 +824,6 @@ function ChatInputComponent({
                           >
                             {failed || backgroundProcessing ? `${badge.label} · ${meta}` : meta}
                           </span>
-                          {item.ragOptOut && item.fileCategory !== "image" ? (
-                            <span
-                              className="shrink-0 rounded-md bg-muted/60 px-1.5 py-0.5 text-[10px] font-medium leading-none text-muted-foreground/65"
-                              title={tComposer("ragDisabledTitle")}
-                            >
-                              {tComposer("ragOff")}
-                            </span>
-                          ) : null}
                         </AttachmentDescription>
                       </AttachmentContent>
                       <AttachmentTrigger
@@ -1141,16 +1088,6 @@ function ChatInputComponent({
                 />
               ) : null}
 
-              {!isMediaMode ? (
-                <ChatKnowledgeBases
-                  selectedIDs={selectedKnowledgeBaseIDs}
-                  placementPreference={isConversationMode ? "top" : "bottom"}
-                  disabled={loading || uploading}
-                  available={ragAvailable}
-                  unavailableReason={ragAvailabilityReason}
-                  onChange={onSelectedKnowledgeBasesChange}
-                />
-              ) : null}
 
               {!isMediaMode ? (
                 <ChatUIComponents

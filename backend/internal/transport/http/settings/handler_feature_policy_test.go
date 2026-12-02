@@ -33,12 +33,11 @@ func getFeaturePolicyForTest(t *testing.T, cfg config.Config) map[string]any {
 
 func TestGetFeaturePolicyReturnsDesktopDownloadEntry(t *testing.T) {
 	data := getFeaturePolicyForTest(t, config.Config{
-		KnowledgeBaseEnabled:   true,
 		ProcessTraceEnabled:    false,
 		DesktopDownloadEnabled: true,
 		DesktopDownloadURL:     "https://example.com/download",
 	})
-	if data["knowledgeBaseEnabled"] != true || data["processTraceEnabled"] != false {
+	if data["processTraceEnabled"] != false {
 		t.Fatalf("unexpected feature switches: %+v", data)
 	}
 	if data["desktopDownloadEnabled"] != true || data["desktopDownloadURL"] != "https://example.com/download" {

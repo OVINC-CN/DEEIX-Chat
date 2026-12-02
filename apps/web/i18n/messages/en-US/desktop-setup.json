@@ -11,7 +11,7 @@
   },
   "back": "Back",
   "toasts": {
-    "localStartFailed": "The local server could not start",
+    "localStartFailed": "Local server startup failed. Check that LOCAL_MYSQL_DSN points to a reachable, dedicated MySQL database.",
     "invalidUrl": "Enter a full address including https:// or http://",
     "unexpectedStatus": "The server answered with status {status}",
     "networkError": "Could not reach the server",

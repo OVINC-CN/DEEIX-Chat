@@ -11,18 +11,14 @@ import (
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/channel"
 	appcompact "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/compact"
 	appcm "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/contentmoderation"
-	appembedding "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/embedding"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/extraction"
 	appstorage "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/objectstorage"
 	appprocessing "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/processing"
-	apprag "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/rag"
 	appskill "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/skill"
 	appupload "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/upload"
 	domainbilling "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/billing"
 	model "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
-	domainknowledgebase "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/knowledgebase"
 	domainmcp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/mcp"
-	domainmemory "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/memory"
 	domainskill "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/skill"
 	domainuicomponent "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/uicomponent"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/config"
@@ -32,10 +28,7 @@ import (
 	"go.uber.org/zap"
 )
 
-const (
-	// semanticRecallDeadline：语义召回截止时限，超时后优雅跳过，不阻塞 LLM 关键路径。
-	semanticRecallDeadline = 200 * time.Millisecond
-)
+const ()
 
 type routeResolver interface {
 	ResolveRoute(ctx context.Context, input channel.ResolveRouteInput) (*channel.ResolvedRoute, error)
@@ -55,13 +48,6 @@ type activeModelCatalogResolver interface {
 	ListActiveModels(ctx context.Context, userID uint) ([]channel.ModelView, error)
 }
 
-type memoryRecorder interface {
-	UpsertUserMemory(ctx context.Context, userID uint, memoryKey string, value string, scope string, updatedBy string) error
-	ListUserMemories(ctx context.Context, userID uint) ([]domainmemory.UserMemory, error)
-	SearchUserMemoriesByEmbedding(ctx context.Context, userID uint, queryEmbedding []float32, embeddingSignature string, topK int, minSimilarity float64) ([]domainmemory.UserMemory, error)
-	UpsertUserMemoryEmbedding(ctx context.Context, userID uint, memoryKey string, expectedValue string, embedding []float32, embeddingSignature string) error
-}
-
 type skillResolver interface {
 	ResolveAvailable(ctx context.Context, userID uint, id uint) (*domainskill.Skill, error)
 	ListVisible(ctx context.Context, userID uint, input appskill.ListInput) ([]domainskill.Skill, int64, error)
@@ -70,10 +56,6 @@ type skillResolver interface {
 // uiComponentResolver 按会话勾选的 ID 解析当前用户可用的交互式组件。
 type uiComponentResolver interface {
 	ResolveVisible(ctx context.Context, userID uint, ids []uint) ([]domainuicomponent.Component, error)
-}
-
-type knowledgeBaseResolver interface {
-	ResolveFiles(ctx context.Context, userID uint, publicIDs []string) ([]domainknowledgebase.KnowledgeBase, []model.FileObject, error)
 }
 
 type mcpToolResolver interface {
@@ -129,7 +111,6 @@ type Service struct {
 	repo            repository.ConversationRepository
 	cache           repository.UserSettingCacheRepository
 	routeResolver   routeResolver
-	memoryRecorder  memoryRecorder
 	mcpRepo         mcpToolResolver
 	llmClient       llmGateway
 	mediaDownloader generatedMediaDownloader
@@ -138,13 +119,10 @@ type Service struct {
 	mcpClient                mcpToolCaller
 	uploadSvc                *appupload.Service
 	compactSvc               *appcompact.Service
-	embeddingSvc             *appembedding.Service
 	processingSvc            *appprocessing.Service
 	extractSvc               *extraction.Service
-	ragSvc                   *apprag.Service
 	skillResolver            skillResolver
 	uiComponentResolver      uiComponentResolver
-	knowledgeBaseResolver    knowledgeBaseResolver
 	billingSvc               *appbilling.Service
 	auditWriter              auditWriter
 	storeProvider            appstorage.Provider
@@ -153,7 +131,6 @@ type Service struct {
 	toolLimiters             sync.Map
 	generationStreams        *generationStreamRegistry
 	snapshotCache            sync.Map // conversationID (uint) → *cachedSnapshot
-	userMemCache             sync.Map // userID (uint) → *cachedUserMemories
 	imageContextCache        *preparedConversationImageCache
 }
 
@@ -212,7 +189,6 @@ type SendMessageInput struct {
 	FileIDs                 []string
 	SelectedToolIDs         []uint
 	SkillIDs                []uint
-	KnowledgeBaseIDs        []string
 	HTMLVisualPromptEnabled bool
 	UIComponentIDs          []uint
 	// UIBlockVersion 是客户端能渲染的块格式版本；0 按静态格式处理。
@@ -237,11 +213,6 @@ func (s *Service) SetSkillResolver(resolver skillResolver) {
 // SetUIComponentResolver 注入交互式组件解析器。
 func (s *Service) SetUIComponentResolver(resolver uiComponentResolver) {
 	s.uiComponentResolver = resolver
-}
-
-// SetKnowledgeBaseResolver 注入会话知识库解析器。
-func (s *Service) SetKnowledgeBaseResolver(resolver knowledgeBaseResolver) {
-	s.knowledgeBaseResolver = resolver
 }
 
 // SendMessageResult 返回用户消息与 AI 消息。
@@ -292,18 +263,15 @@ type Dependencies struct {
 	Repository      repository.ConversationRepository
 	Cache           repository.ConversationCacheRepository
 	RouteResolver   routeResolver
-	MemoryRecorder  memoryRecorder
 	LLMClient       llmGateway
 	MediaDownloader generatedMediaDownloader
 	// UntrustedMediaDownloader 用于用户自带 Key 的路由，必须使用只允许公网目标的出站策略。
 	UntrustedMediaDownloader generatedMediaDownloader
 	MCPClient                mcpToolCaller
 	CompactService           *appcompact.Service
-	EmbeddingService         *appembedding.Service
 	ProcessingService        *appprocessing.Service
 	UploadService            *appupload.Service
 	ExtractService           *extraction.Service
-	RAGService               *apprag.Service
 	Logger                   *zap.Logger
 }
 
@@ -315,17 +283,14 @@ func NewServiceWithRuntime(deps Dependencies) *Service {
 		repo:                     deps.Repository,
 		cache:                    deps.Cache,
 		routeResolver:            deps.RouteResolver,
-		memoryRecorder:           deps.MemoryRecorder,
 		llmClient:                deps.LLMClient,
 		mediaDownloader:          deps.MediaDownloader,
 		untrustedMediaDownloader: deps.UntrustedMediaDownloader,
 		mcpClient:                deps.MCPClient,
 		compactSvc:               deps.CompactService,
-		embeddingSvc:             deps.EmbeddingService,
 		processingSvc:            deps.ProcessingService,
 		uploadSvc:                deps.UploadService,
 		extractSvc:               deps.ExtractService,
-		ragSvc:                   deps.RAGService,
 		logger:                   deps.Logger,
 		generationStreams:        newGenerationStreamRegistry(deps.Cache, defaultGenerationStreamOptions()),
 		imageContextCache:        defaultPreparedConversationImageCache(),
@@ -355,12 +320,6 @@ func UploadErrorSet() appupload.ErrorSet {
 		MIMEBlocked:          ErrMIMEBlocked,
 		DangerousMIMEType:    ErrDangerousMIMEType,
 	}
-}
-
-// InvalidateMemoryCache 清除指定用户的记忆缓存，使下一次请求重新从 DB 加载。
-// 由外部（memory handler 写入后）通过回调触发，避免循环依赖。
-func (s *Service) InvalidateMemoryCache(userID uint) {
-	s.userMemCache.Delete(userID)
 }
 
 // SetBillingService 注入计费服务，用于记录标题、标签、上下文压缩等基础 LLM 服务用量。

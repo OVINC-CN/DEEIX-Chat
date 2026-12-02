@@ -31,8 +31,6 @@ type ChatFilePolicyDTO struct {
 	FullContextMaxBytes    int64
 	FullContextMaxTokens   int
 	FullContextPDFMaxPages int
-	RAGAvailable           bool
-	RAGAvailabilityReason  string
 	CapabilityMode         string
 	FileMode               string
 }

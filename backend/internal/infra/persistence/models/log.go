@@ -12,7 +12,7 @@ type AuditLog struct {
 	ResourceID  string `gorm:"size:128;not null;default:'';index:idx_audit_logs_resource_id;comment:资源ID"`
 	IP          string `gorm:"size:64;not null;default:'';comment:请求IP"`
 	UserAgent   string `gorm:"size:255;not null;default:'';comment:用户代理"`
-	DetailJSON  string `gorm:"type:text;not null;default:'';comment:详情JSON"`
+	DetailJSON  string `gorm:"type:longtext;not null;default:('');comment:详情JSON"`
 }
 
 // TableName 指定表名。
@@ -32,8 +32,8 @@ type ErrorLog struct {
 	Path       string    `gorm:"size:512;not null;default:'';comment:请求路径(已脱敏)"`
 	StatusCode int       `gorm:"not null;default:0;index:idx_system_error_logs_status_code;comment:HTTP状态码"`
 	ErrorCode  string    `gorm:"size:128;not null;default:'';index:idx_system_error_logs_error_code;comment:对外错误码"`
-	Cause      string    `gorm:"type:text;not null;default:'';comment:原始错误原因(已脱敏)"`
-	Detail     string    `gorm:"type:text;not null;default:'';comment:原始诊断内容(如上游响应体,已遮蔽凭证)"`
+	Cause      string    `gorm:"type:longtext;not null;default:('');comment:原始错误原因(已脱敏)"`
+	Detail     string    `gorm:"type:longtext;not null;default:('');comment:原始诊断内容(如上游响应体,已遮蔽凭证)"`
 	LatencyMS  int64     `gorm:"not null;default:0;comment:耗时毫秒"`
 	ClientIP   string    `gorm:"size:64;not null;default:'';comment:客户端IP"`
 	UserAgent  string    `gorm:"size:255;not null;default:'';comment:用户代理"`

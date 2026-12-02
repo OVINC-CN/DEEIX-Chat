@@ -46,7 +46,6 @@ func Models() []any {
 		&models.ContentModerationDailyStat{},
 		&models.ChatRunEvent{},
 		&models.ChatContextRecord{},
-		&models.UserMemory{},
 		&models.BillingPlan{},
 		&models.BillingPrice{},
 		&models.Subscription{},
@@ -65,15 +64,10 @@ func Models() []any {
 		&models.PromptPreset{},
 		&models.Skill{},
 		&models.UIComponent{},
-		&models.KnowledgeBase{},
-		&models.KnowledgeBaseFile{},
 		&models.ConversationProjectMCPTool{},
 		&models.ConversationProjectSkill{},
-		&models.ConversationProjectKnowledgeBase{},
 		&models.SystemSetting{},
 		&models.UserSetting{},
-		&models.FileChunk{},
-		&models.MessageChunk{},
 		&models.PermissionGroup{},
 		&models.PermissionGroupModelAccess{},
 		&models.PermissionGroupModelRule{},
@@ -93,7 +87,7 @@ func SeedModelVendors(db *gorm.DB) error {
 				BuiltIn:   true,
 				SortOrder: item.SortOrder,
 			}
-			if err := tx.Where("key = ?", entity.Key).Attrs(entity).FirstOrCreate(&entity).Error; err != nil {
+			if err := tx.Where("`key` = ?", entity.Key).Attrs(entity).FirstOrCreate(&entity).Error; err != nil {
 				return err
 			}
 			if !entity.BuiltIn {
@@ -112,7 +106,7 @@ func SeedModelVendors(db *gorm.DB) error {
 		}
 		for _, key := range vendorKeys {
 			entity := models.LLMModelVendor{Key: key, Name: key}
-			if err := tx.Where("key = ?", key).Attrs(entity).FirstOrCreate(&entity).Error; err != nil {
+			if err := tx.Where("`key` = ?", key).Attrs(entity).FirstOrCreate(&entity).Error; err != nil {
 				return err
 			}
 		}
@@ -169,6 +163,7 @@ func SeedUIComponents(db *gorm.DB) error {
 
 // Migrate 使用 Gorm 的可移植 migrator 创建或更新基线 schema。
 func Migrate(db *gorm.DB) error {
+	db = db.Set("gorm:table_options", "ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin")
 	for _, item := range Models() {
 		if db.Migrator().HasTable(item) {
 			continue
@@ -180,28 +175,13 @@ func Migrate(db *gorm.DB) error {
 	if err := db.AutoMigrate(Models()...); err != nil {
 		return err
 	}
-	if err := invalidateUnsignedFileEmbeddings(db); err != nil {
+	if err := ensureConditionalIndexes(db); err != nil {
 		return err
 	}
 	if err := backfillContextArtifactMessageIDs(db); err != nil {
 		return err
 	}
 	return backfillUsageLedgerBillingAt(db)
-}
-
-// invalidateUnsignedFileEmbeddings 使旧版向量进入现有的重建索引流程。
-// 无签名的消息与记忆向量在自然重新生成前保持隐藏。
-func invalidateUnsignedFileEmbeddings(db *gorm.DB) error {
-	return db.Exec(`
-		UPDATE file_objects
-		SET embed_status = 'stale'
-		WHERE embed_status = 'ready'
-		  AND EXISTS (
-			SELECT 1
-			FROM file_chunks
-			WHERE file_chunks.file_obj_id = file_objects.id
-			  AND file_chunks.embedding_signature = ''
-		  )`).Error
 }
 
 // backfillContextArtifactMessageIDs 将旧证据统一迁移到产生该证据的助手运行节点。
@@ -238,18 +218,10 @@ func backfillContextArtifactMessageIDs(db *gorm.DB) error {
 			GROUP BY artifacts.id
 			HAVING COUNT(*) = 1
 		)
-		UPDATE chat_context_records
-		SET message_id = (
-			SELECT owners.message_id
-			FROM unique_assistant_run_owners AS owners
-			WHERE owners.record_id = chat_context_records.id
-		)
-		WHERE EXISTS (
-				SELECT 1
-				FROM unique_assistant_run_owners AS owners
-				WHERE owners.record_id = chat_context_records.id
-			)
-	`).Error
+		UPDATE chat_context_records AS records
+ JOIN unique_assistant_run_owners AS owners ON owners.record_id = records.id
+ SET records.message_id = owners.message_id
+`).Error
 }
 
 func backfillUsageLedgerBillingAt(db *gorm.DB) error {
@@ -259,36 +231,6 @@ func backfillUsageLedgerBillingAt(db *gorm.DB) error {
 	return db.Model(&models.UsageLedger{}).
 		Where("billing_at IS NULL").
 		Update("billing_at", gorm.Expr("created_at")).Error
-}
-
-// CleanupRemovedColumns 删除已从 Gorm 模型中移除的列。
-func CleanupRemovedColumns(db *gorm.DB) error {
-	if err := dropColumns(db, &models.PromptPreset{}, []string{"use_count", "last_used_at", "category", "tags_json"}); err != nil {
-		return err
-	}
-	if err := dropColumns(db, &models.Skill{}, []string{"content", "sections_json"}); err != nil {
-		return err
-	}
-	// discount_percent 从未进入任何计价路径，随字段移除一并清理。
-	if err := dropColumns(db, &models.BillingPlan{}, []string{"discount_percent"}); err != nil {
-		return err
-	}
-	return nil
-}
-
-func dropColumns(db *gorm.DB, table any, columns []string) error {
-	if !db.Migrator().HasTable(table) {
-		return nil
-	}
-	for _, column := range columns {
-		if !db.Migrator().HasColumn(table, column) {
-			continue
-		}
-		if err := db.Migrator().DropColumn(table, column); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // SeedLLMSettings 在默认 LLM 运行时设置不存在时插入它们。
@@ -329,7 +271,7 @@ func SeedLLMSettings(db *gorm.DB) error {
 	}
 
 	for i := range settings {
-		if err := db.Where("namespace = ? AND key = ?", settings[i].Namespace, settings[i].Key).
+		if err := db.Where("namespace = ? AND `key` = ?", settings[i].Namespace, settings[i].Key).
 			FirstOrCreate(&settings[i]).Error; err != nil {
 			return err
 		}
@@ -518,4 +460,21 @@ func copyUintPointer(value *uint) *uint {
 	}
 	copied := *value
 	return &copied
+}
+
+// MySQL supports functional indexes. NULL excludes inactive or unkeyed rows
+// from the uniqueness constraint while retaining concurrency-safe inserts.
+func ensureConditionalIndexes(db *gorm.DB) error {
+	for _, index := range []struct{ table, name, columns string }{
+		{"file_objects", "uk_file_objects_active_user_content", "user_id, size_bytes, (CASE WHEN status = 'active' AND deleted_at IS NULL THEN NULLIF(sha256, '') END)"},
+		{"billing_usage_ledgers", "idx_billing_usage_ledgers_user_ref_no", "user_id, (NULLIF(ref_no, ''))"},
+		{"billing_balance_transactions", "idx_billing_balance_transactions_usage_ref", "user_id, type, (CASE WHEN type IN ('usage_reserve','usage_refund') THEN NULLIF(ref_no,'') END)"},
+	} {
+		if !db.Migrator().HasIndex(index.table, index.name) {
+			if err := db.Exec("CREATE UNIQUE INDEX " + index.name + " ON " + index.table + " (" + index.columns + ")").Error; err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

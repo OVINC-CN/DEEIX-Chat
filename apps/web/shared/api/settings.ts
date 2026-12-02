@@ -21,7 +21,6 @@ export type ChatContextPolicy = {
 export const DEFAULT_DESKTOP_DOWNLOAD_URL = "https://deeix.com/download";
 
 export type FeaturePolicy = {
-  knowledgeBaseEnabled: boolean;
   processTraceEnabled: boolean;
   /** Whether the web user menu offers the desktop app download entry. */
   desktopDownloadEnabled: boolean;
@@ -78,8 +77,6 @@ export async function getFeaturePolicy(accessToken: string): Promise<Partial<Fea
 function parseFeaturePolicy(data: unknown): Partial<FeaturePolicy> {
   if (!isRecord(data)) return {};
   const policy: Partial<FeaturePolicy> = {};
-  const knowledgeBaseEnabled = readBoolean(data, "knowledgeBaseEnabled");
-  if (knowledgeBaseEnabled !== undefined) policy.knowledgeBaseEnabled = knowledgeBaseEnabled;
   const processTraceEnabled = readBoolean(data, "processTraceEnabled");
   if (processTraceEnabled !== undefined) policy.processTraceEnabled = processTraceEnabled;
   const desktopDownloadEnabled = readBoolean(data, "desktopDownloadEnabled");

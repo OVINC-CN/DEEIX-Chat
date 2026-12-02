@@ -35,7 +35,7 @@ export function setRemoteServer(origin: string): Promise<ServerInfo> {
   return invoke<ServerInfo>("set_remote_server", { origin });
 }
 
-/** Use the bundled local server (SQLite + local storage). */
+/** Use the bundled local server (MySQL + local storage). */
 export function setLocalServer(): Promise<ServerInfo> {
   return invoke<ServerInfo>("set_local_server");
 }

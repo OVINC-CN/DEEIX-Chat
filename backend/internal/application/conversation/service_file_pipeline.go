@@ -88,8 +88,6 @@ func (s *Service) GetChatFilePolicy(ctx context.Context, userID uint) (*ChatFile
 		FullContextMaxBytes:    cfg.FileFullContextMaxBytes,
 		FullContextMaxTokens:   cfg.FileFullContextMaxTokens,
 		FullContextPDFMaxPages: cfg.FileFullContextPDFMaxPages,
-		RAGAvailable:           capability.RAGAvailable,
-		RAGAvailabilityReason:  capability.RAGAvailabilityReason,
 		CapabilityMode:         capability.CapabilityMode,
 		FileMode:               fileMode,
 	}, nil

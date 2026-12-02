@@ -610,13 +610,11 @@ export function NavProjects() {
       await updateProject(draft.publicID, {
         name,
         systemPrompt: draft.systemPrompt.trim(),
-        defaultKnowledgeBaseIDs: draft.defaultKnowledgeBaseIDs,
       });
     } else {
       await createProject({
         name,
         systemPrompt: draft.systemPrompt.trim(),
-        defaultKnowledgeBaseIDs: draft.defaultKnowledgeBaseIDs,
       });
     }
     closeDraft();
@@ -697,7 +695,6 @@ export function NavProjects() {
               onCreate={() => setDraft({
                 name: "",
                 systemPrompt: "",
-                defaultKnowledgeBaseIDs: [],
               })}
               onOpenChange={setProjectsOpen}
               toggleLabel={projectsOpen ? t("collapseSection") : t("expandSection")}
@@ -820,7 +817,6 @@ export function NavProjects() {
                                               publicID: project.publicID,
                                               name: project.name,
                                               systemPrompt: project.systemPrompt ?? "",
-                                              defaultKnowledgeBaseIDs: project.defaultKnowledgeBaseIDs ?? [],
                                             });
                                           }}
                                         >

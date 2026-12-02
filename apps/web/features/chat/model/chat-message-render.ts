@@ -113,9 +113,6 @@ function areAttachmentsEqual(
       item.processingErrorCode === nextItem.processingErrorCode &&
       item.processingErrorMessage === nextItem.processingErrorMessage &&
       item.extractStatus === nextItem.extractStatus &&
-      item.embedStatus === nextItem.embedStatus &&
-      item.ragReady === nextItem.ragReady &&
-      item.ragReason === nextItem.ragReason &&
       item.ocrUsed === nextItem.ocrUsed
     );
   });

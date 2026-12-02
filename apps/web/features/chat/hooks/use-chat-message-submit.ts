@@ -80,7 +80,6 @@ export function useChatMessageSubmit({
   modelOptions,
   selectedToolIDs,
   selectedSkills,
-  selectedKnowledgeBaseIDs,
   uiComponentIDs,
   htmlVisualPromptEnabled,
   options,
@@ -134,7 +133,6 @@ export function useChatMessageSubmit({
   modelOptions: ChatModelOption[];
   selectedToolIDs: number[];
   selectedSkills: SkillSummaryDTO[];
-  selectedKnowledgeBaseIDs: string[];
   uiComponentIDs: number[];
   htmlVisualPromptEnabled: boolean;
   options: ConversationOptions;
@@ -318,7 +316,6 @@ export function useChatMessageSubmit({
         options,
         selectedToolIDs,
         selectedSkills,
-        selectedKnowledgeBaseIDs,
         uiComponentIDs,
         htmlVisualPromptEnabled,
         visibleConversationScopeKey: conversationScopeKeyRef.current,
@@ -557,7 +554,6 @@ export function useChatMessageSubmit({
           platformModelName,
           selectedToolIDs: plan.selectedToolIDs,
           selectedSkills: plan.selectedSkills,
-          selectedKnowledgeBaseIDs: plan.selectedKnowledgeBaseIDs,
           uiComponentIDs: plan.uiComponentIDs,
           uiStates: turnUIStates,
           htmlVisualPromptEnabled: plan.htmlVisualPromptEnabled,
@@ -800,7 +796,6 @@ export function useChatMessageSubmit({
       resetStreamBuffer,
       restoreDraftOnFailure,
       runStream,
-      selectedKnowledgeBaseIDs,
       uiComponentIDs,
       selectedPlatformModelName,
       selectedSkills,
@@ -894,7 +889,6 @@ export function useChatMessageSubmit({
           options: sanitizeConversationOptions(options),
           selectedToolIDs: selectedToolIDs.slice(),
           selectedSkills: selectedSkills.slice(),
-          selectedKnowledgeBaseIDs: selectedKnowledgeBaseIDs.slice(),
           uiComponentIDs: uiComponentIDs.slice(),
           htmlVisualPromptEnabled,
         },
@@ -916,7 +910,6 @@ export function useChatMessageSubmit({
     options,
     selectedPlatformModelName,
     selectedSkills,
-    selectedKnowledgeBaseIDs,
     uiComponentIDs,
     selectedToolIDs,
     setAttachments,

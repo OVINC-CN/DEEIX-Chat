@@ -69,7 +69,6 @@ type TemporaryChatRuntimeInput = {
   options: ConversationOptions;
   selectedToolIDs: number[];
   selectedSkillIDs: number[];
-  selectedKnowledgeBaseIDs: string[];
   uiComponentIDs: number[];
   htmlVisualPromptEnabled: boolean;
   attachments: PendingAttachment[];
@@ -104,9 +103,6 @@ function toMessageAttachment(item: PendingAttachment): MessageAttachment {
     processingStatus: item.processingStatus,
     processingReady: item.processingReady,
     extractStatus: item.extractStatus,
-    embedStatus: item.embedStatus,
-    ragReady: item.ragReady,
-    ragReason: item.ragReason,
     ocrUsed: item.ocrUsed,
   };
 }
@@ -236,7 +232,6 @@ export function useChatTemporaryRuntime({
   options,
   selectedToolIDs,
   selectedSkillIDs,
-  selectedKnowledgeBaseIDs,
   uiComponentIDs,
   htmlVisualPromptEnabled,
   attachments,
@@ -487,7 +482,6 @@ export function useChatTemporaryRuntime({
           controls: requestOptions.controls,
           selectedToolIDs: selectedToolIDs.length > 0 ? selectedToolIDs : undefined,
           skillIDs: selectedSkillIDs.length > 0 ? selectedSkillIDs : undefined,
-          knowledgeBaseIDs: selectedKnowledgeBaseIDs.length > 0 ? selectedKnowledgeBaseIDs : undefined,
           htmlVisualPrompt: htmlVisualPromptEnabled || undefined,
           uiComponentIDs: uiComponentIDs.length > 0 ? uiComponentIDs : undefined,
           uiBlockVersion: uiComponentIDs.length > 0 ? UI_BLOCK_FORMAT_VERSION : undefined,
@@ -624,7 +618,6 @@ export function useChatTemporaryRuntime({
     options,
     replaceMessageTail,
     replaceMessages,
-    selectedKnowledgeBaseIDs,
     uiComponentIDs,
     selectedSkillIDs,
     selectedToolIDs,

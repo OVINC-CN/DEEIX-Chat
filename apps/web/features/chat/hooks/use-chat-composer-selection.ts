@@ -14,7 +14,6 @@ const useIsomorphicLayoutEffect = typeof window === "undefined" ? React.useEffec
 type ComposerSelection = {
   selectedToolIDs: number[];
   selectedSkills: SkillSummaryDTO[];
-  selectedKnowledgeBaseIDs: string[];
 };
 
 type PersistedComposerSelection = ComposerSelection & {
@@ -27,7 +26,6 @@ function emptySelection(): ComposerSelection {
   return {
     selectedToolIDs: [],
     selectedSkills: [],
-    selectedKnowledgeBaseIDs: [],
   };
 }
 
@@ -35,12 +33,11 @@ function cloneSelection(selection: ComposerSelection): ComposerSelection {
   return {
     selectedToolIDs: selection.selectedToolIDs.slice(),
     selectedSkills: selection.selectedSkills.slice(),
-    selectedKnowledgeBaseIDs: selection.selectedKnowledgeBaseIDs.slice(),
   };
 }
 
 function hasSelection(selection: ComposerSelection): boolean {
-  return selection.selectedToolIDs.length > 0 || selection.selectedSkills.length > 0 || selection.selectedKnowledgeBaseIDs.length > 0;
+  return selection.selectedToolIDs.length > 0 || selection.selectedSkills.length > 0;
 }
 
 function isSkillSummary(value: unknown): value is SkillSummaryDTO {
@@ -88,12 +85,6 @@ function normalizeSkills(value: unknown): SkillSummaryDTO[] {
   return result;
 }
 
-function normalizeKnowledgeBaseIDs(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return Array.from(new Set(value.filter((item): item is string => typeof item === "string" && item.trim().length > 0)))
-    .map((item) => item.trim())
-    .slice(0, 8);
-}
 
 function resolveSelectionStorageKey(storageScope: string): string {
   const normalizedScope = storageScope.trim();
@@ -126,7 +117,6 @@ function readSelectionStore(storageKey: string): PersistedComposerSelectionStore
       const selection = {
         selectedToolIDs: normalizeToolIDs(entry.selectedToolIDs),
         selectedSkills: normalizeSkills(entry.selectedSkills),
-        selectedKnowledgeBaseIDs: normalizeKnowledgeBaseIDs(entry.selectedKnowledgeBaseIDs),
       };
       if (!hasSelection(selection)) {
         continue;
@@ -214,14 +204,12 @@ export function useChatComposerSelection({
   const storageKey = React.useMemo(() => resolveSelectionStorageKey(storageScope), [storageScope]);
   const [selectedToolIDs, setSelectedToolIDs] = React.useState<number[]>([]);
   const [selectedSkills, setSelectedSkills] = React.useState<SkillSummaryDTO[]>([]);
-  const [selectedKnowledgeBaseIDs, setSelectedKnowledgeBaseIDs] = React.useState<string[]>([]);
   const [hydratedKey, setHydratedKey] = React.useState<string | null>(null);
   const cacheRef = React.useRef(new Map<string, ComposerSelection>());
   const activeKeyRef = React.useRef(conversationKey);
   const activeStorageKeyRef = React.useRef(storageKey);
   const selectedToolIDsRef = React.useRef(selectedToolIDs);
   const selectedSkillsRef = React.useRef(selectedSkills);
-  const selectedKnowledgeBaseIDsRef = React.useRef(selectedKnowledgeBaseIDs);
   const resetTokenRef = React.useRef(resetToken);
 
   useIsomorphicLayoutEffect(() => {
@@ -233,10 +221,8 @@ export function useChatComposerSelection({
         cacheRef.current.set(conversationKey, cloneSelection(nextSelection));
         selectedToolIDsRef.current = nextSelection.selectedToolIDs;
         selectedSkillsRef.current = nextSelection.selectedSkills;
-        selectedKnowledgeBaseIDsRef.current = nextSelection.selectedKnowledgeBaseIDs;
         setSelectedToolIDs(nextSelection.selectedToolIDs);
         setSelectedSkills(nextSelection.selectedSkills);
-        setSelectedKnowledgeBaseIDs(nextSelection.selectedKnowledgeBaseIDs);
         setHydratedKey(`${storageKey}\u0000${conversationKey}`);
       }
       return;
@@ -245,7 +231,6 @@ export function useChatComposerSelection({
     const previousSelection: ComposerSelection = {
       selectedToolIDs: selectedToolIDsRef.current,
       selectedSkills: selectedSkillsRef.current,
-      selectedKnowledgeBaseIDs: selectedKnowledgeBaseIDsRef.current,
     };
     if (previousStorageKey) {
       cacheRef.current.set(previousKey, cloneSelection(previousSelection));
@@ -276,10 +261,8 @@ export function useChatComposerSelection({
     activeKeyRef.current = conversationKey;
     selectedToolIDsRef.current = nextSelection.selectedToolIDs;
     selectedSkillsRef.current = nextSelection.selectedSkills;
-    selectedKnowledgeBaseIDsRef.current = nextSelection.selectedKnowledgeBaseIDs;
     setSelectedToolIDs(nextSelection.selectedToolIDs);
     setSelectedSkills(nextSelection.selectedSkills);
-    setSelectedKnowledgeBaseIDs(nextSelection.selectedKnowledgeBaseIDs);
     setHydratedKey(`${storageKey}\u0000${conversationKey}`);
   }, [conversationKey, createdConversationID, storageKey]);
 
@@ -295,10 +278,8 @@ export function useChatComposerSelection({
     activeKeyRef.current = conversationKey;
     selectedToolIDsRef.current = nextSelection.selectedToolIDs;
     selectedSkillsRef.current = nextSelection.selectedSkills;
-    selectedKnowledgeBaseIDsRef.current = nextSelection.selectedKnowledgeBaseIDs;
     setSelectedToolIDs(nextSelection.selectedToolIDs);
     setSelectedSkills(nextSelection.selectedSkills);
-    setSelectedKnowledgeBaseIDs(nextSelection.selectedKnowledgeBaseIDs);
     setHydratedKey(`${storageKey}\u0000${conversationKey}`);
   }, [conversationKey, hasConversation, resetToken, storageKey]);
 
@@ -309,21 +290,17 @@ export function useChatComposerSelection({
     const selection: ComposerSelection = {
       selectedToolIDs,
       selectedSkills,
-      selectedKnowledgeBaseIDs,
     };
     selectedToolIDsRef.current = selectedToolIDs;
     selectedSkillsRef.current = selectedSkills;
-    selectedKnowledgeBaseIDsRef.current = selectedKnowledgeBaseIDs;
     cacheRef.current.set(activeKeyRef.current, cloneSelection(selection));
     writeSelectionEntry(activeStorageKeyRef.current, activeKeyRef.current, selection);
-  }, [hydratedKey, selectedKnowledgeBaseIDs, selectedToolIDs, selectedSkills]);
+  }, [hydratedKey, selectedToolIDs, selectedSkills]);
 
   return {
     selectedToolIDs,
     selectedSkills,
-    selectedKnowledgeBaseIDs,
     setSelectedToolIDs,
     setSelectedSkills,
-    setSelectedKnowledgeBaseIDs,
   };
 }

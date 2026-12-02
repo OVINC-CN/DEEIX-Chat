@@ -16,7 +16,7 @@ import (
 // 启动形态：
 //
 //	deeix-chat                        普通服务器，读 config.yaml / 环境变量
-//	deeix-chat --local --data-dir D   桌面 sidecar：SQLite + 本地存储，全部落在 D；
+//	deeix-chat --local --data-dir D   桌面 sidecar：MySQL + 本地文件，文件保存到 D；
 //	                                  监听 127.0.0.1 随机端口，绑定成功后向 stdout 写一行
 //	                                  握手 JSON（见 Handoff），父进程据此得知端口与一次性登录授权凭证。
 //
@@ -40,7 +40,7 @@ func Run() error {
 func run(args []string, handoffOut io.Writer) error {
 	fs := flag.NewFlagSet("deeix-chat", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	local := fs.Bool("local", false, "run as a desktop sidecar: SQLite + local storage, loopback only")
+	local := fs.Bool("local", false, "run as a desktop sidecar: MySQL + local storage, loopback only")
 	dataDir := fs.String("data-dir", "", "data directory for --local (required with --local)")
 	if err := fs.Parse(args); err != nil {
 		return err

@@ -317,11 +317,10 @@ func (c *conversationCache) InitFileProcessingStream(ctx context.Context) error 
 	if c.client == nil {
 		return nil
 	}
-	for _, queue := range []fileQueueConfig{processingQueueConfig(), embeddingQueueConfig()} {
-		err := c.client.XGroupCreateMkStream(ctx, queue.stream, queue.group, "0").Err()
-		if err != nil && !strings.Contains(err.Error(), "BUSYGROUP") {
-			return err
-		}
+	queue := processingQueueConfig()
+	err := c.client.XGroupCreateMkStream(ctx, queue.stream, queue.group, "0").Err()
+	if err != nil && !strings.Contains(err.Error(), "BUSYGROUP") {
+		return err
 	}
 	return nil
 }

@@ -9,10 +9,9 @@ import (
 	model "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/config"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/models"
-	persistenceconversation "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/postgres/conversation"
+	persistenceconversation "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/conversation"
+	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/testdata/mysqltest"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/repository"
-	"gorm.io/driver/sqlite"
-	"gorm.io/gorm"
 )
 
 type assistantEditTraceRepository struct {
@@ -136,9 +135,9 @@ func TestAssistantEditResponseRetainsProcessTrace(t *testing.T) {
 }
 
 func TestCanceledTraceSettlementPersistsCompleteReasoningForReload(t *testing.T) {
-	db, err := gorm.Open(sqlite.Open("file:trace_cancel_settlement?mode=memory&cache=shared"), &gorm.Config{})
+	db, err := mysqltest.Open(t)
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open mysql: %v", err)
 	}
 	if err := db.AutoMigrate(&models.ChatRunEvent{}); err != nil {
 		t.Fatalf("migrate trace table: %v", err)
@@ -186,9 +185,9 @@ func TestCanceledTraceSettlementPersistsCompleteReasoningForReload(t *testing.T)
 }
 
 func TestToolTraceRoundsSurviveReload(t *testing.T) {
-	db, err := gorm.Open(sqlite.Open("file:trace_tool_rounds?mode=memory&cache=shared"), &gorm.Config{})
+	db, err := mysqltest.Open(t)
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open mysql: %v", err)
 	}
 	if err := db.AutoMigrate(&models.ChatRunEvent{}); err != nil {
 		t.Fatalf("migrate trace table: %v", err)

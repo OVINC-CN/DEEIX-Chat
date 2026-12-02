@@ -289,24 +289,14 @@ type yamlConfig struct {
 		TurnstileSiteverifyURL     string   `yaml:"turnstile_siteverify_url"`
 	} `yaml:"security"`
 	Database struct {
-		Driver   string `yaml:"driver"`
-		Postgres struct {
+		Driver string `yaml:"driver"`
+		MySQL  struct {
 			DSN                string `yaml:"dsn"`
 			MaxOpenConns       int    `yaml:"max_open_conns"`
 			MaxIdleConns       int    `yaml:"max_idle_conns"`
 			ConnMaxLifetimeMin int    `yaml:"conn_max_lifetime_minutes"`
 			ConnMaxIdleTimeMin int    `yaml:"conn_max_idle_time_minutes"`
-		} `yaml:"postgres"`
-		SQLite struct {
-			Path          string `yaml:"path"`
-			DSN           string `yaml:"dsn"`
-			MaxOpenConns  int    `yaml:"max_open_conns"`
-			BusyTimeoutMS int    `yaml:"busy_timeout_ms"`
-			CacheSizeKB   int    `yaml:"cache_size_kb"`
-			MmapSizeBytes int64  `yaml:"mmap_size_bytes"`
-			Synchronous   string `yaml:"synchronous"`
-			TempStore     string `yaml:"temp_store"`
-		} `yaml:"sqlite"`
+		} `yaml:"mysql"`
 		Redis struct {
 			Addr                  string `yaml:"addr"`
 			Username              string `yaml:"username"`
@@ -391,19 +381,11 @@ type Config struct {
 	SSRFAllowedHosts             string
 	SSRFAllowedCIDRs             string
 	DatabaseDriver               string
-	PostgresDSN                  string
-	PostgresMaxOpenConns         int
-	PostgresMaxIdleConns         int
-	PostgresConnMaxLifetimeMin   int
-	PostgresConnMaxIdleTimeMin   int
-	SQLitePath                   string
-	SQLiteDSN                    string
-	SQLiteMaxOpenConns           int
-	SQLiteBusyTimeoutMS          int
-	SQLiteCacheSizeKB            int
-	SQLiteMmapSizeBytes          int64
-	SQLiteSynchronous            string
-	SQLiteTempStore              string
+	MySQLDSN                     string
+	MySQLMaxOpenConns            int
+	MySQLMaxIdleConns            int
+	MySQLConnMaxLifetimeMin      int
+	MySQLConnMaxIdleTimeMin      int
 	CacheDriver                  string
 	RedisAddr                    string
 	RedisUsername                string
@@ -638,20 +620,12 @@ func Load() Config {
 		SSRFProtectionEnabled:        envOrBoolPtr("SSRF_PROTECTION_ENABLED", yc.Security.SSRFProtectionEnabled, false),
 		SSRFAllowedHosts:             envOr("SSRF_ALLOWED_HOSTS", yc.Security.SSRFAllowedHosts, ""),
 		SSRFAllowedCIDRs:             envOr("SSRF_ALLOWED_CIDRS", yc.Security.SSRFAllowedCIDRs, ""),
-		DatabaseDriver:               normalizeDatabaseDriver(envOr("DATABASE_DRIVER", yc.Database.Driver, "postgres")),
-		PostgresDSN:                  normalizePostgresDSN(envOr("POSTGRES_DSN", yc.Database.Postgres.DSN, "host=127.0.0.1 user=deeix_chat password=deeix_chat_dev_2026 dbname=deeix_chat port=5432 sslmode=disable TimeZone=Asia/Shanghai")),
-		PostgresMaxOpenConns:         envOrInt("POSTGRES_MAX_OPEN_CONNS", yc.Database.Postgres.MaxOpenConns, 30),
-		PostgresMaxIdleConns:         envOrInt("POSTGRES_MAX_IDLE_CONNS", yc.Database.Postgres.MaxIdleConns, 10),
-		PostgresConnMaxLifetimeMin:   envOrInt("POSTGRES_CONN_MAX_LIFETIME_MINUTES", yc.Database.Postgres.ConnMaxLifetimeMin, 60),
-		PostgresConnMaxIdleTimeMin:   envOrInt("POSTGRES_CONN_MAX_IDLE_TIME_MINUTES", yc.Database.Postgres.ConnMaxIdleTimeMin, 10),
-		SQLitePath:                   envOrPath("SQLITE_PATH", yc.Database.SQLite.Path, "./data/deeix.db", yc.sourceDir),
-		SQLiteDSN:                    envOr("SQLITE_DSN", yc.Database.SQLite.DSN, ""),
-		SQLiteMaxOpenConns:           envOrInt("SQLITE_MAX_OPEN_CONNS", yc.Database.SQLite.MaxOpenConns, 1),
-		SQLiteBusyTimeoutMS:          envOrInt("SQLITE_BUSY_TIMEOUT_MS", yc.Database.SQLite.BusyTimeoutMS, 5000),
-		SQLiteCacheSizeKB:            envOrInt("SQLITE_CACHE_SIZE_KB", yc.Database.SQLite.CacheSizeKB, 20480),
-		SQLiteMmapSizeBytes:          envOrInt64("SQLITE_MMAP_SIZE_BYTES", yc.Database.SQLite.MmapSizeBytes, 268435456),
-		SQLiteSynchronous:            normalizeSQLiteSynchronous(envOr("SQLITE_SYNCHRONOUS", yc.Database.SQLite.Synchronous, "NORMAL")),
-		SQLiteTempStore:              normalizeSQLiteTempStore(envOr("SQLITE_TEMP_STORE", yc.Database.SQLite.TempStore, "MEMORY")),
+		DatabaseDriver:               normalizeDatabaseDriver(envOr("DATABASE_DRIVER", yc.Database.Driver, "mysql")),
+		MySQLDSN:                     envOr("MYSQL_DSN", yc.Database.MySQL.DSN, "deeix_chat:deeix_chat_dev_2026@tcp(127.0.0.1:3306)/deeix_chat?charset=utf8mb4&parseTime=true"),
+		MySQLMaxOpenConns:            envOrInt("MYSQL_MAX_OPEN_CONNS", yc.Database.MySQL.MaxOpenConns, 30),
+		MySQLMaxIdleConns:            envOrInt("MYSQL_MAX_IDLE_CONNS", yc.Database.MySQL.MaxIdleConns, 10),
+		MySQLConnMaxLifetimeMin:      envOrInt("MYSQL_CONN_MAX_LIFETIME_MINUTES", yc.Database.MySQL.ConnMaxLifetimeMin, 60),
+		MySQLConnMaxIdleTimeMin:      envOrInt("MYSQL_CONN_MAX_IDLE_TIME_MINUTES", yc.Database.MySQL.ConnMaxIdleTimeMin, 10),
 		CacheDriver:                  normalizeCacheDriver(envOr("CACHE_DRIVER", yc.Cache.Driver, "redis")),
 		RedisAddr:                    envOr("REDIS_ADDR", yc.Database.Redis.Addr, "127.0.0.1:6379"),
 		RedisUsername:                envOr("REDIS_USERNAME", yc.Database.Redis.Username, ""),
@@ -727,7 +701,7 @@ func Load() Config {
 		ModelOptionPolicyMode:             "allowlist",
 		ModelOptionAllowedPaths:           DefaultModelOptionAllowedPathsJSON(),
 		ModelOptionDeniedPaths:            DefaultModelOptionDeniedPathsJSON(),
-		KnowledgeBaseEnabled:              true,
+		KnowledgeBaseEnabled:              false,
 		PersonalProvidersMaxPerUser:       DefaultPersonalProvidersMaxPerUser,
 		DesktopDownloadEnabled:            true,
 		DesktopDownloadURL:                DefaultDesktopDownloadURL,
@@ -894,23 +868,10 @@ func (c Config) Validate() error {
 }
 
 func (c Config) validateDatabase() error {
-	switch normalizeDatabaseDriver(c.DatabaseDriver) {
-	case "postgres":
-		return nil
-	case "sqlite":
-		if strings.TrimSpace(c.SQLiteDSN) == "" && strings.TrimSpace(c.SQLitePath) == "" {
-			return errors.New("invalid database config: SQLITE_PATH or SQLITE_DSN must be set when DATABASE_DRIVER=sqlite")
-		}
-		if normalizeSQLiteSynchronous(c.SQLiteSynchronous) == "" {
-			return fmt.Errorf("invalid database config: unsupported SQLITE_SYNCHRONOUS %q", c.SQLiteSynchronous)
-		}
-		if normalizeSQLiteTempStore(c.SQLiteTempStore) == "" {
-			return fmt.Errorf("invalid database config: unsupported SQLITE_TEMP_STORE %q", c.SQLiteTempStore)
-		}
-		return nil
-	default:
-		return fmt.Errorf("invalid database config: unsupported DATABASE_DRIVER %q", c.DatabaseDriver)
+	if normalizeDatabaseDriver(c.DatabaseDriver) != "mysql" {
+		return fmt.Errorf("unsupported DATABASE_DRIVER %q", c.DatabaseDriver)
 	}
+	return nil
 }
 
 func (c Config) validateCache() error {
@@ -1038,69 +999,10 @@ func (c Config) IsProduction() bool {
 }
 
 func normalizeDatabaseDriver(value string) string {
-	switch strings.ToLower(strings.TrimSpace(value)) {
-	case "", "postgres", "postgresql", "pg":
-		return "postgres"
-	case "sqlite", "sqlite3":
-		return "sqlite"
-	default:
-		return strings.ToLower(strings.TrimSpace(value))
+	if strings.TrimSpace(value) == "" {
+		return "mysql"
 	}
-}
-
-func normalizePostgresDSN(value string) string {
-	trimmed := strings.TrimSpace(value)
-	if trimmed == "" {
-		return trimmed
-	}
-	if strings.Contains(trimmed, "://") {
-		parsed, err := url.Parse(trimmed)
-		if err != nil || parsed == nil || parsed.RawQuery == "" {
-			return trimmed
-		}
-		parts := strings.Split(parsed.RawQuery, "&")
-		changed := false
-		for index, part := range parts {
-			key, rawValue, ok := strings.Cut(part, "=")
-			if !ok {
-				continue
-			}
-			decodedKey, keyErr := url.QueryUnescape(key)
-			if keyErr != nil || !strings.EqualFold(decodedKey, "timezone") || !strings.Contains(rawValue, "%") {
-				continue
-			}
-			decodedValue, valueErr := url.QueryUnescape(rawValue)
-			if valueErr != nil || strings.TrimSpace(decodedValue) == "" || decodedValue == rawValue {
-				continue
-			}
-			parts[index] = key + "=" + decodedValue
-			changed = true
-		}
-		if !changed {
-			return trimmed
-		}
-		parsed.RawQuery = strings.Join(parts, "&")
-		return parsed.String()
-	}
-
-	parts := strings.Fields(trimmed)
-	changed := false
-	for index, part := range parts {
-		key, rawValue, ok := strings.Cut(part, "=")
-		if !ok || !strings.EqualFold(key, "timezone") || !strings.Contains(rawValue, "%") {
-			continue
-		}
-		decodedValue, err := url.QueryUnescape(rawValue)
-		if err != nil || strings.TrimSpace(decodedValue) == "" || decodedValue == rawValue {
-			continue
-		}
-		parts[index] = key + "=" + decodedValue
-		changed = true
-	}
-	if !changed {
-		return trimmed
-	}
-	return strings.Join(parts, " ")
+	return strings.ToLower(strings.TrimSpace(value))
 }
 
 func normalizeCacheDriver(value string) string {
@@ -1120,28 +1022,6 @@ func normalizeOTelExporterOTLPProtocol(value string) string {
 		return "http"
 	default:
 		return "grpc"
-	}
-}
-
-func normalizeSQLiteSynchronous(value string) string {
-	switch strings.ToUpper(strings.TrimSpace(value)) {
-	case "", "NORMAL":
-		return "NORMAL"
-	case "OFF", "FULL", "EXTRA":
-		return strings.ToUpper(strings.TrimSpace(value))
-	default:
-		return ""
-	}
-}
-
-func normalizeSQLiteTempStore(value string) string {
-	switch strings.ToUpper(strings.TrimSpace(value)) {
-	case "", "MEMORY":
-		return "MEMORY"
-	case "DEFAULT", "FILE":
-		return strings.ToUpper(strings.TrimSpace(value))
-	default:
-		return ""
 	}
 }
 

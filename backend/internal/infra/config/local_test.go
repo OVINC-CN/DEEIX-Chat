@@ -8,6 +8,7 @@ import (
 )
 
 func TestApplyLocalModeSwitchesToLocalInfrastructureAndPassesProdValidation(t *testing.T) {
+	t.Setenv("LOCAL_MYSQL_DSN", "owner@tcp(localhost)/desktop")
 	dir := t.TempDir()
 	cfg := Load()
 	if err := cfg.ApplyLocalMode(dir); err != nil {
@@ -17,8 +18,8 @@ func TestApplyLocalModeSwitchesToLocalInfrastructureAndPassesProdValidation(t *t
 	if !cfg.LocalMode || cfg.LocalDataDir != dir {
 		t.Fatalf("local mode flags not set: %+v", cfg)
 	}
-	if cfg.DatabaseDriver != "sqlite" || cfg.SQLitePath != filepath.Join(dir, "deeix.db") {
-		t.Fatalf("database must be sqlite under the data dir, got %s %s", cfg.DatabaseDriver, cfg.SQLitePath)
+	if cfg.DatabaseDriver != "mysql" || cfg.MySQLDSN != os.Getenv("LOCAL_MYSQL_DSN") {
+		t.Fatal("expected the dedicated desktop MySQL database")
 	}
 	if cfg.CacheDriver != "memory" || cfg.StorageBackend != "local" || !strings.HasPrefix(cfg.StorageRootDir, dir) {
 		t.Fatalf("cache/storage must be local: %s %s %s", cfg.CacheDriver, cfg.StorageBackend, cfg.StorageRootDir)
@@ -41,6 +42,7 @@ func TestApplyLocalModeSwitchesToLocalInfrastructureAndPassesProdValidation(t *t
 }
 
 func TestApplyLocalModeGeneratesPerInstallSecretsOnce(t *testing.T) {
+	t.Setenv("LOCAL_MYSQL_DSN", "owner@tcp(localhost)/desktop")
 	dir := t.TempDir()
 	first := Load()
 	if err := first.ApplyLocalMode(dir); err != nil {
@@ -71,6 +73,7 @@ func TestApplyLocalModeGeneratesPerInstallSecretsOnce(t *testing.T) {
 }
 
 func TestApplyLocalModeRejectsBadInput(t *testing.T) {
+	t.Setenv("LOCAL_MYSQL_DSN", "owner@tcp(localhost)/desktop")
 	cfg := Load()
 	if err := cfg.ApplyLocalMode("relative/dir"); err == nil {
 		t.Fatal("relative data dir must be rejected")

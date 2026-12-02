@@ -76,6 +76,7 @@ func newLocalFixture(t *testing.T) (*Service, *localRepo) {
 	t.Helper()
 	repo := &localRepo{users: map[string]*domainuser.User{}}
 	cfg := config.Config{JWTSecret: "local-test-secret", TokenTTLHours: 1, RefreshTokenTTLHours: 24}
+	t.Setenv("LOCAL_MYSQL_DSN", "owner@tcp(localhost)/desktop")
 	if err := cfg.ApplyLocalMode(t.TempDir()); err != nil {
 		t.Fatal(err)
 	}

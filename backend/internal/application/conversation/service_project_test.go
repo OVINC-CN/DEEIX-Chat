@@ -9,7 +9,6 @@ import (
 
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/channel"
 	domainconversation "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
-	domainknowledgebase "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/knowledgebase"
 	domainmcp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/mcp"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/config"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/repository"
@@ -63,56 +62,20 @@ func TestNewProjectDefaultIDs(t *testing.T) {
 func TestValidateConversationProjectDefaultsPreservesUnavailableExistingSelections(t *testing.T) {
 	service := &Service{cfg: config.NewRuntime(config.Config{MCPMaxSelectedToolsPerMessage: 1})}
 	current := &domainconversation.ConversationProject{
-		MCPDefaultMode:          domainconversation.ConversationProjectMCPDefaultModeCustom,
-		DefaultMCPToolIDs:       []uint{3, 2},
-		DefaultSkillIDs:         []uint{5, 4},
-		DefaultKnowledgeBaseIDs: []string{"legacy-unavailable"},
+		MCPDefaultMode:    domainconversation.ConversationProjectMCPDefaultModeCustom,
+		DefaultMCPToolIDs: []uint{3, 2},
+		DefaultSkillIDs:   []uint{5, 4},
 	}
 	err := service.validateConversationProjectDefaults(context.Background(), conversationProjectDefaultsValidationInput{
-		UserID:           1,
-		DefaultModel:     current.DefaultModel,
-		MCPDefaultMode:   current.MCPDefaultMode,
-		MCPToolIDs:       current.DefaultMCPToolIDs,
-		SkillIDs:         current.DefaultSkillIDs,
-		KnowledgeBaseIDs: current.DefaultKnowledgeBaseIDs,
-		Current:          current,
+		UserID:         1,
+		DefaultModel:   current.DefaultModel,
+		MCPDefaultMode: current.MCPDefaultMode,
+		MCPToolIDs:     current.DefaultMCPToolIDs,
+		SkillIDs:       current.DefaultSkillIDs,
+		Current:        current,
 	})
 	if err != nil {
 		t.Fatalf("validateConversationProjectDefaults() error = %v", err)
-	}
-}
-
-func TestValidateConversationProjectDefaultsRejectsUnavailableKnowledgeBase(t *testing.T) {
-	service := &Service{
-		cfg: config.NewRuntime(config.Config{MCPMaxSelectedToolsPerMessage: 1}),
-		knowledgeBaseResolver: knowledgeBaseResolverStub{resolveFiles: func(context.Context, uint, []string) ([]domainknowledgebase.KnowledgeBase, []domainconversation.FileObject, error) {
-			return nil, nil, domainknowledgebase.ErrReferenceUnavailable
-		}},
-	}
-	err := service.validateConversationProjectDefaults(context.Background(), conversationProjectDefaultsValidationInput{
-		UserID:           1,
-		MCPDefaultMode:   domainconversation.ConversationProjectMCPDefaultModeInherit,
-		KnowledgeBaseIDs: []string{"missing"},
-	})
-	if !errors.Is(err, ErrInvalidConversationProject) {
-		t.Fatalf("expected unavailable knowledge base to be rejected, got %v", err)
-	}
-}
-
-func TestValidateConversationProjectDefaultsRejectsKnowledgeBaseWithoutReadyFiles(t *testing.T) {
-	service := &Service{
-		cfg: config.NewRuntime(config.Config{MCPMaxSelectedToolsPerMessage: 1}),
-		knowledgeBaseResolver: knowledgeBaseResolverStub{resolveFiles: func(context.Context, uint, []string) ([]domainknowledgebase.KnowledgeBase, []domainconversation.FileObject, error) {
-			return []domainknowledgebase.KnowledgeBase{{PublicID: "empty", ReadyFileCount: 0}}, nil, nil
-		}},
-	}
-	err := service.validateConversationProjectDefaults(context.Background(), conversationProjectDefaultsValidationInput{
-		UserID:           1,
-		MCPDefaultMode:   domainconversation.ConversationProjectMCPDefaultModeInherit,
-		KnowledgeBaseIDs: []string{"empty"},
-	})
-	if !errors.Is(err, ErrInvalidConversationProject) {
-		t.Fatalf("expected knowledge base without ready files to be rejected, got %v", err)
 	}
 }
 
@@ -260,25 +223,16 @@ func (s *projectDefaultConversationRepoStub) CreateConversation(_ context.Contex
 	return nil
 }
 
-type knowledgeBaseResolverStub struct {
-	resolveFiles func(context.Context, uint, []string) ([]domainknowledgebase.KnowledgeBase, []domainconversation.FileObject, error)
-}
-
-func (s knowledgeBaseResolverStub) ResolveFiles(ctx context.Context, userID uint, publicIDs []string) ([]domainknowledgebase.KnowledgeBase, []domainconversation.FileObject, error) {
-	return s.resolveFiles(ctx, userID, publicIDs)
-}
-
 func TestEditProjectPreservesOmittedHiddenDefaults(t *testing.T) {
 	for _, mode := range []string{domainconversation.ConversationProjectMCPDefaultModeCustom, domainconversation.ConversationProjectMCPDefaultModeInherit} {
 		t.Run(mode, func(t *testing.T) {
 			repo := &projectMetadataPatchRepository{project: domainconversation.ConversationProject{
 				UserID: 1, PublicID: "project-one", Name: "Before", DefaultModel: "retired-model", MCPDefaultMode: mode,
-				DefaultMCPToolIDs: []uint{7, 8}, DefaultSkillIDs: []uint{9}, DefaultKnowledgeBaseIDs: []string{"legacy-kb"},
+				DefaultMCPToolIDs: []uint{7, 8}, DefaultSkillIDs: []uint{9},
 			}}
 			service := &Service{repo: repo, cfg: config.NewRuntime(config.Config{MCPMaxSelectedToolsPerMessage: 1})}
 			name := "After"
-			knowledgeBases := []string{"legacy-kb"}
-			updated, err := service.UpdateConversationProject(context.Background(), 1, "project-one", ConversationProjectPatchInput{Name: &name, DefaultKnowledgeBaseIDs: &knowledgeBases})
+			updated, err := service.UpdateConversationProject(context.Background(), 1, "project-one", ConversationProjectPatchInput{Name: &name})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -306,9 +260,6 @@ func (r *projectMetadataPatchRepository) UpdateConversationProjectMetadataByPubl
 	r.patch = patch
 	if patch.Name != nil {
 		r.project.Name = *patch.Name
-	}
-	if patch.DefaultKnowledgeBaseIDs != nil {
-		r.project.DefaultKnowledgeBaseIDs = *patch.DefaultKnowledgeBaseIDs
 	}
 	return &r.project, nil
 }
