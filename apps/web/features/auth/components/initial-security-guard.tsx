@@ -21,7 +21,6 @@ import { TimeZoneSelect } from "@/shared/components/time-zone-select";
 
 const ADMIN_ONBOARDING_TIPS = [
   "adminTips.upstreams",
-  "adminTips.mcp",
   "adminTips.files",
   "adminTips.context",
   "adminTips.trace",

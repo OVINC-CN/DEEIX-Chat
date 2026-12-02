@@ -19,7 +19,7 @@ import type {
 
 const BASE_PATH = "/api/v1/me/model-providers";
 
-// A server from before per-model protocols (the desktop app can point at one) sends model names as
+// A server from before per-model protocols sends model names as
 // plain strings and no model protocol list. Responses are normalised here so the rest of the client
 // sees one shape: such a model runs on its provider's protocol.
 

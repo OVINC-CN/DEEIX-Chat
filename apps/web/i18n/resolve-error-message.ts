@@ -165,8 +165,6 @@ const SETTINGS_FIELD_LABELS: Record<AppLocale, Record<string, string>> = {
     "chat:default_system_prompt": "Global default system prompt",
     "chat:model_option_denied_paths": "Model option denylist",
     "chat:model_option_policy_mode": "Model option policy",
-    "desktop:download_enabled": "Desktop download entry",
-    "desktop:download_url": "Download URL",
     "personal_provider:blocked_hosts": "Blocked domains",
     "personal_provider:max_per_user": "Provider limit",
     "file:embedding_enabled": "Embedding",
@@ -174,7 +172,6 @@ const SETTINGS_FIELD_LABELS: Record<AppLocale, Record<string, string>> = {
     "file:file_full_context_max_bytes": "Full-text size limit",
     "file:full_context_max_tokens": "Full-text token limit",
     "file:full_context_pdf_max_pages": "Full-text page limit",
-    "mcp:mcp_enable": "MCP",
   },
   "zh-CN": {
     "auth:auto_link_verified_email": "同邮箱自动绑定",
@@ -217,8 +214,6 @@ const SETTINGS_FIELD_LABELS: Record<AppLocale, Record<string, string>> = {
     "chat:default_system_prompt": "全局默认系统提示词",
     "chat:model_option_denied_paths": "模型参数黑名单",
     "chat:model_option_policy_mode": "模型参数透传策略",
-    "desktop:download_enabled": "桌面端下载入口",
-    "desktop:download_url": "下载地址",
     "personal_provider:blocked_hosts": "域名黑名单",
     "personal_provider:max_per_user": "服务商上限",
     "file:embedding_enabled": "向量服务",
@@ -226,7 +221,6 @@ const SETTINGS_FIELD_LABELS: Record<AppLocale, Record<string, string>> = {
     "file:file_full_context_max_bytes": "全文大小上限",
     "file:full_context_max_tokens": "全文 Token 上限",
     "file:full_context_pdf_max_pages": "全文页数上限",
-    "mcp:mcp_enable": "MCP",
   },
 };
 

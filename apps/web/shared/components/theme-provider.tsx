@@ -83,7 +83,7 @@ export function ThemeProvider({
     mediaQuery.addEventListener("change", handleSystemThemeChange);
 
     // Follow changes made in another same-origin document (browser tabs, the
-    // desktop tab strip). `storage` only fires for writes from other documents.
+    // another browser tab). `storage` only fires for writes from other documents.
     const handleStorage = (event: StorageEvent) => {
       if (event.key !== null && event.key !== THEME_STORAGE_KEY && event.key !== THEME_PRESET_STORAGE_KEY) {
         return;

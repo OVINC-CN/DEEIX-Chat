@@ -80,11 +80,8 @@ export type ConversationStarredFilter = "all" | "starred" | "unstarred";
 export type ConversationShareFilter = "all" | "shared" | "unshared";
 export type ConversationProjectFilter = "all" | "unassigned" | string;
 export type ConversationProjectStatusFilter = "active" | "archived" | "all";
-export type ConversationProjectMCPDefaultMode = "inherit" | "custom";
 
-export type ConversationProjectDTO = Omit<ConversationProjectResponse, "mcpDefaultMode"> & {
-  mcpDefaultMode: ConversationProjectMCPDefaultMode;
-};
+export type ConversationProjectDTO = ConversationProjectResponse;
 
 export type MessageDTO = Omit<
   MessageResponse,
@@ -161,13 +158,9 @@ export type TraceEventDTO = MessageTraceEventResponse;
 
 export type CreateConversationRequest = ContractCreateConversationRequest;
 
-export type CreateConversationProjectRequest = Omit<ContractCreateConversationProjectRequest, "mcpDefaultMode"> & {
-  mcpDefaultMode?: ConversationProjectMCPDefaultMode;
-};
+export type CreateConversationProjectRequest = ContractCreateConversationProjectRequest;
 
-export type UpdateConversationProjectRequest = Omit<ContractUpdateConversationProjectRequest, "mcpDefaultMode"> & {
-  mcpDefaultMode?: ConversationProjectMCPDefaultMode;
-};
+export type UpdateConversationProjectRequest = ContractUpdateConversationProjectRequest;
 
 export type ReorderConversationProjectsRequest = ContractReorderConversationProjectsRequest;
 

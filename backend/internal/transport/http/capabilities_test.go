@@ -50,10 +50,4 @@ func TestCapabilitiesEndpoint(t *testing.T) {
 		}
 	}
 
-	local, _ := capabilitiesOf(t, config.Config{LocalMode: true})
-	for name, enabled := range local {
-		if want := name == "usageMetering"; enabled != want {
-			t.Errorf("local mode: %s = %v, want %v", name, enabled, want)
-		}
-	}
 }

@@ -19,7 +19,7 @@ import { listConversationRuns } from "@/shared/api/conversation";
 import type { ConversationOptions } from "@/shared/api/conversation-types";
 import { listPublicModels } from "@/shared/api/model";
 import type { PublicModelDTO } from "@/shared/api/model-types";
-import { getMCPPolicy, getModelOptionPolicy } from "@/shared/api/settings";
+import { getModelOptionPolicy } from "@/shared/api/settings";
 import { resolveAccessToken } from "@/shared/auth/resolve-access-token";
 import { type BillingDisplayCurrency, normalizeBillingDisplayCurrency } from "@/entities/billing";
 import {
@@ -337,13 +337,6 @@ function resolveNativeToolKeys(raw: string): string[] {
   );
 }
 
-function resolveMCPMaxSelectedTools(value: unknown): number {
-  const numeric = typeof value === "number" ? value : Number(value);
-  if (!Number.isFinite(numeric) || numeric <= 0) {
-    return 32;
-  }
-  return Math.min(Math.floor(numeric), 128);
-}
 
 function toChatModelOption(
   item: PublicModelDTO,
@@ -415,7 +408,6 @@ export function useChatModelOptions({
   const [billingDisplayCurrency, setBillingDisplayCurrency] = React.useState<BillingDisplayCurrency>("USD");
   const [billingDisplayUsdToCnyRate, setBillingDisplayUsdToCnyRate] = React.useState<number | null>(null);
   const [modelOptionPolicy, setModelOptionPolicy] = React.useState<ModelOptionPolicy | null>(null);
-  const [mcpMaxSelectedTools, setMCPMaxSelectedTools] = React.useState(32);
   const activeConversationRef = React.useRef<string | null>(null);
   const userSelectedModelRef = React.useRef(false);
   // Inputs of the last default-model resolution other than the catalog itself (see below).
@@ -515,16 +507,14 @@ export function useChatModelOptions({
           setModelsErrorMsg(t("signInRequired"));
           return;
         }
-        const [catalog, billingConfig, nextMCPPolicy] = await Promise.all([
+        const [catalog, billingConfig] = await Promise.all([
           loadModelCatalog(token),
           getBillingConfig(token).catch((): null => null),
-          getMCPPolicy(token).catch((): null => null),
         ]);
         if (cancelled) {
           return;
         }
         applyModelCatalog(catalog);
-        setMCPMaxSelectedTools(resolveMCPMaxSelectedTools(nextMCPPolicy?.maxSelectedToolsPerMessage));
         setBillingCostAvailable((billingConfig?.config.mode ?? "self") !== "self");
         setBillingDisplayCurrency(normalizeBillingDisplayCurrency(billingConfig?.config.displayCurrency));
         setBillingDisplayUsdToCnyRate(billingConfig?.config.usdToCNYRate ?? null);
@@ -681,7 +671,6 @@ export function useChatModelOptions({
     billingDisplayUsdToCnyRate,
     billingEnabled: billingCostAvailable,
     modelOptionPolicy,
-    mcpMaxSelectedTools,
     selectedPlatformModelName,
     setSelectedPlatformModelName: selectPlatformModelName,
     setSelectedPlatformModelNameAutomatically: (model: string) => {

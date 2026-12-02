@@ -1,4 +1,4 @@
-// Package secretbox 加密需要可还原的敏感数据（上游 API Key、TOTP 密钥、MCP 令牌等）。
+// Package secretbox 加密需要可还原的敏感数据（上游 API Key、TOTP 密钥等）。
 //
 // 服务器要用明文调用外部服务，所以这里是可解密的加密而不是哈希：能同时拿到数据库与主密钥的人
 // 可以解密。载荷格式为 v1:<base64(nonce || AES-256-GCM 密文)>，密钥为主密钥的 SHA-256。

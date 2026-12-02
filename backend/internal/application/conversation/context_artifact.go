@@ -373,11 +373,7 @@ func fallbackFileSourceID(file AttachmentInput) string {
 }
 
 func toolArtifactContent(row domainconversation.ToolCall) string {
-	if strings.EqualFold(strings.TrimSpace(row.ToolType), "mcp_attachment") {
-		if content := imageAttachmentAnalysisText(row.OutputJSON); content != "" {
-			return content
-		}
-	}
+
 	switch strings.TrimSpace(row.Status) {
 	case "error", "failed":
 		return textutil.FirstNonEmpty(row.ErrorJSON, row.OutputJSON)

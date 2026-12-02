@@ -15,7 +15,6 @@ import (
 var secretColumns = map[repository.SecretField]struct{ table, column string }{
 	repository.SecretFieldUpstreamAPIKeys:        {"llm_upstreams", "api_keys_enc"},
 	repository.SecretFieldPersonalProviderAPIKey: {"llm_user_providers", "api_key_enc"},
-	repository.SecretFieldMCPAuthToken:           {"mcp_servers", "auth_token_enc"},
 	repository.SecretFieldIdentityProviderSecret: {"identity_providers", "client_secret_encrypted"},
 	repository.SecretFieldTOTPSecret:             {"identity_mfa_settings", "totp_secret_encrypted"},
 	repository.SecretFieldModerationText:         {"content_moderation_events", "encrypted_text"},

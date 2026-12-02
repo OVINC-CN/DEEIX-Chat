@@ -2,13 +2,11 @@
 
 import * as React from "react";
 
-import { DEFAULT_DESKTOP_DOWNLOAD_URL, type FeaturePolicy, getFeaturePolicy } from "@/shared/api/settings";
+import { type FeaturePolicy, getFeaturePolicy } from "@/shared/api/settings";
 import { resolveAccessToken } from "@/shared/auth/resolve-access-token";
 
 const DEFAULT_FEATURE_POLICY: FeaturePolicy = {
   processTraceEnabled: true,
-  desktopDownloadEnabled: true,
-  desktopDownloadURL: DEFAULT_DESKTOP_DOWNLOAD_URL,
 };
 
 let cachedFeaturePolicy: FeaturePolicy | null = null;

@@ -108,7 +108,7 @@ func TestRenderSkillPromptUsesCustomContract(t *testing.T) {
 }
 
 func TestResolveSkillPromptsRejectsTooManySelectedSkills(t *testing.T) {
-	service := &Service{cfg: config.NewRuntime(config.Config{MCPMaxSelectedToolsPerMessage: 2})}
+	service := &Service{cfg: config.NewRuntime(config.Config{MaxSelectedSkillsPerMessage: 2})}
 	_, err := service.resolveSkillPrompts(context.Background(), SendMessageInput{
 		SkillIDs: []uint{1, 2, 3},
 	})

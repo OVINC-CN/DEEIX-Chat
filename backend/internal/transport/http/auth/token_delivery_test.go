@@ -39,8 +39,8 @@ func TestIsNativeClient(t *testing.T) {
 		"":         false,
 		"web":      false,
 		"browser":  false,
-		"desktop":  true,
-		"Desktop":  true,
+		"desktop":  false,
+		"Desktop":  false,
 		" mobile ": true,
 		"tv":       false,
 	}
@@ -56,17 +56,17 @@ func TestIsNativeClient(t *testing.T) {
 // 否则同源 XSS 就能把 HttpOnly cookie 升级为可外传的长期凭据。
 func TestIsNativeClientRejectsWebOrigins(t *testing.T) {
 	cases := map[string]bool{
-		"":                             true, // 原生 HTTP 客户端不发 Origin
-		"tauri://localhost":            true, // macOS / Linux webview
-		"http://tauri.localhost":       true, // Windows webview
-		"HTTP://TAURI.LOCALHOST/":      true,
+		"":                             true,  // 原生 HTTP 客户端不发 Origin
+		"tauri://localhost":            false, // macOS / Linux webview
+		"http://tauri.localhost":       false, // Windows webview
+		"HTTP://TAURI.LOCALHOST/":      false,
 		"http://localhost:3000":        false, // 开发页面
 		"https://chat.example.com":     false, // 生产页面
 		"https://tauri.localhost.evil": false, // 主机名必须精确匹配
 		"https://evil.tauri.localhost": false,
 	}
 	for origin, want := range cases {
-		c, _ := newTestContext(t, http.MethodPost, "", map[string]string{ClientPlatformHeader: "desktop", "Origin": origin})
+		c, _ := newTestContext(t, http.MethodPost, "", map[string]string{ClientPlatformHeader: "mobile", "Origin": origin})
 		if got := isNativeClient(c); got != want {
 			t.Fatalf("isNativeClient(origin=%q) = %v, want %v", origin, got, want)
 		}
@@ -83,7 +83,7 @@ func TestReadRefreshTokenUsesCookieForBrowsers(t *testing.T) {
 }
 
 func TestReadRefreshTokenUsesBodyForNativeClients(t *testing.T) {
-	c, _ := newTestContext(t, http.MethodPost, `{"refreshToken":" from-body "}`, map[string]string{ClientPlatformHeader: "desktop"})
+	c, _ := newTestContext(t, http.MethodPost, `{"refreshToken":" from-body "}`, map[string]string{ClientPlatformHeader: "mobile"})
 	c.Request.AddCookie(&http.Cookie{Name: refreshTokenCookieName, Value: "from-cookie"})
 
 	if got := readRefreshToken(c); got != "from-body" {
@@ -143,7 +143,7 @@ func TestRespondWithSessionBrowserUsesCookieOnly(t *testing.T) {
 }
 
 func TestRespondWithSessionNativeUsesBodyOnly(t *testing.T) {
-	c, recorder := newTestContext(t, http.MethodPost, "", map[string]string{ClientPlatformHeader: "desktop"})
+	c, recorder := newTestContext(t, http.MethodPost, "", map[string]string{ClientPlatformHeader: "mobile"})
 	h := &Handler{}
 
 	h.respondWithSession(c, sampleLoginResult())
@@ -161,7 +161,7 @@ func TestRespondWithSessionNativeUsesBodyOnly(t *testing.T) {
 }
 
 func TestRespondWithSessionNativeTwoFactorChallengeHasNoRefreshToken(t *testing.T) {
-	c, recorder := newTestContext(t, http.MethodPost, "", map[string]string{ClientPlatformHeader: "desktop"})
+	c, recorder := newTestContext(t, http.MethodPost, "", map[string]string{ClientPlatformHeader: "mobile"})
 	h := &Handler{}
 
 	h.respondWithSession(c, &appauth.LoginResult{TwoFactorRequired: true, TwoFactorChallengeToken: "challenge"})

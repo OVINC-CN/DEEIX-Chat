@@ -52,7 +52,7 @@ func (s *Service) resolveSkillPrompts(ctx context.Context, input SendMessageInpu
 }
 
 func (s *Service) resolveMaxSelectedSkillsPerMessage() int {
-	return s.resolveMaxSelectedToolsPerMessage()
+	return s.resolveSkillSelectionLimit()
 }
 
 func normalizeSelectedSkillIDs(ids []uint) []uint {

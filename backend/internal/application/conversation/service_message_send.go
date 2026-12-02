@@ -16,7 +16,6 @@ import (
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/background"
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/zap"
 )
@@ -105,18 +104,12 @@ func (s *Service) sendMessageInternal(
 			attribute.String("conversation.model", strings.TrimSpace(input.PlatformModelName)),
 			attribute.Bool("conversation.stream", preferStream),
 			attribute.Int("conversation.file_count", len(input.FileIDs)),
-			attribute.Int("conversation.tool_count", len(input.SelectedToolIDs)),
 		),
 	)
 	defer func() {
 		platformtracing.RecordError(sendSpan, retErr)
 		sendSpan.End()
 	}()
-
-	// application 层保留兜底校验，保证非 HTTP 调用路径也遵守同一 MCP 工具数量策略。
-	if err := s.ValidateSelectedToolIDs(input.SelectedToolIDs); err != nil {
-		return nil, err
-	}
 
 	startedAt := time.Now()
 	runID := normalizeRunID(input.ClientRunID)
@@ -157,7 +150,6 @@ func (s *Service) sendMessageInternal(
 	var toolCallRows []model.ToolCall
 	var persistedToolCallKeys map[string]struct{}
 	var totalServerSideToolUsage map[string]int64
-	var totalMCPToolUsage []MCPToolUsageItem
 	// plan 在路由解析后固化本轮请求形状；在此之前中断时其零值即“尚无有效请求参数”。
 	var plan routeGenerationPlan
 	runner := &messageGenerationRunner{
@@ -216,7 +208,6 @@ func (s *Service) sendMessageInternal(
 				Route:                    runState.route,
 				EffectiveOptions:         plan.filteredOptions,
 				ServerSideToolUsage:      totalServerSideToolUsage,
-				MCPToolUsage:             totalMCPToolUsage,
 				StartedAt:                startedAt,
 				ReuseUserMessage:         reuseUserMessage,
 			}); retained != nil {
@@ -432,42 +423,9 @@ func (s *Service) sendMessageInternal(
 	currentAttachments := filterCurrentAttachments(conversationAttachments)
 	userMessage.Attachments = marshalAttachmentSnapshots(currentAttachments)
 
-	toolRuntime, err := s.resolveSelectedToolRuntime(ctx, input.SelectedToolIDs)
-	if err != nil {
-		retErr = err
-		return nil, err
-	}
-	imageAttachmentRoutingActive := toolRuntime.attachmentProcessor != nil
-	imageProcessing, err := s.processImageAttachments(ctx, imageAttachmentProcessingInput{
-		UserID:         input.UserID,
-		ConversationID: input.ConversationID,
-		MessageID:      assistantMessage.ID,
-		RequestID:      input.RequestID,
-		RunID:          runID,
-		UserPrompt:     input.Content,
-		Attachments:    currentAttachments,
-		Runtime:        toolRuntime,
-		TraceRecorder:  traceRecorder,
-	})
-	toolCallRows = append(toolCallRows, imageProcessing.Rows...)
-	mergeToolCallPersistenceKeys(&persistedToolCallKeys, imageProcessing.PersistedToolCallKeys)
-	totalMCPToolUsage = mergeMCPToolUsage(totalMCPToolUsage, imageProcessing.MCPToolUsage)
-	if err != nil {
-		retErr = err
-		return nil, err
-	}
-	if imageProcessing.Routed {
-		toolRuntime = toolRuntime.withoutAttachmentProcessor()
-		if len(toolCallRows) >= s.resolveMaxToolCallsPerRun() {
-			toolRuntime = toolRuntime.withoutDefinitions()
-		}
-	}
-
 	fileContextPlan := buildConversationFileContextPlan(conversationAttachments, cfg)
-	if imageProcessing.Routed {
-		fileContextPlan = withoutCurrentImageAttachments(fileContextPlan)
-	}
-	userCtx := userContextInput{ImageAnalyses: imageProcessing.Analyses}
+
+	userCtx := userContextInput{}
 	// 组件状态只认本轮实际发送的历史：被压缩快照覆盖的消息已不在提示词里，其上的组件状态不再注入。
 	userCtx.UIStates = resolveBranchUIStates(cfg, promptMessages, input.UIStates)
 	if promptScope.Snapshot != nil {
@@ -483,7 +441,7 @@ func (s *Service) sendMessageInternal(
 	// 文件上下文展示按本次路由的最终决定呈现（原生 PDF、模型不支持的图片），而不只是路由无关的文件规划；
 	// 原生文档在这里读取一次，路由提示词与故障转移共用同一份缓存，展示与实际请求一致。
 	nativeInputCache := newNativeInputCache()
-	fileTrace := attachmentRouteTrace{fileMode: fileMode, items: attachmentProcessTraceItems(fileContextPlan.Attachments), skipImages: imageAttachmentRoutingActive}
+	fileTrace := attachmentRouteTrace{fileMode: fileMode, items: attachmentProcessTraceItems(fileContextPlan.Attachments), skipImages: false}
 	fileTrace.resolve(ctx, s, route, fileContextPlan.Attachments, nativeInputCache)
 	if traceRecorder != nil && fileTrace.visible() {
 		traceRecorder.appendProcessSection(fileTrace.summary, fileTrace.markdown, fileTrace.payload, messageTraceStatusStreaming)
@@ -518,8 +476,6 @@ func (s *Service) sendMessageInternal(
 		NativeInputs:            nativeInputCache,
 		DynamicContext:          userCtx,
 		SkillPrompts:            skillPrompts,
-		ToolRuntime:             toolRuntime,
-		SkipImageAttachments:    imageAttachmentRoutingActive,
 		Config:                  cfg,
 	}
 	promptPlan, reasoningContentPassback, err := s.planRoutePrompt(ctx, input.UserID, routePromptInput, route)
@@ -537,7 +493,6 @@ func (s *Service) sendMessageInternal(
 		input:                  input,
 		conversation:           conversation,
 		cfg:                    cfg,
-		tools:                  toolRuntime.definitions,
 		promptCacheSessionKey:  promptCacheSessionKey,
 		statefulContextConfig:  buildPromptContextConfigSignature(cfg),
 		normalizedBranchReason: normalizedBranchReason,
@@ -659,8 +614,6 @@ func (s *Service) sendMessageInternal(
 
 	// 路由已最终确定，后续工具回灌沿用该路由的请求形状。
 	routeConfig := plan.routeConfig
-	generateInput := plan.generateInput
-	llmMessages := plan.llmMessages
 	fullLLMMessages := plan.fullLLMMessages
 	filteredOptions := plan.filteredOptions
 	reasoningContentPassback = plan.reasoningContentPassback
@@ -675,195 +628,9 @@ func (s *Service) sendMessageInternal(
 		runner.usage.setObservedUsage(totalUsage)
 	}
 	totalServerSideToolUsage = addServerSideToolUsage(nil, upstreamOutput.ServerSideToolUsage)
-	remainingToolCalls := max(s.resolveMaxToolCallsPerRun()-len(imageProcessing.Rows), 0)
-	llmCallCount := runner.llmRequestCount
-	toolLedger := newToolExecutionLedger()
-	toolHistoryTrimmedForRun := false
-	// 工具回灌的每次上游调用都独立计费：按本条消息已产生的用量加本次调用的预估成本校验预留，
-	// 余额不足时在发起调用前终止，已产生的用量走中断结算。
-	ensureFollowUpBudget := func(nextInput llm.GenerateInput) error {
-		return s.ensureUsageBudgetCoversEstimate(ctx, input.UsageAuthorization, route, filteredOptions, followUpUsageBudgetEstimate(
-			runner.usage.billedUsage(),
-			estimateBillableInputTokens(nextInput, llmMessages),
-			filteredOptions,
-		))
-	}
-
-	for len(upstreamOutput.ToolCalls) > 0 && llmCallCount < runner.maxLLMCalls && remainingToolCalls > 0 {
-		pendingToolCalls := upstreamOutput.ToolCalls
-		if len(pendingToolCalls) > remainingToolCalls {
-			pendingToolCalls = pendingToolCalls[:remainingToolCalls]
-		}
-		reasoningContent := ""
-		if reasoningContentPassback {
-			reasoningContent = outputReasoningContent(upstreamOutput)
-		}
-		assistantToolMessage := llm.Message{
-			Role:             "assistant",
-			Content:          assistantText,
-			ReasoningContent: reasoningContent,
-			ToolCalls:        pendingToolCalls,
-		}
-		toolResultTokenBudget := resolveToolResultTokenBudget(
-			generateInput,
-			llmMessages,
-			assistantToolMessage,
-			route.UpstreamModel,
-			route.ModelCapabilitiesJSON,
-			cfg.ContextWindowFallbackTokens,
-		)
-		toolCtx, toolSpan := platformtracing.Start(ctx, "conversation.tool.execute",
-			trace.WithAttributes(
-				attribute.Int64("conversation.id", int64(input.ConversationID)),
-				attribute.Int64("user.id", int64(input.UserID)),
-				attribute.Int("conversation.tool.request_count", len(upstreamOutput.ToolCalls)),
-				attribute.Int("conversation.tool.remaining_count", remainingToolCalls),
-				attribute.Int64("conversation.tool.result_token_budget", toolResultTokenBudget),
-			),
-		)
-		toolResult := s.executeAssistantToolCalls(toolCtx, executeAssistantToolCallsInput{
-			UserID:            input.UserID,
-			ConversationID:    input.ConversationID,
-			MessageID:         assistantMessage.ID,
-			RequestID:         input.RequestID,
-			RunID:             runID,
-			ToolCalls:         pendingToolCalls,
-			ToolCallLimit:     remainingToolCalls,
-			TraceRecorder:     traceRecorder,
-			ToolNameMap:       toolRuntime.nameMap,
-			MCPBindings:       toolRuntime.mcpBindings,
-			ToolSchemas:       toolRuntime.schemas,
-			Ledger:            toolLedger,
-			ResultTokenBudget: toolResultTokenBudget,
-		})
-		toolSpan.SetAttributes(
-			attribute.Int("conversation.tool.executed_count", len(toolResult.Rows)),
-			attribute.Int("conversation.tool.result_count", len(toolResult.ToolResults)),
-		)
-		if toolExecutionHasError(toolResult.Rows) {
-			toolSpan.SetStatus(codes.Error, "tool execution failed")
-		}
-		toolSpan.End()
-		toolCallRows = append(toolCallRows, toolResult.Rows...)
-		mergeToolCallPersistenceKeys(&persistedToolCallKeys, toolResult.PersistedToolCallKeys)
-		totalMCPToolUsage = mergeMCPToolUsage(totalMCPToolUsage, toolResult.MCPToolUsage)
-		remainingToolCalls -= len(toolResult.Rows)
-		if toolResult.FatalErr != nil {
-			retErr = wrapUpstreamRequestError(toolResult.FatalErr)
-			return nil, retErr
-		}
-		if len(toolResult.ToolResults) == 0 {
-			break
-		}
-		assistantToolMessage.ToolCalls = toolResult.ExecutedToolCalls
-		llmMessages = append(llmMessages,
-			assistantToolMessage,
-			llm.Message{
-				Role:        "tool",
-				ToolResults: toolResult.ToolResults,
-			},
-		)
-		var toolHistoryTrimmed bool
-		llmMessages, toolHistoryTrimmed = trimToolFollowUpHistory(
-			generateInput,
-			llmMessages,
-			route.UpstreamModel,
-			route.ModelCapabilitiesJSON,
-			cfg.ContextWindowFallbackTokens,
-		)
-		if toolHistoryTrimmed {
-			toolHistoryTrimmedForRun = true
-			sendSpan.SetAttributes(attribute.Bool("conversation.tool.history_trimmed", true))
-		}
-		var toolResultsRebalanced bool
-		llmMessages, toolResultsRebalanced = rebalanceToolFollowUpResults(
-			generateInput,
-			llmMessages,
-			route.UpstreamModel,
-			route.ModelCapabilitiesJSON,
-			cfg.ContextWindowFallbackTokens,
-		)
-		if toolResultsRebalanced {
-			sendSpan.SetAttributes(attribute.Bool("conversation.tool.results_rebalanced", true))
-		}
-
-		followUpInput := generateInput
-		if llmCallCount+1 >= runner.maxLLMCalls {
-			followUpInput.Messages = buildFinalToolSynthesisMessages(llmMessages, "The maximum number of LLM calls for this run has been reached. Stop calling tools and produce the final answer based on the tool results already available. If the information is insufficient, state the missing information directly.")
-			followUpInput.Tools = nil
-			followUpInput.DisableTools = true
-			followUpInput.PreviousResponseID = ""
-			applyOpenAIResponsesInstructions(route, routeConfig.Endpoint, &followUpInput)
-		} else if !toolHistoryTrimmed && !toolResultsRebalanced && routeConfig.Endpoint == llm.EndpointResponses && supportsPreviousResponseIDRoute(route) && strings.TrimSpace(upstreamOutput.ResponseID) != "" {
-			followUpInput.PreviousResponseID = strings.TrimSpace(upstreamOutput.ResponseID)
-			followUpInput.Messages = []llm.Message{{Role: "tool", ToolResults: toolResult.ToolResults}}
-		} else {
-			followUpInput.Messages = llmMessages
-			followUpInput.PreviousResponseID = ""
-			applyOpenAIResponsesInstructions(route, routeConfig.Endpoint, &followUpInput)
-		}
-
-		if budgetErr := ensureFollowUpBudget(followUpInput); budgetErr != nil {
-			retErr = budgetErr
-			return nil, retErr
-		}
-		nextOutput, nextErr := runner.generate(ctx, followUpInput, llmMessages)
-		if generationCanceled(ctx, nextErr) {
-			retErr = ErrMessageGenerationCanceled
-			return nil, retErr
-		}
-		if nextErr != nil {
-			s.routeResolver.MarkRouteFailure(ctx, route, nextErr)
-			retErr = wrapUpstreamRequestError(nextErr)
-			return nil, retErr
-		}
-		s.routeResolver.MarkRouteSuccess(ctx, route)
-		totalUsage = mergeFollowUpUsage(totalUsage, nextOutput, runner.usage)
-		totalServerSideToolUsage = addServerSideToolUsage(totalServerSideToolUsage, nextOutput.ServerSideToolUsage)
-		upstreamOutput = nextOutput
-		llmCallCount = runner.llmRequestCount
-		assistantText = upstreamOutput.Text
-		nextNativeToolRows := upstreamServerToolCallRows(upstreamOutput, runID)
-		toolCallRows = append(toolCallRows, nextNativeToolRows...)
-	}
-	if len(upstreamOutput.ToolCalls) > 0 && remainingToolCalls <= 0 && llmCallCount < runner.maxLLMCalls {
-		finalInput := generateInput
-		finalInput.Messages = buildFinalToolSynthesisMessages(llmMessages, "The maximum number of tool calls for this run has been reached. Stop calling tools and produce the final answer based on the tool results already available. If the information is insufficient, state the missing information directly.")
-		finalInput.Tools = nil
-		finalInput.DisableTools = true
-		finalInput.PreviousResponseID = ""
-		applyOpenAIResponsesInstructions(route, routeConfig.Endpoint, &finalInput)
-		if budgetErr := ensureFollowUpBudget(finalInput); budgetErr != nil {
-			retErr = budgetErr
-			return nil, retErr
-		}
-		nextOutput, nextErr := runner.generate(ctx, finalInput, llmMessages)
-		if generationCanceled(ctx, nextErr) {
-			retErr = ErrMessageGenerationCanceled
-			return nil, retErr
-		}
-		if nextErr != nil {
-			s.routeResolver.MarkRouteFailure(ctx, route, nextErr)
-			retErr = wrapUpstreamRequestError(nextErr)
-			return nil, retErr
-		}
-		s.routeResolver.MarkRouteSuccess(ctx, route)
-		totalUsage = mergeFollowUpUsage(totalUsage, nextOutput, runner.usage)
-		totalServerSideToolUsage = addServerSideToolUsage(totalServerSideToolUsage, nextOutput.ServerSideToolUsage)
-		upstreamOutput = nextOutput
-		llmCallCount++
-		assistantText = upstreamOutput.Text
-		nextNativeToolRows := upstreamServerToolCallRows(upstreamOutput, runID)
-		toolCallRows = append(toolCallRows, nextNativeToolRows...)
-	}
-
 	effectiveInputTokens := runner.usage.effectiveInputTokens(plan.estimatedPromptTokens)
 	effectiveOutputTokens, effectiveReasoningTokens := runner.usage.effectiveOutputTokens()
 
-	if toolRunFinalAnswerMissing(upstreamOutput, len(toolCallRows) > 0, llmCallCount, runner.maxLLMCalls, remainingToolCalls) {
-		retErr = ErrToolRunFinalAnswerMissing
-		return nil, retErr
-	}
 	if strings.TrimSpace(assistantText) == "" && len(upstreamOutput.GeneratedImages) == 0 {
 		retErr = ErrUpstreamEmptyResponse
 		return nil, retErr
@@ -889,15 +656,10 @@ func (s *Service) sendMessageInternal(
 		ContextConfig:     gen.statefulContextConfig,
 		ContextState:      gen.statefulContextState,
 		Messages:          buildNextStatefulPrefixMessages(fullLLMMessages, assistantText, assistantReasoningContent),
-		Tools:             toolRuntime.definitions,
 		Options:           filteredOptions,
 	})
 	responseIDForPersistence := upstreamOutput.ResponseID
 	// 历史裁剪后的上游 response 不再代表数据库可重建的完整历史，禁止跨轮复用。
-	if toolHistoryTrimmedForRun {
-		responseIDForPersistence = ""
-		statefulPromptFingerprint = ""
-	}
 
 	run.InputTokens = effectiveInputTokens
 	run.OutputTokens = effectiveOutputTokens
@@ -1050,7 +812,6 @@ func (s *Service) sendMessageInternal(
 		CacheWrite5mTokens:    totalUsage.CacheWrite5mTokens,
 		CacheWrite1hTokens:    totalUsage.CacheWrite1hTokens,
 		ServerSideToolUsage:   totalServerSideToolUsage,
-		MCPToolUsage:          totalMCPToolUsage,
 		LLMCallCount:          runner.completedLLMCallCount,
 		LatencyMS:             time.Since(startedAt).Milliseconds(),
 		StartedAt:             startedAt,

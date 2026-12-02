@@ -11,7 +11,7 @@ server:
   # Optional. Change these values only when exposed ports or public URLs differ.
   # Optional. If http_port changes, also update the compose port mapping.
   http_port: "8080"
-  cors_allow_origin: "http://localhost:8080,http://127.0.0.1:8080,tauri://localhost,http://tauri.localhost"
+  cors_allow_origin: "http://localhost:8080,http://127.0.0.1:8080"
   trusted_proxies: "127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,::1/128,fc00::/7"
   public_api_base_url: "http://localhost:8080"
   public_web_base_url: "http://localhost:8080"
@@ -26,10 +26,8 @@ server:
 
 security:
   # Required. Replace both values with strong random secrets before deployment.
-  # Required. data_encryption_key protects upstream API keys, SSO secrets, MCP tokens, and TOTP secrets.
+  # Required. data_encryption_key protects upstream API keys, SSO secrets, and TOTP secrets.
   jwt_secret: "change-me-dev-jwt-secret"
-  # Required only when an MCP Server uses ${DEEIX_SIGNED_USER_CONTEXT}.
-  mcp_user_context_secret: ""
   data_encryption_key: "change-me-dev-data-encryption-key-32-bytes-min"
   # Optional. Previous data_encryption_key values, kept so data encrypted with them stays readable.
   # To change the key, set data_encryption_key to the new value, move the old one here and restart. Stored data is

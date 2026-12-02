@@ -92,11 +92,6 @@ type NativeToolDefinitionResponse struct {
 	UsageAliases   []string       `json:"usageAliases"`
 }
 
-// MCPPolicyResponse 返回聊天侧需要遵守的 MCP 工具运行策略。
-type MCPPolicyResponse struct {
-	MaxSelectedToolsPerMessage int `json:"maxSelectedToolsPerMessage"`
-}
-
 // ChatContextPolicyResponse 返回聊天侧上下文能力策略。
 type ChatContextPolicyResponse struct {
 	ContextCompactEnabled bool `json:"contextCompactEnabled"`
@@ -105,10 +100,6 @@ type ChatContextPolicyResponse struct {
 // FeaturePolicyResponse 返回用户侧功能开关策略。
 type FeaturePolicyResponse struct {
 	ProcessTraceEnabled bool `json:"processTraceEnabled"`
-	// DesktopDownloadEnabled 为 true 时网页端用户菜单展示「下载桌面端」入口；桌面端内由前端自行隐藏。
-	DesktopDownloadEnabled bool `json:"desktopDownloadEnabled"`
-	// DesktopDownloadURL 为桌面端下载页地址；入口关闭时为空串。
-	DesktopDownloadURL string `json:"desktopDownloadURL"`
 }
 
 // FeaturePolicyResponseDoc 是用户侧功能开关策略的响应包裹，仅用于 Swagger。

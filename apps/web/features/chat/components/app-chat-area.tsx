@@ -30,7 +30,6 @@ import { useChatAttachments } from "@/features/chat/hooks/use-chat-attachments";
 import { useChatComposerSelection } from "@/features/chat/hooks/use-chat-composer-selection";
 import { useChatConversationActions } from "@/features/chat/hooks/use-chat-conversation-actions";
 import { useChatFileDrag } from "@/features/chat/hooks/use-chat-file-drag";
-import { useChatMCPTools } from "@/features/chat/hooks/use-chat-mcp-tools";
 import { useChatUIComponents } from "@/features/chat/hooks/use-chat-ui-components";
 import { UIBlockActionsProvider, UIBlockRegistryProvider } from "@/shared/components/markdown/ui-blocks";
 import { useChatMediaAttachmentActions } from "@/features/chat/hooks/use-chat-media-attachment-actions";
@@ -52,7 +51,6 @@ import { useChatVisualPrompt } from "@/features/chat/hooks/use-chat-visual-promp
 import { useChatConversationDefaults } from "@/features/chat/hooks/use-chat-conversation-defaults";
 import { useChatTemporaryRuntime } from "@/features/chat/hooks/use-chat-temporary-runtime";
 import { useChatUIBlockStateRuntime } from "@/features/chat/hooks/use-chat-ui-block-state";
-import { filterAvailableMCPToolIDs } from "@/features/chat/model/chat-mcp-tool-defaults";
 import type {
   ChatRegenerateReasoningOptions,
 } from "@/features/chat/model/chat-reasoning-effort";
@@ -62,7 +60,6 @@ import { cn } from "@/lib/utils";
 import type { ConversationDTO, ConversationOptions } from "@/shared/api/conversation-types";
 import { useAuthSession } from "@/shared/auth/auth-session-context";
 import { DeleteFilesOption } from "@/entities/file";
-import { hasMultipleImageAttachmentProcessors, normalizeImageAttachmentProcessorSelection } from "@/entities/mcp";
 import { resolveChatContentWidthClassName } from "@/entities/user-settings";
 
 const EMPTY_CONVERSATION_OPTIONS: ConversationOptions = {};
@@ -236,7 +233,6 @@ export function AppChatArea() {
     billingDisplayUsdToCnyRate,
     billingEnabled,
     modelOptionPolicy,
-    mcpMaxSelectedTools,
     selectedPlatformModelName,
     setSelectedPlatformModelName,
     setSelectedPlatformModelNameAutomatically,
@@ -299,9 +295,7 @@ export function AppChatArea() {
     [modelOptionPolicyDisabled, options, requestControls],
   );
   const {
-    selectedToolIDs,
     selectedSkills,
-    setSelectedToolIDs,
     setSelectedSkills,
   } = useChatComposerSelection({
     conversationKey: selectionConversationKey,
@@ -311,17 +305,6 @@ export function AppChatArea() {
     storageScope: user?.publicID ?? "",
   });
   const {
-    availableTools,
-    toolsLoading,
-    defaultToolIDs,
-    defaultToolsReady,
-    onDefaultToolIDsChange,
-  } = useChatMCPTools({
-    mcpMaxSelectedTools,
-    selectedToolIDs,
-    setSelectedToolIDs,
-  });
-  const {
     uiComponents,
     uiComponentsLoading,
     defaultUIComponentIDs,
@@ -329,44 +312,18 @@ export function AppChatArea() {
     setSelectedUIComponents,
   } = useChatUIComponents();
   const newConversationSelectionKey = `${newConversationRevision}:${newConversationProjectID || "unassigned"}`;
-  const newConversationDefaultMCPToolIDs = React.useMemo(
-    () => normalizeImageAttachmentProcessorSelection(
-      filterAvailableMCPToolIDs(
-        newConversationProject?.mcpDefaultMode === "custom"
-          ? newConversationProject.defaultMCPToolIDs
-          : defaultToolIDs,
-        availableTools,
-        mcpMaxSelectedTools,
-      ),
-      availableTools,
-    ),
-    [availableTools, defaultToolIDs, mcpMaxSelectedTools, newConversationProject],
-  );
   const newConversationDefaultSkillIDs = React.useMemo(
-    () => (newConversationProject?.defaultSkillIDs ?? []).slice(0, mcpMaxSelectedTools),
-    [mcpMaxSelectedTools, newConversationProject],
+    () => (newConversationProject?.defaultSkillIDs ?? []).slice(0, 32),
+    [newConversationProject],
   );
-  const { onSelectedSkillsChange, onSelectedToolsChange: applySelectedToolsChange } = useChatConversationDefaults({
+  const { onSelectedSkillsChange } = useChatConversationDefaults({
     conversationID,
     contextKey: newConversationSelectionKey,
     defaultsPending: newConversationDefaultsPending,
-    defaultMCPToolIDs: newConversationDefaultMCPToolIDs,
     defaultSkillIDs: newConversationDefaultSkillIDs,
-    mcpDefaultsPending: toolsLoading || !defaultToolsReady,
-    setSelectedToolIDs,
     setSelectedSkills,
   });
-  const onSelectedToolsChange = React.useCallback((nextToolIDs: number[]) => {
-    if (hasMultipleImageAttachmentProcessors(nextToolIDs, availableTools)) {
-      toast.error(t("composer.mcpImageProcessorLimitTitle"), {
-        description: t("composer.mcpImageProcessorLimitDescription"),
-      });
-      return;
-    }
-    applySelectedToolsChange(nextToolIDs);
-  }, [applySelectedToolsChange, availableTools, t]);
   const htmlVisualPrompt = useChatVisualPrompt();
-
   const {
     uploading,
     uploadingAttachments,
@@ -422,7 +379,6 @@ export function AppChatArea() {
     activeConversation: currentConversation,
     selectedPlatformModelName,
     modelOptions,
-    selectedToolIDs,
     selectedSkills,
     uiComponentIDs: effectiveUIComponentIDs,
     htmlVisualPromptEnabled: htmlVisualPrompt.enabled,
@@ -610,24 +566,12 @@ export function AppChatArea() {
   }, [conversationID, modelsErrorMsg, t, visibleMessages]);
 
   const effectiveOptions = modelOptionPolicyDisabled ? EMPTY_CONVERSATION_OPTIONS : options;
-  const temporaryAvailableTools = React.useMemo(
-    () => availableTools.filter((tool) => tool.attachmentInputMode !== "image"),
-    [availableTools],
-  );
-  const temporarySelectedToolIDs = React.useMemo(() => {
-    const supportedIDs = new Set(temporaryAvailableTools.map((tool) => tool.id));
-    return selectedToolIDs.filter((id) => supportedIDs.has(id));
-  }, [selectedToolIDs, temporaryAvailableTools]);
-  const temporarySelectedSkillIDs = React.useMemo(
-    () => selectedSkills.map((skill) => skill.id),
-    [selectedSkills],
-  );
+  const temporarySelectedSkillIDs = React.useMemo(() => selectedSkills.map((skill) => skill.id), [selectedSkills]);
   const temporaryRuntime = useChatTemporaryRuntime({
     active: temporaryMode,
     draft,
     model: selectedPlatformModelName,
     options: requestOptions,
-    selectedToolIDs: temporarySelectedToolIDs,
     selectedSkillIDs: temporarySelectedSkillIDs,
     uiComponentIDs: effectiveUIComponentIDs,
     htmlVisualPromptEnabled: htmlVisualPrompt.enabled,
@@ -728,10 +672,7 @@ export function AppChatArea() {
     billingDisplayUsdToCnyRate,
     billingEnabled,
     selectedPlatformModelName,
-    availableTools: temporaryMode ? temporaryAvailableTools : availableTools,
-    selectedToolIDs: temporaryMode ? temporarySelectedToolIDs : selectedToolIDs,
     selectedSkills,
-    defaultToolIDs,
     uiComponents: uiComponents ?? EMPTY_LIST,
     uiComponentsLoading,
     selectedUIComponentIDs: effectiveUIComponentIDs,
@@ -739,8 +680,6 @@ export function AppChatArea() {
     onSelectedUIComponentsChange: setSelectedUIComponents,
     queuedMessages: temporaryMode ? EMPTY_LIST : queuedMessages,
     htmlVisualPromptEnabled: htmlVisualPrompt.enabled,
-    maxSelectedTools: mcpMaxSelectedTools,
-    toolsLoading,
     options: effectiveOptions,
     defaultOptions: selectedModelDefaultOptions,
     modelOptionPolicy,
@@ -751,10 +690,8 @@ export function AppChatArea() {
     onDraftChange: setDraft,
     onModelChange: setSelectedPlatformModelName,
     onModelCatalogRefresh: refreshModelCatalogForComposer,
-    onSelectedToolsChange,
-    maxSelectedSkills: mcpMaxSelectedTools,
+    maxSelectedSkills: 32,
     onSelectedSkillsChange,
-    onDefaultToolsChange: onDefaultToolIDsChange,
     onHTMLVisualPromptChange: htmlVisualPrompt.setEnabled,
     onOptionsChange: setModelOptions,
     controlSelections,

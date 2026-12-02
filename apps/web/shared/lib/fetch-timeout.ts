@@ -1,6 +1,6 @@
 // Response-header timeouts that work on every supported runtime.
 //
-// The macOS desktop shell supports WKWebView down to macOS 10.15 (Safari <= 15.6), which lacks
+// Older WebKit versions lack
 // AbortSignal.timeout and AbortSignal.any. This helper builds the same behavior from
 // AbortController + setTimeout and a manual abort listener instead.
 

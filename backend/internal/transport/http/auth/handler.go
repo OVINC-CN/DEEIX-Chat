@@ -753,7 +753,7 @@ func (h *Handler) ExchangeProviderBindBridgeGrant(c *gin.Context) {
 
 // StartProviderAuthBridge godoc
 // @Summary 创建第三方登录授权桥事务
-// @Description 为 Web、App 或桌面公共客户端创建 PKCE 保护的 OAuth 授权事务；外部身份源仅回调当前 DEEIX 实例
+// @Description 为 Web 或移动公共客户端创建 PKCE 保护的 OAuth 授权事务；外部身份源仅回调当前 DEEIX 实例
 // @Tags auth
 // @Accept json
 // @Produce json

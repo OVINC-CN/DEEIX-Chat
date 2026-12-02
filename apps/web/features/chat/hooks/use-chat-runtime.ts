@@ -93,7 +93,6 @@ export function useChatRuntime({
   activeConversation,
   selectedPlatformModelName,
   modelOptions,
-  selectedToolIDs,
   selectedSkills,
   uiComponentIDs,
   htmlVisualPromptEnabled,
@@ -130,7 +129,6 @@ export function useChatRuntime({
   activeConversation: ConversationDTO | null;
   selectedPlatformModelName: string;
   modelOptions: ChatModelOption[];
-  selectedToolIDs: number[];
   selectedSkills: SkillSummaryDTO[];
   uiComponentIDs: number[];
   htmlVisualPromptEnabled: boolean;
@@ -210,7 +208,6 @@ export function useChatRuntime({
     activeConversation,
     selectedPlatformModelName,
     modelOptions,
-    selectedToolIDs,
     selectedSkills,
     uiComponentIDs,
     htmlVisualPromptEnabled,

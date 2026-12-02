@@ -33,7 +33,7 @@ type AboutSettingsContentProps = {
   versionBadgeContent?: ReactNode;
   versionBadgeTooltip?: ReactNode;
   versionActions?: ReactNode;
-  // Extra lines under the version (e.g. how the desktop app was distributed).
+  // Extra lines under the version.
   // Supplied by the caller so this panel stays free of platform concerns.
   versionDetails?: ReactNode;
   // Extra sections appended after the product details (e.g. admin-only settings).

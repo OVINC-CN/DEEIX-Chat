@@ -9,7 +9,7 @@ import (
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/ports/llm"
 )
 
-func TestBuildPromptPlanLayersStableDynamicAndToolGuidance(t *testing.T) {
+func TestBuildPromptPlanLayersStableAndDynamicContext(t *testing.T) {
 	base := []llm.Message{
 		{Role: "system", Content: "用户偏好：回答简洁"},
 		{Role: "user", Content: "第一轮问题"},
@@ -69,39 +69,30 @@ func TestBuildPromptPlanLayersStableDynamicAndToolGuidance(t *testing.T) {
 				},
 			},
 		},
-		ToolRuntime: selectedToolRuntime{
-			definitions: []llm.ToolDefinition{{
-				Name:        "search_web",
-				Description: "搜索网页",
-				InputSchema: []byte(`{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}`),
-			}},
-		},
 		Config: config.Config{},
 	})
 
 	// 文件已随所属轮次写入对话，规划器不再在开头插入文件 system 消息。
-	if len(plan.Messages) != 5 {
-		t.Fatalf("expected 5 messages, got %#v", plan.Messages)
+	if len(plan.Messages) != 4 {
+		t.Fatalf("expected 4 messages, got %#v", plan.Messages)
 	}
 	if plan.Messages[0].Content != "用户偏好：回答简洁" {
 		t.Fatalf("expected existing system policy first, got %#v", plan.Messages[0])
 	}
-	if !strings.HasPrefix(strings.TrimSpace(plan.Messages[1].Content), "# tool_use") {
-		t.Fatalf("expected tool guidance after leading system messages, got %#v", plan.Messages[1])
-	}
-	for index := 0; index <= 1; index++ {
+
+	for index := 0; index < 1; index++ {
 		if plan.Messages[index].CacheControl == nil || plan.Messages[index].CacheControl.Type != "ephemeral" {
 			t.Fatalf("expected leading system message %d to be cacheable, got %#v", index, plan.Messages[index].CacheControl)
 		}
 	}
-	if plan.Messages[2].Content != "第一轮问题" || plan.Messages[2].CacheControl != nil {
-		t.Fatalf("expected historical user content to stay raw and unmarked, got %#v", plan.Messages[2])
+	if plan.Messages[1].Content != "第一轮问题" || plan.Messages[1].CacheControl != nil {
+		t.Fatalf("expected historical user content to stay raw and unmarked, got %#v", plan.Messages[1])
 	}
 
 	// 本轮 user：动态上下文在前、原文在最后（问题收尾）。本轮没有文件或图片可供下一轮重现，
 	// 缓存断点退到上一条消息末尾，动态上下文与原文都不进入缓存边界。
-	if plan.Messages[3].CacheControl == nil {
-		t.Fatalf("expected the previous message to close the cached prefix, got %#v", plan.Messages[3])
+	if plan.Messages[2].CacheControl == nil {
+		t.Fatalf("expected the previous message to close the cached prefix, got %#v", plan.Messages[2])
 	}
 	last := plan.Messages[len(plan.Messages)-1]
 	if len(last.Parts) != 2 {
@@ -125,7 +116,7 @@ func TestBuildPromptPlanLayersStableDynamicAndToolGuidance(t *testing.T) {
 	if block := promptTraceBlock(plan.Trace, PromptBlockStableContext); block == nil || block.TokenEstimate != 8 || block.SourceCount != 1 {
 		t.Fatalf("expected conversation file trace block, got %#v", block)
 	}
-	for _, blockKind := range []PromptBlockKind{PromptBlockTranscript, PromptBlockStableContext, PromptBlockHistoricalEvidence, PromptBlockDynamicContext, PromptBlockToolGuidance} {
+	for _, blockKind := range []PromptBlockKind{PromptBlockTranscript, PromptBlockStableContext, PromptBlockHistoricalEvidence, PromptBlockDynamicContext} {
 		if !promptTraceHasBlock(plan.Trace, blockKind) {
 			t.Fatalf("expected trace to contain %s, got %#v", blockKind, plan.Trace.Blocks)
 		}

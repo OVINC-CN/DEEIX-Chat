@@ -1,6 +1,6 @@
 # DEEIX Chat Backend
 
-DEEIX Chat 后端是 Go API 服务，负责认证、用户、对话、模型渠道、模型能力、文件处理、MCP 工具、官方原生工具、计费、支付、系统设置、审计日志与可观测性等核心业务。
+DEEIX Chat 后端是 Go API 服务，负责认证、用户、对话、模型渠道、模型能力、文件处理、官方原生工具、计费、支付、系统设置、审计日志与可观测性等核心业务。
 
 ## 技术栈
 
@@ -12,7 +12,6 @@ DEEIX Chat 后端是 Go API 服务，负责认证、用户、对话、模型渠�
 - Swagger (`swag`)
 - S3 兼容对象存储（可选）
 - OpenTelemetry Trace（可选）
-- MCP Streamable HTTP JSON-RPC（可选）
 
 ## 运行时与目录结构
 
@@ -131,7 +130,6 @@ cp deploy/config.full.example.yaml config.yaml
 - `HTTP_PORT`：HTTP 端口
 - `FRONTEND_DIST_DIR`：静态前端目录；Docker 镜像默认使用 `/app/frontend/out`
 - `JWT_SECRET`：JWT 签名密钥
-- `MCP_USER_CONTEXT_SECRET`：MCP 用户上下文签名密钥；启用 `${DEEIX_SIGNED_USER_CONTEXT}` 时必须配置，并应与外部 MCP 网关共享
 - `MYSQL_DSN`：MySQL DSN
 - `REDIS_ADDR` / `REDIS_USERNAME` / `REDIS_PASSWORD` / `REDIS_DB` / `REDIS_TLS_ENABLED` / `REDIS_TLS_INSECURE_SKIP_VERIFY`：Redis 连接配置；`REDIS_TLS_INSECURE_SKIP_VERIFY` 会跳过证书校验，除非非标准 TLS 端点要求，否则保持关闭
 - `STORAGE_BACKEND`：`local` 或 `s3`
@@ -180,7 +178,7 @@ observability:
 
 ## OAuth 公共客户端授权桥（多端暂未发布）
 
-Web、App 和桌面端统一通过当前实例完成第三方 OAuth 回调。部署必须提供外部可访问的 `PUBLIC_API_BASE_URL`，身份源回调格式为：
+Web 与移动客户端统一通过当前实例完成第三方 OAuth 回调。部署必须提供外部可访问的 `PUBLIC_API_BASE_URL`，身份源回调格式为：
 
 ```text
 <PUBLIC_API_BASE_URL>/api/v1/auth/providers/<provider-slug>/callback
@@ -289,7 +287,7 @@ R2、OSS、MinIO、AWS S3 等统一走 S3 兼容协议，不为不同厂商维�
 
 | 位置 | 内容 | 写入方 |
 |---|---|---|
-| `internal/infra/catalogdata/data/*.json.gz` | 内置快照，随二进制发布（`go:embed`） | `make catalog-snapshot`；发布镜像与桌面端发布时刷新 |
+| `internal/infra/catalogdata/data/*.json.gz` | 内置快照，随二进制发布（`go:embed`） | `make catalog-snapshot`；发布镜像时刷新 |
 | `storage/catalogs/models-dev.json`、`storage/catalogs/openrouter-pricing.json` | 运行时最近一次同步结果（明文 JSON） | 管理员同步成功时写入；首次启动或缓存比内置快照旧时由内置快照写入 |
 
 运行时以 storage 中的数据为准；缺失、损坏、格式过旧或比内置快照旧时使用内置快照并写入 storage 作为种子。之后照常按需同步远端（models.dev 在管理员编辑模型或查看目录状态且超过 24 小时时后台同步；后台「编辑模型 → 模型能力」的「同步目录」会同时立即同步 models.dev 与 OpenRouter，对应 `POST /admin/llm/model-catalog/refresh` 与 `GET /admin/billing/official-pricing/openrouter?refresh=true`；OpenRouter 定价在管理员打开官方价格时按 24 小时有效期刷新）。远端不可达时继续使用已有数据，内网与离线部署也始终有可用目录；OpenRouter 定价来自内置快照时接口返回 `origin: "builtin"`，管理端会提示价格可能已变化。
@@ -311,7 +309,7 @@ go run ./cmd/catalog-snapshot -only models-dev          # 只刷新指定数据�
 go run ./cmd/catalog-snapshot -models-dev-input api.json  # 从本地文件生成，不访问网络
 ```
 
-刷新默认关闭，构建时按需开启：发布镜像（`.github/workflows/image.yml`）传 `--build-arg REFRESH_CATALOG_SNAPSHOTS=true`，桌面端发布设 `DEEIX_REFRESH_CATALOG_SNAPSHOTS=1`，两者都以 `-keep-on-error` 先刷新一次再编译，拉取或校验失败（条目数异常偏少）时保留仓库中已提交的快照，构建不受外部服务影响。直接 `docker build .` 用仓库中的快照，不访问网络。
+刷新默认关闭，构建时按需开启：发布镜像（`.github/workflows/image.yml`）传 `--build-arg REFRESH_CATALOG_SNAPSHOTS=true`，镜像构建以 `-keep-on-error` 先刷新一次再编译，拉取或校验失败（条目数异常偏少）时保留仓库中已提交的快照，构建不受外部服务影响。直接 `docker build .` 用仓库中的快照，不访问网络。
 
 ## GeoIP
 
@@ -388,7 +386,7 @@ OCR 引擎配置由后台文件设置管理，当前支持 RapidOCR、Tesseract 
 - `inputModalities`：覆盖 models.dev 目录中的输入模态，取值为 `text`、`image`、`pdf`、`audio`、`video`；用于纠正目录、关闭某类原生输入，或为第三方 OpenAI 兼容地址开启原生 PDF。
 - `image.stream`：仅对图像类模型能力生效；未配置时保持默认流式，显式写 `false` 时关闭图像流式调用。
 
-用户手写 `tools` 时，只有命中 `nativeToolKeys` 的官方原生工具会作为官方工具保留，工具子参数会随该工具透传；普通用户不能通过 JSON 自行启用未被管理员允许的 MCP Tool 或官方原生工具。MCP Tool 仍必须由管理员在工具页配置和启用。
+用户手写 `tools` 时，只有命中 `nativeToolKeys` 的官方原生工具会作为官方工具保留，工具子参数会随该工具透传；普通用户不能通过 JSON 自行启用未被管理员允许的官方原生工具。
 
 ## 模型熔断
 
@@ -458,36 +456,6 @@ OpenAI 的 `X-Client-Request-Id` 要求每次请求使用唯一值，应配置�
 
 显式缓存当前只接受 `ttl=30m`。隐式缓存使用上游默认保留策略；DEEIX 不配置或透传保留策略。未声明能力的兼容中转站不会收到 `prompt_cache_key`、`prompt_cache_options` 或 `prompt_cache_breakpoint`。DEEIX 不再依赖上游错误文本执行无记忆缓存重试。
 
-## MCP 工具
-
-MCP 能力由后台工具设置管理：
-
-- 后台配置 MCP Server，服务地址必填，可配置鉴权密钥与请求头。
-- Server 创建后默认启用，可同步远端 MCP Tool。
-- 工具可单独启停；用户在聊天输入区选择可用工具。
-- 单次 run 支持最大 LLM 调用轮数、最大工具调用次数、并发数、超时和失败重试配置。
-- 工具调用结果会进入消息处理轨迹，前端与“处理链路 / 思考链路”并列展示工具链路。
-
-管理员可在 MCP Server 的请求头中配置签名用户上下文头：把某个请求头的值填为占位符 `${DEEIX_SIGNED_USER_CONTEXT}`，每次用户工具调用时该头会被替换为 HMAC-SHA256 签名的 token，签名密钥来自独立的 `MCP_USER_CONTEXT_SECRET`，默认有效期 5 分钟。MCP 服务端或外部网关可用同一 MCP 密钥校验，按用户隔离单租户 MCP 工具。工具同步时会忽略该占位符，不会把占位符原文发送给 MCP。启用了占位符但未配置签名密钥时，工具调用会失败并不会发送请求。未配置占位符的服务端不会收到任何额外请求头。
-
-签名密钥对所有 MCP 服务端共用，token payload 因此除了用户身份还带有目标与调用标识，服务端应一并校验：
-
-- `user_id`、`conversation_id`：当前用户与会话。
-- `request_id`：一次用户触发的 run，同一 run 内多次工具调用共用，不能用作单次调用的幂等键。
-- `aud`：管理员在 DEEIX 中注册的该服务端 BaseURL 原文。服务端与自身配置的注册地址做精确字符串比较即可，不要从请求的 Host 或路径推导；不匹配即为被重放到其他服务端的 token。
-- `jti`：每次工具调用签发一次。DEEIX 对同一次调用的自动重试沿用同一 token，服务端在 `exp` 之前收到重复 `jti` 且 payload 相同时应视为幂等重试（返回首次结果或直接去重），而不是拒绝。
-- `exp`：过期时间（Unix 秒）。
-
-计费侧把一次用户触发的多轮 LLM + 工具调用视为一次 run 汇总统计。
-
-官方原生工具按上游返回的调用次数生成独立服务项；是否计费和每次调用价格由管理员在计费设置中统一配置，价格填 `0` 表示不单独计费。工具返回内容产生的模型 token 仍按模型定价计算。OpenRouter 官方模型价格导入会忽略这类工具按次费用（例如 `web_search`），避免与原生工具计费重复；模型输入、输出、缓存和 token 阶梯价格仍按模型定价导入。
-
-OpenRouter 快速配置只要求基础 `prompt`、`completion` 有效；无法映射的图片、音频、独立 1 小时缓存价格等附加字段会被忽略并提示，不阻断其余价格导入。`min_prompt_tokens` 的覆盖从超过阈值时生效；多个覆盖同时命中时，按原数组顺序逐字段覆盖，后出现的值优先。带时间条件的覆盖不会作为常驻 token 阶梯导入。
-
-导入的缓存写入价格保留官方公布值，包括显式的 `0`。`cacheWritePriceBasis=direct` 表示直接按配置价格计费；Claude 导入使用 `anthropic_5m`，表示价格已包含 5 分钟缓存写入费用，原生 Anthropic 的 1 小时价格按该配置值的 `8/5` 计算，兼容协议直接使用配置值。此规则不导入独立的 `input_cache_write_1h` 价格。未指定基准的已有配置沿用原有协议倍率。基准随价格保存、编辑及 JSON 导入导出一起保留。
-
-旧版官方价格目录缓存会触发刷新；上游不可用时仍返回基础价格，并标记旧缓存。旧缓存丢失覆盖顺序的阶梯、v3/v4 中经过换算而无法还原的 Claude 缓存写入价格会跳过并提示，刷新成功后恢复完整的可导入字段。
-
 ## 版本信息
 
 `GET /api/v1/version` 是公开接口，返回当前版本、提交、构建时间和 `buildID`，用于前端定期检测新部署并提示用户刷新。该接口设置为 no-store，避免被 CDN 或浏览器长期缓存。
@@ -502,7 +470,7 @@ OpenTelemetry Trace 为可选能力，当前覆盖：
 - MySQL Gorm callback
 - Redis 命令
 - S3 Put/Open/Delete，其中 Open 覆盖完整 reader 生命周期
-- 出站 HTTP：LLM、MCP、Embedding、OAuth/OIDC、GeoIP、文件提取/OCR
+- 出站 HTTP：LLM、OAuth/OIDC、GeoIP、文件提取/OCR
 - 会话关键路径：发送、LLM 生成、工具执行、持久化
 
 Trace 不记录 prompt、文件内容、工具参数、API Key 或鉴权密钥。

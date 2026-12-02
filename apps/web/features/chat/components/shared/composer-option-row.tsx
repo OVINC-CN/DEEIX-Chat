@@ -6,7 +6,7 @@ import type * as React from "react";
 import { cn } from "@/lib/utils";
 
 // Hover and keyboard focus share one tint across the composer's option popovers (knowledge bases,
-// interactive components, MCP tools), so the pointer reads the same in every list.
+// interactive components, skills), so the pointer reads the same in every list.
 export const composerOptionRowHoverClassName =
   "enabled:hover:bg-accent/70 enabled:hover:text-foreground focus-visible:bg-accent/70 focus-visible:text-foreground";
 

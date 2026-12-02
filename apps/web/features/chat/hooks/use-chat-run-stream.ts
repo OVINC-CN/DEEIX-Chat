@@ -73,7 +73,6 @@ export function useChatRunStream({
       options,
       effectiveAttachments,
       platformModelName,
-      selectedToolIDs,
       selectedSkills,
       uiComponentIDs,
       uiStates,
@@ -93,7 +92,6 @@ export function useChatRunStream({
       options: ConversationOptions;
       effectiveAttachments: PendingAttachment[];
       platformModelName: string;
-      selectedToolIDs: number[];
       selectedSkills: SkillSummaryDTO[];
       uiComponentIDs: number[];
       uiStates?: MessageUIStateInput[];
@@ -256,7 +254,6 @@ export function useChatRunStream({
           contentType: effectiveAttachments.length > 0 ? "mixed" : "text",
           content,
           controls,
-          selectedToolIDs: selectedToolIDs.length > 0 ? selectedToolIDs : undefined,
           skillIDs: selectedSkills.length > 0 ? selectedSkills.map((skill) => skill.id) : undefined,
           htmlVisualPrompt: htmlVisualPromptEnabled || undefined,
           uiComponentIDs: uiComponentIDs.length > 0 ? uiComponentIDs : undefined,

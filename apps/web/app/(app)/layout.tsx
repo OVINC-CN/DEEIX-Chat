@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono } from "next/font/google";
 
-import { DesktopBootstrap, DesktopUpdateNotifier } from "@/features/desktop";
 import { AppVersionGuard } from "@/features/shell";
 import { AppI18nProvider } from "@/i18n/app-i18n-provider";
 import { CapabilitiesProvider } from "@/shared/capabilities";
@@ -19,7 +18,6 @@ import "streamdown/styles.css";
 // Font-face registration only; which family a surface uses is set by the theme
 // tokens in globals.css (`--font-sans` etc.), hence the namespaced variables.
 // `display: "optional"` avoids the metric-fallback swap frame on cold start —
-// the desktop webview has no warm cache, so it would show on every launch.
 // Options are written out per call: next/font rejects spreads.
 const jetBrainsMono = JetBrains_Mono({
   variable: "--font-jetbrains-mono",
@@ -62,15 +60,12 @@ export default function RootLayout({
         <BrandingProvider>
           <AppI18nProvider>
             <ThemeProvider>
-                <DesktopBootstrap>
                   <CapabilitiesProvider>
                     {children}
                     <AppVersionGuard />
-                    <DesktopUpdateNotifier />
                     <LegacyPWAServiceWorkerMigration />
                     <DevtoolsBrandBanner />
                   </CapabilitiesProvider>
-                </DesktopBootstrap>
                 <Toaster />
             </ThemeProvider>
           </AppI18nProvider>

@@ -180,25 +180,6 @@ func (h *Handler) GetModelOptionPolicy(c *gin.Context) {
 	})
 }
 
-// GetMCPPolicy godoc
-// @Summary 查询 MCP 工具运行策略
-// @Tags settings
-// @Produce json
-// @Security BearerAuth
-// @Success 200 {object} response.Envelope
-// @Router /settings/mcp-policy [get]
-func (h *Handler) GetMCPPolicy(c *gin.Context) {
-	cfg := h.runtime.Snapshot()
-	limit := cfg.MCPMaxSelectedToolsPerMessage
-	if limit <= 0 {
-		limit = config.DefaultMCPMaxSelectedToolsPerMessage
-	}
-	if limit > config.MaxMCPSelectedToolsPerMessage {
-		limit = config.MaxMCPSelectedToolsPerMessage
-	}
-	response.Success(c, MCPPolicyResponse{MaxSelectedToolsPerMessage: limit})
-}
-
 // GetChatContextPolicy godoc
 // @Summary 查询聊天上下文策略
 // @Tags settings
@@ -213,7 +194,7 @@ func (h *Handler) GetChatContextPolicy(c *gin.Context) {
 
 // GetFeaturePolicy godoc
 // @Summary 查询用户侧功能开关策略
-// @Description 返回管理员配置的用户侧功能开关，包括知识库、处理轨迹与网页端「下载桌面端」入口
+// @Description 返回管理员配置的用户侧功能开关，包括处理轨迹显示策略
 // @Tags settings
 // @Produce json
 // @Security BearerAuth
@@ -223,16 +204,12 @@ func (h *Handler) GetFeaturePolicy(c *gin.Context) {
 	response.Success(c, featurePolicyResponse(h.runtime.Snapshot()))
 }
 
-// featurePolicyResponse 把运行时配置映射为用户侧功能开关；下载地址不合法时一并关闭下载入口。
+// featurePolicyResponse 把运行时配置映射为用户侧功能开关。
 func featurePolicyResponse(cfg config.Config) FeaturePolicyResponse {
 	resp := FeaturePolicyResponse{
 		ProcessTraceEnabled: cfg.ProcessTraceEnabled,
 	}
-	downloadURL := strings.TrimSpace(cfg.DesktopDownloadURL)
-	if cfg.DesktopDownloadEnabled && appsettings.IsValidDesktopDownloadURL(downloadURL) {
-		resp.DesktopDownloadEnabled = true
-		resp.DesktopDownloadURL = downloadURL
-	}
+
 	return resp
 }
 

@@ -35,8 +35,6 @@ const (
 	// defaultHTTPShutdownTimeoutSeconds 是优雅关停排空 in-flight 请求的默认窗口。
 	// 容器编排下应小于 terminationGracePeriodSeconds，为强断兜底与资源释放留余量。
 	defaultHTTPShutdownTimeoutSeconds = 10
-	// DefaultDesktopDownloadURL 是桌面端下载页的默认地址。
-	DefaultDesktopDownloadURL = "https://deeix.com/download"
 	// DefaultPersonalProvidersMaxPerUser 是每个用户可添加的个人模型服务默认上限。
 	DefaultPersonalProvidersMaxPerUser = 10
 	// MaxPersonalProvidersMaxPerUser 是管理员可配置的上限。
@@ -55,17 +53,15 @@ const (
 	MaxContextCompactTriggerPercent     = 95
 )
 
-// defaultCORSAllowOrigin 末尾两项是 Tauri 桌面端 webview 的 Origin（macOS/Linux 用 tauri://，Windows 用 http://tauri.localhost）。
-const defaultCORSAllowOrigin = "http://127.0.0.1:8080,http://localhost:8080,tauri://localhost,http://tauri.localhost"
+const defaultCORSAllowOrigin = "http://127.0.0.1:8080,http://localhost:8080"
 
 const (
 	// DefaultTurnstileSiteverifyURL 是 Cloudflare Turnstile 默认校验端点。
 	DefaultTurnstileSiteverifyURL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
 
-	// DefaultMCPMaxSelectedToolsPerMessage 是单次消息可选择 MCP 工具数量的默认值。
-	DefaultMCPMaxSelectedToolsPerMessage = 32
-	// MaxMCPSelectedToolsPerMessage 是运行时配置允许的安全上限，防止一次请求暴露过多工具 schema。
-	MaxMCPSelectedToolsPerMessage = 128
+	DefaultMaxSelectedSkillsPerMessage = 32
+	// MaxSelectedSkillsPerMessage 是运行时配置允许的安全上限，防止一次请求暴露过多工具 schema。
+	MaxSelectedSkillsPerMessage = 128
 
 	// EmbeddingDimensionsPolicySend 在 Embedding 请求中携带 dimensions 参数。
 	EmbeddingDimensionsPolicySend = "send"
@@ -278,9 +274,8 @@ type yamlConfig struct {
 		ShutdownTimeoutSeconds   int    `yaml:"shutdown_timeout_seconds"`
 	} `yaml:"server"`
 	Security struct {
-		JWTSecret            string `yaml:"jwt_secret"`
-		MCPUserContextSecret string `yaml:"mcp_user_context_secret"`
-		DataEncryptionKey    string `yaml:"data_encryption_key"`
+		JWTSecret         string `yaml:"jwt_secret"`
+		DataEncryptionKey string `yaml:"data_encryption_key"`
 		// DataEncryptionKeysPrevious 是轮换前的旧主密钥，只用于解密存量数据。
 		DataEncryptionKeysPrevious []string `yaml:"data_encryption_keys_previous"`
 		SSRFProtectionEnabled      *bool    `yaml:"ssrf_protection_enabled"`
@@ -350,19 +345,14 @@ type yamlConfig struct {
 // 静态字段由 YAML/ENV 加载；动态字段由 settings.RuntimeSettings.ApplyTo 从数据库覆盖。
 type Config struct {
 	// ── 静态配置（YAML/ENV） ──
-	AppName          string
-	Env              string
-	BrandTitle       string
-	BrandShortName   string
-	BrandDescription string
-	BrandLogoURL     string
-	BrandFaviconURL  string
-	HTTPPort         string
-	// HTTPListenAddr 非空时优先于 HTTPPort，形如 "127.0.0.1:0"（本地模式）。
-	HTTPListenAddr string
-	// LocalMode 表示作为桌面 sidecar 运行；LocalDataDir 是其数据目录。
-	LocalMode                    bool
-	LocalDataDir                 string
+	AppName                      string
+	Env                          string
+	BrandTitle                   string
+	BrandShortName               string
+	BrandDescription             string
+	BrandLogoURL                 string
+	BrandFaviconURL              string
+	HTTPPort                     string
 	CORSAllowOrigin              string
 	TrustedProxies               string
 	PublicAPIBaseURL             string
@@ -374,7 +364,6 @@ type Config struct {
 	HTTPMaxHeaderBytes           int
 	HTTPShutdownTimeoutSeconds   int
 	JWTSecret                    string
-	MCPUserContextSecret         string
 	DataEncryptionKey            string
 	DataEncryptionKeysPrevious   []string // 轮换前的旧主密钥，只用于解密
 	SSRFProtectionEnabled        bool
@@ -469,9 +458,6 @@ type Config struct {
 	PersonalProvidersEnabled      bool   // 是否允许用户添加自己的模型服务
 	PersonalProvidersMaxPerUser   int    // 每个用户最多可添加的服务数
 	PersonalProvidersBlockedHosts string // 禁止接入的域名（逗号或换行分隔；精确匹配，*.example.com 匹配子域名）
-	// 桌面端下载入口配置
-	DesktopDownloadEnabled bool   // 是否在网页端用户菜单展示「下载桌面端」入口
-	DesktopDownloadURL     string // 桌面端下载页地址
 	// 存储配置
 	UserStorageQuotaBytes int64
 	MaxUploadFileBytes    int64
@@ -571,15 +557,8 @@ type Config struct {
 	ProcessTraceEnabled          bool // 是否启用消息处理轨迹
 	ProcessTracePersistInflight  bool // 是否在流式阶段持久化轨迹
 	ContextArtifactRetentionDays int  // 上下文证据保留天数，<=0 表示不自动过期
-	// MCP 配置
-	MCPEnable                     bool
-	MCPToolTimeoutSeconds         int
-	MCPToolRetryCount             int
-	MCPMaxConcurrentCalls         int
-	MCPMaxSelectedToolsPerMessage int
-	MCPMaxLLMCallsPerRun          int
-	MCPMaxToolCallsPerRun         int
-	MCPToolPrompt                 string
+	MaxSelectedSkillsPerMessage  int
+	MaxLLMCallsPerRun            int
 }
 
 // defaultYAMLPaths 固定读取仓库根目录的 config.yaml。
@@ -614,7 +593,6 @@ func Load() Config {
 		HTTPMaxHeaderBytes:           envOrInt("HTTP_MAX_HEADER_BYTES", yc.Server.MaxHeaderBytes, defaultHTTPMaxHeaderBytes),
 		HTTPShutdownTimeoutSeconds:   envOrInt("HTTP_SHUTDOWN_TIMEOUT_SECONDS", yc.Server.ShutdownTimeoutSeconds, defaultHTTPShutdownTimeoutSeconds),
 		JWTSecret:                    envOr("JWT_SECRET", yc.Security.JWTSecret, defaultJWTSecret),
-		MCPUserContextSecret:         envOr("MCP_USER_CONTEXT_SECRET", yc.Security.MCPUserContextSecret, ""),
 		DataEncryptionKey:            envOr("DATA_ENCRYPTION_KEY", yc.Security.DataEncryptionKey, defaultDataEncryptionKey),
 		DataEncryptionKeysPrevious:   envOrList("DATA_ENCRYPTION_KEYS_PREVIOUS", yc.Security.DataEncryptionKeysPrevious),
 		SSRFProtectionEnabled:        envOrBoolPtr("SSRF_PROTECTION_ENABLED", yc.Security.SSRFProtectionEnabled, false),
@@ -703,8 +681,6 @@ func Load() Config {
 		ModelOptionDeniedPaths:            DefaultModelOptionDeniedPathsJSON(),
 		KnowledgeBaseEnabled:              false,
 		PersonalProvidersMaxPerUser:       DefaultPersonalProvidersMaxPerUser,
-		DesktopDownloadEnabled:            true,
-		DesktopDownloadURL:                DefaultDesktopDownloadURL,
 		UserStorageQuotaBytes:             104857600,
 		MaxUploadFileBytes:                20971520,
 		MaxMessageFiles:                   10,
@@ -794,14 +770,8 @@ func Load() Config {
 		ProcessTraceEnabled:               true,
 		ProcessTracePersistInflight:       true,
 		ContextArtifactRetentionDays:      90,
-		MCPEnable:                         false,
-		MCPToolTimeoutSeconds:             10,
-		MCPToolRetryCount:                 0,
-		MCPMaxConcurrentCalls:             8,
-		MCPMaxSelectedToolsPerMessage:     DefaultMCPMaxSelectedToolsPerMessage,
-		MCPMaxLLMCallsPerRun:              5,
-		MCPMaxToolCallsPerRun:             8,
-		MCPToolPrompt:                     "",
+		MaxSelectedSkillsPerMessage:       DefaultMaxSelectedSkillsPerMessage,
+		MaxLLMCallsPerRun:                 5,
 	}
 }
 
@@ -852,11 +822,7 @@ func (c Config) Validate() error {
 	if strings.TrimSpace(c.CORSAllowOrigin) == "" || strings.TrimSpace(c.CORSAllowOrigin) == "*" {
 		return errors.New("invalid production config: CORS_ALLOW_ORIGIN must be explicitly set (wildcard * is not allowed)")
 	}
-	if c.LocalMode {
-		// 本地 sidecar 只在回环地址上服务，公共 URL 在监听后由实际端口填入；
-		// 其余生产级校验（密钥强度、CORS 白名单）对本地模式同样生效。
-		return nil
-	}
+
 	if err := validatePublicURL(c.PublicAPIBaseURL, "PUBLIC_API_BASE_URL"); err != nil {
 		return err
 	}
@@ -1106,7 +1072,7 @@ func (c Config) TrustedProxyList() []string {
 }
 
 // TrustedOutboundPolicy 返回部署级集成和可信私网重定向使用的全局 SSRF 白名单策略。
-// 管理员保存的模型、MCP、Embedding 和身份源 endpoint 由对应适配器按精确 origin 局部授权；
+// 管理员保存的模型 和身份源 endpoint 由对应适配器按精确 origin 局部授权；
 // 只有跨 origin 的私网重定向目标需要显式进入全局白名单。
 // 非法白名单在 Config.Validate 阶段阻止启动；此处保守回退为无白名单严格策略。
 func (c Config) TrustedOutboundPolicy() sharedsecurity.OutboundPolicy {

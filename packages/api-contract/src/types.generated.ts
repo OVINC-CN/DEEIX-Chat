@@ -1020,12 +1020,10 @@ export interface ConversationProjectListResponseDoc {
 export interface ConversationProjectResponse {
   color: string;
   createdAt: string;
-  defaultMCPToolIDs: number[];
   defaultModel: string;
   defaultSkillIDs: number[];
   description: string;
   icon: string;
-  mcpDefaultMode: string;
   name: string;
   publicID: string;
   sortOrder: number;
@@ -1181,8 +1179,6 @@ export interface CreateCheckoutRequest {
 export interface CreateConversationProjectRequest {
   /** @maxLength 32 */
   color?: string;
-  /** @maxItems 128 */
-  defaultMCPToolIDs?: number[];
   /** @maxLength 128 */
   defaultModel?: string;
   /** @maxItems 128 */
@@ -1191,7 +1187,6 @@ export interface CreateConversationProjectRequest {
   description?: string;
   /** @maxLength 32 */
   icon?: string;
-  mcpDefaultMode?: "inherit" | "custom";
   /** @maxLength 80 */
   name: string;
   /** @maxLength 12000 */
@@ -1330,14 +1325,6 @@ export interface CreateRedemptionCodeRequest {
   quantity?: number;
 }
 
-export interface CreateServerRequest {
-  authToken?: string;
-  baseURL: string;
-  headersJSON?: string;
-  name: string;
-  status?: string;
-}
-
 export interface CreateUpstreamRequest {
   /**
    * @minLength 2
@@ -1450,15 +1437,6 @@ export interface DeletePermissionGroupResponse {
 
 export interface DeletePermissionGroupResponseDoc {
   data: DeletePermissionGroupResponse;
-  errorMsg: string;
-}
-
-export interface DeleteServerResponse {
-  deleted: boolean;
-}
-
-export interface DeleteServerResponseDoc {
-  data: DeleteServerResponse;
   errorMsg: string;
 }
 
@@ -1587,10 +1565,6 @@ export interface ErrorLogResponse {
 }
 
 export interface FeaturePolicyResponse {
-  /** DesktopDownloadEnabled 为 true 时网页端用户菜单展示「下载桌面端」入口；桌面端内由前端自行隐藏。 */
-  desktopDownloadEnabled: boolean;
-  /** DesktopDownloadURL 为桌面端下载页地址；入口关闭时为空串。 */
-  desktopDownloadURL: string;
   processTraceEnabled: boolean;
 }
 
@@ -1851,10 +1825,6 @@ export interface ImportUpstreamModelsResponseDoc {
   errorMsg: string;
 }
 
-export interface LocalGrantExchangeRequest {
-  grant: string;
-}
-
 export interface LoginOptionsResponse {
   emailEnabled: boolean;
   emailRegistrationEnabled: boolean;
@@ -1890,7 +1860,7 @@ export interface LoginResponse {
   expiresAt: string;
   refreshExpiresAt: string;
   /**
-   * RefreshToken 仅在原生客户端（X-Client-Platform: desktop|mobile）请求时填充，
+   * RefreshToken 仅在原生客户端（X-Client-Platform: mobile）请求时填充，
    * 由客户端存入系统 keychain / SecureStore；浏览器响应中始终为空。
    */
   refreshToken?: string;
@@ -1912,10 +1882,6 @@ export interface LogoutResponse {
 
 export interface LogoutResponseDoc {
   data: LogoutResponse;
-  errorMsg: string;
-}
-
-export interface McpErrorDoc {
   errorMsg: string;
 }
 
@@ -3492,15 +3458,6 @@ export interface ReorderModelsRequest {
   modelIDs: number[];
 }
 
-export interface ReorderServerOrderItem {
-  serverID: number;
-  toolIDs: number[];
-}
-
-export interface ReorderServersRequest {
-  servers: ReorderServerOrderItem[];
-}
-
 export interface ResetUpstreamCircuitResponseDoc {
   data: CircuitResetResponse;
   errorMsg: string;
@@ -3643,8 +3600,6 @@ export interface SendMessageRequest {
   /** @maxLength 32 */
   parentMessagePublicID?: string;
   /** @maxItems 128 */
-  selectedToolIDs?: number[];
-  /** @maxItems 128 */
   skillIDs?: number[];
   /** @maxLength 32 */
   sourceMessagePublicID?: string;
@@ -3677,54 +3632,6 @@ export interface SendMessageResponse {
 export interface SendMessageResponseDoc {
   data: SendMessageResponse;
   errorMsg: string;
-}
-
-export interface ServerDataResponse {
-  server: ServerResponse;
-}
-
-export interface ServerDataResponseDoc {
-  data: ServerDataResponse;
-  errorMsg: string;
-}
-
-export interface ServerListResponse {
-  results: ServerResponse[];
-}
-
-export interface ServerListResponseDoc {
-  data: ServerListResponse;
-  errorMsg: string;
-}
-
-export interface ServerResponse {
-  activeToolCount: number;
-  baseURL: string;
-  createdAt: string;
-  headersJSON: string;
-  id: number;
-  lastError: string;
-  lastSyncedAt: string | null;
-  name: string;
-  requiresToolMetadataSyncConfirmation: boolean;
-  sortOrder: number;
-  status: string;
-  toolCount: number;
-  updatedAt: string;
-}
-
-export interface ServerToolOrderListResponse {
-  results: ServerToolOrderResponse[];
-}
-
-export interface ServerToolOrderListResponseDoc {
-  data: ServerToolOrderListResponse;
-  errorMsg: string;
-}
-
-export interface ServerToolOrderResponse {
-  server: ServerResponse;
-  tools: ToolResponse[];
 }
 
 export interface SetConversationArchiveRequest {
@@ -3971,8 +3878,6 @@ export interface TemporaryChatMessageRequest {
   /** @maxLength 128 */
   model: string;
   options?: Record<string, any>;
-  /** @maxItems 128 */
-  selectedToolIDs?: number[];
   /** @maxLength 64 */
   sessionID: string;
   /** @maxItems 128 */
@@ -4006,39 +3911,6 @@ export interface TemporaryChatUIStateRequest {
   state?: object;
   /** @maxLength 200 */
   title?: string;
-}
-
-export interface ToolListResponse {
-  results: ToolResponse[];
-}
-
-export interface ToolListResponseDoc {
-  data: ToolListResponse;
-  errorMsg: string;
-}
-
-export interface ToolResponse {
-  attachmentArgument: string;
-  attachmentEncoding: "" | "base64" | "data_url";
-  attachmentInputMode: "none" | "image";
-  attachmentPromptArgument: string;
-  createdAt: string;
-  description: string;
-  displayName: string;
-  id: number;
-  inputSchemaJSON: string;
-  name: string;
-  priceNanousd: number;
-  serverID: number;
-  serverName: string;
-  sortOrder: number;
-  status: string;
-  updatedAt: string;
-}
-
-export interface ToolResponseDoc {
-  data: ToolResponse;
-  errorMsg: string;
 }
 
 export interface TwoFactorCodeRequest {
@@ -4204,8 +4076,6 @@ export interface UpdateConversationLabelsRequest {
 export interface UpdateConversationProjectRequest {
   /** @maxLength 32 */
   color?: string;
-  /** @maxItems 128 */
-  defaultMCPToolIDs?: number[];
   /** @maxLength 128 */
   defaultModel?: string;
   /** @maxItems 128 */
@@ -4214,7 +4084,6 @@ export interface UpdateConversationProjectRequest {
   description?: string;
   /** @maxLength 32 */
   icon?: string;
-  mcpDefaultMode?: "inherit" | "custom";
   /** @maxLength 80 */
   name?: string;
   status?: "active" | "archived";
@@ -4342,26 +4211,6 @@ export interface UpdatePersonalProviderRequest {
   models?: PersonalProviderModelRequest[];
   /** @maxLength 64 */
   name?: string;
-}
-
-export interface UpdateServerToolsStatusRequest {
-  status: string;
-  toolIDs: number[];
-}
-
-export interface UpdateToolRequest {
-  attachmentArgument?: string;
-  attachmentEncoding?: "base64" | "data_url";
-  attachmentInputMode?: "none" | "image";
-  attachmentPromptArgument?: string;
-  description?: string;
-  displayName?: string;
-  /**
-   * PriceNanousd 单次调用价格（nano USD），0 表示不单独计费。
-   * @min 0
-   */
-  priceNanousd?: number;
-  status?: string;
 }
 
 export interface UpdateUpstreamRequest {
@@ -5672,7 +5521,7 @@ export namespace Admin {
   }
 
   /**
-   * @description 管理员分页查看对话运行轨迹、工具、MCP 与处理事件
+   * @description 管理员分页查看对话运行轨迹、工具与处理事件
    * @tags admin
    * @name ConversationEventsList
    * @summary 管理员查询对话事件
@@ -6752,171 +6601,6 @@ export namespace Admin {
     export type RequestBody = CleanupLogsRequest;
     export type RequestHeaders = {};
     export type ResponseBody = CleanupLogsResponseDoc;
-  }
-
-  /**
-   * @description 管理员查看已配置的 MCP 服务及其工具统计
-   * @tags admin-mcp
-   * @name McpServersList
-   * @summary 获取 MCP 服务列表
-   * @request GET:/admin/mcp/servers
-   * @secure
-   */
-  export namespace McpServersList {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = ServerListResponseDoc;
-  }
-
-  /**
-   * @description 管理员创建一个 MCP 服务配置
-   * @tags admin-mcp
-   * @name McpServersCreate
-   * @summary 创建 MCP 服务
-   * @request POST:/admin/mcp/servers
-   * @secure
-   */
-  export namespace McpServersCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = CreateServerRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = ServerDataResponseDoc;
-  }
-
-  /**
-   * @description 管理员保存 MCP 服务及其工具的展示顺序
-   * @tags admin-mcp
-   * @name McpServersOrderPartialUpdate
-   * @summary 调整 MCP 服务及工具顺序
-   * @request PATCH:/admin/mcp/servers/order
-   * @secure
-   */
-  export namespace McpServersOrderPartialUpdate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = ReorderServersRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = ServerToolOrderListResponseDoc;
-  }
-
-  /**
-   * @description 管理员删除一个 MCP 服务及其工具
-   * @tags admin-mcp
-   * @name McpServersDelete
-   * @summary 删除 MCP 服务
-   * @request DELETE:/admin/mcp/servers/{id}
-   * @secure
-   */
-  export namespace McpServersDelete {
-    export type RequestParams = {
-      /** MCP 服务 ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = DeleteServerResponseDoc;
-  }
-
-  /**
-   * @description 管理员更新一个 MCP 服务配置
-   * @tags admin-mcp
-   * @name McpServersPartialUpdate
-   * @summary 更新 MCP 服务
-   * @request PATCH:/admin/mcp/servers/{id}
-   * @secure
-   */
-  export namespace McpServersPartialUpdate {
-    export type RequestParams = {
-      /** MCP 服务 ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = CreateServerRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = ServerDataResponseDoc;
-  }
-
-  /**
-   * @description 管理员从 MCP 服务同步工具定义
-   * @tags admin-mcp
-   * @name McpServersSyncCreate
-   * @summary 同步 MCP 工具
-   * @request POST:/admin/mcp/servers/{id}/sync
-   * @secure
-   */
-  export namespace McpServersSyncCreate {
-    export type RequestParams = {
-      /** MCP 服务 ID */
-      id: number;
-    };
-    export type RequestQuery = {
-      /** 是否用远端元数据覆盖管理员自定义的工具名称和说明 */
-      overwrite_customized_metadata?: boolean;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = ToolListResponseDoc;
-  }
-
-  /**
-   * @description 管理员查看指定 MCP 服务已同步的工具
-   * @tags admin-mcp
-   * @name McpServersToolsList
-   * @summary 获取 MCP 服务工具
-   * @request GET:/admin/mcp/servers/{id}/tools
-   * @secure
-   */
-  export namespace McpServersToolsList {
-    export type RequestParams = {
-      /** MCP 服务 ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = ToolListResponseDoc;
-  }
-
-  /**
-   * @description 管理员批量启用或停用指定 MCP 服务的工具
-   * @tags admin-mcp
-   * @name McpServersToolsStatusPartialUpdate
-   * @summary 批量更新 MCP 工具状态
-   * @request PATCH:/admin/mcp/servers/{id}/tools/status
-   * @secure
-   */
-  export namespace McpServersToolsStatusPartialUpdate {
-    export type RequestParams = {
-      /** MCP 服务 ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = UpdateServerToolsStatusRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = ToolListResponseDoc;
-  }
-
-  /**
-   * @description 管理员更新 MCP 工具的展示信息、附件处理配置或状态
-   * @tags admin-mcp
-   * @name McpToolsPartialUpdate
-   * @summary 更新 MCP 工具
-   * @request PATCH:/admin/mcp/tools/{id}
-   * @secure
-   */
-  export namespace McpToolsPartialUpdate {
-    export type RequestParams = {
-      /** MCP 工具 ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = UpdateToolRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = ToolResponseDoc;
   }
 
   /**
@@ -8045,21 +7729,6 @@ export namespace Auth {
   }
 
   /**
-   * @description 仅在服务器以本地 sidecar 模式运行时可用；一次性授权凭证由启动握手交给桌面壳，只能使用一次
-   * @tags auth
-   * @name LocalExchangeCreate
-   * @summary 本地模式：用一次性授权凭证换取会话
-   * @request POST:/auth/local/exchange
-   */
-  export namespace LocalExchangeCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = LocalGrantExchangeRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = LoginResponseDoc;
-  }
-
-  /**
    * @description 登录后返回JWT访问令牌
    * @tags auth
    * @name LoginCreate
@@ -8184,7 +7853,7 @@ export namespace Auth {
   }
 
   /**
-   * @description 为 Web、App 或桌面公共客户端创建 PKCE 保护的 OAuth 授权事务；外部身份源仅回调当前 DEEIX 实例
+   * @description 为 Web 或移动公共客户端创建 PKCE 保护的 OAuth 授权事务；外部身份源仅回调当前 DEEIX 实例
    * @tags auth
    * @name ProvidersAuthorizeCreate
    * @summary 创建第三方登录授权桥事务
@@ -9601,24 +9270,6 @@ export namespace Llm {
   }
 }
 
-export namespace Mcp {
-  /**
-   * @description 获取当前聊天侧可选择的 MCP 工具
-   * @tags mcp
-   * @name ToolsList
-   * @summary 获取可用 MCP 工具
-   * @request GET:/mcp/tools
-   * @secure
-   */
-  export namespace ToolsList {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = ToolListResponseDoc;
-  }
-}
-
 export namespace Me {
   /**
    * @description 查询当前登录用户资料
@@ -10317,7 +9968,7 @@ export namespace Settings {
   }
 
   /**
-   * @description 返回管理员配置的用户侧功能开关，包括知识库、处理轨迹与网页端「下载桌面端」入口
+   * @description 返回管理员配置的用户侧功能开关，包括处理轨迹显示策略
    * @tags settings
    * @name FeaturePolicyList
    * @summary 查询用户侧功能开关策略
@@ -10340,22 +9991,6 @@ export namespace Settings {
    * @request GET:/settings/login-page
    */
   export namespace LoginPageList {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = Envelope;
-  }
-
-  /**
-   * No description
-   * @tags settings
-   * @name McpPolicyList
-   * @summary 查询 MCP 工具运行策略
-   * @request GET:/settings/mcp-policy
-   * @secure
-   */
-  export namespace McpPolicyList {
     export type RequestParams = {};
     export type RequestQuery = {};
     export type RequestBody = never;

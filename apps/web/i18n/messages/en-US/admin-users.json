@@ -20,7 +20,7 @@
   },
   "aboutPage": {
     "title": "About",
-    "description": "OVINC Chat is a model access and conversation operations platform for multi-user AI applications. It unifies the model catalog, multi-provider routing, parameter governance, files and RAG, MCP tools, usage billing, identity security, audit, and operational settings in a single control plane.",
+    "description": "OVINC Chat is a model access and conversation operations platform for multi-user AI applications. It unifies the model catalog, multi-provider routing, parameter governance, files, provider-native tools, usage billing, identity security, audit, and operational settings in a single control plane.",
     "details": "Product information",
     "product": "Product",
     "version": "Version",
@@ -56,21 +56,7 @@
     "blog": "Blog",
     "contact": "Contact & support",
     "copyright": "© 2026 DEEIX. OVINC Chat.",
-    "license": "Code licensed under the Apache License 2.0.",
-    "desktopDownload": {
-      "title": "Desktop download",
-      "enabledLabel": "Download link",
-      "enabledDescription": "Show “Download desktop app” in the user menu.",
-      "urlLabel": "Download URL",
-      "urlDescription": "The page opened from the menu.",
-      "toast": {
-        "loadFailed": "Failed to load download settings",
-        "saveFailed": "Could not save download settings",
-        "updated": "Download settings updated",
-        "sessionExpired": "Session expired",
-        "signInAgain": "Please sign in again before continuing."
-      }
-    }
+    "license": "Code licensed under the Apache License 2.0."
   },
   "accessDeniedTitle": "Service unavailable",
   "accessDeniedDescription": "You are not allowed to access this page",

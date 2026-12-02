@@ -10,39 +10,17 @@ export function useChatConversationDefaults({
   conversationID,
   contextKey,
   defaultsPending,
-  defaultMCPToolIDs,
   defaultSkillIDs,
-  mcpDefaultsPending,
-  setSelectedToolIDs,
   setSelectedSkills,
 }: {
   conversationID: string | null;
   contextKey: string;
   defaultsPending: boolean;
-  defaultMCPToolIDs: number[];
   defaultSkillIDs: number[];
-  mcpDefaultsPending: boolean;
-  setSelectedToolIDs: React.Dispatch<React.SetStateAction<number[]>>;
   setSelectedSkills: React.Dispatch<React.SetStateAction<SkillSummaryDTO[]>>;
 }) {
-  const appliedMCPDefaultsKeyRef = React.useRef("");
   const appliedSkillDefaultsKeyRef = React.useRef("");
-  const manuallyChangedMCPKeyRef = React.useRef("");
   const manuallyChangedSkillKeyRef = React.useRef("");
-
-  React.useEffect(() => {
-    if (conversationID || mcpDefaultsPending || defaultsPending) {
-      return;
-    }
-    if (
-      appliedMCPDefaultsKeyRef.current === contextKey ||
-      manuallyChangedMCPKeyRef.current === contextKey
-    ) {
-      return;
-    }
-    appliedMCPDefaultsKeyRef.current = contextKey;
-    setSelectedToolIDs(defaultMCPToolIDs);
-  }, [conversationID, contextKey, defaultMCPToolIDs, defaultsPending, mcpDefaultsPending, setSelectedToolIDs]);
 
   React.useEffect(() => {
     if (conversationID || defaultsPending) {
@@ -89,13 +67,6 @@ export function useChatConversationDefaults({
     };
   }, [conversationID, contextKey, defaultSkillIDs, defaultsPending, setSelectedSkills]);
 
-  const onSelectedToolsChange = React.useCallback((toolIDs: number[]) => {
-    if (!conversationID) {
-      manuallyChangedMCPKeyRef.current = contextKey;
-    }
-    setSelectedToolIDs(toolIDs);
-  }, [conversationID, contextKey, setSelectedToolIDs]);
-
   const onSelectedSkillsChange = React.useCallback((skills: SkillSummaryDTO[]) => {
     if (!conversationID) {
       manuallyChangedSkillKeyRef.current = contextKey;
@@ -103,7 +74,7 @@ export function useChatConversationDefaults({
     setSelectedSkills(skills);
   }, [conversationID, contextKey, setSelectedSkills]);
 
-  return { onSelectedSkillsChange, onSelectedToolsChange };
+  return { onSelectedSkillsChange };
 }
 
 async function listVisibleSkillsByIDs(accessToken: string, skillIDs: number[]): Promise<SkillSummaryDTO[]> {

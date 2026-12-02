@@ -1,6 +1,6 @@
 import { authedRequest } from "@/shared/api/authed-client";
 import type { ModelOptionPolicy, NativeToolDefinition } from "@/shared/api/settings-types";
-import { isRecord, readBoolean, readString } from "@/shared/lib/type-guards";
+import { isRecord, readBoolean, } from "@/shared/lib/type-guards";
 
 type ModelOptionPolicyResponse = {
   mode: string;
@@ -9,23 +9,15 @@ type ModelOptionPolicyResponse = {
   nativeTools?: NativeToolDefinition[];
 };
 
-export type MCPPolicy = {
-  maxSelectedToolsPerMessage: number;
-};
 
 export type ChatContextPolicy = {
   contextCompactEnabled: boolean;
 };
 
-/** Default desktop download page; mirrors the backend `desktop:download_url` default. */
-export const DEFAULT_DESKTOP_DOWNLOAD_URL = "https://deeix.com/download";
 
 export type FeaturePolicy = {
   processTraceEnabled: boolean;
-  /** Whether the web user menu offers the desktop app download entry. */
-  desktopDownloadEnabled: boolean;
   /** Download page URL; empty when the entry is disabled. */
-  desktopDownloadURL: string;
 };
 
 export async function getModelOptionPolicy(accessToken: string): Promise<ModelOptionPolicy> {
@@ -42,16 +34,6 @@ export async function getModelOptionPolicy(accessToken: string): Promise<ModelOp
   };
 }
 
-export async function getMCPPolicy(accessToken: string): Promise<MCPPolicy> {
-  const data = await authedRequest<MCPPolicy>(
-    "/api/v1/settings/mcp-policy",
-    { accessToken },
-    true,
-  );
-  return {
-    maxSelectedToolsPerMessage: data.maxSelectedToolsPerMessage,
-  };
-}
 
 export async function getChatContextPolicy(accessToken: string): Promise<ChatContextPolicy> {
   return authedRequest<ChatContextPolicy>(
@@ -79,9 +61,5 @@ function parseFeaturePolicy(data: unknown): Partial<FeaturePolicy> {
   const policy: Partial<FeaturePolicy> = {};
   const processTraceEnabled = readBoolean(data, "processTraceEnabled");
   if (processTraceEnabled !== undefined) policy.processTraceEnabled = processTraceEnabled;
-  const desktopDownloadEnabled = readBoolean(data, "desktopDownloadEnabled");
-  if (desktopDownloadEnabled !== undefined) policy.desktopDownloadEnabled = desktopDownloadEnabled;
-  const desktopDownloadURL = readString(data, "desktopDownloadURL");
-  if (desktopDownloadURL !== undefined) policy.desktopDownloadURL = desktopDownloadURL.trim();
   return policy;
 }

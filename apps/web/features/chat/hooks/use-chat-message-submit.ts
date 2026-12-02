@@ -78,7 +78,6 @@ export function useChatMessageSubmit({
   activeConversation,
   selectedPlatformModelName,
   modelOptions,
-  selectedToolIDs,
   selectedSkills,
   uiComponentIDs,
   htmlVisualPromptEnabled,
@@ -131,7 +130,6 @@ export function useChatMessageSubmit({
   activeConversation: ConversationDTO | null;
   selectedPlatformModelName: string;
   modelOptions: ChatModelOption[];
-  selectedToolIDs: number[];
   selectedSkills: SkillSummaryDTO[];
   uiComponentIDs: number[];
   htmlVisualPromptEnabled: boolean;
@@ -314,7 +312,6 @@ export function useChatMessageSubmit({
         modelOptions,
         selectedPlatformModelName,
         options,
-        selectedToolIDs,
         selectedSkills,
         uiComponentIDs,
         htmlVisualPromptEnabled,
@@ -552,7 +549,6 @@ export function useChatMessageSubmit({
           options: plan.sanitizedOptions,
           effectiveAttachments,
           platformModelName,
-          selectedToolIDs: plan.selectedToolIDs,
           selectedSkills: plan.selectedSkills,
           uiComponentIDs: plan.uiComponentIDs,
           uiStates: turnUIStates,
@@ -799,7 +795,6 @@ export function useChatMessageSubmit({
       uiComponentIDs,
       selectedPlatformModelName,
       selectedSkills,
-      selectedToolIDs,
       sendQueuedAfterCurrentRef,
       setAttachments,
       setBranchSelections,
@@ -887,7 +882,6 @@ export function useChatMessageSubmit({
           attachments: currentAttachments,
           platformModelName: selectedPlatformModelName,
           options: sanitizeConversationOptions(options),
-          selectedToolIDs: selectedToolIDs.slice(),
           selectedSkills: selectedSkills.slice(),
           uiComponentIDs: uiComponentIDs.slice(),
           htmlVisualPromptEnabled,
@@ -911,7 +905,6 @@ export function useChatMessageSubmit({
     selectedPlatformModelName,
     selectedSkills,
     uiComponentIDs,
-    selectedToolIDs,
     setAttachments,
     setDraft,
     transferAttachments,

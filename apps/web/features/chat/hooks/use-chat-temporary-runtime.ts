@@ -67,7 +67,6 @@ type TemporaryChatRuntimeInput = {
   draft: string;
   model: string;
   options: ConversationOptions;
-  selectedToolIDs: number[];
   selectedSkillIDs: number[];
   uiComponentIDs: number[];
   htmlVisualPromptEnabled: boolean;
@@ -230,7 +229,6 @@ export function useChatTemporaryRuntime({
   draft,
   model,
   options,
-  selectedToolIDs,
   selectedSkillIDs,
   uiComponentIDs,
   htmlVisualPromptEnabled,
@@ -480,7 +478,6 @@ export function useChatTemporaryRuntime({
           model: selectedModel,
           options: requestOptions.options,
           controls: requestOptions.controls,
-          selectedToolIDs: selectedToolIDs.length > 0 ? selectedToolIDs : undefined,
           skillIDs: selectedSkillIDs.length > 0 ? selectedSkillIDs : undefined,
           htmlVisualPrompt: htmlVisualPromptEnabled || undefined,
           uiComponentIDs: uiComponentIDs.length > 0 ? uiComponentIDs : undefined,
@@ -620,7 +617,6 @@ export function useChatTemporaryRuntime({
     replaceMessages,
     uiComponentIDs,
     selectedSkillIDs,
-    selectedToolIDs,
     t,
     tSubmit,
     updateMessage,

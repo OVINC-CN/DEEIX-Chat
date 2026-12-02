@@ -11,7 +11,6 @@ type SecretField string
 const (
 	SecretFieldUpstreamAPIKeys          SecretField = "llm_upstreams.api_keys_enc"
 	SecretFieldPersonalProviderAPIKey   SecretField = "llm_user_providers.api_key_enc"
-	SecretFieldMCPAuthToken             SecretField = "mcp_servers.auth_token_enc"
 	SecretFieldIdentityProviderSecret   SecretField = "identity_providers.client_secret_encrypted"
 	SecretFieldTOTPSecret               SecretField = "identity_mfa_settings.totp_secret_encrypted"
 	SecretFieldModerationText           SecretField = "content_moderation_events.encrypted_text"

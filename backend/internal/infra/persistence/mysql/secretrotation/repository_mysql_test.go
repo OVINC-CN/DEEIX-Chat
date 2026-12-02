@@ -20,7 +20,7 @@ func openTestDB(t *testing.T) *gorm.DB {
 		t.Fatalf("open mysql: %v", err)
 	}
 	if err := db.AutoMigrate(
-		&models.LLMUpstream{}, &models.LLMUserProvider{}, &models.MCPServer{}, &models.AuthIdentityProvider{},
+		&models.LLMUpstream{}, &models.LLMUserProvider{}, &models.AuthIdentityProvider{},
 		&models.UserTwoFactor{}, &models.ContentModerationEvent{}, &models.SystemSetting{}, &models.RedemptionCode{},
 	); err != nil {
 		t.Fatalf("migrate mysql: %v", err)
@@ -90,9 +90,7 @@ func TestEverySecretFieldListsAndReplaces(t *testing.T) {
 
 func TestSoftDeletedRowsAreIncluded(t *testing.T) {
 	db := openTestDB(t)
-	if err := db.Exec("INSERT INTO mcp_servers (id, auth_token_enc) VALUES (1, 'v1:a')").Error; err != nil {
-		t.Fatal(err)
-	}
+
 	if err := db.Exec("INSERT INTO identity_mfa_settings (id, user_id, totp_secret_encrypted, deleted_at) VALUES (1, 7, 'v1:t', ?)", time.Now()).Error; err != nil {
 		t.Fatal(err)
 	}

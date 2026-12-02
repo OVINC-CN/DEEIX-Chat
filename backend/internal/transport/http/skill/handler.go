@@ -42,7 +42,7 @@ func NewHandler(service *appskill.Service) *Handler {
 func (h *Handler) ListVisibleSkills(c *gin.Context) {
 	page, pageSize := pagination.Parse(c.Query("page"), c.Query("page_size"))
 	rawIDs := c.QueryArray("id")
-	if len(rawIDs) > config.MaxMCPSelectedToolsPerMessage {
+	if len(rawIDs) > config.MaxSelectedSkillsPerMessage {
 		response.ErrorWithCode(c, http.StatusBadRequest, "skill.too_many_ids")
 		return
 	}

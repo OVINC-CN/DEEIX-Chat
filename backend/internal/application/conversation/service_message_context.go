@@ -518,20 +518,6 @@ func NormalizeAttachmentKind(kind string, mimeType string) string {
 	return normalizeAttachmentKind(kind, mimeType)
 }
 
-func normalizeToolType(raw string) string {
-	value := strings.ToLower(strings.TrimSpace(raw))
-	switch value {
-	case "function", "function_call", "tool_call":
-		return "function"
-	case "mcp", "mcp_call":
-		return "mcp"
-	case "":
-		return "function"
-	default:
-		return value
-	}
-}
-
 func inferAttachmentKind(mimeType string) string {
 	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(mimeType)), "image/") {
 		return "image"
@@ -621,7 +607,6 @@ type userContextInput struct {
 	Files []AttachmentInput
 	// UnretrievedFiles 是本轮检索过但没有提供任何内容的用户附件，只随本轮发送。
 	UnretrievedFiles    []unretrievedAttachment
-	ImageAnalyses       []imageAttachmentAnalysis
 	RAGChunks           []domainconversation.RAGChunk
 	RAGNotice           string
 	HistoricalArtifacts []domainconversation.ContextArtifact
@@ -816,7 +801,6 @@ func injectUserContext(
 	storeProvider appstorage.Provider,
 ) []llm.Message {
 	if len(input.Attachments) == 0 &&
-		len(input.ImageAnalyses) == 0 &&
 		len(input.RAGChunks) == 0 &&
 		strings.TrimSpace(input.RAGNotice) == "" &&
 		len(input.HistoricalArtifacts) == 0 &&
@@ -982,30 +966,12 @@ func buildUserContextXML(input userContextInput) userContextXML {
 		memory:    formatMemoryContext(input.Memory),
 		files:     formatFallbackFileContext(input.Files),
 		fileMeta:  formatUnretrievedAttachmentContext(input.UnretrievedFiles),
-		images:    formatImageAnalysisContext(input.ImageAnalyses),
 		evidence:  formatHistoricalEvidenceContext(input.HistoricalArtifacts),
 		rag:       formatRAGFileContext(input.RAGChunks),
 		ragNotice: strings.TrimSpace(input.RAGNotice),
 		recall:    formatRecallContext(input.RecallChunks),
 		uiStates:  formatUIStateContext(input.UIStates),
 	}
-}
-
-func formatImageAnalysisContext(analyses []imageAttachmentAnalysis) []string {
-	if len(analyses) == 0 {
-		return nil
-	}
-	items := make([]string, 0, len(analyses))
-	for _, analysis := range analyses {
-		content := strings.TrimSpace(analysis.Content)
-		if content == "" {
-			continue
-		}
-		name := textutil.FirstNonEmpty(analysis.FileName, analysis.FileID, "unknown")
-		toolName := textutil.FirstNonEmpty(analysis.ToolName, "MCP")
-		items = append(items, `<img name="`+xmlEscapeAttr(name)+`" via="`+xmlEscapeAttr(toolName)+`">`+xmlEscapeText(content)+`</img>`)
-	}
-	return items
 }
 
 func formatSnapshotContext(snapshot *snapshotContext) string {

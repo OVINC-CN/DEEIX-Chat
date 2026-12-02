@@ -267,26 +267,6 @@
     "reasoningInvalidBudgets": "Invalid reasoning token budgets. Every enabled level needs a non-negative integer budget (at least 1024 for Anthropic budgets).",
     "modelCatalogFetchFailed": "Failed to sync models.dev. The last synced data is kept."
   },
-  "mcp": {
-    "clientUnavailable": "MCP client is unavailable.",
-    "imageProcessingFailed": "The MCP image processing tool failed.",
-    "invalidAttachmentConfiguration": "Invalid MCP tool attachment configuration.",
-    "invalidServerBaseUrl": "Invalid MCP server base URL.",
-    "invalidServerHeaders": "Invalid MCP server headers.",
-    "invalidServerName": "Invalid MCP server name.",
-    "invalidServerStatus": "Invalid MCP server status.",
-    "invalidToolDescription": "Invalid MCP tool description.",
-    "invalidToolName": "Invalid MCP tool name.",
-    "invalidToolSelection": "Invalid MCP tool selection.",
-    "invalidToolStatus": "Invalid MCP tool status.",
-    "serverLimitExceeded": "The MCP server limit has been reached.",
-    "server": {
-      "invalidId": "Invalid MCP server ID."
-    },
-    "tool": {
-      "invalidId": "Invalid MCP tool ID."
-    }
-  },
   "memory": {
     "keyRequired": "Memory key is required.",
     "limitExceeded": "The memory limit has been reached."
@@ -373,7 +353,6 @@
     "invalidLocationPayload": "Invalid location data.",
     "invalidLogCleanupBefore": "Invalid log cleanup cutoff.",
     "invalidLogCleanupType": "Invalid log cleanup type.",
-    "invalidMcpToolPrice": "Invalid MCP tool price.",
     "invalidModelAccessScope": "Invalid model access scope.",
     "invalidModelDisplayGroup": "Invalid model display group.",
     "invalidModelOrder": "Invalid model order.",

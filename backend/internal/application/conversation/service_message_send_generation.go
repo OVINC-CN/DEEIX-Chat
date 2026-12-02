@@ -546,18 +546,6 @@ func (r *messageGenerationRunner) runRouteAttempt(ctx context.Context, plan *rou
 	return output, attemptErr
 }
 
-// mergeFollowUpUsage 把工具回灌后一次调用的用量并入本条消息累计：上游有观测值时以累计观测为准，
-// 上游未上报时回退到运行期估算的累计口径。
-func mergeFollowUpUsage(total llm.Usage, next *llm.GenerateOutput, usage *messageUsageAccumulator) llm.Usage {
-	total = addLLMUsage(total, next.Usage)
-	if next.Usage != (llm.Usage{}) {
-		usage.setObservedUsage(total)
-	} else if usage.usage() != (llm.Usage{}) {
-		total = usage.usage()
-	}
-	return total
-}
-
 // generationCanceled 判断上游调用是否因请求取消或用户显式停止而终止。
 func generationCanceled(ctx context.Context, generateErr error) bool {
 	if generateErr == nil {

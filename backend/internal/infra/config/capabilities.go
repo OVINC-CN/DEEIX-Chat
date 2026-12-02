@@ -27,13 +27,7 @@ type Capabilities struct {
 }
 
 // Capabilities 从配置推导能力位；这是唯一的推导点。
-// 本地模式只服务一个自动登录的用户，多用户、身份、门禁类功能没有对象；
-// 用量计量保留，本地用户要看自己的花费。服务器模式全部开启，
-// 更细的"当前是否配置了 X"由各功能自己的端点回答。
 func (c Config) Capabilities() Capabilities {
-	if c.LocalMode {
-		return Capabilities{UsageMetering: true}
-	}
 	return Capabilities{
 		MultiUser:         true,
 		Registration:      true,

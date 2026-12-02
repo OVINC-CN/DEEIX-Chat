@@ -3,7 +3,7 @@
   "version": "0.4.4",
   "private": true,
   "type": "module",
-  "description": "Platform-agnostic client logic shared by web, desktop and mobile. No React, no DOM, no React Native.",
+  "description": "Platform-agnostic client logic shared by Web and future mobile clients. No React, no DOM, no React Native.",
   "types": "./src/index.ts",
   "exports": {
     ".": {

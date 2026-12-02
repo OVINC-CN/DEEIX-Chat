@@ -2,6 +2,7 @@ package conversation
 
 import (
 	"context"
+
 	domainuicomponent "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/uicomponent"
 
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/channel"
@@ -26,7 +27,6 @@ type messageRoutePromptInput struct {
 	DynamicContext       userContextInput
 	PreferencePrompt     string
 	SkillPrompts         *skillPrompts
-	ToolRuntime          selectedToolRuntime
 	SkipImageAttachments bool
 	Config               config.Config
 }
@@ -120,7 +120,6 @@ func (s *Service) buildMessageRoutePrompt(ctx context.Context, route *channel.Re
 		TurnDocuments:  documents,
 		DynamicContext: dynamicContext,
 		SkillPrompts:   input.SkillPrompts,
-		ToolRuntime:    input.ToolRuntime,
 		Config:         input.Config,
 		StoreProvider:  s.storeProvider,
 	}), nil

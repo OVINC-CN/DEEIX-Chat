@@ -26,7 +26,7 @@
 
 ## 项目简介
 
-DEEIX Chat 是一款开源可部署的 AI 平台，面向需要长期、稳定、统一使用多模型能力的个人、团队与企业。它用一个清晰的使用入口承载多个上游模型和服务商，将多模态对话、模型路由、文件处理、MCP 工具、用量计费、身份认证、审计日志和运维控制整合到同一个产品中。
+DEEIX Chat 是一款开源可部署的 AI 平台，面向需要长期、稳定、统一使用多模型能力的个人、团队与企业。它用一个清晰的使用入口承载多个上游模型和服务商，将多模态对话、模型路由、文件处理、用量计费、身份认证、审计日志和运维控制整合到同一个产品中。
 
 系统围绕简单部署、高效静态分发和低资源的运行时占用设计，轻量而不简陋、克制而不缺能力、开放而不失秩序。
 
@@ -40,7 +40,7 @@ DEEIX Chat 是一款开源可部署的 AI 平台，面向需要长期、稳定�
 | 模型与路由 | 以平台模型为统一入口管理上游渠道、真实模型、路由绑定、优先级、权重、熔断、厂商映射和能力配置，降低多供应商接入后的维护成本。 |
 | 协议与适配 | 统一适配 OpenAI、Anthropic、Google/Gemini、xAI、OpenRouter 和 OpenAI 兼容协议，覆盖文本、图片、工具和不同厂商的原生能力差异。 |
 | 文件处理 | 提供文件上传、预览、提取、OCR、存储配额、附件全文注入，让文件内容自然进入对话上下文。 |
-| 工具生态 | 同时支持 MCP Server 和厂商官方原生工具，覆盖工具发现、启停、用户选择、执行限制、结果渲染和调用链路追踪。 |
+| 工具生态 | 支持厂商原生工具的选择、结果渲染和调用链路追踪。 |
 | 对话上下文 | 支持消息窗口、Token 预算、压缩摘要和历史消息，在可控成本下维持连续对话体验。 |
 | 计费与支付 | 内置模型定价、工具按次定价、订阅、充值、余额、用量账本、计费快照、Stripe Checkout、易支付和 Webhook 校验。 |
 | 身份与安全 | 覆盖本地账号、会话管理、HttpOnly Refresh Cookie、2FA/TOTP、可信设备、SSO/OIDC/OAuth、联系方式验证和敏感信息加密。 |
@@ -79,7 +79,7 @@ flowchart TB
 
   subgraph External["外部能力"]
     Providers["模型服务商<br/>OpenAI / Anthropic / Google / xAI / OpenRouter"]
-    Tools["工具服务<br/>MCP / 官方原生工具"]
+    Tools["工具服务<br/>官方原生工具"]
     Extractors["可选文件处理<br/>Tika / Docling / OCR"]
   end
 
@@ -109,7 +109,7 @@ flowchart TB
 | 数据与缓存 | 领域数据、会话状态、运行时缓存 | MySQL 8.4、Redis、内存缓存 |
 | 文件与存储 | 上传文件、生成文件、对象存储和本地持久化 | 本地文件系统、S3 兼容对象存储 |
 | 文件处理 | 文本提取、OCR、文档解析和 LLM OCR 回退 | 内置提取、Apache Tika、Docling、RapidOCR、Tesseract OCR、Paddle OCR、云 OCR 适配、MinerU |
-| 工具协议 | MCP 工具接入和厂商官方原生工具调用 | MCP Streamable HTTP JSON-RPC、Provider Native Tools |
+| 工具协议 | 厂商官方原生工具调用 | Provider Native Tools |
 | 部署运行 | 单节点轻量部署或多节点生产部署 | Docker、Docker Compose、MySQL、内存缓存或 Redis |
 
 后端内部保持清晰分层：`backend/cmd/server` 是可执行入口，`backend/internal/cli` 负责进程启动，`backend/internal/app` 负责应用装配和依赖注入，`backend/internal/transport/http` 负责 HTTP 边界。请求随后经过 `application` 用例层，依赖消费方定义的 `repository` 或 `ports` 接口，再由 `infra` 提供具体实现。数据层按领域前缀组织表结构，财务流水、审计日志、系统事件保持独立事实源。
@@ -133,7 +133,6 @@ flowchart TB
 │   └── docs/                  # 生成的 Swagger 文件
 ├── apps/                     # 客户端应用（每个平台一个目录）
 │   ├── web/                  # Next.js App Router 与静态导出
-│   └── desktop/              # Tauri 2 桌面壳：托盘、深链接、自动更新、系统 keychain
 │       ├── app/              # 路由入口和布局
 │       ├── features/         # 按业务域组织的 UI 与客户端流程
 │       ├── entities/         # 可复用业务实体
@@ -142,7 +141,7 @@ flowchart TB
 │       └── public/           # 静态资源
 ├── packages/
 │   ├── api-contract/         # 生成的 TypeScript API 契约（所有客户端的唯一来源）
-│   └── core/                 # Web / 桌面 / 移动端共享的平台无关客户端逻辑
+│   └── core/                 # Web / 移动端共享的平台无关客户端逻辑
 ├── deploy/                    # Docker 部署：compose 方案、配置模板、可选服务
 ├── docs/                      # 项目指南和截图
 └── Dockerfile                 # 前后端生产镜像
@@ -187,7 +186,7 @@ cp apps/web/.env.example apps/web/.env.local
 make dev
 ```
 
-`make api`、`make web`、`make desktop` 单独启动某一端；`make help` 列出全部目标。
+`make api`、`make web` 单独启动某一端；`make help` 列出全部目标。
 
 前端请求后端使用 `NEXT_PUBLIC_API_BASE_URL`。本地开发时确认 `apps/web/.env.local` 中包含：
 
@@ -215,11 +214,10 @@ NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8080
 | 命令 | 用途 |
 | --- | --- |
 | `make dev` | 以监听模式同时启动前端和后端。 |
-| `make api` / `make web` / `make desktop` | 单独启动某一端。 |
+| `make api` / `make web` | 单独启动某一端。 |
 | `make check` | 全工作区的 lint、类型、架构与版本检查。 |
 | `make test` | 全工作区测试。 |
-| `make build` | 静态前端、后端二进制、桌面端（turbo 缓存）。 |
-| `make build-desktop` / `make release-desktop` | 本地快速 `.app` / 签名发版包。 |
+| `make build` | 静态前端、后端二进制（turbo 缓存）。 |
 | `make verify` | check + test + build，即 CI 跑的内容。 |
 | `make api-docs` | 重新生成 Swagger 与 TypeScript API 类型。 |
 | `make version` | 把 `VERSION` 同步到所有包清单。 |
@@ -396,7 +394,7 @@ docker compose logs app
 | HTTP 服务 | `HTTP_IDLE_TIMEOUT_SECONDS` | HTTP keep-alive 空闲超时。 |
 | HTTP 服务 | `HTTP_MAX_HEADER_BYTES` | HTTP 请求头最大字节数。 |
 | 安全 | `JWT_SECRET` | JWT 签名密钥。 |
-| 安全 | `DATA_ENCRYPTION_KEY` | 上游 API Key、用户自带的服务商 Key、SSO Secret、MCP Token、敏感设置和 TOTP Secret 的加密密钥材料。不要直接替换，见 `DATA_ENCRYPTION_KEYS_PREVIOUS`。 |
+| 安全 | `DATA_ENCRYPTION_KEY` | 上游 API Key、用户自带的服务商 Key、SSO Secret Token、敏感设置和 TOTP Secret 的加密密钥材料。不要直接替换，见 `DATA_ENCRYPTION_KEYS_PREVIOUS`。 |
 | 安全 | `DATA_ENCRYPTION_KEYS_PREVIOUS` | 当前 `DATA_ENCRYPTION_KEY` 之前用过的密钥，逗号分隔。用它们加密的数据仍可读取；配置期间，服务每次启动后都会在后台把这些数据改用当前密钥重新加密。日志出现 `data_encryption_key_rotation_completed` 后即可移除。 |
 | 安全 | `SSRF_PROTECTION_ENABLED` | 是否启用出站 SSRF 防护。 |
 | 安全 | `SSRF_ALLOWED_HOSTS` | 部署级集成或可信私网重定向目标的主机名，逗号分隔。 |
@@ -440,13 +438,13 @@ docker compose logs app
 | OpenTelemetry | `OTEL_EXPORTER_OTLP_PROTOCOL` | OTLP exporter 协议：`grpc`、`http` 或 `http/protobuf`；默认 `grpc`。 |
 | OpenTelemetry | `OTEL_TRACES_SAMPLER_ARG` / `OTEL_SAMPLING_RATE` | Trace 采样率，范围 `0~1`；`OTEL_TRACES_SAMPLER_ARG` 优先。 |
 
-认证、注册、会话配置、模型参数策略、文件处理、MCP、计费、支付和公告等运行时业务配置不属于静态 YAML 配置，默认值由后端种子初始化，并在后台管理中维护。
+认证、注册、会话配置、模型参数策略、文件处理、计费、支付和公告等运行时业务配置不属于静态 YAML 配置，默认值由后端种子初始化，并在后台管理中维护。
 
-生产环境启用 SSRF 防护后，管理员保存的模型、MCP、OIDC/OAuth2 和自定义 Turnstile endpoint 均按精确 origin（协议、主机和端口）获得局部授权，不需要加入全局白名单。模型、MCP 与 Embedding 保留标准重定向兼容性：跨 origin 的公网目标可以继续访问，跨 origin 的私网目标必须命中 `SSRF_ALLOWED_HOSTS` 或 `SSRF_ALLOWED_CIDRS`；OIDC/OAuth2 与 Turnstile 继续维持更严格的身份边界。模型生成的图片或视频由后端下载、校验并转存：私网制品 URL 只有与本次选中的模型 endpoint 同 origin 时才继承该局部信任；跨 origin 的公网制品仍按严格公网策略下载，跨 origin 的私网制品会被拦截。全局白名单也继续用于无法绑定管理员保存 endpoint 的部署级集成，例如部分 GeoIP 或提取服务部署。链路本地、组播、未指定地址和已知云元数据目标始终禁止。白名单配置不合法会阻止后端启动；全局白名单修改后需重启生效。
+生产环境启用 SSRF 防护后，管理员保存的模型、OIDC/OAuth2 和自定义 Turnstile endpoint 均按精确 origin（协议、主机和端口）获得局部授权，不需要加入全局白名单。模型 与 Embedding 保留标准重定向兼容性：跨 origin 的公网目标可以继续访问，跨 origin 的私网目标必须命中 `SSRF_ALLOWED_HOSTS` 或 `SSRF_ALLOWED_CIDRS`；OIDC/OAuth2 与 Turnstile 继续维持更严格的身份边界。模型生成的图片或视频由后端下载、校验并转存：私网制品 URL 只有与本次选中的模型 endpoint 同 origin 时才继承该局部信任；跨 origin 的公网制品仍按严格公网策略下载，跨 origin 的私网制品会被拦截。全局白名单也继续用于无法绑定管理员保存 endpoint 的部署级集成，例如部分 GeoIP 或提取服务部署。链路本地、组播、未指定地址和已知云元数据目标始终禁止。白名单配置不合法会阻止后端启动；全局白名单修改后需重启生效。
 
 出站请求遵守标准代理环境变量 `HTTP_PROXY`、`HTTPS_PROXY` 和 `NO_PROXY`，开启 SSRF 防护时同样生效。代理地址本身视为部署方授权；选择代理前仍会按 SSRF 策略校验目标 URL，元数据地址等禁止目标照样拒绝；不走代理的请求（命中 `NO_PROXY` 或回环地址）仍走完整的 DNS 校验拨号流程。请求经代理发出时，目标域名由代理解析；交给代理前，后端会拒绝 `127.1`、`2130706433` 这类数字主机名，并在本地预解析一次域名，任一解析结果被策略禁止即拒绝，本地解析失败则交由代理处理。这无法防御代理侧的 DNS rebinding，DNS 层面的出口控制仍由部署方的代理负责。`config.yaml` 中没有代理配置项，代理地址与凭据只放在部署环境变量里。Go 不读取 `ALL_PROXY`，使用 SOCKS 代理时请把 `HTTP_PROXY` 和 `HTTPS_PROXY` 设为 `socks5://` 地址；只设置了 `ALL_PROXY` 时，后端启动会记录 `outbound_proxy_ignored` 告警并直连。修改代理环境变量需要重启后端。
 
-### Web、App 与桌面端 OAuth 回调
+### Web 与移动客户端 OAuth 回调
 
 第三方登录要求 `PUBLIC_API_BASE_URL` 为外部可访问的 API 地址。每个 OIDC/OAuth2 身份源只需登记后台身份源弹窗展示的这一个服务器回调：
 
@@ -454,7 +452,7 @@ docker compose logs app
 <PUBLIC_API_BASE_URL>/api/v1/auth/providers/<provider-slug>/callback
 ```
 
-Web、App 与桌面端的登录、注册和账号身份绑定都走这一个回调。外部身份源的授权码和 Client Secret 始终留在用户自己的服务器；公共客户端只会收到一个短时、单次使用并绑定 PKCE verifier 的 DEEIX 授权码。未配置 `PUBLIC_API_BASE_URL` 时第三方登录不可用，管理后台会给出提示。
+Web 与移动客户端的登录、注册和账号身份绑定都走这一个回调。外部身份源的授权码和 Client Secret 始终留在用户自己的服务器；公共客户端只会收到一个短时、单次使用并绑定 PKCE verifier 的 DEEIX 授权码。未配置 `PUBLIC_API_BASE_URL` 时第三方登录不可用，管理后台会给出提示。
 
 ## 功能指南
 
@@ -467,7 +465,7 @@ Web、App 与桌面端的登录、注册和账号身份绑定都走这一个回�
 - 用户密码使用 bcrypt 哈希存储。
 - 生产模式会拒绝不安全的默认密钥、过短的加密密钥、通配 CORS 和非 HTTPS 公开地址。
 - Refresh Token 和恢复类凭证只存储哈希。
-- 上游 API Key、用户自带的服务商 Key、SSO Client Secret、MCP 鉴权 Token、敏感系统设置和 TOTP Secret 使用 `DATA_ENCRYPTION_KEY` 通过 AES-256-GCM 加密。服务器调用服务商时必须解密，因此同时持有数据库与 `DATA_ENCRYPTION_KEY` 的人可以读取这些数据。
+- 上游 API Key、用户自带的服务商 Key、SSO Client Secret 鉴权 Token、敏感系统设置和 TOTP Secret 使用 `DATA_ENCRYPTION_KEY` 通过 AES-256-GCM 加密。服务器调用服务商时必须解密，因此同时持有数据库与 `DATA_ENCRYPTION_KEY` 的人可以读取这些数据。
 - 更换 `DATA_ENCRYPTION_KEY` 时，设置新值、把旧值移到 `DATA_ENCRYPTION_KEYS_PREVIOUS` 并重启。服务会在后台用新密钥重新加密已存数据，不再依赖旧密钥时记录 `data_encryption_key_rotation_completed`，此时移除 `DATA_ENCRYPTION_KEYS_PREVIOUS` 并再次重启即可。如果记录的是 `data_encryption_key_rotation_incomplete`，请保留旧密钥并按日志列出的原因处理。直接替换密钥会让所有已存密文无法解密。服务启动时还会在密钥为内置默认值或示例占位值时告警。
 - Access Token 为短期令牌并保存在前端内存中；Refresh Token 由后端写入 HttpOnly Cookie。
 - 用户输入的模型参数会在请求上游前经过白名单/黑名单过滤。模型名、消息、工具、系统提示词、请求头和 previous response 标识等系统链路字段不允许被用户 options 覆盖。

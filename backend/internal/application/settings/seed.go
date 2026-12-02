@@ -21,6 +21,17 @@ var legacyDefaultAllowedMIMETypes = []string{
 // obsoleteSettings 列出已从注册表移除、启动时需要从数据库清理的历史配置项。
 func obsoleteSettings() []domainsettings.SystemSetting {
 	return []domainsettings.SystemSetting{
+		{Namespace: "desktop", Key: "download_enabled"},
+		{Namespace: "desktop", Key: "download_url"},
+		{Namespace: "mcp", Key: "mcp_enable"},
+		{Namespace: "mcp", Key: "mcp_tool_timeout_seconds"},
+		{Namespace: "mcp", Key: "mcp_tool_retry_count"},
+		{Namespace: "mcp", Key: "mcp_max_concurrent_calls"},
+		{Namespace: "mcp", Key: "mcp_max_selected_tools_per_message"},
+		{Namespace: "mcp", Key: "mcp_max_llm_calls_per_run"},
+		{Namespace: "mcp", Key: "mcp_max_tool_calls_per_run"},
+		{Namespace: "mcp", Key: "mcp_tool_prompt"},
+
 		{Namespace: "knowledgebase", Key: "enabled"},
 		{Namespace: "file", Key: "embedding_enabled"},
 		{Namespace: "file", Key: "embedding_host"},

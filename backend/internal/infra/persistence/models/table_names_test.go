@@ -49,8 +49,6 @@ func TestTableNamesUseRestructuredDomains(t *testing.T) {
 		ChatContextRecord{},
 		FileObject{},
 		UserStorageQuota{},
-		MCPServer{},
-		MCPTool{},
 		AuditLog{},
 		ErrorLog{},
 		Announcement{},

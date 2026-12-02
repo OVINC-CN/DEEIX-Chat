@@ -1,7 +1,6 @@
 package httpx
 
 import (
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -39,7 +38,7 @@ func adminRequest(t *testing.T, method, path string) *http.Request {
 	return request
 }
 
-// gatedRoutes 是 docs/ARCHITECTURE.md §4 的清单：本地模式下每一条都必须返回 404 feature.disabled。
+// gatedRoutes covers server routes protected by a feature gate.
 var gatedRoutes = []struct {
 	feature string
 	method  string
@@ -103,26 +102,6 @@ var gatedRoutes = []struct {
 	{"sharing", "GET", "/shared-conversations/abc"},
 }
 
-// openRoutes 在本地模式下也必须可达：门禁不能误伤。它们没有数据库，所以只断言
-// 请求走到了鉴权（401）或处理器，而不是被 feature.disabled 拦下。
-var openRoutes = []struct{ method, path string }{
-	{"GET", "/auth/login-options"},
-	{"POST", "/auth/login"},
-	{"POST", "/auth/refresh"},
-	{"GET", "/me"},
-	{"PATCH", "/me"},
-	{"POST", "/auth/logout"},
-	{"GET", "/announcements"},
-	{"GET", "/billing/config"},
-	{"GET", "/billing/usage"},
-	{"GET", "/billing/overview"},
-	{"GET", "/admin/billing/model-prices"},
-	{"GET", "/admin/usage-statistics"},
-	{"GET", "/admin/audit-logs"},
-	{"GET", "/admin/call-logs"},
-	{"GET", "/conversations"},
-}
-
 func gatedEngine(t *testing.T, cfg config.Config) *gin.Engine {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
@@ -147,42 +126,6 @@ func gatedEngine(t *testing.T, cfg config.Config) *gin.Engine {
 	return engine
 }
 
-func TestLocalModeRejectsGatedRoutes(t *testing.T) {
-	engine := gatedEngine(t, config.Config{LocalMode: true})
-	for _, route := range gatedRoutes {
-		recorder := httptest.NewRecorder()
-		engine.ServeHTTP(recorder, adminRequest(t, route.method, route.path))
-		if recorder.Code != http.StatusNotFound {
-			t.Errorf("%s %s: expected 404, got %d", route.method, route.path, recorder.Code)
-			continue
-		}
-		var body struct {
-			ErrorCode string `json:"errorCode"`
-			Details   struct {
-				Feature string `json:"feature"`
-			} `json:"details"`
-		}
-		if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
-			t.Errorf("%s %s: decode: %v", route.method, route.path, err)
-			continue
-		}
-		if body.ErrorCode != "feature.disabled" || body.Details.Feature != route.feature {
-			t.Errorf("%s %s: got %s/%s, want feature.disabled/%s", route.method, route.path, body.ErrorCode, body.Details.Feature, route.feature)
-		}
-	}
-}
-
-func TestLocalModeKeepsOpenRoutes(t *testing.T) {
-	engine := gatedEngine(t, config.Config{LocalMode: true})
-	for _, route := range openRoutes {
-		recorder := httptest.NewRecorder()
-		engine.ServeHTTP(recorder, adminRequest(t, route.method, route.path))
-		if strings.Contains(recorder.Body.String(), "feature.disabled") {
-			t.Errorf("%s %s must stay available in local mode", route.method, route.path)
-		}
-	}
-}
-
 func TestServerModeNeverReturnsFeatureDisabled(t *testing.T) {
 	engine := gatedEngine(t, config.Config{})
 	for _, route := range gatedRoutes {
@@ -190,6 +133,19 @@ func TestServerModeNeverReturnsFeatureDisabled(t *testing.T) {
 		engine.ServeHTTP(recorder, adminRequest(t, route.method, route.path))
 		if strings.Contains(recorder.Body.String(), "feature.disabled") {
 			t.Errorf("%s %s: server mode must not report feature.disabled", route.method, route.path)
+		}
+	}
+}
+
+func TestRemovedIntegrationRoutesReturnNotFound(t *testing.T) {
+	engine := gatedEngine(t, config.Config{})
+	for _, route := range []struct{ method, path string }{
+		{"GET", "/mcp/tools"}, {"POST", "/admin/mcp/servers"}, {"POST", "/admin/mcp/servers/1/sync"}, {"POST", "/auth/local/exchange"},
+	} {
+		recorder := httptest.NewRecorder()
+		engine.ServeHTTP(recorder, adminRequest(t, route.method, route.path))
+		if recorder.Code != http.StatusNotFound {
+			t.Errorf("%s %s: got %d, want 404", route.method, route.path, recorder.Code)
 		}
 	}
 }

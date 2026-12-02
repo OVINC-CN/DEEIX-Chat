@@ -34,7 +34,6 @@ export type ChatSubmissionBlock =
 export type ChatSubmissionPlan = {
   payloadContent: string;
   platformModelName: string;
-  selectedToolIDs: number[];
   selectedSkills: SkillSummaryDTO[];
   uiComponentIDs: number[];
   htmlVisualPromptEnabled: boolean;
@@ -77,7 +76,6 @@ export function planChatSubmission(input: {
   modelOptions: ChatModelOption[];
   selectedPlatformModelName: string;
   options: ConversationOptions;
-  selectedToolIDs: number[];
   selectedSkills: SkillSummaryDTO[];
   uiComponentIDs: number[];
   htmlVisualPromptEnabled: boolean;
@@ -92,7 +90,6 @@ export function planChatSubmission(input: {
   const platformModelName = (queuedSubmission?.platformModelName ?? input.selectedPlatformModelName).trim();
   const baseRequestOptions = queuedSubmission?.options ?? input.options;
   const requestOptions = mergeChatOptionsOverride(baseRequestOptions, input.optionsOverride);
-  const selectedToolIDs = queuedSubmission?.selectedToolIDs ?? input.selectedToolIDs;
   const selectedSkills = queuedSubmission?.selectedSkills ?? input.selectedSkills;
   const uiComponentIDs = queuedSubmission?.uiComponentIDs ?? input.uiComponentIDs;
   const htmlVisualPromptEnabled = queuedSubmission?.htmlVisualPromptEnabled ?? input.htmlVisualPromptEnabled;
@@ -206,7 +203,6 @@ export function planChatSubmission(input: {
     plan: {
       payloadContent,
       platformModelName,
-      selectedToolIDs,
       selectedSkills,
       uiComponentIDs,
       htmlVisualPromptEnabled,

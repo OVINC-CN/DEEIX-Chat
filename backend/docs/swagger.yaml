@@ -2453,10 +2453,6 @@ definitions:
         type: string
       createdAt:
         type: string
-      defaultMCPToolIDs:
-        items:
-          type: integer
-        type: array
       defaultModel:
         type: string
       defaultSkillIDs:
@@ -2466,8 +2462,6 @@ definitions:
       description:
         type: string
       icon:
-        type: string
-      mcpDefaultMode:
         type: string
       name:
         type: string
@@ -2484,12 +2478,10 @@ definitions:
     required:
     - color
     - createdAt
-    - defaultMCPToolIDs
     - defaultModel
     - defaultSkillIDs
     - description
     - icon
-    - mcpDefaultMode
     - name
     - publicID
     - sortOrder
@@ -2841,11 +2833,6 @@ definitions:
       color:
         maxLength: 32
         type: string
-      defaultMCPToolIDs:
-        items:
-          type: integer
-        maxItems: 128
-        type: array
       defaultModel:
         maxLength: 128
         type: string
@@ -2859,11 +2846,6 @@ definitions:
         type: string
       icon:
         maxLength: 32
-        type: string
-      mcpDefaultMode:
-        enum:
-        - inherit
-        - custom
         type: string
       name:
         maxLength: 80
@@ -3079,22 +3061,6 @@ definitions:
     required:
     - mode
     type: object
-  CreateServerRequest:
-    properties:
-      authToken:
-        type: string
-      baseURL:
-        type: string
-      headersJSON:
-        type: string
-      name:
-        type: string
-      status:
-        type: string
-    required:
-    - baseURL
-    - name
-    type: object
   CreateUpstreamRequest:
     properties:
       apiKeys:
@@ -3279,23 +3245,6 @@ definitions:
     properties:
       data:
         $ref: '#/definitions/DeletePermissionGroupResponse'
-      errorMsg:
-        type: string
-    required:
-    - data
-    - errorMsg
-    type: object
-  DeleteServerResponse:
-    properties:
-      deleted:
-        type: boolean
-    required:
-    - deleted
-    type: object
-  DeleteServerResponseDoc:
-    properties:
-      data:
-        $ref: '#/definitions/DeleteServerResponse'
       errorMsg:
         type: string
     required:
@@ -3552,17 +3501,9 @@ definitions:
     type: object
   FeaturePolicyResponse:
     properties:
-      desktopDownloadEnabled:
-        description: DesktopDownloadEnabled 为 true 时网页端用户菜单展示「下载桌面端」入口；桌面端内由前端自行隐藏。
-        type: boolean
-      desktopDownloadURL:
-        description: DesktopDownloadURL 为桌面端下载页地址；入口关闭时为空串。
-        type: string
       processTraceEnabled:
         type: boolean
     required:
-    - desktopDownloadEnabled
-    - desktopDownloadURL
     - processTraceEnabled
     type: object
   FeaturePolicyResponseDoc:
@@ -4155,13 +4096,6 @@ definitions:
     - data
     - errorMsg
     type: object
-  LocalGrantExchangeRequest:
-    properties:
-      grant:
-        type: string
-    required:
-    - grant
-    type: object
   LoginOptionsResponse:
     properties:
       emailEnabled:
@@ -4229,7 +4163,7 @@ definitions:
         type: string
       refreshToken:
         description: |-
-          RefreshToken 仅在原生客户端（X-Client-Platform: desktop|mobile）请求时填充，
+          RefreshToken 仅在原生客户端（X-Client-Platform: mobile）请求时填充，
           由客户端存入系统 keychain / SecureStore；浏览器响应中始终为空。
         type: string
       sessionID:
@@ -4277,13 +4211,6 @@ definitions:
         type: string
     required:
     - data
-    - errorMsg
-    type: object
-  McpErrorDoc:
-    properties:
-      errorMsg:
-        type: string
-    required:
     - errorMsg
     type: object
   MeResponse:
@@ -7883,27 +7810,6 @@ definitions:
     required:
     - modelIDs
     type: object
-  ReorderServerOrderItem:
-    properties:
-      serverID:
-        type: integer
-      toolIDs:
-        items:
-          type: integer
-        type: array
-    required:
-    - serverID
-    - toolIDs
-    type: object
-  ReorderServersRequest:
-    properties:
-      servers:
-        items:
-          $ref: '#/definitions/ReorderServerOrderItem'
-        type: array
-    required:
-    - servers
-    type: object
   ResetUpstreamCircuitResponseDoc:
     properties:
       data:
@@ -8191,11 +8097,6 @@ definitions:
       parentMessagePublicID:
         maxLength: 32
         type: string
-      selectedToolIDs:
-        items:
-          type: integer
-        maxItems: 128
-        type: array
       skillIDs:
         items:
           type: integer
@@ -8249,118 +8150,6 @@ definitions:
     required:
     - data
     - errorMsg
-    type: object
-  ServerDataResponse:
-    properties:
-      server:
-        $ref: '#/definitions/ServerResponse'
-    required:
-    - server
-    type: object
-  ServerDataResponseDoc:
-    properties:
-      data:
-        $ref: '#/definitions/ServerDataResponse'
-      errorMsg:
-        type: string
-    required:
-    - data
-    - errorMsg
-    type: object
-  ServerListResponse:
-    properties:
-      results:
-        items:
-          $ref: '#/definitions/ServerResponse'
-        type: array
-    required:
-    - results
-    type: object
-  ServerListResponseDoc:
-    properties:
-      data:
-        $ref: '#/definitions/ServerListResponse'
-      errorMsg:
-        type: string
-    required:
-    - data
-    - errorMsg
-    type: object
-  ServerResponse:
-    properties:
-      activeToolCount:
-        type: integer
-      baseURL:
-        type: string
-      createdAt:
-        type: string
-      headersJSON:
-        type: string
-      id:
-        type: integer
-      lastError:
-        type: string
-      lastSyncedAt:
-        type: string
-        x-nullable: true
-        x-omitempty: false
-      name:
-        type: string
-      requiresToolMetadataSyncConfirmation:
-        type: boolean
-      sortOrder:
-        type: integer
-      status:
-        type: string
-      toolCount:
-        type: integer
-      updatedAt:
-        type: string
-    required:
-    - activeToolCount
-    - baseURL
-    - createdAt
-    - headersJSON
-    - id
-    - lastError
-    - lastSyncedAt
-    - name
-    - requiresToolMetadataSyncConfirmation
-    - sortOrder
-    - status
-    - toolCount
-    - updatedAt
-    type: object
-  ServerToolOrderListResponse:
-    properties:
-      results:
-        items:
-          $ref: '#/definitions/ServerToolOrderResponse'
-        type: array
-    required:
-    - results
-    type: object
-  ServerToolOrderListResponseDoc:
-    properties:
-      data:
-        $ref: '#/definitions/ServerToolOrderListResponse'
-      errorMsg:
-        type: string
-    required:
-    - data
-    - errorMsg
-    type: object
-  ServerToolOrderResponse:
-    properties:
-      server:
-        $ref: '#/definitions/ServerResponse'
-      tools:
-        items:
-          $ref: '#/definitions/ToolResponse'
-        type: array
-    required:
-    - server
-    - tools
     type: object
   SetConversationArchiveRequest:
     properties:
@@ -8868,11 +8657,6 @@ definitions:
       options:
         additionalProperties: {}
         type: object
-      selectedToolIDs:
-        items:
-          type: integer
-        maxItems: 128
-        type: array
       sessionID:
         maxLength: 64
         type: string
@@ -8921,94 +8705,6 @@ definitions:
     required:
     - blockID
     - messageIndex
-    type: object
-  ToolListResponse:
-    properties:
-      results:
-        items:
-          $ref: '#/definitions/ToolResponse'
-        type: array
-    required:
-    - results
-    type: object
-  ToolListResponseDoc:
-    properties:
-      data:
-        $ref: '#/definitions/ToolListResponse'
-      errorMsg:
-        type: string
-    required:
-    - data
-    - errorMsg
-    type: object
-  ToolResponse:
-    properties:
-      attachmentArgument:
-        type: string
-      attachmentEncoding:
-        enum:
-        - ""
-        - base64
-        - data_url
-        type: string
-      attachmentInputMode:
-        enum:
-        - none
-        - image
-        type: string
-      attachmentPromptArgument:
-        type: string
-      createdAt:
-        type: string
-      description:
-        type: string
-      displayName:
-        type: string
-      id:
-        type: integer
-      inputSchemaJSON:
-        type: string
-      name:
-        type: string
-      priceNanousd:
-        type: integer
-      serverID:
-        type: integer
-      serverName:
-        type: string
-      sortOrder:
-        type: integer
-      status:
-        type: string
-      updatedAt:
-        type: string
-    required:
-    - attachmentArgument
-    - attachmentEncoding
-    - attachmentInputMode
-    - attachmentPromptArgument
-    - createdAt
-    - description
-    - displayName
-    - id
-    - inputSchemaJSON
-    - name
-    - priceNanousd
-    - serverID
-    - serverName
-    - sortOrder
-    - status
-    - updatedAt
-    type: object
-  ToolResponseDoc:
-    properties:
-      data:
-        $ref: '#/definitions/ToolResponse'
-      errorMsg:
-        type: string
-    required:
-    - data
-    - errorMsg
     type: object
   TwoFactorCodeRequest:
     properties:
@@ -9328,11 +9024,6 @@ definitions:
       color:
         maxLength: 32
         type: string
-      defaultMCPToolIDs:
-        items:
-          type: integer
-        maxItems: 128
-        type: array
       defaultModel:
         maxLength: 128
         type: string
@@ -9346,11 +9037,6 @@ definitions:
         type: string
       icon:
         maxLength: 32
-        type: string
-      mcpDefaultMode:
-        enum:
-        - inherit
-        - custom
         type: string
       name:
         maxLength: 80
@@ -9554,45 +9240,6 @@ definitions:
         type: array
       name:
         maxLength: 64
-        type: string
-    type: object
-  UpdateServerToolsStatusRequest:
-    properties:
-      status:
-        type: string
-      toolIDs:
-        items:
-          type: integer
-        type: array
-    required:
-    - status
-    - toolIDs
-    type: object
-  UpdateToolRequest:
-    properties:
-      attachmentArgument:
-        type: string
-      attachmentEncoding:
-        enum:
-        - base64
-        - data_url
-        type: string
-      attachmentInputMode:
-        enum:
-        - none
-        - image
-        type: string
-      attachmentPromptArgument:
-        type: string
-      description:
-        type: string
-      displayName:
-        type: string
-      priceNanousd:
-        description: PriceNanousd 单次调用价格（nano USD），0 表示不单独计费。
-        minimum: 0
-        type: integer
-      status:
         type: string
     type: object
   UpdateUpstreamRequest:
@@ -12299,7 +11946,7 @@ paths:
     get:
       consumes:
       - application/json
-      description: 管理员分页查看对话运行轨迹、工具、MCP 与处理事件
+      description: 管理员分页查看对话运行轨迹、工具与处理事件
       parameters:
       - description: 页码（从 1 开始，默认 1）
         in: query
@@ -14307,289 +13954,6 @@ paths:
       summary: 管理员清理日志
       tags:
       - admin
-  /admin/mcp/servers:
-    get:
-      description: 管理员查看已配置的 MCP 服务及其工具统计
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/ServerListResponseDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/McpErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 获取 MCP 服务列表
-      tags:
-      - admin-mcp
-    post:
-      consumes:
-      - application/json
-      description: 管理员创建一个 MCP 服务配置
-      parameters:
-      - description: MCP 服务配置
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/CreateServerRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/ServerDataResponseDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/McpErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/McpErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 创建 MCP 服务
-      tags:
-      - admin-mcp
-  /admin/mcp/servers/{id}:
-    delete:
-      description: 管理员删除一个 MCP 服务及其工具
-      parameters:
-      - description: MCP 服务 ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/DeleteServerResponseDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/McpErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/McpErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 删除 MCP 服务
-      tags:
-      - admin-mcp
-    patch:
-      consumes:
-      - application/json
-      description: 管理员更新一个 MCP 服务配置
-      parameters:
-      - description: MCP 服务 ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      - description: MCP 服务配置
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/CreateServerRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/ServerDataResponseDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/McpErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/McpErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 更新 MCP 服务
-      tags:
-      - admin-mcp
-  /admin/mcp/servers/{id}/sync:
-    post:
-      description: 管理员从 MCP 服务同步工具定义
-      parameters:
-      - description: MCP 服务 ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      - description: 是否用远端元数据覆盖管理员自定义的工具名称和说明
-        in: query
-        name: overwrite_customized_metadata
-        type: boolean
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/ToolListResponseDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/McpErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/McpErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 同步 MCP 工具
-      tags:
-      - admin-mcp
-  /admin/mcp/servers/{id}/tools:
-    get:
-      description: 管理员查看指定 MCP 服务已同步的工具
-      parameters:
-      - description: MCP 服务 ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/ToolListResponseDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/McpErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/McpErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 获取 MCP 服务工具
-      tags:
-      - admin-mcp
-  /admin/mcp/servers/{id}/tools/status:
-    patch:
-      consumes:
-      - application/json
-      description: 管理员批量启用或停用指定 MCP 服务的工具
-      parameters:
-      - description: MCP 服务 ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      - description: MCP 工具状态
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/UpdateServerToolsStatusRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/ToolListResponseDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/McpErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/McpErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 批量更新 MCP 工具状态
-      tags:
-      - admin-mcp
-  /admin/mcp/servers/order:
-    patch:
-      consumes:
-      - application/json
-      description: 管理员保存 MCP 服务及其工具的展示顺序
-      parameters:
-      - description: MCP 排序配置
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/ReorderServersRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/ServerToolOrderListResponseDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/McpErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/McpErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 调整 MCP 服务及工具顺序
-      tags:
-      - admin-mcp
-  /admin/mcp/tools/{id}:
-    patch:
-      consumes:
-      - application/json
-      description: 管理员更新 MCP 工具的展示信息、附件处理配置或状态
-      parameters:
-      - description: MCP 工具 ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      - description: MCP 工具配置
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/UpdateToolRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/ToolResponseDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/McpErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/McpErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 更新 MCP 工具
-      tags:
-      - admin-mcp
   /admin/model-providers:
     get:
       description: 分页列出所有用户添加的模型服务；只有元数据与打码提示，不包含 API Key
@@ -16537,32 +15901,6 @@ paths:
       summary: 校验登录双因素验证码
       tags:
       - auth
-  /auth/local/exchange:
-    post:
-      consumes:
-      - application/json
-      description: 仅在服务器以本地 sidecar 模式运行时可用；一次性授权凭证由启动握手交给桌面壳，只能使用一次
-      parameters:
-      - description: 本地登录一次性授权凭证
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/LocalGrantExchangeRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/LoginResponseDoc'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/AuthErrorDoc'
-      summary: 本地模式：用一次性授权凭证换取会话
-      tags:
-      - auth
   /auth/login:
     post:
       consumes:
@@ -16807,7 +16145,7 @@ paths:
     post:
       consumes:
       - application/json
-      description: 为 Web、App 或桌面公共客户端创建 PKCE 保护的 OAuth 授权事务；外部身份源仅回调当前 DEEIX 实例
+      description: 为 Web 或移动公共客户端创建 PKCE 保护的 OAuth 授权事务；外部身份源仅回调当前 DEEIX 实例
       parameters:
       - description: 身份源 slug
         in: path
@@ -19433,25 +18771,6 @@ paths:
       summary: 读取模型展示图标
       tags:
       - llm
-  /mcp/tools:
-    get:
-      description: 获取当前聊天侧可选择的 MCP 工具
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/ToolListResponseDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/McpErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 获取可用 MCP 工具
-      tags:
-      - mcp
   /me:
     delete:
       consumes:
@@ -20818,7 +20137,7 @@ paths:
       - settings
   /settings/feature-policy:
     get:
-      description: 返回管理员配置的用户侧功能开关，包括知识库、处理轨迹与网页端「下载桌面端」入口
+      description: 返回管理员配置的用户侧功能开关，包括处理轨迹显示策略
       produces:
       - application/json
       responses:
@@ -20841,20 +20160,6 @@ paths:
           schema:
             $ref: '#/definitions/Envelope'
       summary: 查询公开登录页配置
-      tags:
-      - settings
-  /settings/mcp-policy:
-    get:
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/Envelope'
-      security:
-      - BearerAuth: []
-      summary: 查询 MCP 工具运行策略
       tags:
       - settings
   /settings/model-option-policy:

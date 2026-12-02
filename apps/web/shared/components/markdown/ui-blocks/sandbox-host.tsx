@@ -144,7 +144,7 @@ function sandboxDocument(source: string, theme: HTMLVisualThemeSnapshot, widget:
 }
 
 // A frame whose runtime has not reported in by then cannot run scripts here
-// (a host CSP that blocks inline scripts, as in the desktop shell).
+// (a host CSP that blocks inline scripts).
 const READY_TIMEOUT_MS = 5000;
 
 export function SandboxComponent({ id, props, definition }: UIBlockRenderProps<unknown>) {

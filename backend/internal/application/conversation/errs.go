@@ -65,12 +65,6 @@ var (
 	ErrKnowledgeBaseNotReady = apperr.NewMasked(MessageErrorCodeKnowledgeBaseNotReady, "selected knowledge base has no ready files", "knowledge base not ready")
 	// ErrTooManyMessageFiles 单条消息文件数超限。
 	ErrTooManyMessageFiles = apperr.NewMasked("message.too_many_files", "too many files in one message", "too many message files")
-	// ErrTooManySelectedTools 单条消息选择的 MCP 工具数超限。
-	ErrTooManySelectedTools = apperr.New("message.too_many_selected_tools", "too many selected tools")
-	// ErrMultipleImageAttachmentProcessors 单条消息不能同时选择多个图片附件处理器。
-	ErrMultipleImageAttachmentProcessors = apperr.NewMasked("message.multiple_image_processors", "select only one image attachment processor", "multiple image attachment processors selected")
-	// ErrImageAttachmentProcessingFailed 图片附件处理器调用失败。
-	ErrImageAttachmentProcessingFailed = apperr.NewMasked("mcp.image_processing_failed", "image processing tool failed", "image attachment processing failed")
 	// ErrTooManySelectedSkills 单条消息选择的 Skill 数超限。
 	ErrTooManySelectedSkills = apperr.New("message.too_many_selected_skills", "too many selected skills")
 	// ErrSkillNotFound 技能不存在或当前用户不可用。

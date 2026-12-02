@@ -1782,7 +1782,7 @@ const docTemplate = `{
         },
         "/admin/conversation-events": {
             "get": {
-                "description": "管理员分页查看对话运行轨迹、工具、MCP 与处理事件",
+                "description": "管理员分页查看对话运行轨迹、工具与处理事件",
                 "consumes": [
                     "application/json"
                 ],
@@ -4931,453 +4931,6 @@ const docTemplate = `{
                 ]
             }
         },
-        "/admin/mcp/servers": {
-            "get": {
-                "description": "管理员查看已配置的 MCP 服务及其工具统计",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "admin-mcp"
-                ],
-                "summary": "获取 MCP 服务列表",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/ServerListResponseDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/McpErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            },
-            "post": {
-                "description": "管理员创建一个 MCP 服务配置",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "admin-mcp"
-                ],
-                "summary": "创建 MCP 服务",
-                "parameters": [
-                    {
-                        "description": "MCP 服务配置",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/CreateServerRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/ServerDataResponseDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/McpErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/McpErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/admin/mcp/servers/order": {
-            "patch": {
-                "description": "管理员保存 MCP 服务及其工具的展示顺序",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "admin-mcp"
-                ],
-                "summary": "调整 MCP 服务及工具顺序",
-                "parameters": [
-                    {
-                        "description": "MCP 排序配置",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/ReorderServersRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/ServerToolOrderListResponseDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/McpErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/McpErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/admin/mcp/servers/{id}": {
-            "delete": {
-                "description": "管理员删除一个 MCP 服务及其工具",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "admin-mcp"
-                ],
-                "summary": "删除 MCP 服务",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "MCP 服务 ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/DeleteServerResponseDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/McpErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/McpErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            },
-            "patch": {
-                "description": "管理员更新一个 MCP 服务配置",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "admin-mcp"
-                ],
-                "summary": "更新 MCP 服务",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "MCP 服务 ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "MCP 服务配置",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/CreateServerRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/ServerDataResponseDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/McpErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/McpErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/admin/mcp/servers/{id}/sync": {
-            "post": {
-                "description": "管理员从 MCP 服务同步工具定义",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "admin-mcp"
-                ],
-                "summary": "同步 MCP 工具",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "MCP 服务 ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "boolean",
-                        "description": "是否用远端元数据覆盖管理员自定义的工具名称和说明",
-                        "name": "overwrite_customized_metadata",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/ToolListResponseDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/McpErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/McpErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/admin/mcp/servers/{id}/tools": {
-            "get": {
-                "description": "管理员查看指定 MCP 服务已同步的工具",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "admin-mcp"
-                ],
-                "summary": "获取 MCP 服务工具",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "MCP 服务 ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/ToolListResponseDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/McpErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/McpErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/admin/mcp/servers/{id}/tools/status": {
-            "patch": {
-                "description": "管理员批量启用或停用指定 MCP 服务的工具",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "admin-mcp"
-                ],
-                "summary": "批量更新 MCP 工具状态",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "MCP 服务 ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "MCP 工具状态",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/UpdateServerToolsStatusRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/ToolListResponseDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/McpErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/McpErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/admin/mcp/tools/{id}": {
-            "patch": {
-                "description": "管理员更新 MCP 工具的展示信息、附件处理配置或状态",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "admin-mcp"
-                ],
-                "summary": "更新 MCP 工具",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "MCP 工具 ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "MCP 工具配置",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/UpdateToolRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/ToolResponseDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/McpErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/McpErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            }
-        },
         "/admin/model-providers": {
             "get": {
                 "description": "分页列出所有用户添加的模型服务；只有元数据与打码提示，不包含 API Key",
@@ -8453,46 +8006,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/auth/local/exchange": {
-            "post": {
-                "description": "仅在服务器以本地 sidecar 模式运行时可用；一次性授权凭证由启动握手交给桌面壳，只能使用一次",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "auth"
-                ],
-                "summary": "本地模式：用一次性授权凭证换取会话",
-                "parameters": [
-                    {
-                        "description": "本地登录一次性授权凭证",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/LocalGrantExchangeRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/LoginResponseDoc"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/AuthErrorDoc"
-                        }
-                    }
-                }
-            }
-        },
         "/auth/login": {
             "post": {
                 "description": "登录后返回JWT访问令牌",
@@ -8870,7 +8383,7 @@ const docTemplate = `{
         },
         "/auth/providers/{slug}/authorize": {
             "post": {
-                "description": "为 Web、App 或桌面公共客户端创建 PKCE 保护的 OAuth 授权事务；外部身份源仅回调当前 DEEIX 实例",
+                "description": "为 Web 或移动公共客户端创建 PKCE 保护的 OAuth 授权事务；外部身份源仅回调当前 DEEIX 实例",
                 "consumes": [
                     "application/json"
                 ],
@@ -12978,37 +12491,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/mcp/tools": {
-            "get": {
-                "description": "获取当前聊天侧可选择的 MCP 工具",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "mcp"
-                ],
-                "summary": "获取可用 MCP 工具",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/ToolListResponseDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/McpErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            }
-        },
         "/me": {
             "get": {
                 "description": "查询当前登录用户资料",
@@ -15163,7 +14645,7 @@ const docTemplate = `{
         },
         "/settings/feature-policy": {
             "get": {
-                "description": "返回管理员配置的用户侧功能开关，包括知识库、处理轨迹与网页端「下载桌面端」入口",
+                "description": "返回管理员配置的用户侧功能开关，包括处理轨迹显示策略",
                 "produces": [
                     "application/json"
                 ],
@@ -15203,30 +14685,6 @@ const docTemplate = `{
                         }
                     }
                 }
-            }
-        },
-        "/settings/mcp-policy": {
-            "get": {
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "settings"
-                ],
-                "summary": "查询 MCP 工具运行策略",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/Envelope"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
             }
         },
         "/settings/model-option-policy": {
@@ -19762,12 +19220,10 @@ const docTemplate = `{
             "required": [
                 "color",
                 "createdAt",
-                "defaultMCPToolIDs",
                 "defaultModel",
                 "defaultSkillIDs",
                 "description",
                 "icon",
-                "mcpDefaultMode",
                 "name",
                 "publicID",
                 "sortOrder",
@@ -19782,12 +19238,6 @@ const docTemplate = `{
                 "createdAt": {
                     "type": "string"
                 },
-                "defaultMCPToolIDs": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
-                },
                 "defaultModel": {
                     "type": "string"
                 },
@@ -19801,9 +19251,6 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "icon": {
-                    "type": "string"
-                },
-                "mcpDefaultMode": {
                     "type": "string"
                 },
                 "name": {
@@ -20308,13 +19755,6 @@ const docTemplate = `{
                     "type": "string",
                     "maxLength": 32
                 },
-                "defaultMCPToolIDs": {
-                    "type": "array",
-                    "maxItems": 128,
-                    "items": {
-                        "type": "integer"
-                    }
-                },
                 "defaultModel": {
                     "type": "string",
                     "maxLength": 128
@@ -20333,13 +19773,6 @@ const docTemplate = `{
                 "icon": {
                     "type": "string",
                     "maxLength": 32
-                },
-                "mcpDefaultMode": {
-                    "type": "string",
-                    "enum": [
-                        "inherit",
-                        "custom"
-                    ]
                 },
                 "name": {
                     "type": "string",
@@ -20635,30 +20068,6 @@ const docTemplate = `{
                 }
             }
         },
-        "CreateServerRequest": {
-            "type": "object",
-            "required": [
-                "baseURL",
-                "name"
-            ],
-            "properties": {
-                "authToken": {
-                    "type": "string"
-                },
-                "baseURL": {
-                    "type": "string"
-                },
-                "headersJSON": {
-                    "type": "string"
-                },
-                "name": {
-                    "type": "string"
-                },
-                "status": {
-                    "type": "string"
-                }
-            }
-        },
         "CreateUpstreamRequest": {
             "type": "object",
             "required": [
@@ -20923,32 +20332,6 @@ const docTemplate = `{
             "properties": {
                 "data": {
                     "$ref": "#/definitions/DeletePermissionGroupResponse"
-                },
-                "errorMsg": {
-                    "type": "string"
-                }
-            }
-        },
-        "DeleteServerResponse": {
-            "type": "object",
-            "required": [
-                "deleted"
-            ],
-            "properties": {
-                "deleted": {
-                    "type": "boolean"
-                }
-            }
-        },
-        "DeleteServerResponseDoc": {
-            "type": "object",
-            "required": [
-                "data",
-                "errorMsg"
-            ],
-            "properties": {
-                "data": {
-                    "$ref": "#/definitions/DeleteServerResponse"
                 },
                 "errorMsg": {
                     "type": "string"
@@ -21317,19 +20700,9 @@ const docTemplate = `{
         "FeaturePolicyResponse": {
             "type": "object",
             "required": [
-                "desktopDownloadEnabled",
-                "desktopDownloadURL",
                 "processTraceEnabled"
             ],
             "properties": {
-                "desktopDownloadEnabled": {
-                    "description": "DesktopDownloadEnabled 为 true 时网页端用户菜单展示「下载桌面端」入口；桌面端内由前端自行隐藏。",
-                    "type": "boolean"
-                },
-                "desktopDownloadURL": {
-                    "description": "DesktopDownloadURL 为桌面端下载页地址；入口关闭时为空串。",
-                    "type": "string"
-                },
                 "processTraceEnabled": {
                     "type": "boolean"
                 }
@@ -22177,17 +21550,6 @@ const docTemplate = `{
                 }
             }
         },
-        "LocalGrantExchangeRequest": {
-            "type": "object",
-            "required": [
-                "grant"
-            ],
-            "properties": {
-                "grant": {
-                    "type": "string"
-                }
-            }
-        },
         "LoginOptionsResponse": {
             "type": "object",
             "required": [
@@ -22289,7 +21651,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "refreshToken": {
-                    "description": "RefreshToken 仅在原生客户端（X-Client-Platform: desktop|mobile）请求时填充，\n由客户端存入系统 keychain / SecureStore；浏览器响应中始终为空。",
+                    "description": "RefreshToken 仅在原生客户端（X-Client-Platform: mobile）请求时填充，\n由客户端存入系统 keychain / SecureStore；浏览器响应中始终为空。",
                     "type": "string"
                 },
                 "sessionID": {
@@ -22348,17 +21710,6 @@ const docTemplate = `{
                 "data": {
                     "$ref": "#/definitions/LogoutResponse"
                 },
-                "errorMsg": {
-                    "type": "string"
-                }
-            }
-        },
-        "McpErrorDoc": {
-            "type": "object",
-            "required": [
-                "errorMsg"
-            ],
-            "properties": {
                 "errorMsg": {
                     "type": "string"
                 }
@@ -27402,38 +26753,6 @@ const docTemplate = `{
                 }
             }
         },
-        "ReorderServerOrderItem": {
-            "type": "object",
-            "required": [
-                "serverID",
-                "toolIDs"
-            ],
-            "properties": {
-                "serverID": {
-                    "type": "integer"
-                },
-                "toolIDs": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
-                }
-            }
-        },
-        "ReorderServersRequest": {
-            "type": "object",
-            "required": [
-                "servers"
-            ],
-            "properties": {
-                "servers": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/ReorderServerOrderItem"
-                    }
-                }
-            }
-        },
         "ResetUpstreamCircuitResponseDoc": {
             "type": "object",
             "required": [
@@ -27837,13 +27156,6 @@ const docTemplate = `{
                     "type": "string",
                     "maxLength": 32
                 },
-                "selectedToolIDs": {
-                    "type": "array",
-                    "maxItems": 128,
-                    "items": {
-                        "type": "integer"
-                    }
-                },
                 "skillIDs": {
                     "type": "array",
                     "maxItems": 128,
@@ -27909,169 +27221,6 @@ const docTemplate = `{
                 },
                 "errorMsg": {
                     "type": "string"
-                }
-            }
-        },
-        "ServerDataResponse": {
-            "type": "object",
-            "required": [
-                "server"
-            ],
-            "properties": {
-                "server": {
-                    "$ref": "#/definitions/ServerResponse"
-                }
-            }
-        },
-        "ServerDataResponseDoc": {
-            "type": "object",
-            "required": [
-                "data",
-                "errorMsg"
-            ],
-            "properties": {
-                "data": {
-                    "$ref": "#/definitions/ServerDataResponse"
-                },
-                "errorMsg": {
-                    "type": "string"
-                }
-            }
-        },
-        "ServerListResponse": {
-            "type": "object",
-            "required": [
-                "results"
-            ],
-            "properties": {
-                "results": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/ServerResponse"
-                    }
-                }
-            }
-        },
-        "ServerListResponseDoc": {
-            "type": "object",
-            "required": [
-                "data",
-                "errorMsg"
-            ],
-            "properties": {
-                "data": {
-                    "$ref": "#/definitions/ServerListResponse"
-                },
-                "errorMsg": {
-                    "type": "string"
-                }
-            }
-        },
-        "ServerResponse": {
-            "type": "object",
-            "required": [
-                "activeToolCount",
-                "baseURL",
-                "createdAt",
-                "headersJSON",
-                "id",
-                "lastError",
-                "lastSyncedAt",
-                "name",
-                "requiresToolMetadataSyncConfirmation",
-                "sortOrder",
-                "status",
-                "toolCount",
-                "updatedAt"
-            ],
-            "properties": {
-                "activeToolCount": {
-                    "type": "integer"
-                },
-                "baseURL": {
-                    "type": "string"
-                },
-                "createdAt": {
-                    "type": "string"
-                },
-                "headersJSON": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "lastError": {
-                    "type": "string"
-                },
-                "lastSyncedAt": {
-                    "type": "string",
-                    "x-nullable": true,
-                    "x-omitempty": false
-                },
-                "name": {
-                    "type": "string"
-                },
-                "requiresToolMetadataSyncConfirmation": {
-                    "type": "boolean"
-                },
-                "sortOrder": {
-                    "type": "integer"
-                },
-                "status": {
-                    "type": "string"
-                },
-                "toolCount": {
-                    "type": "integer"
-                },
-                "updatedAt": {
-                    "type": "string"
-                }
-            }
-        },
-        "ServerToolOrderListResponse": {
-            "type": "object",
-            "required": [
-                "results"
-            ],
-            "properties": {
-                "results": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/ServerToolOrderResponse"
-                    }
-                }
-            }
-        },
-        "ServerToolOrderListResponseDoc": {
-            "type": "object",
-            "required": [
-                "data",
-                "errorMsg"
-            ],
-            "properties": {
-                "data": {
-                    "$ref": "#/definitions/ServerToolOrderListResponse"
-                },
-                "errorMsg": {
-                    "type": "string"
-                }
-            }
-        },
-        "ServerToolOrderResponse": {
-            "type": "object",
-            "required": [
-                "server",
-                "tools"
-            ],
-            "properties": {
-                "server": {
-                    "$ref": "#/definitions/ServerResponse"
-                },
-                "tools": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/ToolResponse"
-                    }
                 }
             }
         },
@@ -28803,13 +27952,6 @@ const docTemplate = `{
                     "type": "object",
                     "additionalProperties": {}
                 },
-                "selectedToolIDs": {
-                    "type": "array",
-                    "maxItems": 128,
-                    "items": {
-                        "type": "integer"
-                    }
-                },
                 "sessionID": {
                     "type": "string",
                     "maxLength": 64
@@ -28867,130 +28009,6 @@ const docTemplate = `{
                 "title": {
                     "type": "string",
                     "maxLength": 200
-                }
-            }
-        },
-        "ToolListResponse": {
-            "type": "object",
-            "required": [
-                "results"
-            ],
-            "properties": {
-                "results": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/ToolResponse"
-                    }
-                }
-            }
-        },
-        "ToolListResponseDoc": {
-            "type": "object",
-            "required": [
-                "data",
-                "errorMsg"
-            ],
-            "properties": {
-                "data": {
-                    "$ref": "#/definitions/ToolListResponse"
-                },
-                "errorMsg": {
-                    "type": "string"
-                }
-            }
-        },
-        "ToolResponse": {
-            "type": "object",
-            "required": [
-                "attachmentArgument",
-                "attachmentEncoding",
-                "attachmentInputMode",
-                "attachmentPromptArgument",
-                "createdAt",
-                "description",
-                "displayName",
-                "id",
-                "inputSchemaJSON",
-                "name",
-                "priceNanousd",
-                "serverID",
-                "serverName",
-                "sortOrder",
-                "status",
-                "updatedAt"
-            ],
-            "properties": {
-                "attachmentArgument": {
-                    "type": "string"
-                },
-                "attachmentEncoding": {
-                    "type": "string",
-                    "enum": [
-                        "",
-                        "base64",
-                        "data_url"
-                    ]
-                },
-                "attachmentInputMode": {
-                    "type": "string",
-                    "enum": [
-                        "none",
-                        "image"
-                    ]
-                },
-                "attachmentPromptArgument": {
-                    "type": "string"
-                },
-                "createdAt": {
-                    "type": "string"
-                },
-                "description": {
-                    "type": "string"
-                },
-                "displayName": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "inputSchemaJSON": {
-                    "type": "string"
-                },
-                "name": {
-                    "type": "string"
-                },
-                "priceNanousd": {
-                    "type": "integer"
-                },
-                "serverID": {
-                    "type": "integer"
-                },
-                "serverName": {
-                    "type": "string"
-                },
-                "sortOrder": {
-                    "type": "integer"
-                },
-                "status": {
-                    "type": "string"
-                },
-                "updatedAt": {
-                    "type": "string"
-                }
-            }
-        },
-        "ToolResponseDoc": {
-            "type": "object",
-            "required": [
-                "data",
-                "errorMsg"
-            ],
-            "properties": {
-                "data": {
-                    "$ref": "#/definitions/ToolResponse"
-                },
-                "errorMsg": {
-                    "type": "string"
                 }
             }
         },
@@ -29453,13 +28471,6 @@ const docTemplate = `{
                     "type": "string",
                     "maxLength": 32
                 },
-                "defaultMCPToolIDs": {
-                    "type": "array",
-                    "maxItems": 128,
-                    "items": {
-                        "type": "integer"
-                    }
-                },
                 "defaultModel": {
                     "type": "string",
                     "maxLength": 128
@@ -29478,13 +28489,6 @@ const docTemplate = `{
                 "icon": {
                     "type": "string",
                     "maxLength": 32
-                },
-                "mcpDefaultMode": {
-                    "type": "string",
-                    "enum": [
-                        "inherit",
-                        "custom"
-                    ]
                 },
                 "name": {
                     "type": "string",
@@ -29774,63 +28778,6 @@ const docTemplate = `{
                 "name": {
                     "type": "string",
                     "maxLength": 64
-                }
-            }
-        },
-        "UpdateServerToolsStatusRequest": {
-            "type": "object",
-            "required": [
-                "status",
-                "toolIDs"
-            ],
-            "properties": {
-                "status": {
-                    "type": "string"
-                },
-                "toolIDs": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
-                }
-            }
-        },
-        "UpdateToolRequest": {
-            "type": "object",
-            "properties": {
-                "attachmentArgument": {
-                    "type": "string"
-                },
-                "attachmentEncoding": {
-                    "type": "string",
-                    "enum": [
-                        "base64",
-                        "data_url"
-                    ]
-                },
-                "attachmentInputMode": {
-                    "type": "string",
-                    "enum": [
-                        "none",
-                        "image"
-                    ]
-                },
-                "attachmentPromptArgument": {
-                    "type": "string"
-                },
-                "description": {
-                    "type": "string"
-                },
-                "displayName": {
-                    "type": "string"
-                },
-                "priceNanousd": {
-                    "description": "PriceNanousd 单次调用价格（nano USD），0 表示不单独计费。",
-                    "type": "integer",
-                    "minimum": 0
-                },
-                "status": {
-                    "type": "string"
                 }
             }
         },

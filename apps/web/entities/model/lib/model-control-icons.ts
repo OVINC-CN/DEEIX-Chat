@@ -206,6 +206,5 @@ export function resolveNativeToolIcon(toolType: string): LucideIcon {
   if (type.includes("maps")) return MapPin;
   if (type.includes("computer")) return Monitor;
   if (type.includes("advisor")) return Lightbulb;
-  if (type.includes("mcp")) return Plug;
   return Wrench;
 }

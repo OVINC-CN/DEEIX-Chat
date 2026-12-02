@@ -1,6 +1,6 @@
 # @deeix/core
 
-Platform-agnostic client logic shared by `apps/web`, `apps/desktop` and `apps/mobile`.
+Platform-agnostic client logic shared by the Web client and future mobile clients.
 
 ## Modules
 
@@ -12,7 +12,7 @@ Platform-agnostic client logic shared by `apps/web`, `apps/desktop` and `apps/mo
 | `ui-block` | `parseBlockSource`, `compileBlock`, `resolveBlock`, `readMessageUIBlocks`, `replaceUIBlockFences`, `formulaToLatex`, `isUIPrimitive`, `UI_BLOCK_FORMAT_VERSION` | Interactive `deeix-ui` blocks without running model code: streaming-tolerant JSON, a whitelisted expression language, `{formula}` templates, computed values, bindings, actions and per-point data. Rendering stays in the host. |
 
 A host implements `AuthHost` (`SessionStore`, `refreshSession`, `classifyError`, optional `lock`).
-Web: `apps/web/shared/auth/auth-client.ts`. Desktop/mobile add their own host; the policy is never copied.
+Web: `apps/web/shared/auth/auth-client.ts`. Future clients add their own host; the policy is never copied.
 
 ## What belongs here
 
@@ -22,7 +22,7 @@ SSE parsing and message stream reducers (when a second client needs them).
 ## What does not belong here
 
 - Any UI (React, React Native components, styling)
-- Any platform I/O (`fetch`, `window`, `localStorage`, `SecureStore`, Tauri commands)
+- Any platform I/O (`fetch`, `window`, `localStorage`, `SecureStore`)
 
 Hosts inject I/O through interfaces defined here. `tsconfig.json` has no `DOM` lib and
 `biome.jsonc` blocks framework imports, so violations fail `pnpm check`.

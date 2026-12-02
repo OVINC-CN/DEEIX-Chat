@@ -2,14 +2,11 @@ package app
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
-	"strings"
-	"sync"
 	"syscall"
 	"time"
 
@@ -25,7 +22,6 @@ import (
 	apperrorlog "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/errorlog"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/extraction"
 	applogcleanup "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/logcleanup"
-	appmcp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/mcp"
 	appstorage "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/objectstorage"
 	apppersonalprovider "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/personalprovider"
 	appprocessing "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/processing"
@@ -47,7 +43,6 @@ import (
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/geoip"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/identityprovider"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/llm"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/mcp"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/mediaartifact"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/modelcatalog/modelsdev"
 	openrouterpricing "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/modelpricing/openrouter"
@@ -67,7 +62,6 @@ import (
 	conversationrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/conversation"
 	errorlogrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/errorlog"
 	logcleanuprepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/logcleanup"
-	mcprepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/mcp"
 	personalproviderrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/personalprovider"
 	promptpresetrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/promptpreset"
 	secretrotationrepo "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/mysql/secretrotation"
@@ -88,7 +82,6 @@ import (
 	channelhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/channel"
 	contentmoderationhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/contentmoderation"
 	conversationhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/conversation"
-	mcphttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/mcp"
 	personalproviderhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/personalprovider"
 	promptpresethttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/promptpreset"
 	settingshttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/settings"
@@ -111,20 +104,14 @@ type App struct {
 	geoResolver            *geoip.Client
 	identityProviderClient *identityprovider.Client
 	llmClient              *llm.Client
-	mcpClient              *mcp.Client
 	mediaArtifactClient    *mediaartifact.Client
 	moderationClient       *moderationclient.Client
 	conversationService    *conversation.Service
 	contentModeration      *appcontentmoderation.Service
-	authService            *auth.Service
-	runtimeCfg             *config.Runtime
 	tracingShutdown        platformtracing.ShutdownFunc
 	backgroundCancel       context.CancelFunc
 	// shutdown 是进程关停排空信号：翻转就绪探针并断开订阅型长连接。
 	shutdown *lifecycle.Shutdown
-	// stopCh 由 RequestShutdown 关闭，与 SIGTERM 等价。
-	stopCh   chan struct{}
-	stopOnce sync.Once
 }
 
 type subscriptionGroupAdapter struct {
@@ -160,25 +147,10 @@ func (o avatarContentOpener) OpenAvatarFileContent(ctx context.Context, userID u
 	}, nil
 }
 
-// Options 控制应用的运行形态。零值等价于普通服务器部署。
-type Options struct {
-	// LocalDataDir 非空时以本地 sidecar 模式运行，所有数据落在该目录（见 config.ApplyLocalMode）。
-	LocalDataDir string
-}
-
-// NewApp 创建普通服务器部署形态的应用。
+// NewApp 创建服务器应用。
 func NewApp() (*App, error) {
-	return NewAppWithOptions(Options{})
-}
-
-// NewAppWithOptions 按 Options 创建应用。
-func NewAppWithOptions(opts Options) (*App, error) {
 	cfg := config.Load()
-	if opts.LocalDataDir != "" {
-		if err := cfg.ApplyLocalMode(opts.LocalDataDir); err != nil {
-			return nil, err
-		}
-	}
+
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
@@ -193,9 +165,7 @@ func NewAppWithOptions(opts Options) (*App, error) {
 		Protocol:     cfg.OTelExporterOTLPProtocol,
 		SamplingRate: cfg.OTelSamplingRate,
 	})
-	// 不含 OTLP exporter 的构建（桌面端 sidecar）只关闭链路追踪，不因环境里残留的 OTEL_* 变量而无法启动。
-	tracingUnavailable := errors.Is(err, platformtracing.ErrExporterUnavailable)
-	if err != nil && !tracingUnavailable {
+	if err != nil {
 		return nil, fmt.Errorf("init tracing: %w", err)
 	}
 	keepTracing := false
@@ -208,18 +178,11 @@ func NewAppWithOptions(opts Options) (*App, error) {
 		_ = tracingShutdown(shutdownCtx)
 	}()
 
-	// 本地模式下 stdout 是与父进程的握手通道，日志改走 stderr。
-	newLogger := platformlogger.New
-	if cfg.LocalMode {
-		newLogger = platformlogger.NewStderr
-	}
-	log, err := newLogger(cfg.Env)
+	log, err := platformlogger.New(cfg.Env)
 	if err != nil {
 		return nil, err
 	}
-	if tracingUnavailable {
-		log.Warn("tracing is configured but this build has no OTLP exporter; tracing is disabled")
-	}
+
 	// Validate 已确认密钥环可构建；这里取出后注入各个加密存储数据的服务。
 	keyring, err := cfg.Keyring()
 	if err != nil {
@@ -330,12 +293,7 @@ func NewAppWithOptions(opts Options) (*App, error) {
 	settingsService.SetAuthSafetyService(authService)
 	authService.SetSubscriptionResolver(billingService)
 	var bootstrapSuperAdmin *auth.BootstrapSuperAdmin
-	if cfg.LocalMode {
-		// 本地模式：唯一用户无密码、无初始化引导，通过启动握手拿到的一次性授权凭证登录。
-		if _, err = authService.EnsureLocalOwner(context.Background()); err != nil {
-			return nil, err
-		}
-	} else if bootstrapSuperAdmin, err = authService.EnsureBootstrapSuperAdmin(context.Background()); err != nil {
+	if bootstrapSuperAdmin, err = authService.EnsureBootstrapSuperAdmin(context.Background()); err != nil {
 		return nil, err
 	}
 	authHandler := authhttp.NewHandler(authService)
@@ -345,7 +303,6 @@ func NewAppWithOptions(opts Options) (*App, error) {
 	trustedOutboundPolicy := cfg.TrustedOutboundPolicy()
 	strictOutboundPolicy := cfg.StrictOutboundPolicy()
 	llmClient := llm.NewClient(trustedOutboundPolicy)
-	mcpClient := mcp.NewClient(trustedOutboundPolicy)
 	mediaArtifactClient := mediaartifact.New(strictOutboundPolicy)
 	// 用户自带 Key 的端点返回的制品与其 API 请求同样只允许公网目标，不受部署级白名单与环境影响。
 	untrustedMediaArtifactClient := mediaartifact.NewForUntrustedEndpoints(sharedsecurity.NewPublicOnlyOutboundPolicy())
@@ -376,7 +333,6 @@ func NewAppWithOptions(opts Options) (*App, error) {
 	channelModule := channelhttp.NewModule(channelHandler)
 	conversationRepo := conversationrepo.NewRepo(db)
 	conversationCache := cacheBackend.Conversation()
-	mcpRepo := mcprepo.NewRepo(db)
 	compactService := compact.NewServiceWithRuntime(runtimeCfg, conversationRepo, log)
 	extractionService := extraction.NewServiceWithRuntime(runtimeCfg, extractionFactories)
 	extractionService.SetObjectStoreProvider(objectStoreProvider)
@@ -411,7 +367,6 @@ func NewAppWithOptions(opts Options) (*App, error) {
 		LLMClient:                llmClient,
 		MediaDownloader:          mediaArtifactClient,
 		UntrustedMediaDownloader: untrustedMediaArtifactClient,
-		MCPClient:                mcpClient,
 		CompactService:           compactService,
 		ProcessingService:        processingService,
 		UploadService:            uploadService,
@@ -421,7 +376,6 @@ func NewAppWithOptions(opts Options) (*App, error) {
 	conversationService.SetBillingService(billingService)
 	conversationService.SetAuditWriter(auditService)
 	conversationService.SetObjectStoreProvider(objectStoreProvider)
-	conversationService.SetMCPRepository(mcpRepo)
 	contentModerationRepo := contentmoderationrepo.NewRepo(db)
 	contentModerationService := appcontentmoderation.NewService(settingsRepo, contentModerationRepo, keyring, log)
 	moderationClient := moderationclient.New(trustedOutboundPolicy)
@@ -439,10 +393,6 @@ func NewAppWithOptions(opts Options) (*App, error) {
 	conversationModule := conversationhttp.NewModule(conversationHandler)
 	userHandler := userhttp.NewHandler(userService)
 	userModule := userhttp.NewModule(userHandler)
-	mcpService := appmcp.NewServiceWithRuntime(runtimeCfg, mcpRepo, mcpClient)
-	mcpService.SetBillingModeProvider(billingService)
-	mcpHandler := mcphttp.NewHandler(mcpService)
-	mcpModule := mcphttp.NewModule(mcpHandler)
 	adminService := admin.NewService(userService, auditService)
 	adminService.SetAuthSecurityService(authService)
 	adminService.SetUsageLogService(billingService)
@@ -495,7 +445,6 @@ func NewAppWithOptions(opts Options) (*App, error) {
 		AuthService:       authService,
 		Channel:           channelModule,
 		Conversation:      conversationModule,
-		MCP:               mcpModule,
 		Billing:           billingModule,
 		Admin:             adminModule,
 		ContentModeration: contentModerationModule,
@@ -539,7 +488,6 @@ func NewAppWithOptions(opts Options) (*App, error) {
 	secretRotation.Start(backgroundCtx)
 
 	app := &App{
-		stopCh:                 make(chan struct{}),
 		cfg:                    runtimeCfg.Snapshot(),
 		engine:                 engine,
 		logger:                 log,
@@ -548,13 +496,10 @@ func NewAppWithOptions(opts Options) (*App, error) {
 		geoResolver:            geoResolver,
 		identityProviderClient: identityProviderClient,
 		llmClient:              llmClient,
-		mcpClient:              mcpClient,
 		mediaArtifactClient:    mediaArtifactClient,
 		moderationClient:       moderationClient,
 		conversationService:    conversationService,
 		contentModeration:      contentModerationService,
-		authService:            authService,
-		runtimeCfg:             runtimeCfg,
 		tracingShutdown:        tracingShutdown,
 		backgroundCancel:       backgroundCancel,
 		shutdown:               shutdownSignal,
@@ -563,52 +508,12 @@ func NewAppWithOptions(opts Options) (*App, error) {
 	return app, nil
 }
 
-// IssueLocalGrant 为本地模式生成一次性登录授权凭证；非本地模式返回错误。
-func (a *App) IssueLocalGrant() (string, error) {
-	if !a.cfg.LocalMode {
-		return "", errors.New("local grant is only available in local mode")
-	}
-	return a.authService.IssueLocalGrant()
-}
-
-// Listen 绑定监听地址并返回实际地址。本地模式绑定 127.0.0.1:0，端口由系统分配；
-// 调用方在 Serve 之前即可据此完成与父进程的握手。
-func (a *App) Listen() (net.Listener, error) {
-	addr := strings.TrimSpace(a.cfg.HTTPListenAddr)
-	if addr == "" {
-		addr = fmt.Sprintf(":%s", a.cfg.HTTPPort)
-	}
-	listener, err := net.Listen("tcp", addr)
-	if err != nil {
-		return nil, err
-	}
-	if a.cfg.LocalMode {
-		origin := "http://" + listener.Addr().String()
-		a.cfg.SetLocalOrigin(origin)
-		snapshot := a.runtimeCfg.Snapshot()
-		snapshot.SetLocalOrigin(origin)
-		a.runtimeCfg.Store(snapshot)
-	}
-	return listener, nil
-}
-
-// Run 监听并服务，直到收到终止信号。
+// Run 监听配置端口，收到终止信号后排空请求。
 func (a *App) Run() error {
-	listener, err := a.Listen()
+	listener, err := net.Listen("tcp", ":"+a.cfg.HTTPPort)
 	if err != nil {
 		return err
 	}
-	return a.Serve(listener)
-}
-
-// RequestShutdown 触发与 SIGTERM 相同的优雅排空流程，可安全重复调用；
-// 本地模式下桌面壳退出时使用。
-func (a *App) RequestShutdown() {
-	a.stopOnce.Do(func() { close(a.stopCh) })
-}
-
-// Serve 在已绑定的监听器上服务，直到收到终止信号；随后分阶段排空。
-func (a *App) Serve(listener net.Listener) error {
 	srv := &http.Server{
 		Handler:           a.engine,
 		ReadHeaderTimeout: httpTimeoutSeconds(a.cfg.HTTPReadHeaderTimeoutSeconds, 10),
@@ -628,14 +533,13 @@ func (a *App) Serve(listener net.Listener) error {
 
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	defer signal.Stop(quit)
 
 	select {
 	case err := <-errCh:
 		return err
 	case sig := <-quit:
 		a.logger.Info("server_shutting_down", zap.String("signal", sig.String()))
-	case <-a.stopCh:
-		a.logger.Info("server_shutting_down", zap.String("signal", "parent_exit"))
 	}
 
 	// 阶段一：进入排空。就绪探针翻转为 503 引导负载均衡摘流，
@@ -727,9 +631,6 @@ func (a *App) Close() {
 	}
 	if a.llmClient != nil {
 		a.llmClient.CloseIdleConnections()
-	}
-	if a.mcpClient != nil {
-		a.mcpClient.CloseIdleConnections()
 	}
 	if a.mediaArtifactClient != nil {
 		a.mediaArtifactClient.CloseIdleConnections()

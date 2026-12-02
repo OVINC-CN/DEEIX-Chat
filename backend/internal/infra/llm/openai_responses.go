@@ -1148,7 +1148,7 @@ func normalizeServerSideToolUsageKey(key string) string {
 	value = strings.TrimSuffix(value, "_calls")
 	value = strings.TrimSuffix(value, "_call")
 	switch value {
-	case "web_search", "code_interpreter", "image_generation", "shell", "file_search", "mcp", "document_search":
+	case "web_search", "code_interpreter", "image_generation", "shell", "file_search", "document_search":
 		return value
 	default:
 		for _, extension := range allResponsesProtocolExtensions() {

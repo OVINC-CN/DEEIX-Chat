@@ -10,14 +10,10 @@ import enAdminLogs from "@/i18n/messages/zh-CN/admin-logs.json";
 import enAdminModels from "@/i18n/messages/zh-CN/admin-models.json";
 import enAdminLibrary from "@/i18n/messages/zh-CN/admin-library.json";
 import enAdminStatistics from "@/i18n/messages/zh-CN/admin-statistics.json";
-import enAdminTools from "@/i18n/messages/zh-CN/admin-tools.json";
 import enAdminUpstreams from "@/i18n/messages/zh-CN/admin-upstreams.json";
 import enAdminUserKeys from "@/i18n/messages/zh-CN/admin-user-keys.json";
 import enAdminUsers from "@/i18n/messages/zh-CN/admin-users.json";
 import enAnnouncements from "@/i18n/messages/zh-CN/announcements.json";
-import enDesktopSetup from "@/i18n/messages/zh-CN/desktop-setup.json";
-import enDesktopTabs from "@/i18n/messages/zh-CN/desktop-tabs.json";
-import enDesktopUpdate from "@/i18n/messages/zh-CN/desktop-update.json";
 import enChat from "@/i18n/messages/zh-CN/chat.json";
 import enCommon from "@/i18n/messages/zh-CN/common.json";
 import enConversation from "@/i18n/messages/zh-CN/conversation.json";
@@ -42,9 +38,6 @@ const CHINESE_MESSAGES = {
   guide: enGuide,
   chat: enChat,
   announcements: enAnnouncements,
-  desktopSetup: enDesktopSetup,
-  desktopTabs: enDesktopTabs,
-  desktopUpdate: enDesktopUpdate,
   recent: enRecent,
   share: enShare,
   files: enFiles,
@@ -59,7 +52,6 @@ const CHINESE_MESSAGES = {
   adminModels: enAdminModels,
   adminLibrary: enAdminLibrary,
   adminStatistics: enAdminStatistics,
-  adminTools: enAdminTools,
   adminUpstreams: enAdminUpstreams,
   adminUserKeys: enAdminUserKeys,
   adminUsers: enAdminUsers,

@@ -42,7 +42,7 @@ export function normalizeApiBaseUrl(raw: string | null | undefined): string {
 }
 
 export type ResolveApiBaseUrlInput = {
-  /** Highest priority: value chosen at runtime (desktop/mobile server picker, tests). */
+  /** Highest priority: value chosen at runtime (mobile server picker, tests). */
   runtimeOverride?: string | null;
   /** Build-time configuration (e.g. NEXT_PUBLIC_API_BASE_URL). */
   configured?: string | null;

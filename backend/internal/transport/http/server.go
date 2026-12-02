@@ -23,7 +23,6 @@ import (
 	channelhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/channel"
 	contentmoderationhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/contentmoderation"
 	conversationhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/conversation"
-	mcphttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/mcp"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/middleware"
 	personalproviderhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/personalprovider"
 	promptpresethttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/promptpreset"
@@ -57,7 +56,6 @@ type Modules struct {
 	AuthService       middleware.SessionValidator
 	Channel           *channelhttp.Module
 	Conversation      *conversationhttp.Module
-	MCP               *mcphttp.Module
 	Billing           *billinghttp.Module
 	Admin             *adminhttp.Module
 	ContentModeration *contentmoderationhttp.Module
@@ -82,7 +80,6 @@ func (m Modules) hasAdminRoutes() bool {
 		m.Auth != nil ||
 		m.Billing != nil ||
 		m.Channel != nil ||
-		m.MCP != nil ||
 		m.Settings != nil ||
 		m.Announcement != nil ||
 		m.PromptPreset != nil ||
@@ -97,11 +94,6 @@ func NewEngine(cfg *config.Runtime, log *zap.Logger, modules Modules, hc HealthC
 	snapshot := cfg.Snapshot()
 	if snapshot.Env == "prod" {
 		gin.SetMode(gin.ReleaseMode)
-	}
-	if snapshot.LocalMode {
-		// stdout 是 sidecar 与父进程的握手通道，框架自身的输出一律走 stderr。
-		gin.DefaultWriter = os.Stderr
-		gin.DefaultErrorWriter = os.Stderr
 	}
 
 	engine := gin.New()
@@ -179,9 +171,7 @@ func NewEngine(cfg *config.Runtime, log *zap.Logger, modules Modules, hc HealthC
 		systemhttp.NewModule(systemhttp.NewHandler(cfg)).RegisterPublicRoutes(publicAuth)
 		if modules.Auth != nil {
 			modules.Auth.RegisterPublicRoutes(publicAuth, gate)
-			if snapshot.LocalMode {
-				modules.Auth.RegisterLocalRoutes(publicAuth)
-			}
+
 		}
 		if modules.User != nil {
 			modules.User.RegisterPublicRoutes(publicAuth)
@@ -213,9 +203,7 @@ func NewEngine(cfg *config.Runtime, log *zap.Logger, modules Modules, hc HealthC
 	if modules.Channel != nil {
 		modules.Channel.RegisterRoutes(authRequired)
 	}
-	if modules.MCP != nil {
-		modules.MCP.RegisterRoutes(authRequired)
-	}
+
 	if modules.Billing != nil {
 		modules.Billing.RegisterRoutes(authRequired, gate)
 	}
@@ -261,9 +249,7 @@ func NewEngine(cfg *config.Runtime, log *zap.Logger, modules Modules, hc HealthC
 		if modules.Channel != nil {
 			modules.Channel.RegisterAdminRoutes(adminGroup)
 		}
-		if modules.MCP != nil {
-			modules.MCP.RegisterAdminRoutes(adminGroup)
-		}
+
 		if modules.Settings != nil {
 			modules.Settings.RegisterAdminRoutes(adminGroup)
 		}

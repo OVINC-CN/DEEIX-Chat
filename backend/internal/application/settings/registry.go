@@ -170,12 +170,6 @@ var settingSpecs = []settingSpec{
 	{Namespace: "personal_provider", Key: "blocked_hosts", ValueType: "string", Default: "", Description: "域名黑名单，逗号或换行分隔；精确匹配域名，*.example.com 匹配其子域名。内网、回环与云元数据地址始终禁止，无需在此配置",
 		Validate: validateHostList, Apply: applyField(func(c *config.Config) *string { return &c.PersonalProvidersBlockedHosts }, trimmedText)},
 
-	// 桌面端下载入口配置：仅影响网页端用户菜单入口，桌面端内始终不展示。
-	{Namespace: "desktop", Key: "download_enabled", ValueType: "bool", Default: "true", Description: "是否在网页端用户菜单展示「下载桌面端」入口",
-		Validate: boolValue(), Apply: applyField(func(c *config.Config) *bool { return &c.DesktopDownloadEnabled }, toBool)},
-	{Namespace: "desktop", Key: "download_url", ValueType: "string", Default: config.DefaultDesktopDownloadURL, Description: "桌面端下载页地址，须为不含凭据的 http(s) 绝对地址",
-		Validate: validateDesktopDownloadURL, Apply: applyField(func(c *config.Config) *string { return &c.DesktopDownloadURL }, trimmedText)},
-
 	// 存储配置
 	{Namespace: "storage", Key: "user_storage_quota_bytes", ValueType: "int", Default: "104857600", Description: "用户总存储配额（管理页面按 MB 输入，内部以字节保存），0表示不限制",
 		Validate: int64Min(0), Apply: applyField(func(c *config.Config) *int64 { return &c.UserStorageQuotaBytes }, toInt64)},
@@ -319,24 +313,6 @@ var settingSpecs = []settingSpec{
 		Validate: boolValue(), Apply: applyField(func(c *config.Config) *bool { return &c.ProcessTracePersistInflight }, toBool)},
 	{Namespace: "chat", Key: "context_artifact_retention_days", ValueType: "int", Default: "90", Description: "上下文证据保留天数，<=0 表示不自动过期",
 		Validate: intRange(0, 3650), Apply: applyField(func(c *config.Config) *int { return &c.ContextArtifactRetentionDays }, toInt)},
-
-	// MCP 配置
-	{Namespace: "mcp", Key: "mcp_enable", ValueType: "bool", Default: "false", Description: "启用 MCP 工具",
-		Validate: boolValue(), Apply: applyField(func(c *config.Config) *bool { return &c.MCPEnable }, toBool)},
-	{Namespace: "mcp", Key: "mcp_tool_timeout_seconds", ValueType: "int", Default: "10", Description: "MCP Tool Call 超时(秒)",
-		Validate: intRange(0, maxMCPToolTimeoutSeconds), Apply: applyField(func(c *config.Config) *int { return &c.MCPToolTimeoutSeconds }, toInt)},
-	{Namespace: "mcp", Key: "mcp_tool_retry_count", ValueType: "int", Default: "0", Description: "MCP Tool Call 重试次数",
-		Validate: intRange(0, 5), Apply: applyField(func(c *config.Config) *int { return &c.MCPToolRetryCount }, toInt)},
-	{Namespace: "mcp", Key: "mcp_max_concurrent_calls", ValueType: "int", Default: "8", Description: "MCP Tool Call 并发上限",
-		Validate: intRange(1, 64), Apply: applyField(func(c *config.Config) *int { return &c.MCPMaxConcurrentCalls }, toInt)},
-	{Namespace: "mcp", Key: "mcp_max_selected_tools_per_message", ValueType: "int", Default: "32", Description: "单次消息最多可选择的 MCP 工具数量",
-		Validate: intRange(1, config.MaxMCPSelectedToolsPerMessage), Apply: applyField(func(c *config.Config) *int { return &c.MCPMaxSelectedToolsPerMessage }, toInt)},
-	{Namespace: "mcp", Key: "mcp_max_llm_calls_per_run", ValueType: "int", Default: "5", Description: "单次 MCP 工具运行最大 LLM 请求次数（最小 2，首次请求 + 工具后续请求 + 最终总结）",
-		Validate: intRange(2, 32), Apply: applyField(func(c *config.Config) *int { return &c.MCPMaxLLMCallsPerRun }, toInt)},
-	{Namespace: "mcp", Key: "mcp_max_tool_calls_per_run", ValueType: "int", Default: "8", Description: "单次 MCP 工具运行最大 MCP Tool Call 次数",
-		Validate: intRange(1, 64), Apply: applyField(func(c *config.Config) *int { return &c.MCPMaxToolCallsPerRun }, toInt)},
-	{Namespace: "mcp", Key: "mcp_tool_prompt", ValueType: "string", Default: "", Description: "MCP Tool 调用提示词；空串使用内置默认值",
-		Validate: maxLength(20000), Apply: applyField(func(c *config.Config) *string { return &c.MCPToolPrompt }, rawText)},
 
 	// 熔断配置：由渠道模块在运行时按 namespace 读取，不进入 config.Config。
 	{Namespace: "circuit", Key: "channel_failure_threshold", ValueType: "int", Default: "3", Description: "熔断触发次数",

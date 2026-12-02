@@ -33,7 +33,6 @@ type TemporaryChatInput struct {
 	Options                 map[string]any
 	Controls                map[string]any
 	AllowRawOptions         bool
-	SelectedToolIDs         []uint
 	SkillIDs                []uint
 	HTMLVisualPromptEnabled bool
 	UIComponentIDs          []uint
@@ -116,16 +115,7 @@ func (s *Service) StreamTemporaryChat(
 			messages = append([]llm.Message{{Role: "system", Content: systemPrompt.Content}}, messages...)
 		}
 	}
-	if err := s.ValidateSelectedToolIDs(input.SelectedToolIDs); err != nil {
-		return nil, err
-	}
-	toolRuntime, err := s.resolveSelectedToolRuntime(ctx, input.SelectedToolIDs)
-	if err != nil {
-		return nil, err
-	}
-	// 附件处理器依赖持久化的文件 ID。请求作用域的临时
-	// 附件改为直接注入模型上下文。
-	toolRuntime = toolRuntime.withoutAttachmentProcessor()
+
 	skillPrompts, err := s.resolveSkillPrompts(ctx, SendMessageInput{
 		UserID:   input.UserID,
 		SkillIDs: input.SkillIDs,
@@ -142,7 +132,6 @@ func (s *Service) StreamTemporaryChat(
 		TurnDocuments:  attachmentContext.documents,
 		DynamicContext: userContext,
 		SkillPrompts:   skillPrompts,
-		ToolRuntime:    toolRuntime,
 		Config:         cfg,
 	})
 	messages = stripTemporaryMessageCacheControls(promptPlan.Messages)
@@ -175,7 +164,6 @@ func (s *Service) StreamTemporaryChat(
 	generateInput := llm.GenerateInput{
 		RequestID: strings.TrimSpace(input.RequestID),
 		Messages:  messages,
-		Tools:     toolRuntime.definitions,
 		Options:   filteredOptions,
 		Ephemeral: true,
 	}
@@ -213,7 +201,6 @@ func (s *Service) StreamTemporaryChat(
 		Route:         route,
 		RouteConfig:   routeConfig,
 		InitialInput:  generateInput,
-		ToolRuntime:   toolRuntime,
 		TraceRecorder: traceRecorder,
 		StartedAt:     startedAt,
 		OnDelta:       onDelta,
@@ -310,7 +297,6 @@ func (s *Service) StreamTemporaryChat(
 		CacheWrite5mTokens:  usage.CacheWrite5mTokens,
 		CacheWrite1hTokens:  usage.CacheWrite1hTokens,
 		ServerSideToolUsage: output.ServerSideToolUsage,
-		MCPToolUsage:        generation.MCPToolUsage,
 		LLMCallCount:        generation.LLMCallCount,
 		LatencyMS:           time.Since(startedAt).Milliseconds(),
 		StartedAt:           startedAt,

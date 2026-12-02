@@ -24,7 +24,6 @@ const (
 var secretFields = []repository.SecretField{
 	repository.SecretFieldUpstreamAPIKeys,
 	repository.SecretFieldPersonalProviderAPIKey,
-	repository.SecretFieldMCPAuthToken,
 	repository.SecretFieldIdentityProviderSecret,
 	repository.SecretFieldTOTPSecret,
 	repository.SecretFieldModerationText,

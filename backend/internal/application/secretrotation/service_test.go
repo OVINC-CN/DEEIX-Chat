@@ -244,7 +244,7 @@ func TestRunReencryptsEveryFieldWithTheCurrentKey(t *testing.T) {
 func TestRunLeavesUndecryptableDataAndReportsWhyThePreviousKeyIsStillNeeded(t *testing.T) {
 	repo := newMemoryRepo()
 	foreign := encrypt(t, "unrelated-data-encryption-key-0123456789", "lost")
-	repo.secrets[repository.SecretFieldMCPAuthToken] = map[uint]string{5: foreign}
+	repo.secrets[repository.SecretFieldIdentityProviderSecret] = map[uint]string{5: foreign}
 	repo.codes[3] = repository.StoredRedemptionCode{ID: 3, CodeHash: "legacy-index"}
 	expiry := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	repo.imageExpiry = &expiry
@@ -252,11 +252,11 @@ func TestRunLeavesUndecryptableDataAndReportsWhyThePreviousKeyIsStillNeeded(t *t
 	service, logs := newObservedService(t, repo)
 	service.Run(context.Background())
 
-	if repo.secrets[repository.SecretFieldMCPAuthToken][5] != foreign {
+	if repo.secrets[repository.SecretFieldIdentityProviderSecret][5] != foreign {
 		t.Fatal("data that cannot be decrypted must be left unchanged")
 	}
 	failed := onlyEntry(t, logs, "data_encryption_key_rotation_record_failed").ContextMap()
-	if failed["field"] != string(repository.SecretFieldMCPAuthToken) || failed["record_id"] != uint64(5) {
+	if failed["field"] != string(repository.SecretFieldIdentityProviderSecret) || failed["record_id"] != uint64(5) {
 		t.Fatalf("failure entry = %v", failed)
 	}
 	entry := onlyEntry(t, logs, "data_encryption_key_rotation_incomplete")
@@ -296,7 +296,7 @@ func TestRunCountsRecordsChangedByAnotherWriter(t *testing.T) {
 func TestRunContinuesAfterADatabaseError(t *testing.T) {
 	repo := newMemoryRepo()
 	repo.listErr[repository.SecretFieldUpstreamAPIKeys] = errors.New("connection reset")
-	repo.secrets[repository.SecretFieldMCPAuthToken] = map[uint]string{1: encrypt(t, oldKey, "t")}
+	repo.secrets[repository.SecretFieldIdentityProviderSecret] = map[uint]string{1: encrypt(t, oldKey, "t")}
 
 	service, logs := newObservedService(t, repo)
 	service.Run(context.Background())
@@ -304,7 +304,7 @@ func TestRunContinuesAfterADatabaseError(t *testing.T) {
 	if aborted := onlyEntry(t, logs, "data_encryption_key_rotation_field_aborted"); aborted.Level != zapcore.ErrorLevel {
 		t.Fatalf("level = %s", aborted.Level)
 	}
-	if got, _ := keyring(t, newKey).DecryptString(repo.secrets[repository.SecretFieldMCPAuthToken][1]); got != "t" {
+	if got, _ := keyring(t, newKey).DecryptString(repo.secrets[repository.SecretFieldIdentityProviderSecret][1]); got != "t" {
 		t.Fatal("later fields must still be rotated")
 	}
 	reasons := strings.Join(entryStrings(onlyEntry(t, logs, "data_encryption_key_rotation_incomplete"), "reasons"), "\n")

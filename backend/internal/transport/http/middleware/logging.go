@@ -28,7 +28,7 @@ type ErrorRecorder interface {
 // 错误响应额外记录对外错误码与原始失败原因：客户端只拿到错误码和 RequestID，
 // 管理员凭 RequestID 在这里找到完整原因。每个请求只输出这一条，handler 不再重复记录同一错误。
 // recorder 非空时，5xx 与写出 200 后才失败的流式请求还会写入错误日志，供后台日志中心检索；
-// 普通 4xx 是调用方可自行处理的错误，只留在访问日志里。nil 表示不持久化（测试与本地 sidecar）。
+// 普通 4xx 是调用方可自行处理的错误，只留在访问日志里。nil 表示不持久化（如测试环境）。
 func AccessLog(logger *zap.Logger, recorder ErrorRecorder) gin.HandlerFunc {
 	if logger == nil {
 		logger = zap.NewNop()

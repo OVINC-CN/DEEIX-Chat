@@ -267,26 +267,6 @@
     "reasoningInvalidBudgets": "思考 Token 预算无效。每个启用的档位都需要非负整数预算（Anthropic 预算至少 1024）。",
     "modelCatalogFetchFailed": "同步 models.dev 失败，已保留上次同步的数据。"
   },
-  "mcp": {
-    "clientUnavailable": "MCP 客户端不可用。",
-    "imageProcessingFailed": "MCP 图片处理工具执行失败。",
-    "invalidAttachmentConfiguration": "MCP 工具附件配置无效。",
-    "invalidServerBaseUrl": "MCP 服务地址无效。",
-    "invalidServerHeaders": "MCP 服务请求头配置无效。",
-    "invalidServerName": "MCP 服务名称无效。",
-    "invalidServerStatus": "MCP 服务状态无效。",
-    "invalidToolDescription": "MCP 工具描述无效。",
-    "invalidToolName": "MCP 工具名称无效。",
-    "invalidToolSelection": "MCP 工具选择配置无效。",
-    "invalidToolStatus": "MCP 工具状态无效。",
-    "serverLimitExceeded": "已达到 MCP 服务数量上限。",
-    "server": {
-      "invalidId": "MCP 服务 ID 无效。"
-    },
-    "tool": {
-      "invalidId": "MCP 工具 ID 无效。"
-    }
-  },
   "memory": {
     "keyRequired": "记忆键不能为空。",
     "limitExceeded": "已达到记忆数量上限。"
@@ -373,7 +353,6 @@
     "invalidLocationPayload": "位置数据无效。",
     "invalidLogCleanupBefore": "日志清理截止时间无效。",
     "invalidLogCleanupType": "日志清理类型无效。",
-    "invalidMcpToolPrice": "MCP 工具价格无效。",
     "invalidModelAccessScope": "模型访问范围无效。",
     "invalidModelDisplayGroup": "模型展示分组无效。",
     "invalidModelOrder": "模型排序无效。",
