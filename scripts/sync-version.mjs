@@ -78,4 +78,18 @@ function syncPackageVersion(...pathSegments) {
   writeIfChanged(packageFile, `${JSON.stringify(packageJson, null, 2)}\n`);
 }
 
-/// Sync the top-level version of a JSON manifest such as tauri.conf.json.
+for (const [name, sync] of Object.entries(targets)) {
+  if (mode === "all" || mode === name) {
+    sync();
+  }
+}
+
+if (checkOnly && mismatches.length > 0) {
+  console.error(`VERSION is not synchronized with ${mismatches.length} file(s):`);
+  for (const filePath of mismatches) {
+    console.error(`- ${filePath}`);
+  }
+  const fixCommand = mode === "all" ? "pnpm api:generate" : `node scripts/sync-version.mjs ${mode}`;
+  console.error(`Run: ${fixCommand}`);
+  process.exit(1);
+}

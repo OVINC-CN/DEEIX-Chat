@@ -1,6 +1,6 @@
 {
   "name": "@deeix/core",
-  "version": "0.4.4",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "description": "Platform-agnostic client logic shared by Web and future mobile clients. No React, no DOM, no React Native.",
