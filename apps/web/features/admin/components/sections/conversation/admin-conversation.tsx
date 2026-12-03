@@ -109,6 +109,8 @@ function ModelOptionPolicyPreview({
   );
 }
 
+const PREVIEW_ROW_LIMIT = 5;
+
 function PreviewPathGroup({
   title,
   rows,
@@ -118,6 +120,10 @@ function PreviewPathGroup({
   rows: ModelOptionPreviewRow[];
   emptyText: string;
 }) {
+  const t = useTranslations("adminConversation.preview");
+  const [expanded, setExpanded] = React.useState(false);
+  const listID = React.useId();
+  const visibleRows = expanded ? rows : rows.slice(0, PREVIEW_ROW_LIMIT);
   return (
     <div className="space-y-2 rounded-md bg-muted/30 p-2.5">
       <div className="flex items-center justify-between">
@@ -127,8 +133,8 @@ function PreviewPathGroup({
       {rows.length === 0 ? (
         <p className="text-xs text-muted-foreground">{emptyText}</p>
       ) : (
-        <div className="space-y-1.5">
-          {rows.map((row) => (
+        <div id={listID} className="space-y-1.5">
+          {visibleRows.map((row) => (
             <div key={`${row.scope}-${row.path}-${row.reason}`} className="grid gap-0.5">
               <div className="flex min-w-0 items-center gap-2">
                 <code className="min-w-0 flex-1 truncate text-xs text-foreground">{row.path}</code>
@@ -138,6 +144,19 @@ function PreviewPathGroup({
             </div>
           ))}
         </div>
+      )}
+      {rows.length > PREVIEW_ROW_LIMIT && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-6 px-2 text-xs font-normal text-muted-foreground"
+          aria-controls={listID}
+          aria-expanded={expanded}
+          onClick={() => setExpanded((current) => !current)}
+        >
+          {expanded ? t("collapse") : t("expand", { count: rows.length - PREVIEW_ROW_LIMIT })}
+        </Button>
       )}
     </div>
   );

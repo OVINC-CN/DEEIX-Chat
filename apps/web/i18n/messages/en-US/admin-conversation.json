@@ -55,6 +55,8 @@
     "defaultPromptPlaceholder": "Leave empty to use the built-in default prompt"
   },
   "preview": {
+    "expand": "Show {count, plural, one {# more row} other {# more rows}}",
+    "collapse": "Show less",
     "title": "Live preview",
     "passed": "Passed",
     "filtered": "Filtered",

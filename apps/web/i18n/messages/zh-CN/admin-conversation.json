@@ -55,6 +55,8 @@
     "defaultPromptPlaceholder": "留空使用内置默认提示词"
   },
   "preview": {
+    "expand": "展开剩余 {count} 行",
+    "collapse": "收起",
     "title": "实时预览",
     "passed": "不过滤",
     "filtered": "过滤",
