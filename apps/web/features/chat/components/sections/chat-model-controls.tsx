@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronLeft, ChevronRight, Ellipsis, Lock, Minus, Plus, Settings2 } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Ellipsis, Minus, Plus, Settings2 } from "lucide-react";
 import { useMessages, useTranslations } from "next-intl";
 import * as React from "react";
 
@@ -18,6 +18,7 @@ import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { useChatPopoverAlignOffset } from "@/features/chat/hooks/use-chat-popover-align-offset";
 import { cn } from "@/lib/utils";
 import {
+  isEditableModelControl,
   isReasoningEffortLevel,
   localizedNativeToolText,
   MODEL_CONTROL_REASONING_AUTO,
@@ -135,8 +136,9 @@ export function ChatModelControls({
     return tOptionLabels.has(key) ? tOptionLabels(key) : control.id;
   }, [tOptionLabels, tReasoning]);
 
+  const editableControls = React.useMemo(() => controls.filter(isEditableModelControl), [controls]);
   const items = React.useMemo<ComposerItem[]>(() => [
-    ...controls.map((control): ComposerItem => ({
+    ...editableControls.map((control): ComposerItem => ({
       id: control.id,
       source: "control",
       control,
@@ -150,7 +152,7 @@ export function ChatModelControls({
         || tool.primary.label || tool.primary.type || tool.primary.toolKey,
       description: localizedNativeToolText(messages, "nativeToolDescriptions", tool.primary.toolKey) || tool.primary.description,
     })),
-  ], [controlLabel, controls, messages, nativeTools]);
+  ], [controlLabel, editableControls, messages, nativeTools]);
   const valueLabel = React.useCallback((control: ModelControl, value: ModelControlValue | null) => {
     if (value === null) return t("unset");
     if (control.type === "number") return String(value);
@@ -177,17 +179,9 @@ export function ChatModelControls({
   const isMobile = useIsMobile();
   const [drillID, setDrillID] = React.useState<string | null>(null);
 
-  const changedControls = controls.filter((control) => isControlChanged(control, selections));
+  const changedControls = editableControls.filter((control) => isControlChanged(control, selections));
   const drillTarget = isMobile ? items.find((item) => item.id === drillID) : undefined;
   const drillItem = drillTarget?.source === "control" && drillTarget.control.type !== "toggle" ? drillTarget : null;
-
-  const itemTooltip = (item: ComposerItem) => {
-    if (item.source === "tool") return item.label;
-    const value = resolveControlValue(item.control, selections);
-    return item.control.locked
-      ? t("lockedTooltip", { label: item.label, value: valueLabel(item.control, value) })
-      : t("valueTooltip", { label: item.label, value: valueLabel(item.control, value) });
-  };
 
   const renderOptionRows = (control: ModelControl, close: () => void) => {
     const value = resolveControlValue(control, selections);
@@ -228,19 +222,15 @@ export function ChatModelControls({
       <button
         type="button"
         className={ROW_MAIN_CLASSNAME}
-        disabled={disabled || control.locked}
+        disabled={disabled}
         title={control.description || undefined}
-        aria-label={itemTooltip(item)}
+        aria-label={t("valueTooltip", { label: item.label, value: valueLabel(control, value) })}
         onClick={isMobile ? () => setDrillID(item.id) : undefined}
       >
         <Icon className={cn("size-3.5 shrink-0", active ? "text-primary" : "text-muted-foreground")} strokeWidth={1.6} />
         <span className="min-w-0 flex-1 truncate text-xs font-medium text-current">{item.label}</span>
         <span className="max-w-24 shrink-0 truncate text-[11px] text-muted-foreground">{valueLabel(control, value)}</span>
-        {control.locked ? (
-          <Lock className="size-3 shrink-0 text-muted-foreground" strokeWidth={1.6} />
-        ) : (
-          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.6} />
-        )}
+        <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.6} />
       </button>
     );
     return (
@@ -258,7 +248,6 @@ export function ChatModelControls({
     const Icon = isTool ? resolveNativeToolIcon(item.tool.primary.type) : resolveModelControlIcon(item.control);
     const active = isItemActive(item);
     const checked = isTool ? active : resolveControlValue(item.control, selections) === MODEL_CONTROL_TOGGLE_ON;
-    const locked = !isTool && item.control.locked;
     const description = isTool ? item.description : item.control.description;
     const toggle = () => {
       if (isTool) {
@@ -274,13 +263,13 @@ export function ChatModelControls({
           role="switch"
           aria-checked={checked}
           aria-label={item.label}
-          disabled={disabled || locked}
+          disabled={disabled}
           className={ROW_MAIN_CLASSNAME}
           onClick={toggle}
         >
           <Icon className={cn("size-3.5 shrink-0", active ? "text-primary" : "text-muted-foreground")} strokeWidth={1.6} />
           <span className="min-w-0 flex-1 truncate text-xs font-medium text-current">{item.label}</span>
-          {locked ? <Lock className="size-3 shrink-0 text-muted-foreground" strokeWidth={1.6} /> : <SwitchIndicator checked={checked} />}
+          <SwitchIndicator checked={checked} />
         </button>
       </div>
     );

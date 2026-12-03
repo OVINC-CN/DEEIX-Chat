@@ -32,8 +32,6 @@ export {
 export { resolveModelPresentationGroup } from "@/entities/model/lib/model-presentation";
 export {
   isReasoningEffortLevel,
-  type ModelReasoningCapability,
-  parseModelReasoningCapability,
   type ReasoningEffortLevel,
 } from "@/entities/model/lib/model-reasoning";
 export {
@@ -43,7 +41,7 @@ export {
 } from "@/entities/model/lib/model-control-icons";
 export {
   MODEL_CONTROL_REASONING_AUTO,
-  MODEL_CONTROL_REASONING_ID,
+  isEditableModelControl,
   MODEL_CONTROL_TOGGLE_OFF,
   MODEL_CONTROL_TOGGLE_ON,
   type ModelControl,

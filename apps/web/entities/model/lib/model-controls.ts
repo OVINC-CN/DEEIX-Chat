@@ -12,10 +12,7 @@ export type ModelControlValue = string | number;
 
 export const MODEL_CONTROL_TOGGLE_ON = "on";
 export const MODEL_CONTROL_TOGGLE_OFF = "off";
-export const MODEL_CONTROL_REASONING_ID = "reasoning";
 export const MODEL_CONTROL_REASONING_AUTO = "auto";
-
-// Users can pin at most this many controls to the composer toolbar (mirrors the backend setting validation).
 
 const isModelControlType = isOneOf(["select", "toggle", "number"] as const satisfies readonly ModelControlType[]);
 const isModelControlPlacement = isOneOf(["toolbar", "menu"] as const satisfies readonly ModelControlPlacement[]);
@@ -67,6 +64,12 @@ export function parseModelControls(value: unknown): ModelControl[] {
     });
   }
   return controls;
+}
+
+export function isEditableModelControl(control: ModelControl): boolean {
+  if (control.locked) return false;
+  if (control.type === "number") return control.min === null || control.min !== control.max || control.default === null;
+  return control.options.some((option) => option.value !== control.default);
 }
 
 /** Returns the value when the control accepts it, otherwise null (callers fall back to the default). */

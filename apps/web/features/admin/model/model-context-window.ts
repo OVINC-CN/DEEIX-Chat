@@ -3,14 +3,6 @@ import { parseCapabilitiesObject, stringifyCapabilitiesObject } from "@/features
 export const MODEL_CONTEXT_WINDOW_MIN = 4_096;
 export const MODEL_CONTEXT_WINDOW_MAX = 16_000_000;
 
-export const MODEL_CONTEXT_WINDOW_PRESETS = [
-  { label: "64K", value: 64_000 },
-  { label: "128K", value: 128_000 },
-  { label: "256K", value: 256_000 },
-  { label: "500K", value: 500_000 },
-  { label: "1M", value: 1_000_000 },
-] as const;
-
 function positiveIntegerProperty(
   payload: Record<string, unknown>,
   keys: readonly string[],
@@ -45,33 +37,6 @@ export function modelContextWindowOverride(value: string | null | undefined): nu
     payload,
     ["contextWindow", "context_window", "contextWindowTokens", "context_window_tokens"],
   );
-}
-
-export function modelMaxOutputTokensOverride(value: string | null | undefined): number | null {
-  const payload = parseCapabilitiesObject(value);
-  return payload
-    ? positiveIntegerProperty(payload, ["maxOutputTokens", "max_output_tokens"])
-    : null;
-}
-
-export function setModelContextWindowInCapabilities(
-  value: string | null | undefined,
-  contextWindow: number | null,
-): string | null {
-  const payload = parseCapabilitiesObject(value);
-  if (!payload) {
-    return null;
-  }
-  delete payload._deeixContextWindowMode;
-  delete payload.context_window;
-  delete payload.contextWindowTokens;
-  delete payload.context_window_tokens;
-  if (contextWindow === null) {
-    delete payload.contextWindow;
-  } else {
-    payload.contextWindow = contextWindow;
-  }
-  return stringifyCapabilitiesObject(payload);
 }
 
 export function setAutomaticModelContextWindowInCapabilities(

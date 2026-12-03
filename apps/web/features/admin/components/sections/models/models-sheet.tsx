@@ -46,21 +46,19 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { SpinnerLabel } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { resolveAutomaticModelContextWindow } from "@/features/admin/model/openrouter-model-catalog";
+import { editableModelCapabilities } from "@/features/admin/model/capabilities-json";
 import { useAdminModelsCapabilityContext } from "@/features/admin/hooks/use-admin-models-capability-context";
 import { useAdminModelsOpenrouterCatalog } from "@/features/admin/hooks/use-admin-models-openrouter-catalog";
 import { useAdminModelsSheetSources } from "@/features/admin/hooks/use-admin-models-sheet-sources";
 import {
   type AdminModelSheetForm,
   FOLLOW_VENDOR_GROUP,
-  isSameContextWindowTarget,
   useAdminModelsSheetSubmit,
 } from "@/features/admin/hooks/use-admin-models-sheet-submit";
 import {
@@ -102,27 +100,15 @@ import {
   setImageStreamEnabledInCapabilities,
 } from "@/features/admin/components/sections/models/models-capabilities-config";
 import {
-  modelContextWindowOverride,
-  normalizeCatalogContextWindow,
-  setModelContextWindowInCapabilities,
-} from "@/features/admin/model/model-context-window";
-import {
   DEFAULT_MODEL_SOURCE_BIND_DRAFT,
   createModelSourceBindDraftRow,
   modelSourceBindDraftHasSelection,
   type ModelSourceBindDraftRow,
 } from "@/features/admin/model/models-source-binding";
-import { ModelContextWindowField } from "@/features/admin/components/sections/models/models-context-window-field";
 import { ModelModalitiesField } from "@/features/admin/components/sections/models/models-modalities-field";
-import { ModelReasoningField } from "@/features/admin/components/sections/models/models-reasoning-field";
 import { ModelsCatalogSyncButton } from "@/features/admin/components/sections/models/models-catalog-sync-button";
 import { useAdminModelsCatalogSync } from "@/features/admin/hooks/use-admin-models-catalog-sync";
 import { useAdminModelsCatalogResolve } from "@/features/admin/hooks/use-admin-models-catalog-resolve";
-import {
-  type ModelReasoningDeclaration,
-  modelReasoningOverride,
-  setModelReasoningInCapabilities,
-} from "@/features/admin/model/model-reasoning";
 import {
   type ModelModality,
   modelInputModalitiesOverride,
@@ -180,10 +166,8 @@ function buildInitialState(target: AdminLLMModelDTO | null): FormState {
       kinds: [],
       icon: "",
       capabilitiesJSON: "",
-      systemPrompt: "",
       accessScope: "public",
       status: "active",
-      description: "",
       cbPolicyMode: "default",
       cbFailureThreshold: "0",
       cbDurationMin: "0",
@@ -198,11 +182,9 @@ function buildInitialState(target: AdminLLMModelDTO | null): FormState {
     displayGroupID: target.displayGroupID ? String(target.displayGroupID) : FOLLOW_VENDOR_GROUP,
     kinds,
     icon: target.icon ?? "",
-    capabilitiesJSON: normalizeCapabilitiesText(target.capabilitiesJSON),
-    systemPrompt: target.systemPrompt ?? "",
+    capabilitiesJSON: editableModelCapabilities(target.capabilitiesJSON),
     accessScope: target.accessScope === "internal" ? "internal" : "public",
     status: target.status,
-    description: target.description ?? "",
     cbPolicyMode: target.cbPolicyMode === "enforced" ? "enforced" : "default",
     cbFailureThreshold: String(target.cbFailureThreshold ?? 0),
     cbDurationMin: String(target.cbDurationMin ?? 0),
@@ -212,11 +194,6 @@ function buildInitialState(target: AdminLLMModelDTO | null): FormState {
 
 function normalizeVendorValue(value: string): string {
   return value.trim().toLowerCase();
-}
-
-function normalizeCapabilitiesText(value: string | null | undefined): string {
-  const trimmed = value?.trim() ?? "";
-  return trimmed === "{}" ? "" : trimmed;
 }
 
 function VendorOptionIcon({
@@ -270,7 +247,7 @@ export function ModelSheet({ open, mode, target, models, vendors, displayGroups,
   const [expandedSections, setExpandedSections] = useState<string[]>([]);
   const [showCapabilitiesJSONAdvanced, setShowCapabilitiesJSONAdvanced] = useState(false);
   const sheetContentRef = useRef<HTMLDivElement | null>(null);
-  const { nativeTools, capabilitySourceModels, contextWindowFallbackTokens } = useAdminModelsCapabilityContext({ open, models });
+  const { nativeTools, capabilitySourceModels } = useAdminModelsCapabilityContext({ open, models });
   const { openRouterCatalog, loadOpenRouterCatalog, replaceOpenRouterCatalog } = useAdminModelsOpenrouterCatalog(open);
   const [catalogRevision, setCatalogRevision] = useState(0);
   const bumpCatalogRevision = useCallback(() => setCatalogRevision((value) => value + 1), []);
@@ -316,49 +293,8 @@ export function ModelSheet({ open, mode, target, models, vendors, displayGroups,
     protocols: routeProtocols,
     capabilitiesJSON: form.capabilitiesJSON,
   }, catalogRevision);
-  const contextWindowOverride = useMemo(
-    () => modelContextWindowOverride(form.capabilitiesJSON),
-    [form.capabilitiesJSON],
-  );
-  const effectiveContextWindow = useMemo(() => {
-    if (contextWindowOverride !== null) {
-      return contextWindowOverride;
-    }
-    // Same order as the value written on save: models.dev, then OpenRouter, then what the server resolved before.
-    const modelsDevContextWindow = normalizeCatalogContextWindow(catalogResolution.result?.contextWindow);
-    if (modelsDevContextWindow !== null) {
-      return modelsDevContextWindow;
-    }
-    if (openRouterCatalog.status === "loaded") {
-      const resolved = resolveAutomaticModelContextWindow(
-        openRouterCatalog.items,
-        form.platformModelName,
-        form.vendor,
-      );
-      if (resolved !== null) {
-        return resolved;
-      }
-    }
-    const targetUnchanged = isSameContextWindowTarget(target, form.platformModelName, form.vendor);
-    if (targetUnchanged && target?.contextWindow) {
-      return target.contextWindow;
-    }
-    return contextWindowFallbackTokens;
-  }, [
-    catalogResolution.result?.contextWindow,
-    contextWindowFallbackTokens,
-    contextWindowOverride,
-    form.platformModelName,
-    form.vendor,
-    openRouterCatalog,
-    target,
-  ]);
   const inputModalitiesOverride = useMemo(
     () => modelInputModalitiesOverride(form.capabilitiesJSON),
-    [form.capabilitiesJSON],
-  );
-  const reasoningOverride = useMemo(
-    () => modelReasoningOverride(form.capabilitiesJSON),
     [form.capabilitiesJSON],
   );
   function applyCapabilitiesJSON(nextValue: string | null): boolean {
@@ -371,19 +307,6 @@ export function ModelSheet({ open, mode, target, models, vendors, displayGroups,
   }
   function updateInputModalitiesOverride(value: ModelModality[] | null): boolean {
     return applyCapabilitiesJSON(setModelInputModalitiesInCapabilities(form.capabilitiesJSON, value));
-  }
-  function updateReasoningOverride(value: ModelReasoningDeclaration | null): boolean {
-    return applyCapabilitiesJSON(setModelReasoningInCapabilities(form.capabilitiesJSON, value));
-  }
-
-  function updateContextWindowOverride(value: number | null): boolean {
-    const nextValue = setModelContextWindowInCapabilities(form.capabilitiesJSON, value);
-    if (nextValue === null) {
-      toast.error(t("sheet.capabilitiesQuick.invalidJSON"));
-      return false;
-    }
-    setField("capabilitiesJSON", nextValue);
-    return true;
   }
 
   function toggleKind(kind: string) {
@@ -588,7 +511,6 @@ export function ModelSheet({ open, mode, target, models, vendors, displayGroups,
     if (iconUploading) return;
     await submit({
       form,
-      contextWindowOverride,
       routeProtocols,
       bindRows,
       normalizeCapabilities: (capabilitiesJSON) => normalizeModelCapabilitiesJSON(capabilitiesJSON, nativeTools, routeProtocols),
@@ -829,18 +751,6 @@ export function ModelSheet({ open, mode, target, models, vendors, displayGroups,
                     disabled={pending}
                     onChange={updateInputModalitiesOverride}
                   />
-                  <ModelContextWindowField
-                    value={contextWindowOverride}
-                    effectiveValue={effectiveContextWindow}
-                    disabled={pending}
-                    onChange={updateContextWindowOverride}
-                  />
-                  <ModelReasoningField
-                    override={reasoningOverride}
-                    resolution={catalogResolution.result}
-                    disabled={pending}
-                    onChange={updateReasoningOverride}
-                  />
                   {showImageStreamControl ? (
                     <div className="pb-1">
                       <label
@@ -1009,35 +919,6 @@ export function ModelSheet({ open, mode, target, models, vendors, displayGroups,
                         <SelectItem value="internal">{t("accessScope.internal")}</SelectItem>
                       </SelectContent>
                     </Select>
-                  </div>
-
-
-                  <div className="space-y-1">
-                    <Label className="text-xs font-normal text-muted-foreground" htmlFor="model-desc">{t("sheet.description")}</Label>
-                    <Textarea
-                      id="model-desc"
-                      value={form.description}
-                      placeholder={t("sheet.descriptionPlaceholder")}
-                      className="h-20 resize-none overflow-y-auto [field-sizing:fixed]"
-                      onChange={(e) => setField("description", e.target.value)}
-                      disabled={pending}
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label className="text-xs font-normal text-muted-foreground" htmlFor="model-system-prompt">{t("sheet.systemPrompt")}</Label>
-                    <Textarea
-                      id="model-system-prompt"
-                      value={form.systemPrompt}
-                      placeholder={t("sheet.systemPromptPlaceholder")}
-                      className="h-28 resize-none overflow-y-auto [field-sizing:fixed]"
-                      onChange={(e) => setField("systemPrompt", e.target.value)}
-                      disabled={pending}
-                      maxLength={20000}
-                    />
-                    <p className="mt-1 text-[11px] text-muted-foreground">
-                      {t("sheet.systemPromptDescription")}
-                    </p>
                   </div>
                 </AccordionContent>
               </AccordionItem>

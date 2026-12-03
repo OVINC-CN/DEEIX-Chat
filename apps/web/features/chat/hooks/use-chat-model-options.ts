@@ -29,7 +29,6 @@ import {
   nativeToolPayloadSignature,
   parseKindsJSON,
   parseModelControls,
-  parseModelReasoningCapability,
   parseProtocolsJSON,
 } from "@/entities/model";
 import { type ChatContentWidth, updateUserSettings, useUserSettings } from "@/entities/user-settings";
@@ -264,7 +263,7 @@ function resolveOptionControls(raw: string): ModelOptionControl[] {
       return [];
     }
     const control: ModelOptionControl = { path };
-    if (lockedPaths.has(path)) {
+    if (source.locked === true || lockedPaths.has(path)) {
       control.locked = true;
     }
     const type = normalizeOptionControlType(source.type);
@@ -313,6 +312,7 @@ function resolveVideoExtensionConfig(raw: string, protocols: string[]): ChatMode
     return [{
       path,
       type: normalizeOptionControlType(source.type) ?? "select",
+      locked: source.locked === true,
       label: normalizeOptionControlString(source.label),
       description: normalizeOptionControlString(source.description),
       options: normalizeOptionControlOptions(source.options) ?? ["2", "3", "4", "5", "6", "7", "8", "9", "10"],
@@ -362,7 +362,6 @@ function toChatModelOption(
     pricing: item.pricing,
     videoExtension: resolveVideoExtensionConfig(item.capabilitiesJSON, protocols),
     // Re-validated at runtime so an older server (field absent) or unknown levels degrade to null.
-    reasoning: parseModelReasoningCapability(item.reasoning),
     controls: parseModelControls(item.controls),
     inputModalities: parseModalities(item.inputModalities),
     outputModalities: parseModalities(item.outputModalities),

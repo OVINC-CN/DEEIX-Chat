@@ -53,14 +53,6 @@ const OPENAI_WEB_SEARCH_NATIVE_TOOL = {
   description: "OpenAI hosted web search.",
 };
 
-// Presets declare the unified `reasoning` capability instead of native effort controls; the backend
-// maps the selected level to each protocol's native parameter.
-const OPENAI_REASONING = {
-  format: "openai",
-  levels: ["none", "minimal", "low", "medium", "high", "xhigh"],
-  default: "high",
-};
-
 const XAI_IMAGE_ASPECT_RATIOS = [
   "auto",
   "1:1",
@@ -220,7 +212,6 @@ const MODEL_CAPABILITY_PRESETS: CapabilityPreset[] = [
       promptCache: {
         enabled: true,
       },
-      reasoning: OPENAI_REASONING,
       defaultOptions: {
         verbosity: "medium",
       },
@@ -242,7 +233,6 @@ const MODEL_CAPABILITY_PRESETS: CapabilityPreset[] = [
       promptCache: {
         enabled: true,
       },
-      reasoning: OPENAI_REASONING,
       defaultOptions: {
         reasoning: {
           summary: "auto",
@@ -318,11 +308,6 @@ const MODEL_CAPABILITY_PRESETS: CapabilityPreset[] = [
     id: "anthropic_messages",
     protocol: "anthropic_messages",
     payload: {
-      reasoning: {
-        format: "anthropic_effort",
-        levels: ["low", "medium", "high", "xhigh", "max"],
-        default: "high",
-      },
       defaultOptions: {
         max_tokens: 64000,
         thinking: {
@@ -396,11 +381,6 @@ const MODEL_CAPABILITY_PRESETS: CapabilityPreset[] = [
     id: "google_generate_content",
     protocol: "google_generate_content",
     payload: {
-      reasoning: {
-        format: "gemini_level",
-        levels: ["low", "medium", "high"],
-        default: "high",
-      },
       defaultOptions: {
         generationConfig: {
           thinkingConfig: {
@@ -481,11 +461,6 @@ const MODEL_CAPABILITY_PRESETS: CapabilityPreset[] = [
     id: "gemini_interactions",
     protocol: "gemini_interactions",
     payload: {
-      reasoning: {
-        format: "gemini_level",
-        levels: ["minimal", "low", "medium", "high"],
-        default: "medium",
-      },
       defaultOptions: {
         generation_config: {
           thinking_summaries: "auto",
@@ -553,11 +528,6 @@ const MODEL_CAPABILITY_PRESETS: CapabilityPreset[] = [
     id: "xai_responses",
     protocol: "xai_responses",
     payload: {
-      reasoning: {
-        format: "openai",
-        levels: ["none", "low", "medium", "high"],
-        default: "low",
-      },
       defaultOptions: {
         parallel_tool_calls: true,
         store: true,

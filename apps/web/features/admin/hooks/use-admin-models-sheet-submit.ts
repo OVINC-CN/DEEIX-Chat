@@ -23,6 +23,7 @@ import type {
 import type { OpenRouterCatalogState } from "@/features/admin/hooks/use-admin-models-openrouter-catalog";
 import {
   normalizeCatalogContextWindow,
+  modelContextWindowOverride,
   setAutomaticModelContextWindowInCapabilities,
 } from "@/features/admin/model/model-context-window";
 import {
@@ -30,6 +31,7 @@ import {
   resolveModelSourceBindDraftRows,
 } from "@/features/admin/model/models-source-binding";
 import { resolveAutomaticModelContextWindow } from "@/features/admin/model/openrouter-model-catalog";
+import { isManagedModelCapability, parseCapabilitiesObject, stringifyCapabilitiesObject } from "@/features/admin/model/capabilities-json";
 import { resolveAdminErrorMessage } from "@/features/admin/utils/admin-error";
 import { resolveAccessToken } from "@/shared/auth/resolve-access-token";
 import { stringifyKinds } from "@/entities/model";
@@ -44,10 +46,8 @@ export type AdminModelSheetForm = {
   kinds: string[];
   icon: string;
   capabilitiesJSON: string;
-  systemPrompt: string;
   accessScope: AdminLLMModelAccessScope;
   status: AdminLLMStatus;
-  description: string;
   cbPolicyMode: AdminLLMModelCbPolicyMode;
   cbFailureThreshold: string;
   cbDurationMin: string;
@@ -58,7 +58,7 @@ function normalizeModelIdentityPart(value: string | null | undefined): string {
   return value?.normalize("NFKC").trim().toLowerCase() ?? "";
 }
 
-export function isSameContextWindowTarget(
+function isSameContextWindowTarget(
   target: AdminLLMModelDTO | null,
   platformModelName: string,
   vendor: string,
@@ -81,7 +81,6 @@ type UseAdminModelsSheetSubmitOptions = {
 
 type AdminModelSheetSubmitInput = {
   form: AdminModelSheetForm;
-  contextWindowOverride: number | null;
   /** Route protocols of the model (saved and pending sources), used for catalog matching. */
   routeProtocols: readonly string[];
   bindRows: ModelSourceBindDraftRow[];
@@ -135,7 +134,7 @@ export function useAdminModelsSheetSubmit({
     return resolveAutomaticModelContextWindow(catalog, form.platformModelName, form.vendor);
   }
 
-  async function submit({ form, contextWindowOverride, routeProtocols, bindRows, normalizeCapabilities, onCreated }: AdminModelSheetSubmitInput) {
+  async function submit({ form, routeProtocols, bindRows, normalizeCapabilities, onCreated }: AdminModelSheetSubmitInput) {
     if (pending || (mode === "edit" && !target)) return;
 
     const bindDraftResult = mode === "create"
@@ -156,8 +155,21 @@ export function useAdminModelsSheetSubmit({
     setPending(true);
     try {
       const token = await resolveAccessToken();
-      let capabilitiesJSON = form.capabilitiesJSON;
-      if (contextWindowOverride === null) {
+      const editable = parseCapabilitiesObject(form.capabilitiesJSON);
+      if (!editable) {
+        toast.error(t("sheet.capabilitiesQuick.invalidJSON"));
+        return;
+      }
+      if (Object.keys(editable).some(isManagedModelCapability)) {
+        toast.error(t("sheet.managedCapabilities"));
+        return;
+      }
+      const previous = parseCapabilitiesObject(target?.capabilitiesJSON);
+      for (const [key, value] of Object.entries(previous ?? {})) {
+        if (isManagedModelCapability(key)) editable[key] = value;
+      }
+      let capabilitiesJSON = stringifyCapabilitiesObject(editable);
+      if (modelContextWindowOverride(target?.capabilitiesJSON) === null) {
         const catalogContextWindow = await resolveAutomaticContextWindow(token, form, routeProtocols);
         if (catalogContextWindow !== undefined) {
           const nextCapabilitiesJSON = setAutomaticModelContextWindowInCapabilities(
@@ -207,10 +219,8 @@ export function useAdminModelsSheetSubmit({
           kindsJSON: kindsJson,
           icon: form.icon.trim() || undefined,
           capabilitiesJSON: normalizedCapabilitiesJSON || undefined,
-          systemPrompt: form.systemPrompt.trim() || undefined,
           accessScope: form.accessScope,
           status: form.status,
-          description: form.description.trim() || undefined,
           cbPolicyMode: form.cbPolicyMode,
           cbFailureThreshold,
           cbDurationMin,
@@ -252,10 +262,8 @@ export function useAdminModelsSheetSubmit({
         kindsJSON: kindsJson,
         icon: form.icon.trim(),
         capabilitiesJSON: normalizedCapabilitiesJSON,
-        systemPrompt: form.systemPrompt.trim(),
         accessScope: form.accessScope,
         status: form.status,
-        description: form.description.trim() || undefined,
         cbPolicyMode: form.cbPolicyMode,
         cbFailureThreshold,
         cbDurationMin,

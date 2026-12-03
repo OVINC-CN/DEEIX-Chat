@@ -19,7 +19,6 @@
     "protocol": "Protocol",
     "vendor": "Vendor",
     "displayGroup": "Display group",
-    "contextWindow": "Context window",
     "kind": "Kind"
   },
   "status": {
@@ -129,7 +128,6 @@
   "bulkConfirm": {
     "title": "Confirm bulk update",
     "description": "Apply this bulk update to {count} selected items.",
-    "contextWindowDescription": "Set a {value}-token context window for {count} selected models.",
     "confirm": "Apply",
     "pending": "Applying"
   },
@@ -230,13 +228,6 @@
     "bulkDisplayGroupUpdated": "Updated {count} model display groups",
     "bulkDisplayGroupPartialFailed": "Some model display groups could not be updated",
     "bulkDisplayGroupFailed": "Could not update model display groups",
-    "bulkContextWindowInvalid": "Enter an integer between 4,096 and 16,000,000",
-    "bulkContextWindowInvalidCapabilities": "The capabilities for model \"{name}\" are not valid JSON",
-    "bulkContextWindowOutputConflict": "The {max, number}-token output limit for model \"{name}\" must be smaller than its context window",
-    "bulkContextWindowAlreadyApplied": "Selected models already use this context window",
-    "bulkContextWindowUpdated": "Updated {count} model context windows",
-    "bulkContextWindowPartialFailed": "Some model context windows could not be updated",
-    "bulkContextWindowFailed": "Could not update model context windows",
     "bulkStatusAlreadyApplied": "Selected models already use this status",
     "bulkStatusUpdated": "Updated {count} model statuses",
     "bulkStatusPartialFailed": "Some model statuses could not be updated",
@@ -373,18 +364,9 @@
     "icon": "Icon",
     "iconHelp": "Prefer built-in icons. You can also upload custom PNG, JPEG, or WebP icons, or use an http(s) image URL.",
     "iconAutoDescription": "When empty, the icon is inferred from the model name first. Current vendor category: {vendor}.",
-    "description": "Description",
-    "descriptionPlaceholder": "Model purpose, limits, or display notes",
-    "systemPrompt": "System prompt",
-    "systemPromptPlaceholder": "Enter default behavior instructions for this model",
-    "systemPromptDescription": "Applies only to chat tasks. If the model does not support native system prompts, it is merged into the user prompt.",
     "capabilities": "Model capabilities",
     "capabilitiesJSON": "Model capabilities JSON",
-    "capabilitiesDescription": "Define this model's context limit, default request parameters, and native tools.",
-    "contextWindow": "Context window",
-    "contextWindowPresets": "Choose a common context window",
-    "contextWindowInvalid": "Enter an integer between 4,096 and 16,000,000.",
-    "contextWindowDescription": "The maximum number of tokens the model can process in one request.",
+    "capabilitiesDescription": "Configure input modalities, request parameters and native tools.",
     "catalogSync": {
       "button": "Sync",
       "syncing": "Syncing",
@@ -398,19 +380,6 @@
       "failed": "Sync failed",
       "failedSource": "{source}: {error}",
       "unreachable": "Unreachable"
-    },
-    "reasoning": {
-      "label": "Reasoning levels",
-      "description": "Reasoning levels offered in the model control.",
-      "edit": "Configure reasoning levels",
-      "customTitle": "Custom levels",
-      "default": "Default level",
-      "unknown": "Not detected",
-      "unsupported": "Not supported",
-      "invalid": "Invalid configuration",
-      "noTemplate": "Bind an upstream source first",
-      "levelWithValue": "{name} ({value})",
-      "budgetTokens": "{value} tokens"
     },
     "capabilityMode": {
       "auto": "Auto",
@@ -550,7 +519,7 @@
       "toolsDescription": "nativeTools defines the provider-hosted official tools allowed for this model, and protocols specifies where each definition applies. Requests use only tool definitions that match the active protocol.",
       "toolsAutoDescription": "When users hand-write options.tools, only admin-allowed official tools are preserved. Parameters on allowed tools pass through; unknown tools and function tools cannot be injected through JSON.",
       "userControlsDescription": "controls defines the buttons users can operate in the chat composer. The administrator writes a parameter patch for each option; users only pick options and cannot submit arbitrary parameters, so the option policy is no longer needed. Patches deep-merge into defaultOptions and null removes a parameter; patches can be written per protocol (anthropic_messages, openai_responses, …) and the matching one is used when routing switches protocols.",
-      "userControlsFields": "Fields: id (unique; the user's choice and pin position are remembered by id); type is select / toggle / number; kind reasoning marks the reasoning effort control — without options it only adjusts presentation and the levels come from the reasoning capability; placement is toolbar (shown on the composer by default) or menu (inside the \"…\" menu), and users can pin up to 6 controls themselves; default, locked (pinned to the default), hidden (not shown, default still applies), protocols (only active on those protocols). number requires path and accepts min / max / step / integer. Patches cannot write system fields such as model, messages, stream, api_key, headers or tools; saving is rejected. select, boolean and number controls in the legacy optionControls are converted to user controls automatically.",
+      "userControlsFields": "Fields: id (unique; the user's choice is remembered by id); type is select / toggle / number; kind reasoning marks the reasoning effort control — without options it only adjusts presentation and the levels come from the reasoning capability; editable controls appear in the More menu; default, locked (use the default and omit from the menu), hidden (not shown, default still applies), protocols (only active on those protocols). number requires path and accepts min / max / step / integer. Patches cannot write system fields such as model, messages, stream, api_key, headers or tools; saving is rejected. select, boolean and number controls in the legacy optionControls are converted to user controls automatically.",
       "userControlsIcons": "Available icons: {icons}. Missing or unknown names fall back to a generic icon for the control type.",
       "controlTypes": "type supports text, select, number, and boolean. select controls should provide options.",
       "policyDescription": "Regular users adjust parameters only through user controls and official tool toggles and can no longer submit arbitrary JSON, so the option policy no longer applies to chat requests. Administrators can submit any JSON (except system fields) from the advanced parameters dialog in the composer for debugging. Image and video generation requests still follow the option policy."
@@ -560,6 +529,7 @@
     "metadata": "Metadata",
     "createdAt": "Created at",
     "updatedAt": "Updated at",
-    "saving": "Saving..."
+    "saving": "Saving...",
+    "managedCapabilities": "The context window cannot be set in model capabilities JSON."
   }
 }

@@ -6,7 +6,7 @@ import type {
 } from "@/features/chat/types/messages";
 import type { ConversationOptions } from "@/shared/api/conversation-types";
 import type { PublicModelPricingDTO } from "@/shared/api/model-types";
-import type { ModelControl, ModelNativeToolConfig, ModelReasoningCapability, ReasoningEffortLevel } from "@/entities/model";
+import type { ModelControl, ModelNativeToolConfig, ReasoningEffortLevel } from "@/entities/model";
 
 export type ViewerProfile = {
   name: string;
@@ -34,7 +34,6 @@ export type ChatModelOption = {
   pricing: PublicModelPricingDTO | null;
   videoExtension: ModelMediaTaskConfig | null;
   // Normalized reasoning effort capability (explicit or inferred by the backend); null when unsupported.
-  reasoning: ModelReasoningCapability | null;
   // User-facing controls declared by the administrator (the reasoning switcher is one of them).
   controls: ModelControl[];
   // Input modalities the model accepts (explicit declaration, else models.dev); empty when unknown.

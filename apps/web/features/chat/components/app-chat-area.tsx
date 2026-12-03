@@ -30,7 +30,7 @@ import { useChatFileDrag } from "@/features/chat/hooks/use-chat-file-drag";
 import { useChatMediaAttachmentActions } from "@/features/chat/hooks/use-chat-media-attachment-actions";
 import { useChatModelControlState } from "@/features/chat/hooks/use-chat-model-control-state";
 import { useChatModelOptionState } from "@/features/chat/hooks/use-chat-model-option-state";
-import { withControlSelections } from "@/features/chat/model/chat-model-controls";
+import { chatOptionsForSelectedControls, withControlSelections } from "@/features/chat/model/chat-model-controls";
 import { useChatScreenshotPreview } from "@/features/chat/hooks/use-chat-screenshot-preview";
 import {
   useChatComposerState,
@@ -43,9 +43,6 @@ import { useChatLoadedConversation } from "@/features/chat/hooks/use-chat-loaded
 import { useChatViewerProfile } from "@/features/chat/hooks/use-chat-viewer-profile";
 import { useChatVisualPrompt } from "@/features/chat/hooks/use-chat-visual-prompt";
 import { useChatTemporaryRuntime } from "@/features/chat/hooks/use-chat-temporary-runtime";
-import type {
-  ChatRegenerateReasoningOptions,
-} from "@/features/chat/model/chat-reasoning-effort";
 import type { ChatAreaMessage } from "@/features/chat/types/messages";
 import { useSettingsChatPreferences } from "@/features/settings";
 import { cn } from "@/lib/utils";
@@ -227,14 +224,6 @@ export function AppChatArea() {
     [modelOptions, selectedPlatformModelName],
   );
   const modelOptionPolicyDisabled = modelOptionPolicy?.mode?.trim() === "disabled";
-  // Regeneration runs on the composer model, so "Regenerate with…" offers that model's levels.
-  const regenerateReasoning = React.useMemo<ChatRegenerateReasoningOptions | null>(() => {
-    const capability = selectedModel?.reasoning;
-    if (!selectedModel || !capability || capability.locked) {
-      return null;
-    }
-    return { levels: capability.levels, defaultLevel: capability.default };
-  }, [selectedModel]);
   const refreshModelCatalogForComposer = React.useCallback(async () => {
     await refreshModelCatalog();
   }, [refreshModelCatalog]);
@@ -496,11 +485,15 @@ export function AppChatArea() {
   }, [conversationID, modelsErrorMsg, t, visibleMessages]);
 
   const effectiveOptions = modelOptionPolicyDisabled ? EMPTY_CONVERSATION_OPTIONS : options;
+  const temporaryRequestOptions = React.useMemo(
+    () => chatOptionsForSelectedControls(requestOptions, selectedModel?.defaultOptions),
+    [requestOptions, selectedModel],
+  );
   const temporaryRuntime = useChatTemporaryRuntime({
     active: temporaryMode,
     draft,
     model: selectedPlatformModelName,
-    options: requestOptions,
+    options: temporaryRequestOptions,
     htmlVisualPromptEnabled: htmlVisualPrompt.enabled,
     attachments,
     onDraftChange: setDraft,
@@ -654,7 +647,6 @@ export function AppChatArea() {
                   onEditUserMessage={temporaryMode ? temporaryRuntime.onEditUserMessage : onEditUserMessage}
                   onForkMessage={temporaryMode ? undefined : onForkMessage}
                   onDeleteMessage={temporaryMode ? undefined : onDeleteMessage}
-                  regenerateReasoning={regenerateReasoning}
                   modelOptions={modelOptions}
                   selectedPlatformModelName={selectedPlatformModelName}
                   onModelChange={setSelectedPlatformModelName}

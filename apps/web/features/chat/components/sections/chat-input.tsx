@@ -380,8 +380,10 @@ function ChatInputComponent({
     ).filter((control) =>
       !modelOptionPolicy || selectedProtocols.length === 0 || selectedProtocols.some((protocol) =>
         !isModelOptionPathFiltered({ policy: modelOptionPolicy, protocol, path: control.path })));
-    return modelControlsFromOptionControls([...taskOptionControls, ...inferred], taskDefaultOptions);
-  }, [isMediaMode, modelConfigOptions, modelOptionPolicy, modelOptionPolicyDisabled, selectedProtocols, taskDefaultOptions, taskOptionConfig, taskOptionControls]);
+    const lockedPaths = taskOptionConfig ? [] : selectedModel?.lockedOptionPaths ?? [];
+    return modelControlsFromOptionControls([...taskOptionControls, ...inferred], taskDefaultOptions)
+      .filter((control) => !lockedPaths.includes(control.id));
+  }, [isMediaMode, modelConfigOptions, modelOptionPolicy, modelOptionPolicyDisabled, selectedModel, selectedProtocols, taskDefaultOptions, taskOptionConfig, taskOptionControls]);
   const mediaControlSelections = React.useMemo(
     () => optionControlSelections(mediaControls, modelConfigOptions),
     [mediaControls, modelConfigOptions],

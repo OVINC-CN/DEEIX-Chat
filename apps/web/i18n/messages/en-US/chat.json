@@ -1019,15 +1019,7 @@
   },
   "reasoningEffort": {
     "title": "Reasoning effort",
-    "triggerLabel": "Reasoning effort: {level}",
-    "lockedTooltip": "Reasoning effort is locked by the administrator: {level}",
-    "default": "Default",
-    "auto": "Auto",
-    "levelWithDefault": "{level} (default)",
-    "dialogDescription": "Unified reasoning level; the server maps it to this model's native parameter.",
-    "regenerate": "Regenerate",
-    "regenerateWith": "Regenerate with reasoning effort",
-    "usedByReply": "This reply"
+    "auto": "Auto"
   },
   "modelControls": {
     "title": "Chat parameters",

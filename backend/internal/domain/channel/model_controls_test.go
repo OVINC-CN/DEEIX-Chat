@@ -121,7 +121,10 @@ func TestResolveModelControlsOrderAndSources(t *testing.T) {
 
 func TestResolveModelControlsCatalogReasoningHasAuto(t *testing.T) {
 	catalog := &ReasoningCapability{Format: ReasoningFormatOpenAI, Levels: []string{"low", "high"}, Default: "low"}
-	controls := ResolveModelControls(`{}`, []string{ReasoningProtocolOpenAIChat}, catalog, ReasoningSourceCatalog)
+	if controls := ResolveModelControls(`{}`, []string{ReasoningProtocolOpenAIChat}, catalog, ReasoningSourceCatalog); len(controls) != 0 {
+		t.Fatalf("catalog alone should not add controls: %#v", controls)
+	}
+	controls := ResolveModelControls(`{"controls":[{"kind":"reasoning"}]}`, []string{ReasoningProtocolOpenAIChat}, catalog, ReasoningSourceCatalog)
 	if len(controls) != 1 || controls[0].Default != ModelControlReasoningAuto || controls[0].Options[0].Value != ModelControlReasoningAuto {
 		t.Fatalf("expected catalog reasoning control with auto default, got %#v", controls)
 	}

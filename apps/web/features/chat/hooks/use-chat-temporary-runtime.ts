@@ -4,8 +4,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 
-import { mergeChatOptionsOverride, splitControlSelections } from "@/features/chat/model/chat-model-controls";
-import { withChatReasoningEffortOverride } from "@/features/chat/model/chat-reasoning-effort";
+import { splitControlSelections } from "@/features/chat/model/chat-model-controls";
 import { mapServerMessage } from "@/features/chat/model/chat-thread";
 import { mergeProcessTraceSnapshot, toPendingProcessTrace } from "@/features/chat/model/message-submit";
 import {
@@ -31,7 +30,6 @@ import type {
   TemporaryChatHistoryMessage,
 } from "@/shared/api/conversation-types";
 import type { FileContentLoader } from "@/entities/file";
-import type { ReasoningEffortLevel } from "@/entities/model";
 import { resolveAccessToken } from "@/shared/auth/resolve-access-token";
 import { createSecureUUID } from "@/shared/lib/secure-id";
 
@@ -79,8 +77,7 @@ type SubmitTemporaryTurnInput = {
   baseHistory: TemporaryHistoryMessage[];
   replaceFromIndex?: number;
   consumeComposer: boolean;
-  // Single-request option overrides merged over the composer options (e.g. "Regenerate with…").
-  optionsOverride?: ConversationOptions;
+
 };
 
 function toMessageAttachment(item: PendingAttachment): MessageAttachment {
@@ -338,7 +335,7 @@ export function useChatTemporaryRuntime({
     baseHistory,
     replaceFromIndex,
     consumeComposer,
-    optionsOverride,
+
   }: SubmitTemporaryTurnInput): Promise<boolean> => {
     const normalizedContent = content.trim();
     const selectedModel = model.trim();
@@ -429,7 +426,7 @@ export function useChatTemporaryRuntime({
     let streamedAssistantText = "";
 
     try {
-      const requestOptions = splitControlSelections(mergeChatOptionsOverride(options, optionsOverride));
+      const requestOptions = splitControlSelections(options);
       const completed = await streamTemporaryChatMessage(
         token,
         {
@@ -603,8 +600,7 @@ export function useChatTemporaryRuntime({
     return null;
   }, []);
 
-  // reasoningEffort overrides the level for this single regeneration; the composer selection is unchanged.
-  const retryMessage = React.useCallback(async (message: ChatAreaMessage, reasoningEffort?: ReasoningEffortLevel) => {
+  const retryMessage = React.useCallback(async (message: ChatAreaMessage) => {
     const turn = resolveUserTurn(message);
     if (!turn) {
       toast.error(t("failed"));
@@ -616,7 +612,6 @@ export function useChatTemporaryRuntime({
       baseHistory: historyRef.current.slice(0, turn.message.historyOffset),
       replaceFromIndex: turn.index,
       consumeComposer: false,
-      optionsOverride: reasoningEffort ? withChatReasoningEffortOverride({}, reasoningEffort) : undefined,
     });
   }, [resolveUserTurn, submitTurn, t]);
 

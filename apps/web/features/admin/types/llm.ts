@@ -1,4 +1,4 @@
-import type { AdminLLMModelDTO, AdminLLMModelVendor, AdminLLMStatus } from "@/features/admin/api/llm-types";
+import type { AdminLLMStatus } from "@/features/admin/api/llm-types";
 import { MODEL_KINDS, resolveProtocolLabel } from "@/features/admin/utils/llm-display";
 import { parseKindsJSON, stringifyKinds } from "@/entities/model";
 
@@ -47,16 +47,6 @@ export const ADAPTER_LABELS: Record<string, string> = {
 // Display labels are resolved by consuming components via i18n (kinds.*); only enum values are provided here.
 export const MODEL_KIND_OPTIONS = MODEL_KINDS.map((value): { value: string } => ({ value }));
 
-export type ModelFormPayload = {
-  platformModelName: string;
-  vendor: AdminLLMModelVendor | "";
-  kinds: string[];
-  icon: string;
-  capabilitiesJSON: string;
-  systemPrompt: string;
-  status: AdminLLMStatus;
-  description: string;
-};
 
 // ---------------------------------------------------------------------------
 // Utilities
@@ -88,18 +78,4 @@ export function displayToKindsJson(display: string): string {
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean));
-}
-
-export function mapModelToForm(model: AdminLLMModelDTO): ModelFormPayload {
-  const kinds = parseKindsJSON(model.kindsJSON);
-  return {
-    platformModelName: model.platformModelName,
-    vendor: model.vendor ?? "",
-    kinds,
-    icon: model.icon ?? "",
-    capabilitiesJSON: model.capabilitiesJSON ?? "",
-    systemPrompt: model.systemPrompt ?? "",
-    status: model.status,
-    description: model.description ?? "",
-  };
 }
