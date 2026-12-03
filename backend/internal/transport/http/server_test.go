@@ -63,22 +63,22 @@ func TestFrontendStaticFallbackServesExportedPage(t *testing.T) {
 	if strings.TrimSpace(recorder.Body.String()) != "chat page" {
 		t.Fatalf("expected chat page, got %q", recorder.Body.String())
 	}
-	if got := recorder.Header().Get("Cache-Control"); got != "no-cache" {
-		t.Fatalf("expected exported page no-cache, got %q", got)
+	if got := recorder.Header().Get("Cache-Control"); got != "no-store" {
+		t.Fatalf("expected exported page no-store, got %q", got)
 	}
 	if got := recorder.Header().Get("Content-Security-Policy"); got != "" {
 		t.Fatalf("expected exported page without Content-Security-Policy, got %q", got)
 	}
 }
 
-func TestFrontendStaticRevalidatesNextExportData(t *testing.T) {
+func TestFrontendStaticDoesNotStorePageOrRouteData(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	root := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(root, "settings"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, "settings", "general"), 0o755); err != nil {
 		t.Fatalf("create settings dir: %v", err)
 	}
-	for _, name := range []string{"__next._tree.txt", filepath.Join("settings", "general.txt")} {
-		if err := os.WriteFile(filepath.Join(root, name), []byte("rsc"), 0o644); err != nil {
+	for _, name := range []string{"index.html", "__next._tree.txt", "settings/general.html", "settings/general.txt", "settings/general/__next._tree.txt"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(name), 0o644); err != nil {
 			t.Fatalf("write %s: %v", name, err)
 		}
 	}
@@ -86,14 +86,32 @@ func TestFrontendStaticRevalidatesNextExportData(t *testing.T) {
 	engine := gin.New()
 	registerFrontendStatic(engine, root, nil)
 
-	for _, requestPath := range []string{"/__next._tree.txt?_rsc=abc", "/settings/general.txt?_rsc=abc"} {
+	for requestPath, wantBody := range map[string]string{
+		"/":                                  "index.html",
+		"/settings/general":                  "settings/general.html",
+		"/settings/general.html":             "settings/general.html",
+		"/__next._tree.txt?_rsc=abc":         "__next._tree.txt",
+		"/settings/general.txt?_rsc=abc":     "settings/general.txt",
+		"/settings/general/__next._tree.txt": "settings/general/__next._tree.txt",
+	} {
 		recorder := httptest.NewRecorder()
 		engine.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, requestPath, nil))
 		if recorder.Code != http.StatusOK {
 			t.Fatalf("%s: expected status 200, got %d", requestPath, recorder.Code)
 		}
-		if got := recorder.Header().Get("Cache-Control"); got != "no-cache" {
-			t.Fatalf("%s: expected RSC payload no-cache, got %q", requestPath, got)
+		if got := recorder.Body.String(); got != wantBody {
+			t.Fatalf("%s: expected %q, got %q", requestPath, wantBody, got)
+		}
+		if got := recorder.Header().Get("Cache-Control"); got != "no-store" {
+			t.Fatalf("%s: expected no-store, got %q", requestPath, got)
+		}
+	}
+
+	for _, requestPath := range []string{"/settings/missing.txt", "/_next/static/chunks/missing.css"} {
+		recorder := httptest.NewRecorder()
+		engine.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, requestPath, nil))
+		if recorder.Code != http.StatusNotFound || recorder.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("%s: expected uncached 404, got %d %v", requestPath, recorder.Code, recorder.Header())
 		}
 	}
 }
@@ -146,7 +164,7 @@ func TestFrontendStaticCachesVersionedVendorIcons(t *testing.T) {
 
 	for requestPath, want := range map[string]string{
 		"/vendor/lobehub-icons/1.90.0/claude.svg":  "public, max-age=31536000, immutable",
-		"/vendor/lobehub-icons/__sync-version.txt": "no-cache",
+		"/vendor/lobehub-icons/__sync-version.txt": "no-store",
 	} {
 		recorder := httptest.NewRecorder()
 		engine.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, requestPath, nil))

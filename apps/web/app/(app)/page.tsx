@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { HomeRedirect } from "./home-redirect";
 
 export default function Page() {
-  redirect("/chat");
+  return <HomeRedirect />;
 }

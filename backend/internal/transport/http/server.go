@@ -278,8 +278,14 @@ func registerFrontendStatic(engine *gin.Engine, distDir string, log *zap.Logger)
 			return
 		}
 
+		// Missing build assets must not be cached as successful HTML responses.
+		c.Header("Cache-Control", "no-store")
+		if strings.HasPrefix(requestPath, "/_next/") || isNextExportDataAsset(requestPath) {
+			c.Status(http.StatusNotFound)
+			return
+		}
+
 		if filePath, ok := resolveFrontendPageFile(absoluteRoot, requestPath); ok {
-			c.Header("Cache-Control", "no-cache")
 			c.File(filePath)
 			return
 		}
@@ -368,9 +374,9 @@ func applyFrontendCacheHeaders(c *gin.Context, requestPath string) {
 		c.Header("Cache-Control", "public, max-age=31536000, immutable")
 		return
 	}
-	if isNextExportDataAsset(requestPath) {
-		// 导出的 RSC 载荷携带 buildId，与 HTML 页面一同失效；缓存旧载荷会让客户端路由退化为整页刷新。
-		c.Header("Cache-Control", "no-cache")
+	if isNextExportDataAsset(requestPath) || strings.EqualFold(path.Ext(requestPath), ".html") {
+		// HTML 与路由数据的 URL 跨构建复用；混用不同 buildId 会导致客户端整页刷新。
+		c.Header("Cache-Control", "no-store")
 		return
 	}
 	c.Header("Cache-Control", "public, max-age=3600")

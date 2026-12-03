@@ -336,10 +336,10 @@ docker compose -f services/docling/docker-compose.yml up -d --build
    | --- | --- |
    | `/_next/static/*` | 缓存 1 年，并启用 immutable 静态资源缓存。 |
    | `/logo*.svg`、`/*.ico`、`/*.png`、`/*.jpg`、`/*.webp`、`/*.woff2` | 缓存 1 天到 30 天。 |
-   | `/`、`/*.html`、`/login*`、`/auth*`、`/chat*`、`/recent*`、`/files*`、`/settings*`、`/admin*`、`/share*`、`/preview*` | 不做长期缓存，建议使用 `no-cache` 或较短 TTL。 |
+   | `/`、所有无扩展名页面（含 `/setting/*` 和 `/settings/*`）、所有层级的 `.html` 和路由数据 `.txt`（含 `__next.*.txt`） | 绕过 CDN 缓存，向浏览器返回 `Cache-Control: no-store`。HTML 和路由数据必须来自同一次构建。 |
    | `/api/*`、`/healthz`、`/readyz`、`/swagger/*` | 绕过 CDN 缓存，并完整转发请求头、方法、查询参数和请求体。 |
 
-   如果 CDN 从对象存储托管 `apps/web/out`，需要开启路由回退，让无扩展名地址能命中导出的 `index.html`，例如 `/chat` -> `/chat/index.html`。
+   对象存储回源时，将 `/` 映射到 `/index.html`，将其他页面映射到对应的导出文件，例如 `/chat` → `/chat.html`。路由数据按原路径返回，缺失的路由数据或构建资源返回 404。首次调整缓存规则时，清除 CDN 已缓存的页面和路由数据。
 
 ### 启动后检查与首次登录
 
