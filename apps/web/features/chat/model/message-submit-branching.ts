@@ -22,6 +22,7 @@ export type ActiveStream = BranchScope & {
 };
 
 export type QueuedChatSubmission = BranchScope & {
+  continueImageEdit: boolean;
   id: string;
   clientRunID: string;
   parentRunID: string | null;

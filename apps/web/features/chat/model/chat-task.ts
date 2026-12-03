@@ -1,4 +1,5 @@
 import type { ChatModelOption, PendingAttachment } from "@/features/chat/types/chat-runtime";
+import type { ChatAreaMessage } from "@/features/chat/types/messages";
 import type { ConversationOptions } from "@/shared/api/conversation-types";
 import { isRecord } from "@/shared/lib/type-guards";
 
@@ -77,10 +78,40 @@ function requestedResponseType(options?: ConversationOptions): "image" | "video"
   return responseFormatType(options.response_format);
 }
 
+export function hasGeneratedImage(messages: readonly ChatAreaMessage[]): boolean {
+  return messages.some((item) => item.role === "assistant"
+    && (item.status === "success" || item.status === "interrupted" || !item.status)
+    && item.attachments?.some((attachment) => attachment.kind === "image" || attachment.mimeType.startsWith("image/")));
+}
+
+export function shouldContinueImageEdit(
+  hasImageHistory: boolean,
+  selected: ChatModelOption | null,
+  attachments: PendingAttachment[],
+  options: ConversationOptions,
+): boolean {
+  if (attachments.some((item) => item.imageEditSource)) return true;
+  if (!hasImageHistory || attachments.some(isVideoAttachment)) return false;
+  // Explicit video tasks keep the existing video generation and extension flows.
+  if (!selected?.kinds.includes("video_gen")) return true;
+  const hasImageMode = selected.kinds.includes("image_edit") || selected.kinds.includes("image_gen");
+  return hasImageMode && requestedResponseType(options) !== "video";
+}
+
+export function resolveImageContinuationModel(
+  selected: ChatModelOption | null,
+  models: ChatModelOption[],
+  continueImageEdit: boolean,
+): ChatModelOption | null {
+  if (!continueImageEdit || selected?.kinds.includes("image_edit")) return selected;
+  return models.find((model) => model.kinds.includes("image_edit")) ?? selected;
+}
+
 export function resolveChatSubmitDecision(
   model: ChatModelOption | null,
   attachments: PendingAttachment[],
   options?: ConversationOptions,
+  continueImageEdit = false,
 ): ChatSubmitDecision {
   const kinds = new Set(model?.kinds ?? []);
   const attachmentCount = attachments.length;
@@ -103,6 +134,11 @@ export function resolveChatSubmitDecision(
     supportsVideoGeneration,
     supportsVideoExtension,
   };
+  if (continueImageEdit) {
+    if (!supportsImageEdit) return buildDecision("image_edit", "image_edit_unsupported", baseDecision);
+    if (nonImageAttachmentCount > 0) return buildDecision("image_edit", "image_task_rejects_non_image_attachments", baseDecision);
+    return buildDecision("image_edit", null, baseDecision);
+  }
   const requestedType = requestedResponseType(options);
 
   // Video attachments extend the video on models that support it; chat models otherwise receive them as

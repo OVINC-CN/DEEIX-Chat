@@ -1,19 +1,23 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { toPendingAttachment } from "@/features/chat/model/message-submit";
 import type { ChatModelOption, PendingAttachment } from "@/features/chat/types/chat-runtime";
 import type { MessageAttachment } from "@/features/chat/types/messages";
+import type { ConversationDTO } from "@/shared/api/conversation-types";
 import type { FileObjectDTO } from "@/shared/api/file-types";
 
 /**
- * Reusing generated media: attach generated images back to the composer, auto-switching to a capable model if the current one can't edit images;
+ * Reusing generated media: start a new conversation for a generated image;
  * set a generated video as extension input and switch to a model that supports video extension; attach history files (with count limit checks).
  */
 export function useChatMediaAttachmentActions({
   attachments,
+  seedImageEdit,
+  prependNewConversation,
   maxFilesPerMessage,
   modelOptions,
   selectedModel,
@@ -23,6 +27,8 @@ export function useChatMediaAttachmentActions({
   releaseAttachments,
 }: {
   attachments: PendingAttachment[];
+  seedImageEdit: (conversationID: string, attachment: PendingAttachment) => void;
+  prependNewConversation: (model: string) => Promise<ConversationDTO | null>;
   maxFilesPerMessage: number;
   modelOptions: ChatModelOption[];
   selectedModel: ChatModelOption | null;
@@ -33,46 +39,36 @@ export function useChatMediaAttachmentActions({
 }) {
   const t = useTranslations("chat");
 
+  const router = useRouter();
+  const creatingImageEdit = React.useRef(false);
   const onEditGeneratedImageAttachment = React.useCallback(
-    (attachment: MessageAttachment, sourceModelName?: string) => {
-      const alreadyAttached = attachments.some((item) => item.fileID === attachment.fileID);
-      if (!alreadyAttached && maxFilesPerMessage > 0 && attachments.length >= maxFilesPerMessage) {
-        toast.error(t("attachments.limitReached"), {
-          description: t("attachments.maxUploadFiles", { count: maxFilesPerMessage }),
-        });
+    async (attachment: MessageAttachment, sourceModelName?: string) => {
+      if (creatingImageEdit.current) return;
+      const editModels = modelOptions.filter((item) => item.kinds.includes("image_edit"));
+      const model = editModels.find((item) => item.platformModelName === selectedPlatformModelName)
+        ?? editModels.find((item) => item.platformModelName === sourceModelName)
+        ?? editModels[0];
+      if (!model) {
+        toast.error(t("submit.mediaInputBlocked.image_edit_unsupported"));
         return;
       }
 
-      const pendingAttachment = toPendingAttachment(attachment);
-      setAttachments((previous) => {
-        if (previous.some((item) => item.fileID === pendingAttachment.fileID)) {
-          return previous;
+      creatingImageEdit.current = true;
+      try {
+        const created = await prependNewConversation(model.platformModelName);
+        if (!created) {
+          toast.error(t("submit.createConversationFailed"));
+          return;
         }
-        return [...previous, pendingAttachment];
-      });
-
-      const selectedSupportsImageEdit = selectedModel?.kinds.includes("image_edit") ?? false;
-      if (!selectedSupportsImageEdit) {
-        const normalizedSourceModelName = sourceModelName?.trim() || "";
-        const sourceModel = modelOptions.find(
-          (item) => item.platformModelName === normalizedSourceModelName && item.kinds.includes("image_edit"),
-        );
-        const fallbackModel = sourceModel ?? modelOptions.find((item) => item.kinds.includes("image_edit"));
-        if (fallbackModel) {
-          setSelectedPlatformModelName(fallbackModel.platformModelName);
-        }
+        seedImageEdit(created.publicID, { ...toPendingAttachment(attachment), imageEditSource: true });
+        router.push(`/chat?conversation_id=${encodeURIComponent(created.publicID)}`);
+      } catch {
+        toast.error(t("submit.createConversationFailed"));
+      } finally {
+        creatingImageEdit.current = false;
       }
-
     },
-    [
-      attachments,
-      maxFilesPerMessage,
-      modelOptions,
-      selectedModel,
-      setAttachments,
-      setSelectedPlatformModelName,
-      t,
-    ],
+    [modelOptions, prependNewConversation, router, seedImageEdit, selectedPlatformModelName, t],
   );
 
   const onExtendGeneratedVideoAttachment = React.useCallback(

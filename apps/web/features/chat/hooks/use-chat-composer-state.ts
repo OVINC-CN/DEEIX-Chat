@@ -15,6 +15,7 @@ const COMPOSER_WRITE_DEBOUNCE_MS = 250;
 
 type PersistedAttachment = Pick<
   PendingAttachment,
+  | "imageEditSource"
   | "fileID"
   | "fileName"
   | "mimeType"
@@ -47,12 +48,16 @@ type PendingComposerPersistence = Pick<ComposerState, "conversationKey" | "draft
   storageKey: string;
 };
 
+// One navigation handoff, including when the user disables persisted drafts.
+let pendingImageEdit: { storageKey: string; conversationKey: string; attachment: PendingAttachment } | null = null;
+
 const composerStoreCache = new Map<string, PersistedComposerStore>();
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? React.useEffect : React.useLayoutEffect;
 
 function sanitizeAttachments(items: PendingAttachment[]): PersistedAttachment[] {
   return items.map((item) => ({
+    imageEditSource: item.imageEditSource,
     fileID: item.fileID,
     fileName: item.fileName,
     mimeType: item.mimeType,
@@ -335,6 +340,14 @@ export function useChatComposerState(
     const previousStorageKey = activeStorageKeyRef.current;
     const storageAccountChanged = Boolean(previousStorageKey) && previousStorageKey !== storageKey;
     activeStorageKeyRef.current = storageKey;
+    if (pendingImageEdit?.storageKey === storageKey && pendingImageEdit.conversationKey === conversationKey) {
+      const { attachment } = pendingImageEdit;
+      pendingImageEdit = null;
+      setState({ conversationKey, draft: "", attachments: [attachment] });
+      setHydratedConversationKey(conversationKey);
+      setHydratedStorageKey(storageKey);
+      return;
+    }
     if (!persistenceEnabled) {
       discardPendingPersistence(conversationKey);
       if (!transient && storageKey && !preserveDrafts) {
@@ -467,6 +480,13 @@ export function useChatComposerState(
     ComposerStorageOps.appendAttachments(storageKey, targetConversationKey, items);
   }, [conversationKey, persistenceEnabled, storageKey]);
 
+  const seedImageEdit = React.useCallback((targetID: string, attachment: PendingAttachment) => {
+    pendingImageEdit = { storageKey, conversationKey: targetID, attachment };
+    if (persistenceEnabled) {
+      ComposerStorageOps.writeEntry(storageKey, targetID, "", [attachment]);
+    }
+  }, [storageKey, persistenceEnabled]);
+
   return {
     conversationKey: visibleState.conversationKey,
     draft: visibleState.draft,
@@ -474,5 +494,6 @@ export function useChatComposerState(
     setDraft,
     setAttachments,
     appendAttachmentsForKey,
+    seedImageEdit,
   };
 }

@@ -95,6 +95,7 @@ type QueuedComposerMessage = {
 };
 
 type ChatInputProps = {
+  continueImageEdit?: boolean;
   draft: string;
   loading: boolean;
   sending: boolean;
@@ -171,6 +172,7 @@ function formatAttachmentMeta(fileName: string, sizeBytes: number) {
 }
 
 function ChatInputComponent({
+  continueImageEdit = false,
   draft,
   loading,
   sending,
@@ -332,7 +334,7 @@ function ChatInputComponent({
   );
   const selectedProtocols = React.useMemo(() => selectedModel?.protocols ?? [], [selectedModel]);
   const selectedModelName = selectedModel?.platformModelName || selectedPlatformModelName;
-  const submitDecision = resolveChatSubmitDecision(selectedModel, attachments, options);
+  const submitDecision = resolveChatSubmitDecision(selectedModel, attachments, options, continueImageEdit);
   const submitTask = submitDecision.task;
   const isMediaMode = isMediaSubmitTask(submitTask);
   // The mode a media model works in is named by the input placeholder and the parameters popover.

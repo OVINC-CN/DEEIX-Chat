@@ -70,6 +70,7 @@ export type ModelOptionControl = {
 };
 
 export type PendingAttachment = {
+  imageEditSource?: boolean;
   fileID: string;
   fileName: string;
   mimeType: string;

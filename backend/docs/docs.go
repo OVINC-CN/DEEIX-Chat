@@ -7207,7 +7207,7 @@ const docTemplate = `{
         },
         "/conversations/{id}/media/images/edits/stream": {
             "post": {
-                "description": "在会话中基于参考图片（可附遮罩）按提示词编辑图片，并以 NDJSON 流式返回任务状态事件",
+                "description": "按当前分支的历史和本轮提示词编辑图片。参考图可来自历史或本轮 fileIDs，可附遮罩。以 NDJSON 流式返回任务状态事件",
                 "consumes": [
                     "application/json"
                 ],

@@ -100,7 +100,7 @@ func (s *Service) StreamMediaImage(ctx context.Context, input MediaImageInput) (
 	if input.TaskType == MediaImageTaskGeneration && len(input.FileIDs) > 0 {
 		return nil, ErrMediaImageGenerationRejectsInputs
 	}
-	if input.TaskType == MediaImageTaskEdit && len(input.FileIDs) == 0 {
+	if input.TaskType == MediaImageTaskEdit && len(input.FileIDs) == 0 && branchState.ParentMessageID == nil {
 		return nil, ErrMediaImageEditInputRequired
 	}
 	platformModelName := strings.TrimSpace(input.PlatformModelName)
@@ -204,9 +204,13 @@ func (s *Service) StreamMediaImage(ctx context.Context, input MediaImageInput) (
 			return nil, err
 		}
 	}
-	resolvedAttachments, imageEditParts, err := s.resolveMediaImageEditInputs(ctx, input)
-	if err != nil {
-		return nil, err
+	var resolvedAttachments []AttachmentInput
+	var editMessage llm.Message
+	if input.TaskType == MediaImageTaskEdit {
+		resolvedAttachments, editMessage, err = s.prepareImageEdit(ctx, input, branchState, route)
+		if err != nil {
+			return nil, err
+		}
 	}
 	maskPart, err := s.resolveMediaImageEditMask(ctx, input.UserID, input.MaskFileID)
 	if err != nil {
@@ -333,16 +337,7 @@ func (s *Service) StreamMediaImage(ctx context.Context, input MediaImageInput) (
 		Options: filteredOptions,
 	}
 	if input.TaskType == MediaImageTaskEdit {
-		parts := make([]llm.ContentPart, 0, 1+len(imageEditParts))
-		parts = append(parts, llm.ContentPart{
-			Kind: llm.ContentPartText,
-			Text: strings.TrimSpace(input.Prompt),
-		})
-		parts = append(parts, imageEditParts...)
-		generateInput.Messages = []llm.Message{{
-			Role:  "user",
-			Parts: parts,
-		}}
+		generateInput.Messages = []llm.Message{editMessage}
 		generateInput.ImageEditMask = maskPart
 	}
 	var output *llm.GenerateOutput
@@ -568,36 +563,6 @@ func mediaImageRunningMessage(taskType MediaImageTaskType) string {
 		return "editing image"
 	}
 	return "generating image"
-}
-
-// resolveMediaImageEditInputs 读取图片编辑输入图，确保只有图片文件进入图片编辑协议。
-func (s *Service) resolveMediaImageEditInputs(ctx context.Context, input MediaImageInput) ([]AttachmentInput, []llm.ContentPart, error) {
-	if input.TaskType != MediaImageTaskEdit {
-		return nil, nil, nil
-	}
-	attachments, err := s.resolveAttachments(ctx, input.UserID, input.FileIDs)
-	if err != nil {
-		return nil, nil, err
-	}
-	if len(attachments) == 0 || len(attachments) > maxMediaImageEditInputImages {
-		if len(attachments) == 0 {
-			return nil, nil, ErrMediaImageEditInputRequired
-		}
-		return nil, nil, ErrMediaImageEditTooManyInputs
-	}
-	parts := make([]llm.ContentPart, 0, len(attachments))
-	for _, attachment := range attachments {
-		if normalizeAttachmentKind(attachment.Kind, attachment.MimeType) != "image" {
-			return nil, nil, ErrMediaImageEditInputInvalid
-		}
-		part, readErr := s.readMediaImageEditFile(ctx, input.UserID, attachment.FileID)
-		if readErr != nil {
-			return nil, nil, readErr
-		}
-		part.FileName = mediaImageEditInputFileName(attachment.FileName, part.MimeType)
-		parts = append(parts, part)
-	}
-	return attachments, parts, nil
 }
 
 func (s *Service) resolveMediaImageEditMask(ctx context.Context, userID uint, fileID string) (*llm.ContentPart, error) {

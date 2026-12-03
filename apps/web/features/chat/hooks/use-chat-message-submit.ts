@@ -10,6 +10,7 @@ import { useChatQueueDispatch } from "@/features/chat/hooks/use-chat-queue-dispa
 import { useChatRunStream } from "@/features/chat/hooks/use-chat-run-stream";
 import { useChatStopMessage } from "@/features/chat/hooks/use-chat-stop-message";
 import { useChatSubmissionQueue } from "@/features/chat/hooks/use-chat-submission-queue";
+import { hasGeneratedImage } from "@/features/chat/model/chat-task";
 import { toBranchKey } from "@/features/chat/model/chat-thread";
 import {
   conversationTitleFromFirstUserMessage,
@@ -623,6 +624,7 @@ export function useChatMessageSubmit({
                 : {}),
               ...(isDirectChild
                 ? {
+                    continueImageEdit: item.continueImageEdit || (completed.assistantMessage.contentType === "image" && assistantMessageSucceeded),
                     parentRunID: null,
                     parentMessagePublicID: completed.assistantMessage.publicID,
                   }
@@ -853,6 +855,7 @@ export function useChatMessageSubmit({
           parentMessagePublicID,
           content,
           attachments: currentAttachments,
+          continueImageEdit: hasGeneratedImage(visibleMessages),
           platformModelName: selectedPlatformModelName,
           options: sanitizeConversationOptions(options),
           htmlVisualPromptEnabled,

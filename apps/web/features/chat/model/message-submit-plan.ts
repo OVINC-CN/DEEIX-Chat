@@ -1,6 +1,9 @@
 import {
   type ChatSubmitBlockReason,
   type ChatSubmitTask,
+  hasGeneratedImage,
+  resolveImageContinuationModel,
+  shouldContinueImageEdit,
   resolveChatSubmitDecision,
 } from "@/features/chat/model/chat-task";
 import { chatOptionsForSelectedControls } from "@/features/chat/model/chat-model-controls";
@@ -81,7 +84,7 @@ export function planChatSubmission(input: {
 }): ChatSubmissionPlanResult {
   const { content, currentAttachments, queuedSubmission, activeStreams, combinedMessages } = input;
   const payloadContent = content || input.attachmentFallbackContent;
-  const platformModelName = (queuedSubmission?.platformModelName ?? input.selectedPlatformModelName).trim();
+  const requestedModelName = (queuedSubmission?.platformModelName ?? input.selectedPlatformModelName).trim();
   const requestOptions = queuedSubmission?.options ?? input.options;
   const htmlVisualPromptEnabled = queuedSubmission?.htmlVisualPromptEnabled ?? input.htmlVisualPromptEnabled;
   const targetConversationScopeKey = queuedSubmission?.conversationScopeKey ?? input.visibleConversationScopeKey;
@@ -104,8 +107,13 @@ export function planChatSubmission(input: {
       input.visibleBranchScopePath,
       input.visibleMessages,
     );
-  const selectedModel =
-    input.modelOptions.find((item) => item.platformModelName === platformModelName) ?? null;
+  const parentIndex = input.visibleMessages.findIndex((item) => item.publicID === resolvedParentPublicID);
+  const imageHistory = queuedSubmission?.continueImageEdit ||
+    (parentIndex >= 0 && hasGeneratedImage(input.visibleMessages.slice(0, parentIndex + 1)));
+  const requestedModel = input.modelOptions.find((item) => item.platformModelName === requestedModelName) ?? null;
+  const continueImageEdit = shouldContinueImageEdit(imageHistory, requestedModel, currentAttachments, requestOptions);
+  const selectedModel = resolveImageContinuationModel(requestedModel, input.modelOptions, continueImageEdit);
+  const platformModelName = selectedModel?.platformModelName ?? requestedModelName;
   const branchReason = input.branchReason ?? "default";
   const concurrentBranchRun = branchReason === "retry" || branchReason === "edit";
   const targetConversationHasActiveStream = activeStreams.some((active) =>
@@ -146,7 +154,7 @@ export function planChatSubmission(input: {
       : currentAttachments;
   const attachmentsTruncated = effectiveAttachments.length < currentAttachments.length;
   const sanitizedOptions = sanitizeConversationOptions(requestOptions);
-  const submitDecision = resolveChatSubmitDecision(selectedModel, effectiveAttachments, sanitizedOptions);
+  const submitDecision = resolveChatSubmitDecision(selectedModel, effectiveAttachments, sanitizedOptions, continueImageEdit);
   if (submitDecision.blockedReason) {
     return {
       ok: false,
