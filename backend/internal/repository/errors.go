@@ -33,10 +33,6 @@ var (
 	ErrFileProcessingQueueFull = errors.New("file processing queue full")
 	// ErrUserMemoryLimitExceeded 表示用户长期记忆条目数量达到上限，无法再新增。
 	ErrUserMemoryLimitExceeded = errors.New("user memory limit exceeded")
-	// ErrMCPServerLimitExceeded 表示 MCP 服务数量达到上限，无法再新增。
-	ErrMCPServerLimitExceeded = errors.New("mcp server limit exceeded")
-	// ErrConversationProjectLimitExceeded 表示单用户会话项目数量达到上限，无法再新增。
-	ErrConversationProjectLimitExceeded = errors.New("conversation project limit exceeded")
 	// ErrFileNotFound 文件对象不存在或无权限。
 	ErrFileNotFound = errors.New("file not found")
 	// ErrStorageQuotaExceeded 用户存储配额超限。
@@ -50,10 +46,6 @@ var (
 	ErrMessageDeleteRootInvalid = errors.New("message delete root invalid")
 	// ErrMessageParentDeleted 父消息已被删除，无法再挂在其下创建新消息。
 	ErrMessageParentDeleted = errors.New("message parent deleted")
-	// ErrMessageUIStateInvalid 组件状态快照不合法（块 ID 或状态内容非法）。
-	ErrMessageUIStateInvalid = errors.New("message ui state invalid")
-	// ErrMessageUIStateLimitExceeded 单条消息保存的组件块数量达到上限。
-	ErrMessageUIStateLimitExceeded = errors.New("message ui state limit exceeded")
 
 	// 上游与模型仓储语义错误。
 	ErrUpstreamNotFound           = errors.New("upstream not found")

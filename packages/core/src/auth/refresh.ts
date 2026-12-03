@@ -19,7 +19,7 @@ export type SessionCredentials = {
 
 /**
  * Where the current session lives. Web keeps it in memory + BroadcastChannel,
- * desktop/mobile back it with secure storage. Core never persists anything itself.
+ * mobile back it with secure storage. Core never persists anything itself.
  */
 export interface SessionStore {
   readAccessToken(): string;
@@ -38,7 +38,7 @@ export interface AuthHost {
   store: SessionStore;
   /**
    * Obtain fresh credentials using this platform's refresh transport
-   * (HttpOnly cookie on web, native shell command on desktop/mobile). The
+   * (HttpOnly cookie on web, native shell command on mobile). The
    * long-lived refresh token itself never passes through core.
    * Return `null` when the server answers without an access token.
    * Throw for transport/HTTP failures; they are classified via `classifyError`.

@@ -31,7 +31,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import type { AdminLLMModelDTO } from "@/features/admin/api/llm-types";
 import { ModelCapabilitiesPresetDialog } from "@/features/admin/components/sections/models/models-capabilities-presets";
-import { parseCapabilitiesObject, stringifyCapabilitiesObject } from "@/features/admin/model/capabilities-json";
+import { editableModelCapabilities, parseCapabilitiesObject, stringifyCapabilitiesObject } from "@/features/admin/model/capabilities-json";
 import {
   MODEL_CONTROL_ICON_NAMES,
   MODEL_OPTION_POLICY_PROTOCOL_LABELS,
@@ -1088,9 +1088,6 @@ export function ModelCapabilitiesGuideButton({ t }: { t: (key: string, values?: 
   {`{
     "defaultOptions": {
       "store": false,
-      "reasoning": {
-        "effort": "medium"
-      },
       "text": {
         "verbosity": "medium"
       }
@@ -1106,16 +1103,10 @@ export function ModelCapabilitiesGuideButton({ t }: { t: (key: string, values?: 
     "defaultOptions": { "max_tokens": 32000 },
     "controls": [
       {
-        "kind": "reasoning",
-        "placement": "toolbar",
-        "label": "Thinking"
-      },
-      {
         "id": "length",
         "type": "select",
         "label": "Reply length",
         "icon": "ruler",
-        "placement": "toolbar",
         "default": "normal",
         "options": [
           { "value": "short", "label": "Short", "patch": { "max_tokens": 2048 } },
@@ -1422,17 +1413,10 @@ export function ModelCapabilitiesQuickConfig({
   }
 
   function applyPresetValue(nextValue: string) {
-    const payload = parseCapabilitiesObject(nextValue);
+    const payload = parseCapabilitiesObject(editableModelCapabilities(nextValue));
     if (!payload) {
       toast.error(t("sheet.capabilitiesQuick.invalidJSON"));
       return;
-    }
-    // Automatic context windows belong to the source model identity. A preset
-    // may be applied to a different model, so let the destination resolve its
-    // own catalog value instead of copying a cached inference.
-    if (payload._deeixContextWindowMode === "auto") {
-      delete payload.contextWindow;
-      delete payload._deeixContextWindowMode;
     }
     const sanitizedValue = stringifyCapabilitiesObject(payload);
     setParameterRows(parseParameterRows(payload.defaultOptions, payload.optionControls, payload.lockedOptionPaths));

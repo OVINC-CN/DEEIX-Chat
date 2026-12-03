@@ -9,8 +9,6 @@ func (m *Module) RegisterPublicRoutes(api *gin.RouterGroup) {
 
 func (m *Module) RegisterRoutes(api *gin.RouterGroup) {
 	api.GET("/settings/model-option-policy", m.Handler.GetModelOptionPolicy)
-	api.GET("/settings/mcp-policy", m.Handler.GetMCPPolicy)
-	api.GET("/settings/chat-context-policy", m.Handler.GetChatContextPolicy)
 	api.GET("/settings/feature-policy", m.Handler.GetFeaturePolicy)
 }
 
@@ -29,11 +27,6 @@ func (m *Module) RegisterAdminRoutes(adminGroup *gin.RouterGroup) {
 	g.POST("/rapidocr/runtime/start", m.Handler.StartRapidOCRRuntime)
 	g.POST("/rapidocr/runtime/stop", m.Handler.StopRapidOCRRuntime)
 	g.POST("/rapidocr/runtime/restart", m.Handler.RestartRapidOCRRuntime)
-	g.GET("/embedding/runtime", m.Handler.GetEmbeddingRuntime)
-	g.GET("/embedding/status", m.Handler.GetEmbeddingStatus)
-	g.POST("/embedding/reindex", m.Handler.TriggerReindex)
-	g.GET("/embedding/tasks", m.Handler.ListEmbeddingTasks)
-	g.POST("/embedding/tasks/retry", m.Handler.RetryEmbeddingTasks)
 	g.GET("/:namespace", m.Handler.ListByNamespace)
 	g.PATCH("", m.Handler.Patch)
 }

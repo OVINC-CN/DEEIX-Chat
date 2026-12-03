@@ -68,14 +68,10 @@ export function AppRecent() {
           starredFilter={controller.starredFilter}
           shareFilter={controller.shareFilter}
           allSelectedArchived={controller.allSelectedArchived}
-          projects={controller.projects}
-          selectedProjectID={controller.selectedProjectID}
-          movingSelectedToProject={controller.movingSelectedToProject}
           onToggleSelectionMode={controller.toggleSelectionMode}
           onEnterSelectionMode={controller.enterSelectionMode}
           onExitSelectionMode={controller.exitSelectionMode}
           onArchiveSelected={requestArchiveSelected}
-          onMoveSelectedToProject={controller.moveSelectedToProject}
           onRevokeSelectedShares={requestRevokeSelectedShares}
           onRequestDeleteSelected={controller.requestDeleteSelected}
           onExportAll={controller.onExportAll}
@@ -92,7 +88,6 @@ export function AppRecent() {
           statusFilter={controller.statusFilter}
           starredFilter={controller.starredFilter}
           shareFilter={controller.shareFilter}
-          projects={controller.projects}
           rowStates={controller.rowStates}
           isSelectionMode={controller.isSelectionMode}
           loadMoreRef={controller.loadMoreRef}
@@ -106,7 +101,6 @@ export function AppRecent() {
           onManageLabels={controller.onManageLabels}
           onArchive={controller.onArchive}
           onShare={controller.onShare}
-          onSetProject={controller.onSetProject}
           onExport={controller.onExport}
           onDelete={controller.onDelete}
           onRetryLoadMore={controller.retryLoadMore}

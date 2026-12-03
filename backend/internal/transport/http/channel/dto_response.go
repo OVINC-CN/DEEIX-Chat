@@ -6,7 +6,6 @@ import (
 
 	appbilling "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/billing"
 	appchannel "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/channel"
-	apppersonalprovider "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/personalprovider"
 	domainchannel "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/channel"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/security"
 )
@@ -24,16 +23,9 @@ type UpstreamResponse struct {
 	ConnectTimeoutMS     int                      `json:"connectTimeoutMS"`
 	ReadTimeoutMS        int                      `json:"readTimeoutMS"`
 	StreamIdleTimeoutMS  int                      `json:"streamIdleTimeoutMS"`
-	CbFailureThreshold   int                      `json:"cbFailureThreshold"`
-	CbModelThreshold     int                      `json:"cbModelThreshold"`
-	CbThresholdLogic     string                   `json:"cbThresholdLogic"`
-	CbDurationMin        int                      `json:"cbDurationMin"`
-	CbWindowMin          int                      `json:"cbWindowMin"`
 	HeadersJSON          string                   `json:"headersJSON"`
 	ModelsCount          int64                    `json:"modelsCount"`
 	ActiveModelsCount    int64                    `json:"activeModelsCount"`
-	CircuitOpen          bool                     `json:"circuitOpen"`
-	CircuitUntil         string                   `json:"circuitUntil"`
 	CreatedAt            string                   `json:"createdAt"`
 	UpdatedAt            string                   `json:"updatedAt"`
 }
@@ -60,16 +52,9 @@ func toUpstreamResponse(v appchannel.UpstreamView) UpstreamResponse {
 		ConnectTimeoutMS:     v.ConnectTimeoutMS,
 		ReadTimeoutMS:        v.ReadTimeoutMS,
 		StreamIdleTimeoutMS:  v.StreamIdleTimeoutMS,
-		CbFailureThreshold:   v.CbFailureThreshold,
-		CbModelThreshold:     v.CbModelThreshold,
-		CbThresholdLogic:     v.CbThresholdLogic,
-		CbDurationMin:        v.CbDurationMin,
-		CbWindowMin:          v.CbWindowMin,
 		HeadersJSON:          security.RedactHeadersJSON(v.HeadersJSON),
 		ModelsCount:          v.ModelsCount,
 		ActiveModelsCount:    v.ActiveModelsCount,
-		CircuitOpen:          v.CircuitOpen,
-		CircuitUntil:         v.CircuitUntil,
 		CreatedAt:            v.CreatedAt,
 		UpdatedAt:            v.UpdatedAt,
 	}
@@ -91,64 +76,56 @@ func toUpstreamAPIKeyResponses(items []appchannel.UpstreamAPIKeyView) []Upstream
 
 // ModelResponse 模型响应 DTO。
 type ModelResponse struct {
-	ID                 uint   `json:"id"`
-	PlatformModelName  string `json:"platformModelName"`
-	Vendor             string `json:"vendor"`
-	VendorName         string `json:"vendorName"`
-	VendorIcon         string `json:"vendorIcon"`
-	DisplayGroupID     *uint  `json:"displayGroupID" extensions:"x-nullable,!x-omitempty"`
-	DisplayGroupName   string `json:"displayGroupName"`
-	DisplayGroupIcon   string `json:"displayGroupIcon"`
-	KindsJSON          string `json:"kindsJSON"`
-	Icon               string `json:"icon"`
-	CapabilitiesJSON   string `json:"capabilitiesJSON"`
-	ContextWindow      int    `json:"contextWindow"`
-	SystemPrompt       string `json:"systemPrompt"`
-	AccessScope        string `json:"accessScope"`
-	Status             string `json:"status"`
-	Description        string `json:"description"`
-	CbPolicyMode       string `json:"cbPolicyMode"`
-	CbFailureThreshold int    `json:"cbFailureThreshold"`
-	CbDurationMin      int    `json:"cbDurationMin"`
-	CbWindowMin        int    `json:"cbWindowMin"`
-	SortOrder          int    `json:"sortOrder"`
-	SourceCount        int64  `json:"sourceCount"`
-	ActiveSourceCount  int64  `json:"activeSourceCount"`
-	ProtocolsJSON      string `json:"protocolsJSON"`
-	UpstreamNamesJSON  string `json:"upstreamNamesJSON"`
-	CreatedAt          string `json:"createdAt"`
-	UpdatedAt          string `json:"updatedAt"`
+	ID                uint   `json:"id"`
+	PlatformModelName string `json:"platformModelName"`
+	Vendor            string `json:"vendor"`
+	VendorName        string `json:"vendorName"`
+	VendorIcon        string `json:"vendorIcon"`
+	DisplayGroupID    *uint  `json:"displayGroupID" extensions:"x-nullable,!x-omitempty"`
+	DisplayGroupName  string `json:"displayGroupName"`
+	DisplayGroupIcon  string `json:"displayGroupIcon"`
+	KindsJSON         string `json:"kindsJSON"`
+	Icon              string `json:"icon"`
+	CapabilitiesJSON  string `json:"capabilitiesJSON"`
+	ContextWindow     int    `json:"contextWindow"`
+	SystemPrompt      string `json:"systemPrompt"`
+	AccessScope       string `json:"accessScope"`
+	Status            string `json:"status"`
+	Description       string `json:"description"`
+	SortOrder         int    `json:"sortOrder"`
+	SourceCount       int64  `json:"sourceCount"`
+	ActiveSourceCount int64  `json:"activeSourceCount"`
+	ProtocolsJSON     string `json:"protocolsJSON"`
+	UpstreamNamesJSON string `json:"upstreamNamesJSON"`
+	CreatedAt         string `json:"createdAt"`
+	UpdatedAt         string `json:"updatedAt"`
 }
 
 func toModelResponse(v appchannel.ModelView) ModelResponse {
 	return ModelResponse{
-		ID:                 v.ID,
-		PlatformModelName:  v.PlatformModelName,
-		Vendor:             v.Vendor,
-		VendorName:         v.VendorName,
-		VendorIcon:         v.VendorIcon,
-		DisplayGroupID:     v.DisplayGroupID,
-		DisplayGroupName:   v.DisplayGroupName,
-		DisplayGroupIcon:   v.DisplayGroupIcon,
-		KindsJSON:          v.KindsJSON,
-		Icon:               v.Icon,
-		CapabilitiesJSON:   v.CapabilitiesJSON,
-		ContextWindow:      v.ContextWindow,
-		SystemPrompt:       v.SystemPrompt,
-		AccessScope:        v.AccessScope,
-		Status:             v.Status,
-		Description:        v.Description,
-		CbPolicyMode:       v.CbPolicyMode,
-		CbFailureThreshold: v.CbFailureThreshold,
-		CbDurationMin:      v.CbDurationMin,
-		CbWindowMin:        v.CbWindowMin,
-		SortOrder:          v.SortOrder,
-		SourceCount:        v.SourceCount,
-		ActiveSourceCount:  v.ActiveSourceCount,
-		ProtocolsJSON:      v.ProtocolsJSON,
-		UpstreamNamesJSON:  v.UpstreamNamesJSON,
-		CreatedAt:          v.CreatedAt,
-		UpdatedAt:          v.UpdatedAt,
+		ID:                v.ID,
+		PlatformModelName: v.PlatformModelName,
+		Vendor:            v.Vendor,
+		VendorName:        v.VendorName,
+		VendorIcon:        v.VendorIcon,
+		DisplayGroupID:    v.DisplayGroupID,
+		DisplayGroupName:  v.DisplayGroupName,
+		DisplayGroupIcon:  v.DisplayGroupIcon,
+		KindsJSON:         v.KindsJSON,
+		Icon:              v.Icon,
+		CapabilitiesJSON:  v.CapabilitiesJSON,
+		ContextWindow:     v.ContextWindow,
+		SystemPrompt:      v.SystemPrompt,
+		AccessScope:       v.AccessScope,
+		Status:            v.Status,
+		Description:       v.Description,
+		SortOrder:         v.SortOrder,
+		SourceCount:       v.SourceCount,
+		ActiveSourceCount: v.ActiveSourceCount,
+		ProtocolsJSON:     v.ProtocolsJSON,
+		UpstreamNamesJSON: v.UpstreamNamesJSON,
+		CreatedAt:         v.CreatedAt,
+		UpdatedAt:         v.UpdatedAt,
 	}
 }
 
@@ -190,12 +167,7 @@ type UpstreamModelResponse struct {
 	Priority               int    `json:"priority"`
 	Weight                 int    `json:"weight"`
 	Source                 string `json:"source"`
-	CbFailureThreshold     int    `json:"cbFailureThreshold"`
-	CbDurationMin          int    `json:"cbDurationMin"`
-	CbWindowMin            int    `json:"cbWindowMin"`
 	HeadersJSON            string `json:"headersJSON"`
-	CircuitOpen            bool   `json:"circuitOpen"`
-	CircuitUntil           string `json:"circuitUntil"`
 	CreatedAt              string `json:"createdAt"`
 	UpdatedAt              string `json:"updatedAt"`
 }
@@ -222,12 +194,7 @@ func toUpstreamModelResponse(v appchannel.UpstreamModelView) UpstreamModelRespon
 		Priority:               v.Priority,
 		Weight:                 v.Weight,
 		Source:                 v.Source,
-		CbFailureThreshold:     v.CbFailureThreshold,
-		CbDurationMin:          v.CbDurationMin,
-		CbWindowMin:            v.CbWindowMin,
 		HeadersJSON:            security.RedactHeadersJSON(v.HeadersJSON),
-		CircuitOpen:            v.CircuitOpen,
-		CircuitUntil:           v.CircuitUntil,
 		CreatedAt:              v.CreatedAt,
 		UpdatedAt:              v.UpdatedAt,
 	}
@@ -252,13 +219,7 @@ type ModelUpstreamSourceResponse struct {
 	Priority               int    `json:"priority"`
 	Weight                 int    `json:"weight"`
 	Source                 string `json:"source"`
-	CbFailureThreshold     int    `json:"cbFailureThreshold"`
-	CbDurationMin          int    `json:"cbDurationMin"`
-	CbWindowMin            int    `json:"cbWindowMin"`
 	HeadersJSON            string `json:"headersJSON"`
-	CircuitOpen            bool   `json:"circuitOpen"`
-	CircuitUntil           string `json:"circuitUntil"`
-	CircuitScope           string `json:"circuitScope"`
 	CreatedAt              string `json:"createdAt"`
 	UpdatedAt              string `json:"updatedAt"`
 }
@@ -282,13 +243,7 @@ func toModelUpstreamSourceResponse(v appchannel.ModelUpstreamSourceView) ModelUp
 		Priority:               v.Priority,
 		Weight:                 v.Weight,
 		Source:                 v.Source,
-		CbFailureThreshold:     v.CbFailureThreshold,
-		CbDurationMin:          v.CbDurationMin,
-		CbWindowMin:            v.CbWindowMin,
 		HeadersJSON:            security.RedactHeadersJSON(v.HeadersJSON),
-		CircuitOpen:            v.CircuitOpen,
-		CircuitUntil:           v.CircuitUntil,
-		CircuitScope:           v.CircuitScope,
 		CreatedAt:              v.CreatedAt,
 		UpdatedAt:              v.UpdatedAt,
 	}
@@ -300,8 +255,6 @@ type UpstreamHealthResponse struct {
 	UpstreamName  string `json:"upstreamName"`
 	Status        string `json:"status"`
 	FailureCount  int64  `json:"failureCount"`
-	CircuitOpen   bool   `json:"circuitOpen"`
-	CircuitUntil  string `json:"circuitUntil"`
 	LastError     string `json:"lastError"`
 	LastFailureAt string `json:"lastFailureAt"`
 	LastSuccessAt string `json:"lastSuccessAt"`
@@ -653,11 +606,6 @@ func toBatchDeleteResponse(d appchannel.BatchDeleteData) BatchDeleteResponse {
 	}
 }
 
-// CircuitResetResponse 熔断重置响应 DTO。
-type CircuitResetResponse struct {
-	Reset bool `json:"reset"`
-}
-
 // PublicModelResponse 面向前端的可用模型展示 DTO。
 type PublicModelResponse struct {
 	PlatformModelName string                      `json:"platformModelName"`
@@ -688,14 +636,6 @@ type PublicModelResponse struct {
 	OutputModalities []string `json:"outputModalities"`
 	// ContextWindow 为上下文窗口（Token）：能力 JSON 显式配置优先，其次 models.dev 目录；未知时为 null。
 	ContextWindow *int `json:"contextWindow" extensions:"x-nullable,!x-omitempty"`
-	// Source 区分平台模型与用户自带 Key 的模型；personal 模型不扣平台余额、只对本人可见。
-	Source string `json:"source" enums:"platform,personal"`
-	// ProviderName 为个人模型所属服务的名称；平台模型为空串。
-	ProviderName string `json:"providerName"`
-	// ProviderIcon 为个人模型所属服务的内置图标 slug；空串表示由前端按 ProviderHost 自动匹配。
-	ProviderIcon string `json:"providerIcon"`
-	// ProviderHost 为个人模型所属服务的主机名；平台模型为空串。
-	ProviderHost string `json:"providerHost"`
 }
 
 // PublicModelControlResponse 是一个用户端模型控件。
@@ -1040,12 +980,6 @@ type ImportUpstreamModelsResponseDoc struct {
 	Data     ImportUpstreamModelsResponse `json:"data"`
 }
 
-// ResetUpstreamCircuitResponseDoc 重置熔断响应文档。
-type ResetUpstreamCircuitResponseDoc struct {
-	ErrorMsg string               `json:"errorMsg"`
-	Data     CircuitResetResponse `json:"data"`
-}
-
 // ModelProbeResponseDoc 模型连通性测试响应文档。
 type ModelProbeResponseDoc struct {
 	ErrorMsg string             `json:"errorMsg"`
@@ -1106,33 +1040,7 @@ func publicModelResponseFromCapability(v appchannel.ModelView, reasoning appchan
 		InputModalitiesSource: optionalTrimmedString(reasoning.InputModalities.Source),
 		OutputModalities:      append([]string{}, reasoning.OutputModalities...),
 		ContextWindow:         optionalPositiveInt(reasoning.ContextWindow),
-		Source:                modelSourcePlatform,
 	}
-}
-
-const (
-	modelSourcePlatform = "platform"
-	modelSourcePersonal = "personal"
-)
-
-// toPersonalModelResponse 构造个人模型的目录项：能力按上游真实模型名从内置目录推断，
-// 对外名称替换为 personal: 引用，并按服务名分组，价格恒为空（不扣平台余额）。
-func toPersonalModelResponse(service *appchannel.Service, entry apppersonalprovider.ModelEntry, resolver appchannel.ModelCapabilityResolver) PublicModelResponse {
-	view := service.ExternalModelView(appchannel.ExternalModel{
-		Ref:          entry.Ref,
-		Model:        entry.Model,
-		ProviderName: entry.ProviderName,
-		Protocols:    entry.Protocols,
-	})
-	result := publicModelResponseFromCapability(view, resolver.ResolveExternal(view))
-	result.PlatformModelName = entry.Ref
-	result.Description = entry.Model
-	result.Pricing = nil
-	result.Source = modelSourcePersonal
-	result.ProviderName = entry.ProviderName
-	result.ProviderIcon = entry.ProviderIcon
-	result.ProviderHost = entry.ProviderHost
-	return result
 }
 
 func toPublicModelReasoningResponse(v *appchannel.ModelReasoningView) *PublicModelReasoningResponse {

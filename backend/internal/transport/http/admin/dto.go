@@ -4,11 +4,9 @@ import (
 	"time"
 
 	appadmin "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/admin"
-	appbilling "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/billing"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/userview"
 	domainaudit "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/audit"
 	domainbilling "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/billing"
-	domainchannel "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/channel"
 	domainconversation "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
 	domainerrorlog "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/errorlog"
 	domainuser "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/user"
@@ -18,16 +16,14 @@ import (
 
 // CreateUserRequest 管理员创建用户请求。
 type CreateUserRequest struct {
-	Username              string     `json:"username" binding:"required,min=3,max=16"`
-	Password              string     `json:"password" binding:"required,min=8,max=128"`
-	AvatarURL             string     `json:"avatarURL,omitempty" binding:"max=2048"`
-	DisplayName           string     `json:"displayName,omitempty" binding:"omitempty,min=3,max=16"`
-	Email                 string     `json:"email,omitempty" binding:"omitempty,max=128,email"`
-	Phone                 string     `json:"phone,omitempty" binding:"max=32"`
-	Timezone              string     `json:"timezone,omitempty" binding:"max=64"`
-	Locale                string     `json:"locale,omitempty" binding:"max=16"`
-	SubscriptionTier      string     `json:"subscriptionTier,omitempty" binding:"max=32"`
-	SubscriptionExpiresAt *time.Time `json:"subscriptionExpiresAt,omitempty"`
+	Username    string `json:"username" binding:"required,min=3,max=16"`
+	Password    string `json:"password" binding:"required,min=8,max=128"`
+	AvatarURL   string `json:"avatarURL,omitempty" binding:"max=2048"`
+	DisplayName string `json:"displayName,omitempty" binding:"omitempty,min=3,max=16"`
+	Email       string `json:"email,omitempty" binding:"omitempty,max=128,email"`
+	Phone       string `json:"phone,omitempty" binding:"max=32"`
+	Timezone    string `json:"timezone,omitempty" binding:"max=64"`
+	Locale      string `json:"locale,omitempty" binding:"max=16"`
 }
 
 // UpdateUserStatusRequest 管理员更新用户状态请求。
@@ -38,18 +34,16 @@ type UpdateUserStatusRequest struct {
 
 // PatchUserRequest 管理员局部更新用户请求。
 type PatchUserRequest struct {
-	AvatarURL             *string    `json:"avatarURL,omitempty" binding:"omitempty,max=2048"`
-	DisplayName           *string    `json:"displayName,omitempty" binding:"omitempty,min=3,max=16"`
-	Email                 *string    `json:"email,omitempty" binding:"omitempty,max=128"`
-	Phone                 *string    `json:"phone,omitempty" binding:"omitempty,max=32"`
-	Role                  *string    `json:"role,omitempty" binding:"omitempty,max=32"`
-	Status                *string    `json:"status,omitempty" binding:"omitempty,max=32"`
-	Timezone              *string    `json:"timezone,omitempty" binding:"omitempty,max=64"`
-	Locale                *string    `json:"locale,omitempty" binding:"omitempty,max=16"`
-	ProfilePreferences    *string    `json:"profilePreferences,omitempty" binding:"omitempty,max=1024"`
-	SubscriptionTier      *string    `json:"subscriptionTier,omitempty" binding:"omitempty,max=32"`
-	SubscriptionExpiresAt *time.Time `json:"subscriptionExpiresAt,omitempty"`
-	Reason                string     `json:"reason,omitempty" binding:"max=255"`
+	AvatarURL          *string `json:"avatarURL,omitempty" binding:"omitempty,max=2048"`
+	DisplayName        *string `json:"displayName,omitempty" binding:"omitempty,min=3,max=16"`
+	Email              *string `json:"email,omitempty" binding:"omitempty,max=128"`
+	Phone              *string `json:"phone,omitempty" binding:"omitempty,max=32"`
+	Role               *string `json:"role,omitempty" binding:"omitempty,max=32"`
+	Status             *string `json:"status,omitempty" binding:"omitempty,max=32"`
+	Timezone           *string `json:"timezone,omitempty" binding:"omitempty,max=64"`
+	Locale             *string `json:"locale,omitempty" binding:"omitempty,max=16"`
+	ProfilePreferences *string `json:"profilePreferences,omitempty" binding:"omitempty,max=1024"`
+	Reason             string  `json:"reason,omitempty" binding:"max=255"`
 }
 
 // ResetUserPasswordRequest 管理员重置用户密码请求。
@@ -69,42 +63,6 @@ type ImportOpenWebUIUsersRequest struct {
 type CleanupLogsRequest struct {
 	Type   string `json:"type" binding:"required"`
 	Before string `json:"before" binding:"required"`
-}
-
-// CreatePermissionGroupRequest 创建权限组请求。
-type CreatePermissionGroupRequest struct {
-	Name                  string `json:"name" binding:"required,max=128"`
-	Description           string `json:"description,omitempty" binding:"max=512"`
-	RateMultiplierPercent int    `json:"rateMultiplierPercent,omitempty" binding:"min=0,max=10000"`
-}
-
-// UpdatePermissionGroupRequest 更新权限组请求。
-type UpdatePermissionGroupRequest struct {
-	Name                  string `json:"name" binding:"required,max=128"`
-	Description           string `json:"description,omitempty" binding:"max=512"`
-	RateMultiplierPercent int    `json:"rateMultiplierPercent,omitempty" binding:"min=0,max=10000"`
-}
-
-// SetGroupModelsRequest 设置权限组模型请求。
-type SetGroupModelsRequest struct {
-	ModelIDs []uint                            `json:"modelIDs,omitempty"`
-	Rules    []PermissionGroupModelRuleRequest `json:"rules,omitempty"`
-}
-
-// SetModelPermissionGroupsRequest 设置模型手动授权权限组请求。
-type SetModelPermissionGroupsRequest struct {
-	GroupIDs []uint `json:"groupIDs,omitempty"`
-}
-
-// PermissionGroupModelRuleRequest 设置权限组动态模型访问规则请求。
-type PermissionGroupModelRuleRequest struct {
-	Type  string `json:"type" binding:"required,max=32"`
-	Value string `json:"value,omitempty" binding:"max=128"`
-}
-
-// SetGroupUsersRequest 设置权限组用户请求。
-type SetGroupUsersRequest struct {
-	UserIDs []uint `json:"userIDs,omitempty"`
 }
 
 // ── 响应 DTO ────────────────────────────────────────────────────────────────
@@ -143,11 +101,6 @@ type UserResponse struct {
 	LastActiveAt           *time.Time                            `json:"lastActiveAt" extensions:"x-nullable,!x-omitempty"`
 	CreatedAt              time.Time                             `json:"createdAt"`
 	UpdatedAt              time.Time                             `json:"updatedAt"`
-	SubscriptionTier       string                                `json:"subscriptionTier"`
-	SubscriptionPlanID     *uint                                 `json:"subscriptionPlanID" extensions:"x-nullable,!x-omitempty"`
-	SubscriptionPlanName   string                                `json:"subscriptionPlanName"`
-	SubscriptionStatus     string                                `json:"subscriptionStatus"`
-	SubscriptionExpiresAt  *time.Time                            `json:"subscriptionExpiresAt" extensions:"x-nullable,!x-omitempty"`
 	BillingAccountCurrency string                                `json:"billingAccountCurrency"`
 	BillingBalanceNanousd  int64                                 `json:"billingBalanceNanousd"`
 	BillingBalanceUSD      float64                               `json:"billingBalanceUSD"`
@@ -326,64 +279,6 @@ type UsageStatisticsResponse struct {
 	TopUsers  []UsageStatisticsUserRankResponse  `json:"topUsers"`
 }
 
-// PaymentOrderResponse 支付订单记录响应。
-type PaymentOrderResponse struct {
-	ID                 uint       `json:"id"`
-	OrderNo            string     `json:"orderNo"`
-	OrderType          string     `json:"orderType"`
-	UserID             uint       `json:"userID"`
-	Username           string     `json:"username"`
-	UserDisplayName    string     `json:"userDisplayName"`
-	UserLabel          string     `json:"userLabel"`
-	PlanID             uint       `json:"planID"`
-	PriceID            uint       `json:"priceID"`
-	Provider           string     `json:"provider"`
-	Status             string     `json:"status"`
-	BaseCurrency       string     `json:"baseCurrency"`
-	BaseAmountCents    int64      `json:"baseAmountCents"`
-	PayCurrency        string     `json:"payCurrency"`
-	PayAmountCents     int64      `json:"payAmountCents"`
-	FXRate             string     `json:"fxRate"`
-	CreditNanousd      int64      `json:"creditNanousd"`
-	CreditUSD          float64    `json:"creditUSD"`
-	BillingInterval    string     `json:"billingInterval"`
-	Cycles             int        `json:"cycles"`
-	ExternalPaymentID  string     `json:"externalPaymentID"`
-	ExternalCheckoutID string     `json:"externalCheckoutID"`
-	PaidAt             *time.Time `json:"paidAt" extensions:"x-nullable,!x-omitempty"`
-	ExpiredAt          *time.Time `json:"expiredAt" extensions:"x-nullable,!x-omitempty"`
-	SnapshotJSON       string     `json:"snapshotJSON"`
-	CreatedAt          time.Time  `json:"createdAt"`
-	UpdatedAt          time.Time  `json:"updatedAt"`
-}
-
-// RedemptionRecordResponse 兑换记录响应。
-type RedemptionRecordResponse struct {
-	ID              uint    `json:"id"`
-	CodeID          uint    `json:"codeID"`
-	CodeHint        string  `json:"codeHint"`
-	CodeDescription string  `json:"codeDescription"`
-	CodeStatus      string  `json:"codeStatus"`
-	UserID          uint    `json:"userID"`
-	Username        string  `json:"username"`
-	UserDisplayName string  `json:"userDisplayName"`
-	UserLabel       string  `json:"userLabel"`
-	Mode            string  `json:"mode"`
-	RewardType      string  `json:"rewardType"`
-	CreditNanousd   int64   `json:"creditNanousd"`
-	CreditUSD       float64 `json:"creditUSD"`
-	PlanID          uint    `json:"planID"`
-	PlanName        string  `json:"planName"`
-	DurationDays    int     `json:"durationDays"`
-	SubscriptionID  uint    `json:"subscriptionID"`
-	// BalanceBeforeNanousd / BalanceAfterNanousd 来自余额流水；订阅类兑换无流水时为 null。
-	BalanceBeforeNanousd *int64    `json:"balanceBeforeNanousd" extensions:"x-nullable,!x-omitempty"`
-	BalanceAfterNanousd  *int64    `json:"balanceAfterNanousd" extensions:"x-nullable,!x-omitempty"`
-	RefNo                string    `json:"refNo"`
-	SnapshotJSON         string    `json:"snapshotJSON"`
-	CreatedAt            time.Time `json:"createdAt"`
-}
-
 // ConversationEventResponse 对话事件响应。
 type ConversationEventResponse struct {
 	ID                uint       `json:"id"`
@@ -432,72 +327,6 @@ type ConversationEventResponse struct {
 	UpdatedAt         time.Time  `json:"updatedAt"`
 }
 
-// PermissionGroupResponse 权限组响应。
-type PermissionGroupResponse struct {
-	ID                    uint      `json:"id"`
-	Name                  string    `json:"name"`
-	Description           string    `json:"description"`
-	IsDefault             bool      `json:"isDefault"`
-	RateMultiplierPercent int       `json:"rateMultiplierPercent"`
-	ModelCount            int64     `json:"modelCount"`
-	ManualModelCount      int64     `json:"manualModelCount"`
-	RuleModelCount        int64     `json:"ruleModelCount"`
-	UserCount             int64     `json:"userCount"`
-	ManualUserCount       int64     `json:"manualUserCount"`
-	SubscriptionUserCount int64     `json:"subscriptionUserCount"`
-	CreatedAt             time.Time `json:"createdAt"`
-	UpdatedAt             time.Time `json:"updatedAt"`
-}
-
-// PermissionGroupListResponse 权限组列表响应。
-type PermissionGroupListResponse struct {
-	Results []PermissionGroupResponse `json:"results"`
-}
-
-// PermissionGroupDataResponse 单个权限组响应。
-type PermissionGroupDataResponse struct {
-	Group PermissionGroupResponse `json:"group"`
-}
-
-// GroupModelsResponse 权限组模型 ID 响应。
-type GroupModelsResponse struct {
-	ModelIDs []uint                             `json:"modelIDs"`
-	Rules    []PermissionGroupModelRuleResponse `json:"rules"`
-}
-
-// ModelPermissionGroupsResponse 模型权限组响应。
-type ModelPermissionGroupsResponse struct {
-	ManualGroupIDs    []uint `json:"manualGroupIDs"`
-	MatchedGroupIDs   []uint `json:"matchedGroupIDs"`
-	EffectiveGroupIDs []uint `json:"effectiveGroupIDs"`
-	Unassigned        bool   `json:"unassigned"`
-}
-
-// PermissionGroupModelRuleResponse 权限组动态模型访问规则响应。
-type PermissionGroupModelRuleResponse struct {
-	Type  string `json:"type"`
-	Value string `json:"value"`
-}
-
-// GroupUsersResponse 权限组用户 ID 响应。
-type GroupUsersResponse struct {
-	UserIDs []uint `json:"userIDs"`
-}
-
-// DeletePermissionGroupResponse 删除权限组响应。
-type DeletePermissionGroupResponse struct {
-	Deleted bool                                 `json:"deleted"`
-	Summary PermissionGroupDeleteSummaryResponse `json:"summary"`
-}
-
-// PermissionGroupDeleteSummaryResponse 删除权限组影响摘要。
-type PermissionGroupDeleteSummaryResponse struct {
-	ManualModelCount int64 `json:"manualModelCount"`
-	RuleCount        int64 `json:"ruleCount"`
-	ManualUserCount  int64 `json:"manualUserCount"`
-	PlanCount        int64 `json:"planCount"`
-}
-
 // ── Swagger 文档 DTO ────────────────────────────────────────────────────────
 
 // UserListResponseDoc 用户分页响应。
@@ -543,42 +372,6 @@ type ResetUserTwoFactorResponseDoc struct {
 type DeleteUserResponseDoc struct {
 	ErrorMsg string             `json:"errorMsg"`
 	Data     DeleteUserResponse `json:"data"`
-}
-
-// PermissionGroupListResponseDoc 权限组列表响应。
-type PermissionGroupListResponseDoc struct {
-	ErrorMsg string                      `json:"errorMsg"`
-	Data     PermissionGroupListResponse `json:"data"`
-}
-
-// PermissionGroupDataResponseDoc 权限组详情响应。
-type PermissionGroupDataResponseDoc struct {
-	ErrorMsg string                      `json:"errorMsg"`
-	Data     PermissionGroupDataResponse `json:"data"`
-}
-
-// GroupModelsResponseDoc 权限组模型 ID 响应。
-type GroupModelsResponseDoc struct {
-	ErrorMsg string              `json:"errorMsg"`
-	Data     GroupModelsResponse `json:"data"`
-}
-
-// ModelPermissionGroupsResponseDoc 模型权限组响应。
-type ModelPermissionGroupsResponseDoc struct {
-	ErrorMsg string                        `json:"errorMsg"`
-	Data     ModelPermissionGroupsResponse `json:"data"`
-}
-
-// GroupUsersResponseDoc 权限组用户 ID 响应。
-type GroupUsersResponseDoc struct {
-	ErrorMsg string             `json:"errorMsg"`
-	Data     GroupUsersResponse `json:"data"`
-}
-
-// DeletePermissionGroupResponseDoc 删除权限组响应。
-type DeletePermissionGroupResponseDoc struct {
-	ErrorMsg string                        `json:"errorMsg"`
-	Data     DeletePermissionGroupResponse `json:"data"`
 }
 
 // CleanupLogsResponseDoc 管理员日志清理响应。
@@ -657,24 +450,6 @@ type UsageStatisticsResponseDoc struct {
 	Data     UsageStatisticsResponse `json:"data"`
 }
 
-// PaymentOrderListResponseDoc 支付订单分页响应。
-type PaymentOrderListResponseDoc struct {
-	ErrorMsg string `json:"errorMsg"`
-	Data     struct {
-		Total   int64                  `json:"total"`
-		Results []PaymentOrderResponse `json:"results"`
-	} `json:"data"`
-}
-
-// RedemptionRecordListResponseDoc 兑换记录分页响应。
-type RedemptionRecordListResponseDoc struct {
-	ErrorMsg string `json:"errorMsg"`
-	Data     struct {
-		Total   int64                      `json:"total"`
-		Results []RedemptionRecordResponse `json:"results"`
-	} `json:"data"`
-}
-
 // ConversationEventListResponseDoc 对话事件分页响应。
 type ConversationEventListResponseDoc struct {
 	ErrorMsg string `json:"errorMsg"`
@@ -726,11 +501,6 @@ func toUserResponse(v userview.UserView) UserResponse {
 		LastActiveAt:           v.LastActiveAt,
 		CreatedAt:              v.CreatedAt,
 		UpdatedAt:              v.UpdatedAt,
-		SubscriptionTier:       v.SubscriptionTier,
-		SubscriptionPlanID:     v.SubscriptionPlanID,
-		SubscriptionPlanName:   v.SubscriptionPlanName,
-		SubscriptionStatus:     v.SubscriptionStatus,
-		SubscriptionExpiresAt:  v.SubscriptionExpiresAt,
 		BillingAccountCurrency: v.BillingAccountCurrency,
 		BillingBalanceNanousd:  v.BillingBalanceNanousd,
 		BillingBalanceUSD:      float64(v.BillingBalanceNanousd) / 1000000000.0,
@@ -946,70 +716,6 @@ func toUsageStatisticsResponse(
 	return result
 }
 
-func toPaymentOrderResponse(item domainbilling.PaymentOrder, label appadmin.UserLabel) PaymentOrderResponse {
-	return PaymentOrderResponse{
-		ID:                 item.ID,
-		OrderNo:            item.OrderNo,
-		OrderType:          item.OrderType,
-		UserID:             item.UserID,
-		Username:           label.Username,
-		UserDisplayName:    label.DisplayName,
-		UserLabel:          label.Label,
-		PlanID:             item.PlanID,
-		PriceID:            item.PriceID,
-		Provider:           item.Provider,
-		Status:             item.Status,
-		BaseCurrency:       item.BaseCurrency,
-		BaseAmountCents:    item.BaseAmountCents,
-		PayCurrency:        item.PayCurrency,
-		PayAmountCents:     item.PayAmountCents,
-		FXRate:             item.FXRate,
-		CreditNanousd:      item.CreditNanousd,
-		CreditUSD:          float64(item.CreditNanousd) / 1_000_000_000,
-		BillingInterval:    item.BillingInterval,
-		Cycles:             item.Cycles,
-		ExternalPaymentID:  item.ExternalPaymentID,
-		ExternalCheckoutID: item.ExternalCheckoutID,
-		PaidAt:             item.PaidAt,
-		ExpiredAt:          item.ExpiredAt,
-		SnapshotJSON:       item.SnapshotJSON,
-		CreatedAt:          item.CreatedAt,
-		UpdatedAt:          item.UpdatedAt,
-	}
-}
-
-func toRedemptionRecordResponse(item appbilling.RedemptionRecordView, label appadmin.UserLabel) RedemptionRecordResponse {
-	var balanceBefore *int64
-	if item.BalanceAfterNanousd != nil && item.BalanceAmountNanousd != nil {
-		before := *item.BalanceAfterNanousd - *item.BalanceAmountNanousd
-		balanceBefore = &before
-	}
-	return RedemptionRecordResponse{
-		ID:                   item.Redemption.ID,
-		CodeID:               item.Redemption.CodeID,
-		CodeHint:             item.CodeHint,
-		CodeDescription:      item.CodeDescription,
-		CodeStatus:           item.CodeStatus,
-		UserID:               item.Redemption.UserID,
-		Username:             label.Username,
-		UserDisplayName:      label.DisplayName,
-		UserLabel:            label.Label,
-		Mode:                 item.Redemption.Mode,
-		RewardType:           item.Redemption.RewardType,
-		CreditNanousd:        item.Redemption.CreditNanousd,
-		CreditUSD:            float64(item.Redemption.CreditNanousd) / 1_000_000_000,
-		PlanID:               item.Redemption.PlanID,
-		PlanName:             item.PlanName,
-		DurationDays:         item.DurationDays,
-		SubscriptionID:       item.Redemption.SubscriptionID,
-		BalanceBeforeNanousd: balanceBefore,
-		BalanceAfterNanousd:  item.BalanceAfterNanousd,
-		RefNo:                item.Redemption.RefNo,
-		SnapshotJSON:         item.Redemption.SnapshotJSON,
-		CreatedAt:            item.Redemption.CreatedAt,
-	}
-}
-
 func toConversationEventResponse(item domainconversation.EventLog, label appadmin.UserLabel) ConversationEventResponse {
 	return ConversationEventResponse{
 		ID:                item.ID,
@@ -1059,68 +765,17 @@ func toConversationEventResponse(item domainconversation.EventLog, label appadmi
 	}
 }
 
-func toPermissionGroupResponse(item domainchannel.PermissionGroup) PermissionGroupResponse {
-	return PermissionGroupResponse{
-		ID:                    item.ID,
-		Name:                  item.Name,
-		Description:           item.Description,
-		IsDefault:             item.IsDefault,
-		RateMultiplierPercent: item.RateMultiplierPercent,
-		ModelCount:            item.ModelCount,
-		ManualModelCount:      item.ManualModelCount,
-		RuleModelCount:        item.RuleModelCount,
-		UserCount:             item.UserCount,
-		ManualUserCount:       item.ManualUserCount,
-		SubscriptionUserCount: item.SubscriptionUserCount,
-		CreatedAt:             item.CreatedAt,
-		UpdatedAt:             item.UpdatedAt,
-	}
-}
-
-func toPermissionGroupDeleteSummaryResponse(item domainchannel.PermissionGroupDeleteSummary) PermissionGroupDeleteSummaryResponse {
-	return PermissionGroupDeleteSummaryResponse{
-		ManualModelCount: item.ManualModelCount,
-		RuleCount:        item.RuleCount,
-		ManualUserCount:  item.ManualUserCount,
-		PlanCount:        item.PlanCount,
-	}
-}
-
-func toPermissionGroupModelRuleResponses(rules []domainchannel.PermissionGroupModelRule) []PermissionGroupModelRuleResponse {
-	results := make([]PermissionGroupModelRuleResponse, 0, len(rules))
-	for _, rule := range rules {
-		results = append(results, PermissionGroupModelRuleResponse{
-			Type:  rule.RuleType,
-			Value: rule.Value,
-		})
-	}
-	return results
-}
-
-func toPermissionGroupModelRules(req []PermissionGroupModelRuleRequest) []domainchannel.PermissionGroupModelRule {
-	results := make([]domainchannel.PermissionGroupModelRule, 0, len(req))
-	for _, rule := range req {
-		results = append(results, domainchannel.PermissionGroupModelRule{
-			RuleType: rule.Type,
-			Value:    rule.Value,
-		})
-	}
-	return results
-}
-
 func toAppPatchUserInput(req PatchUserRequest) appadmin.PatchUserInput {
 	return appadmin.PatchUserInput{
-		AvatarURL:             req.AvatarURL,
-		DisplayName:           req.DisplayName,
-		Email:                 req.Email,
-		Phone:                 req.Phone,
-		Role:                  req.Role,
-		Status:                req.Status,
-		Timezone:              req.Timezone,
-		Locale:                req.Locale,
-		ProfilePreferences:    req.ProfilePreferences,
-		SubscriptionTier:      req.SubscriptionTier,
-		SubscriptionExpiresAt: req.SubscriptionExpiresAt,
-		Reason:                req.Reason,
+		AvatarURL:          req.AvatarURL,
+		DisplayName:        req.DisplayName,
+		Email:              req.Email,
+		Phone:              req.Phone,
+		Role:               req.Role,
+		Status:             req.Status,
+		Timezone:           req.Timezone,
+		Locale:             req.Locale,
+		ProfilePreferences: req.ProfilePreferences,
+		Reason:             req.Reason,
 	}
 }

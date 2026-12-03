@@ -5,7 +5,6 @@ import type {
   ChatMessageProcessTrace,
   MessageAttachment,
 } from "@/features/chat/types/messages";
-import { deepEquals } from "@/shared/components/markdown/ui-blocks/ui-block-state";
 
 function areBranchNavigatorsEqual(
   previous: ChatMessageBranchNavigator | undefined,
@@ -113,26 +112,11 @@ function areAttachmentsEqual(
       item.processingErrorCode === nextItem.processingErrorCode &&
       item.processingErrorMessage === nextItem.processingErrorMessage &&
       item.extractStatus === nextItem.extractStatus &&
-      item.embedStatus === nextItem.embedStatus &&
-      item.ragReady === nextItem.ragReady &&
-      item.ragReason === nextItem.ragReason &&
       item.ocrUsed === nextItem.ocrUsed
     );
   });
 }
 
-function areCompactDoneEqual(
-  previous: ChatAreaMessage["compactDone"],
-  next: ChatAreaMessage["compactDone"],
-) {
-  if (previous === next) return true;
-  if (!previous || !next) return false;
-  return (
-    previous.method === next.method &&
-    previous.freed_tokens === next.freed_tokens &&
-    previous.summary_preview === next.summary_preview
-  );
-}
 
 function areBillingCostsEqual(
   previous: ChatAreaMessage["billingCost"],
@@ -186,9 +170,6 @@ export function areChatAreaMessagesRenderEqual(
     areBranchNavigatorsEqual(previous.branchNavigator, next.branchNavigator) &&
     areAttachmentsEqual(previous.attachments, next.attachments) &&
     areProcessTracesEqual(previous.processTrace, next.processTrace) &&
-    areInlineAlertsEqual(previous.inlineAlert, next.inlineAlert) &&
-    areCompactDoneEqual(previous.compactDone, next.compactDone) &&
-    // A reloaded message list brings a new snapshot object with the same content.
-    deepEquals(previous.uiState, next.uiState)
+    areInlineAlertsEqual(previous.inlineAlert, next.inlineAlert)
   );
 }

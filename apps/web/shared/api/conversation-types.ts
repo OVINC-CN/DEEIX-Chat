@@ -1,31 +1,22 @@
 import type {
-  BatchSetConversationProjectResponse,
   ContextArtifactResponse,
-  BatchSetConversationProjectRequest as ContractBatchSetConversationProjectRequest,
-  CreateConversationProjectRequest as ContractCreateConversationProjectRequest,
   CreateConversationRequest as ContractCreateConversationRequest,
   CreateConversationShareRequest as ContractCreateConversationShareRequest,
   MediaVideoExtensionRequest as ContractMediaVideoExtensionRequest,
   RenameConversationRequest as ContractRenameConversationRequest,
-  ReorderConversationProjectsRequest as ContractReorderConversationProjectsRequest,
   RevokeConversationSharesRequest as ContractRevokeConversationSharesRequest,
   SendMessageRequest as ContractSendMessageRequest,
   TemporaryChatHistoryMessage as ContractTemporaryChatHistoryMessage,
   TemporaryChatMessageRequest as ContractTemporaryChatMessageRequest,
   SetConversationArchiveRequest as ContractSetConversationArchiveRequest,
-  SetConversationProjectRequest as ContractSetConversationProjectRequest,
   SetConversationStarRequest as ContractSetConversationStarRequest,
   SetMessageFeedbackRequest as ContractSetMessageFeedbackRequest,
-  MessageUIStateInputRequest as ContractMessageUIStateInputRequest,
-  TemporaryChatUIStateRequest as ContractTemporaryChatUIStateRequest,
   UpdateConversationLabelsRequest as ContractUpdateConversationLabelsRequest,
-  UpdateConversationProjectRequest as ContractUpdateConversationProjectRequest,
   UpdateMessageRequest as ContractUpdateMessageRequest,
   ConversationDefaultModelCandidateResponse,
   ConversationDeleteResponse,
   ConversationExportResponse,
   ConversationPreviewMessageResponse,
-  ConversationProjectResponse,
   ConversationResponse,
   ConversationSearchPageResponse,
   ConversationSearchResultResponse,
@@ -34,7 +25,6 @@ import type {
   MessageBillingCostResponse,
   MessageDeleteResponse,
   MessageFeedbackResponse,
-  MessageUIStateResponse,
   MessageProcessTraceResponse,
   MessagePromptTraceBlockResponse,
   MessagePromptTraceResponse,
@@ -78,13 +68,7 @@ export type ConversationDefaultModelCandidateDTO = ConversationDefaultModelCandi
 export type ConversationStatusFilter = "active" | "archived" | "all";
 export type ConversationStarredFilter = "all" | "starred" | "unstarred";
 export type ConversationShareFilter = "all" | "shared" | "unshared";
-export type ConversationProjectFilter = "all" | "unassigned" | string;
-export type ConversationProjectStatusFilter = "active" | "archived" | "all";
-export type ConversationProjectMCPDefaultMode = "inherit" | "custom";
 
-export type ConversationProjectDTO = Omit<ConversationProjectResponse, "mcpDefaultMode"> & {
-  mcpDefaultMode: ConversationProjectMCPDefaultMode;
-};
 
 export type MessageDTO = Omit<
   MessageResponse,
@@ -161,21 +145,11 @@ export type TraceEventDTO = MessageTraceEventResponse;
 
 export type CreateConversationRequest = ContractCreateConversationRequest;
 
-export type CreateConversationProjectRequest = Omit<ContractCreateConversationProjectRequest, "mcpDefaultMode"> & {
-  mcpDefaultMode?: ConversationProjectMCPDefaultMode;
-};
 
-export type UpdateConversationProjectRequest = Omit<ContractUpdateConversationProjectRequest, "mcpDefaultMode"> & {
-  mcpDefaultMode?: ConversationProjectMCPDefaultMode;
-};
 
-export type ReorderConversationProjectsRequest = ContractReorderConversationProjectsRequest;
 
-export type SetConversationProjectRequest = ContractSetConversationProjectRequest;
 
-export type BatchSetConversationProjectRequest = ContractBatchSetConversationProjectRequest;
 
-export type BatchSetConversationProjectResult = BatchSetConversationProjectResponse;
 
 export type ConversationOptions = Record<string, unknown>;
 
@@ -217,30 +191,8 @@ export type MessageFeedbackResult = Omit<MessageFeedbackResponse, "myFeedback"> 
   myFeedback: "up" | "down" | "";
 };
 
-// Block state is a JSON object per block id: only the keys the user changed.
-// The contract types it as `object`; the client narrows it with isUIBlockState.
-type MessageUIStateValue = Record<string, unknown>;
-
-// `null` clears a block; blocks left out of the map are not touched.
-export type SetMessageUIStateRequest = {
-  blocks: Record<string, MessageUIStateValue | null>;
-};
-
-export type MessageUIStateResult = Omit<MessageUIStateResponse, "uiState"> & {
-  uiState: Record<string, MessageUIStateValue>;
-};
-
-export type MessageUIStateInput = Omit<ContractMessageUIStateInputRequest, "state"> & {
-  state: MessageUIStateValue;
-};
-
-export type TemporaryChatUIStateInput = Omit<ContractTemporaryChatUIStateRequest, "state"> & {
-  state: MessageUIStateValue;
-};
-
-export type SendMessageRequest = Omit<ContractSendMessageRequest, "options" | "uiStates"> & {
+export type SendMessageRequest = Omit<ContractSendMessageRequest, "options"> & {
   options?: ConversationOptions;
-  uiStates?: MessageUIStateInput[];
 };
 
 export type MediaImageRequest = {
@@ -281,10 +233,9 @@ export type TemporaryChatHistoryMessage = Omit<ContractTemporaryChatHistoryMessa
   content: string;
 };
 
-export type TemporaryChatMessageRequest = Omit<ContractTemporaryChatMessageRequest, "messages" | "options" | "uiStates"> & {
+export type TemporaryChatMessageRequest = Omit<ContractTemporaryChatMessageRequest, "messages" | "options"> & {
   options?: ConversationOptions;
   messages: TemporaryChatHistoryMessage[];
-  uiStates?: TemporaryChatUIStateInput[];
 };
 
 export type StreamMessageEvent =
@@ -357,27 +308,6 @@ export type StreamMessageEvent =
       type: "completed";
       seq?: number;
       data: SendMessageResult;
-    }
-  | {
-      type: "moderation_checking";
-      seq?: number;
-    }
-  | {
-      type: "moderation_blocked";
-      seq?: number;
-      eventID?: string;
-      direction?: "input" | "output" | string;
-      categories?: string[];
-      /** Non-empty means upstream usage incurred before a block is still billed; values match the ledger snapshot `billed_reason`. */
-      billedReason?: string;
-    }
-  | {
-      type: "compact_done";
-      seq?: number;
-      method: string;
-      freed_tokens: number;
-      kept_turns: number;
-      summary_preview: string;
     }
   | {
       type: "error";

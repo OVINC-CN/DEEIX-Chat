@@ -2,7 +2,7 @@
 
 import { AnimatePresence, useReducedMotion } from "motion/react";
 import * as React from "react";
-import { ArrowRight, AudioLines, Check, ChevronDown, ChevronLeft, ChevronRight, CircleDollarSign, FileText, Image as ImageIcon, KeyRound, TicketSlash, Type, Video } from "lucide-react";
+import { ArrowRight, AudioLines, Check, ChevronDown, ChevronLeft, ChevronRight, CircleDollarSign, FileText, Image as ImageIcon, TicketSlash, Type, Video } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { Badge } from "@/components/ui/badge";
@@ -44,9 +44,7 @@ import { cn } from "@/lib/utils";
 type ChatModelPickerProps = {
   modelOptions: ChatModelOption[];
   billingDisplayCurrency: BillingDisplayCurrency;
-  billingDisplayUsdToCnyRate: number | null;
   /** False in self-hosted mode, where no model shows a price. */
-  billingEnabled: boolean;
   selectedPlatformModelName: string;
   loading: boolean;
   disabled: boolean;
@@ -73,14 +71,11 @@ const DESKTOP_SUBMENU_VERTICAL_CHROME = 12;
 
 /** Models on the user's own key are grouped by provider, after the platform groups. */
 function resolveModelGroupPresentation(item: ChatModelOption) {
-  if (item.personalProviderName !== null) {
-    return { key: `personal:${item.personalProviderName}`, label: item.personalProviderName, icon: item.personalProviderIcon };
-  }
   return resolveModelPresentationGroup(item);
 }
 
 function resolveModelGroups(modelOptions: ChatModelOption[]) {
-  const groupMap = new Map<string, { label: string; icon: string; personal: boolean; items: ChatModelOption[] }>();
+  const groupMap = new Map<string, { label: string; icon: string; items: ChatModelOption[] }>();
   for (const item of modelOptions) {
     const presentation = resolveModelGroupPresentation(item);
     const group = groupMap.get(presentation.key);
@@ -91,30 +86,11 @@ function resolveModelGroups(modelOptions: ChatModelOption[]) {
     groupMap.set(presentation.key, {
       label: presentation.label,
       icon: presentation.icon,
-      personal: item.personalProviderName !== null,
       items: [item],
     });
   }
 
   return Array.from(groupMap.entries()).map(([key, group]) => ({ key, ...group }));
-}
-
-/** Fallback mark for a group served by the user's own key when it has no icon. */
-function PersonalGroupIcon() {
-  return (
-    <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground" aria-hidden="true">
-      <KeyRound className="size-3.5" strokeWidth={1.7} />
-    </span>
-  );
-}
-
-/** Tells a user-key group apart from a platform group of the same vendor. */
-function PersonalGroupBadge({ label }: { label: string }) {
-  return (
-    <Badge variant="secondary" className="h-4 shrink-0 px-1 font-normal">
-      {label}
-    </Badge>
-  );
 }
 
 function ChatModelIdentity({ model }: { model: ChatModelOption }) {
@@ -722,13 +698,11 @@ function ChatModelDetailPanel({
   inputModalityLabels,
   pricingLabels,
   billingDisplay,
-  billingEnabled,
 }: {
   model: ChatModelOption;
   inputModalityLabels: InputModalityLabels;
   pricingLabels: React.ComponentProps<typeof ModelPricingTooltipContent>["labels"];
   billingDisplay: BillingDisplayOptions;
-  billingEnabled: boolean;
 }) {
   const t = useTranslations("chat.modelPicker.detail");
   const pricing = model.pricing;
@@ -770,10 +744,6 @@ function ChatModelDetailPanel({
             <span className="text-muted-foreground">{t("unknown")}</span>
           )}
         </ModelDetailLine>
-        {billingEnabled && model.personalProviderName !== null ? (
-          // Takes the price row: the platform does not charge for a user-key model, the provider does.
-          <ModelDetailLine label={t("price")}>{t("chargedByProvider")}</ModelDetailLine>
-        ) : null}
       </dl>
       {!table && !pricing?.isFree ? null : (
         <>
@@ -877,8 +847,6 @@ function findDetailContent(pane: HTMLElement, modelName: string): HTMLElement | 
 export function ChatModelPicker({
   modelOptions,
   billingDisplayCurrency,
-  billingDisplayUsdToCnyRate,
-  billingEnabled,
   selectedPlatformModelName,
   loading,
   disabled,
@@ -1024,9 +992,8 @@ export function ChatModelPicker({
   const billingDisplay = React.useMemo<BillingDisplayOptions>(
     () => ({
       currency: billingDisplayCurrency,
-      usdToCnyRate: billingDisplayUsdToCnyRate,
     }),
-    [billingDisplayCurrency, billingDisplayUsdToCnyRate],
+    [billingDisplayCurrency],
   );
 
   React.useEffect(() => {
@@ -1409,9 +1376,8 @@ export function ChatModelPicker({
                                 setMobileGroupKey(group.key);
                               }}
                             >
-                              {group.personal && !group.icon ? <PersonalGroupIcon /> : <ModelIcon iconUrl={groupIconURL} label={group.label} />}
+                              <ModelIcon iconUrl={groupIconURL} label={group.label} />
                               <span className="min-w-0 flex-1 truncate font-medium">{group.label}</span>
-                              {group.personal ? <PersonalGroupBadge label={t("personalBadge")} /> : null}
                               <span className="shrink-0 text-right text-[10px] tabular-nums text-muted-foreground/80" style={groupCountStyle}>
                                 {group.items.length}
                               </span>
@@ -1526,7 +1492,6 @@ export function ChatModelPicker({
                           inputModalityLabels={inputModalityLabels}
                           pricingLabels={pricingLabels}
                           billingDisplay={billingDisplay}
-                          billingEnabled={billingEnabled}
                         />
                       </SlideSwitch>
                     </MorphingCard>
@@ -1575,9 +1540,8 @@ export function ChatModelPicker({
                                 onFocus={() => selectDesktopGroup(group.key)}
                                 onClick={() => selectDesktopGroup(group.key)}
                               >
-                                {group.personal && !group.icon ? <PersonalGroupIcon /> : <ModelIcon iconUrl={groupIconURL} label={group.label} />}
+                                <ModelIcon iconUrl={groupIconURL} label={group.label} />
                                 <span className="min-w-0 flex-1 truncate font-medium">{group.label}</span>
-                                {group.personal ? <PersonalGroupBadge label={t("personalBadge")} /> : null}
                                 <span className="shrink-0 text-right text-[10px] tabular-nums text-muted-foreground/80" style={groupCountStyle}>
                                   {group.items.length}
                                 </span>

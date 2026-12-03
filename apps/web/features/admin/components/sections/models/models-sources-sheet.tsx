@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, Check, CircleHelp, CircleOff, MoreHorizontal, Plus, RefreshCw, ShieldAlert, SlidersHorizontal, X } from "lucide-react";
+import { Activity, Check, CircleHelp, MoreHorizontal, Plus, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 
@@ -70,67 +70,16 @@ import {
   resolveValue,
 } from "@/features/admin/types/llm";
 import { PROTOCOL_OPTIONS, sortProtocolsForDisplay } from "@/features/admin/utils/llm-display";
-import { useDialogSnapshot } from "@/shared/hooks/use-dialog-snapshot";
 import { ModelProbeDialog } from "../../shared/model-probe-dialog";
-import {
-  ModelSourceCircuitDialog,
-  type ModelSourceCircuitPayload,
-} from "./models-source-circuit-dialog";
 
 type UpstreamSourcesSheetProps = {
   model: AdminLLMModelDTO | null;
-  circuitBreakerEnabled: boolean;
   onClose: () => void;
   onRefreshModel: () => void;
   onSourceAvailabilityChange?: (modelID: number, previousAvailable: boolean, nextAvailable: boolean) => void;
 };
 
 type RouteNumberDraftField = ModelSourceRouteNumberField;
-
-function formatCircuitUntil(until: string, locale: string): string {
-  const raw = until.trim();
-  if (!raw) {
-    return "-";
-  }
-  const timestamp = Number(raw);
-  const date = Number.isFinite(timestamp) && timestamp > 0 ? new Date(timestamp * 1000) : new Date(raw);
-  if (Number.isNaN(date.getTime())) {
-    return raw;
-  }
-  return new Intl.DateTimeFormat(locale, {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
-}
-
-function SourceCircuitStatus({
-  circuitUntil,
-  circuitScope,
-}: {
-  circuitUntil: string;
-  circuitScope: "upstream" | "source" | "";
-}) {
-  const t = useTranslations("adminModels");
-  const locale = useLocale();
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <ShieldAlert
-          className="size-4 text-destructive"
-          aria-label={t("status.circuitOpen")}
-        />
-      </TooltipTrigger>
-      <TooltipContent side="top" className="text-xs">
-        <div className="space-y-1">
-          <div>{circuitScope === "upstream" ? t("sources.circuitScopeUpstream") : t("sources.circuitScopeSource")}</div>
-          <div>{t("sources.circuitUntil", { time: formatCircuitUntil(circuitUntil, locale) })}</div>
-        </div>
-      </TooltipContent>
-    </Tooltip>
-  );
-}
 
 function SourceInactiveStatus({
   reason,
@@ -154,7 +103,6 @@ function SourceInactiveStatus({
 
 export function UpstreamSourcesSheet({
   model,
-  circuitBreakerEnabled,
   onClose,
   onRefreshModel,
   onSourceAvailabilityChange,
@@ -163,7 +111,6 @@ export function UpstreamSourcesSheet({
   const probeT = useTranslations("adminModels");
   const commonT = useTranslations("common");
   const locale = useLocale();
-  const [circuitSource, setCircuitSource] = React.useState<AdminLLMModelUpstreamSourceDTO | null>(null);
   const [bindOpen, setBindOpen] = React.useState(false);
   const [bindForm, setBindForm] = React.useState<ModelSourceBindDraft>(DEFAULT_MODEL_SOURCE_BIND_DRAFT);
   const {
@@ -180,11 +127,9 @@ export function UpstreamSourcesSheet({
     handleRouteValueCommit,
     handleProtocolChange,
     handleToggleStatus,
-    handleCircuitAction,
-    saveCircuitSettings,
     removeSource,
     submitBind,
-  } = useAdminModelsSources({ model, circuitBreakerEnabled, onRefreshModel, onSourceAvailabilityChange });
+  } = useAdminModelsSources({ model,  onRefreshModel, onSourceAvailabilityChange });
   const handleProbeRouteDeleted = React.useCallback((result: AdminLLMModelProbeResult) => {
     removeSource(result.routeID);
     onRefreshModel();
@@ -206,7 +151,6 @@ export function UpstreamSourcesSheet({
     upstreamModelsLoading,
     clearUpstreamModels,
   } = useAdminModelsSourceBindOptions({ bindOpen, upstreamID: bindForm.upstreamID });
-  const stableModel = useDialogSnapshot(model);
 
   // Data resets live in useAdminModelsSources; this only resets the sheet's own UI.
   React.useEffect(() => {
@@ -215,12 +159,10 @@ export function UpstreamSourcesSheet({
       setBindOpen(false);
       setBindForm(DEFAULT_MODEL_SOURCE_BIND_DRAFT);
       clearUpstreamModels();
-      setCircuitSource(null);
       return;
     }
 
     setBindOpen(false);
-    setCircuitSource(null);
   }, [clearProbeResults, clearUpstreamModels, model]);
 
   function setBindField<K extends keyof ModelSourceBindDraft>(key: K, value: ModelSourceBindDraft[K]) {
@@ -260,17 +202,6 @@ export function UpstreamSourcesSheet({
     },
     [setRouteDraft],
   );
-
-  const openCircuitSettings = React.useCallback((source: AdminLLMModelUpstreamSourceDTO) => {
-    setCircuitSource(source);
-  }, []);
-
-  const handleSaveCircuitSettings = React.useCallback(async (payload: ModelSourceCircuitPayload) => {
-    if (!circuitSource) return;
-    if (await saveCircuitSettings(circuitSource, payload)) {
-      setCircuitSource(null);
-    }
-  }, [circuitSource, saveCircuitSettings]);
 
   const selectedUpstreamModel = upstreamModels.find((item) => String(item.id) === bindForm.upstreamModelID);
   const protocolOptions = React.useMemo(() => {
@@ -561,12 +492,7 @@ export function UpstreamSourcesSheet({
                           </TableCell>
                           <TableCell className="w-[72px] whitespace-nowrap py-1.5">
                             <div className="flex h-7 items-center justify-center">
-                              {circuitBreakerEnabled && source.circuitOpen ? (
-                                <SourceCircuitStatus
-                                  circuitUntil={source.circuitUntil}
-                                  circuitScope={source.circuitScope}
-                                />
-                              ) : model?.status === "inactive" || source.upstreamStatus === "inactive" || source.upstreamModelStatus === "inactive" ? (
+                              {model?.status === "inactive" || source.upstreamStatus === "inactive" || source.upstreamModelStatus === "inactive" ? (
                                 <SourceInactiveStatus
                                   reason={
                                     model?.status === "inactive"
@@ -614,23 +540,6 @@ export function UpstreamSourcesSheet({
                                     <Activity className="size-3.5 stroke-1" />
                                     {probeT("actions.test")}
                                   </DropdownMenuItem>
-                                  <DropdownMenuItem onSelect={() => openCircuitSettings(source)}>
-                                    <SlidersHorizontal className="size-3.5 stroke-1" />
-                                    {t("circuitSettings")}
-                                  </DropdownMenuItem>
-                                  {circuitBreakerEnabled ? (
-                                    source.circuitOpen ? (
-                                      <DropdownMenuItem onSelect={() => void handleCircuitAction(source, "reset")}>
-                                        <RefreshCw className="size-3.5 stroke-1" />
-                                        {t("resetCircuit")}
-                                      </DropdownMenuItem>
-                                    ) : (
-                                      <DropdownMenuItem onSelect={() => void handleCircuitAction(source, "open")}>
-                                        <CircleOff className="size-3.5 stroke-1" />
-                                        {t("openCircuit")}
-                                      </DropdownMenuItem>
-                                    )
-                                  ) : null}
                                 </DropdownMenuContent>
                               </DropdownMenu>
                             </div>
@@ -688,13 +597,6 @@ export function UpstreamSourcesSheet({
             setProbeOpen(false);
           }
         }}
-      />
-      <ModelSourceCircuitDialog
-        source={circuitSource}
-        policyMode={stableModel?.cbPolicyMode}
-        pending={actionSourceID === circuitSource?.id}
-        onClose={() => setCircuitSource(null)}
-        onSave={handleSaveCircuitSettings}
       />
     </>
   );

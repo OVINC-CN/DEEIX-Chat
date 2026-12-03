@@ -36,10 +36,6 @@ export type AdminUsageStatisticsData = Omit<
   topUsers: AdminUsageStatisticsUserRankDTO[];
 };
 
-type AdminUsageStatisticsSubjectOptions =
-  | { userID?: never; permissionGroupID?: never }
-  | { userID: number; permissionGroupID?: never }
-  | { userID?: never; permissionGroupID: number };
 
 export type GetAdminUsageStatisticsOptions = {
   startDate: string;
@@ -49,7 +45,8 @@ export type GetAdminUsageStatisticsOptions = {
   section?: AdminUsageStatisticsSection;
   modelRankBy?: AdminUsageStatisticsRankBy;
   userRankBy?: AdminUsageStatisticsRankBy;
-} & AdminUsageStatisticsSubjectOptions;
+  userID?: number;
+};
 
 export async function getAdminUsageStatistics(
   accessToken: string,
@@ -65,9 +62,6 @@ export async function getAdminUsageStatistics(
   });
   if (options.userID && options.userID > 0) {
     params.set("user_id", String(options.userID));
-  }
-  if (options.permissionGroupID && options.permissionGroupID > 0) {
-    params.set("permission_group_id", String(options.permissionGroupID));
   }
   if (options.platformModelName?.trim()) {
     params.set("platform_model_name", options.platformModelName.trim());

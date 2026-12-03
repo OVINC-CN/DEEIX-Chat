@@ -26,7 +26,7 @@ func TestRequireFeature(t *testing.T) {
 		t.Fatalf("enabled feature must pass through, got %d %q", got.Code, got.Body.String())
 	}
 
-	got := serve(config.Config{LocalMode: true}, "multiUser")
+	got := serve(config.Config{}, "removed-feature")
 	if got.Code != http.StatusNotFound {
 		t.Fatalf("disabled feature: expected 404, got %d", got.Code)
 	}
@@ -37,7 +37,7 @@ func TestRequireFeature(t *testing.T) {
 	if err := json.Unmarshal(got.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if body.ErrorCode != "feature.disabled" || body.Details.Feature != "multiUser" {
+	if body.ErrorCode != "feature.disabled" || body.Details.Feature != "removed-feature" {
 		t.Fatalf("unexpected body: %s", got.Body.String())
 	}
 

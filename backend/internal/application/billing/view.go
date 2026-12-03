@@ -6,50 +6,11 @@ import (
 	domainbilling "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/billing"
 )
 
-// BillingPriceView 表示套餐价格结果。
-type BillingPriceView struct {
-	ID              uint
-	PlanID          uint
-	Code            string
-	BillingInterval string
-	Currency        string
-	AmountCents     int64
-	IsDefault       bool
-}
-
-// BillingPlanView 表示套餐结果。
-type BillingPlanView struct {
-	ID                  uint
-	Code                string
-	Name                string
-	Description         string
-	FeatureJSON         string
-	PeriodCreditNanousd int64
-	SortOrder           int
-	IsActive            bool
-	PermissionGroupID   *uint
-	Prices              []BillingPriceView
-}
-
 // BillingOverview 表示当前用户计费概览。
 type BillingOverview struct {
-	Mode                     string
-	Plan                     *BillingPlanView
-	PeriodStartAt            *time.Time
-	PeriodEndAt              *time.Time
-	PeriodCreditNanousd      int64
-	PeriodUsedNanousd        int64
-	PeriodRemainingNanousd   int64
-	Account                  *BillingAccountView
-	TotalSpentNanousd        int64
-	SubscriptionEntitlements []SubscriptionEntitlementView
-}
-
-// SubscriptionEntitlementView 表示从当前时间起仍会生效的订阅权益段。
-type SubscriptionEntitlementView struct {
-	Subscription domainbilling.Subscription
-	Plan         BillingPlanView
-	IsCurrent    bool
+	Mode              string
+	Account           *BillingAccountView
+	TotalSpentNanousd int64
 }
 
 // BillingAccountView 表示按量账户余额。

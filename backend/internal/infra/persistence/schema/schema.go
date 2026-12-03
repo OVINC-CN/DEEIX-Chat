@@ -1,12 +1,9 @@
 package schema
 
 import (
-	"errors"
-
 	domainchannel "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/channel"
-	domainuicomponent "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/uicomponent"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/models"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/channelconfig"
+
 	"gorm.io/gorm"
 )
 
@@ -29,55 +26,27 @@ func Models() []any {
 		&models.LLMModelIconAsset{},
 		&models.LLMPlatformModel{},
 		&models.LLMPlatformModelRoute{},
-		&models.LLMUserProvider{},
-		&models.MCPServer{},
-		&models.MCPTool{},
 		&models.Conversation{},
-		&models.ConversationProject{},
 		&models.ConversationShare{},
 		&models.Message{},
 		&models.ConversationMessageFeedback{},
-		&models.ConversationMessageUIState{},
 		&models.Attachment{},
 		&models.FileObject{},
 		&models.UserStorageQuota{},
 		&models.ConversationRun{},
-		&models.ContentModerationEvent{},
-		&models.ContentModerationDailyStat{},
 		&models.ChatRunEvent{},
 		&models.ChatContextRecord{},
-		&models.UserMemory{},
-		&models.BillingPlan{},
-		&models.BillingPrice{},
-		&models.Subscription{},
-		&models.PaymentOrder{},
 		&models.BillingAccount{},
 		&models.BalanceTransaction{},
 		&models.UsageReservation{},
-		&models.RedemptionCode{},
-		&models.Redemption{},
 		&models.ModelPricing{},
 		&models.UsageLedger{},
 		&models.AuditLog{},
 		&models.ErrorLog{},
 		&models.Announcement{},
 		&models.AnnouncementUserState{},
-		&models.PromptPreset{},
-		&models.Skill{},
-		&models.UIComponent{},
-		&models.KnowledgeBase{},
-		&models.KnowledgeBaseFile{},
-		&models.ConversationProjectMCPTool{},
-		&models.ConversationProjectSkill{},
-		&models.ConversationProjectKnowledgeBase{},
 		&models.SystemSetting{},
 		&models.UserSetting{},
-		&models.FileChunk{},
-		&models.MessageChunk{},
-		&models.PermissionGroup{},
-		&models.PermissionGroupModelAccess{},
-		&models.PermissionGroupModelRule{},
-		&models.PermissionGroupUserAccess{},
 	}
 }
 
@@ -93,7 +62,7 @@ func SeedModelVendors(db *gorm.DB) error {
 				BuiltIn:   true,
 				SortOrder: item.SortOrder,
 			}
-			if err := tx.Where("key = ?", entity.Key).Attrs(entity).FirstOrCreate(&entity).Error; err != nil {
+			if err := tx.Where("`key` = ?", entity.Key).Attrs(entity).FirstOrCreate(&entity).Error; err != nil {
 				return err
 			}
 			if !entity.BuiltIn {
@@ -112,55 +81,8 @@ func SeedModelVendors(db *gorm.DB) error {
 		}
 		for _, key := range vendorKeys {
 			entity := models.LLMModelVendor{Key: key, Name: key}
-			if err := tx.Where("key = ?", key).Attrs(entity).FirstOrCreate(&entity).Error; err != nil {
+			if err := tx.Where("`key` = ?", key).Attrs(entity).FirstOrCreate(&entity).Error; err != nil {
 				return err
-			}
-		}
-		return nil
-	})
-}
-
-// SeedUIComponents 按 Name 播种内置交互式组件。内置行的目录字段（描述、入参、版本、排序、渲染方式）
-// 永远以代码为准，每次启动同步，只保留管理员设置的 Enabled；目录中已移除的内置组件会被删除，
-// 避免提示词继续宣告前端不再渲染的组件。
-func SeedUIComponents(db *gorm.DB) error {
-	return db.Transaction(func(tx *gorm.DB) error {
-		builtin := domainuicomponent.Builtin()
-		names := make([]string, 0, len(builtin))
-		for _, item := range builtin {
-			names = append(names, item.Name)
-		}
-		if err := tx.Where("scope = ? AND name NOT IN ?", domainuicomponent.ScopeBuiltin, names).Delete(&models.UIComponent{}).Error; err != nil {
-			return err
-		}
-		for _, item := range builtin {
-			entity := models.UIComponent{
-				Scope:          domainuicomponent.ScopeBuiltin,
-				OwnerUserID:    0,
-				Name:           item.Name,
-				Version:        item.Version,
-				Description:    item.Description,
-				PropsSummary:   item.PropsSummary,
-				RendererKind:   domainuicomponent.RendererBuiltin,
-				RendererSource: "",
-				Enabled:        item.Enabled,
-				SortOrder:      item.SortOrder,
-			}
-			if err := tx.Where("scope = ? AND owner_user_id = 0 AND name = ?", domainuicomponent.ScopeBuiltin, item.Name).
-				Attrs(entity).
-				FirstOrCreate(&entity).Error; err != nil {
-				return err
-			}
-			if entity.RendererKind != domainuicomponent.RendererBuiltin || entity.Description != item.Description || entity.PropsSummary != item.PropsSummary || entity.Version != item.Version || entity.SortOrder != item.SortOrder {
-				if err := tx.Model(&entity).Updates(map[string]any{
-					"renderer_kind": domainuicomponent.RendererBuiltin,
-					"description":   item.Description,
-					"props_summary": item.PropsSummary,
-					"version":       item.Version,
-					"sort_order":    item.SortOrder,
-				}).Error; err != nil {
-					return err
-				}
 			}
 		}
 		return nil
@@ -169,6 +91,7 @@ func SeedUIComponents(db *gorm.DB) error {
 
 // Migrate 使用 Gorm 的可移植 migrator 创建或更新基线 schema。
 func Migrate(db *gorm.DB) error {
+	db = db.Set("gorm:table_options", "ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin")
 	for _, item := range Models() {
 		if db.Migrator().HasTable(item) {
 			continue
@@ -180,28 +103,13 @@ func Migrate(db *gorm.DB) error {
 	if err := db.AutoMigrate(Models()...); err != nil {
 		return err
 	}
-	if err := invalidateUnsignedFileEmbeddings(db); err != nil {
+	if err := ensureConditionalIndexes(db); err != nil {
 		return err
 	}
 	if err := backfillContextArtifactMessageIDs(db); err != nil {
 		return err
 	}
 	return backfillUsageLedgerBillingAt(db)
-}
-
-// invalidateUnsignedFileEmbeddings 使旧版向量进入现有的重建索引流程。
-// 无签名的消息与记忆向量在自然重新生成前保持隐藏。
-func invalidateUnsignedFileEmbeddings(db *gorm.DB) error {
-	return db.Exec(`
-		UPDATE file_objects
-		SET embed_status = 'stale'
-		WHERE embed_status = 'ready'
-		  AND EXISTS (
-			SELECT 1
-			FROM file_chunks
-			WHERE file_chunks.file_obj_id = file_objects.id
-			  AND file_chunks.embedding_signature = ''
-		  )`).Error
 }
 
 // backfillContextArtifactMessageIDs 将旧证据统一迁移到产生该证据的助手运行节点。
@@ -238,18 +146,10 @@ func backfillContextArtifactMessageIDs(db *gorm.DB) error {
 			GROUP BY artifacts.id
 			HAVING COUNT(*) = 1
 		)
-		UPDATE chat_context_records
-		SET message_id = (
-			SELECT owners.message_id
-			FROM unique_assistant_run_owners AS owners
-			WHERE owners.record_id = chat_context_records.id
-		)
-		WHERE EXISTS (
-				SELECT 1
-				FROM unique_assistant_run_owners AS owners
-				WHERE owners.record_id = chat_context_records.id
-			)
-	`).Error
+		UPDATE chat_context_records AS records
+ JOIN unique_assistant_run_owners AS owners ON owners.record_id = records.id
+ SET records.message_id = owners.message_id
+`).Error
 }
 
 func backfillUsageLedgerBillingAt(db *gorm.DB) error {
@@ -261,57 +161,9 @@ func backfillUsageLedgerBillingAt(db *gorm.DB) error {
 		Update("billing_at", gorm.Expr("created_at")).Error
 }
 
-// CleanupRemovedColumns 删除已从 Gorm 模型中移除的列。
-func CleanupRemovedColumns(db *gorm.DB) error {
-	if err := dropColumns(db, &models.PromptPreset{}, []string{"use_count", "last_used_at", "category", "tags_json"}); err != nil {
-		return err
-	}
-	if err := dropColumns(db, &models.Skill{}, []string{"content", "sections_json"}); err != nil {
-		return err
-	}
-	// discount_percent 从未进入任何计价路径，随字段移除一并清理。
-	if err := dropColumns(db, &models.BillingPlan{}, []string{"discount_percent"}); err != nil {
-		return err
-	}
-	return nil
-}
-
-func dropColumns(db *gorm.DB, table any, columns []string) error {
-	if !db.Migrator().HasTable(table) {
-		return nil
-	}
-	for _, column := range columns {
-		if !db.Migrator().HasColumn(table, column) {
-			continue
-		}
-		if err := db.Migrator().DropColumn(table, column); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // SeedLLMSettings 在默认 LLM 运行时设置不存在时插入它们。
 func SeedLLMSettings(db *gorm.DB) error {
-	breakerDefaultsJSON, err := channelconfig.MarshalBreakerDefaults(domainchannel.DefaultBreakerDefaults())
-	if err != nil {
-		return err
-	}
 	settings := []models.SystemSetting{
-		{
-			Namespace:   "llm",
-			Key:         "circuit_breaker.error_classification",
-			Value:       `{"circuit_errors":["5xx","timeout","connection_error"],"rate_limit_errors":["429"],"ignore_errors":["4xx"]}`,
-			ValueType:   "json",
-			Description: "熔断错误分类配置",
-		},
-		{
-			Namespace:   "llm",
-			Key:         channelconfig.BreakerDefaultsKey,
-			Value:       breakerDefaultsJSON,
-			ValueType:   "json",
-			Description: "熔断默认参数",
-		},
 		{
 			Namespace:   "llm",
 			Key:         "rate_limit.defaults",
@@ -329,7 +181,7 @@ func SeedLLMSettings(db *gorm.DB) error {
 	}
 
 	for i := range settings {
-		if err := db.Where("namespace = ? AND key = ?", settings[i].Namespace, settings[i].Key).
+		if err := db.Where("namespace = ? AND `key` = ?", settings[i].Namespace, settings[i].Key).
 			FirstOrCreate(&settings[i]).Error; err != nil {
 			return err
 		}
@@ -337,185 +189,19 @@ func SeedLLMSettings(db *gorm.DB) error {
 	return nil
 }
 
-// SeedPermissionGroups 在内置默认权限组不存在时插入。
-func SeedPermissionGroups(db *gorm.DB) error {
-	return db.Transaction(func(tx *gorm.DB) error {
-		defaultGroup, err := ensureSingleDefaultPermissionGroup(tx)
-		if err != nil {
-			return err
-		}
-		if err := clearDefaultPermissionGroupUsers(tx); err != nil {
-			return err
-		}
-		return seedInitialDefaultModelAccessRule(tx, defaultGroup.ID)
-	})
-}
-
-func ensureSingleDefaultPermissionGroup(db *gorm.DB) (*models.PermissionGroup, error) {
-	defaultGroups := make([]models.PermissionGroup, 0)
-	if err := db.Where("is_default = ?", true).Order("id ASC").Find(&defaultGroups).Error; err != nil {
-		return nil, err
-	}
-	if len(defaultGroups) == 0 {
-		defaultGroup := models.PermissionGroup{
-			Name:        "Default",
-			Description: "All users implicitly belong to this group",
-			IsDefault:   true,
-		}
-		if err := db.Create(&defaultGroup).Error; err != nil {
-			return nil, err
-		}
-		return &defaultGroup, nil
-	}
-	defaultGroup := defaultGroups[0]
-	if len(defaultGroups) > 1 {
-		if err := db.Model(&models.PermissionGroup{}).
-			Where("is_default = ? AND id <> ?", true, defaultGroup.ID).
-			Update("is_default", false).Error; err != nil {
-			return nil, err
+// MySQL supports functional indexes. NULL excludes inactive or unkeyed rows
+// from the uniqueness constraint while retaining concurrency-safe inserts.
+func ensureConditionalIndexes(db *gorm.DB) error {
+	for _, index := range []struct{ table, name, columns string }{
+		{"file_objects", "uk_file_objects_active_user_content", "user_id, size_bytes, (CASE WHEN status = 'active' AND deleted_at IS NULL THEN NULLIF(sha256, '') END)"},
+		{"billing_usage_ledgers", "idx_billing_usage_ledgers_user_ref_no", "user_id, (NULLIF(ref_no, ''))"},
+		{"billing_balance_transactions", "idx_billing_balance_transactions_usage_ref", "user_id, type, (CASE WHEN type IN ('usage_reserve','usage_refund') THEN NULLIF(ref_no,'') END)"},
+	} {
+		if !db.Migrator().HasIndex(index.table, index.name) {
+			if err := db.Exec("CREATE UNIQUE INDEX " + index.name + " ON " + index.table + " (" + index.columns + ")").Error; err != nil {
+				return err
+			}
 		}
 	}
-	return &defaultGroup, nil
-}
-
-func seedInitialDefaultModelAccessRule(db *gorm.DB, defaultGroupID uint) error {
-	if defaultGroupID == 0 {
-		return nil
-	}
-	var manualCount int64
-	if err := db.Model(&models.PermissionGroupModelAccess{}).Count(&manualCount).Error; err != nil {
-		return err
-	}
-	if manualCount > 0 {
-		return nil
-	}
-	var ruleCount int64
-	if err := db.Model(&models.PermissionGroupModelRule{}).Count(&ruleCount).Error; err != nil {
-		return err
-	}
-	if ruleCount > 0 {
-		return nil
-	}
-	rule := models.PermissionGroupModelRule{
-		GroupID:  defaultGroupID,
-		RuleType: domainchannel.PermissionGroupModelRuleAll,
-		Value:    "",
-	}
-	return db.Where(rule).FirstOrCreate(&rule).Error
-}
-
-// SeedBillingCatalog 在计费目录为空时插入默认套餐与价格。
-func SeedBillingCatalog(db *gorm.DB) error {
-	defaultGroupID, err := defaultPermissionGroupID(db)
-	if err != nil {
-		return err
-	}
-	var planCount int64
-	if err := db.Model(&models.BillingPlan{}).Count(&planCount).Error; err != nil {
-		return err
-	}
-	var priceCount int64
-	if err := db.Model(&models.BillingPrice{}).Count(&priceCount).Error; err != nil {
-		return err
-	}
-	if planCount > 0 || priceCount > 0 {
-		return bindBillingPlansToDefaultGroup(db, defaultGroupID)
-	}
-
-	plans := []models.BillingPlan{
-		{
-			Code:                "free",
-			Name:                "Free",
-			Description:         "默认免费套餐",
-			FeatureJSON:         `{"priority":"shared"}`,
-			PeriodCreditNanousd: 1000000000,
-			SortOrder:           10,
-			IsActive:            true,
-			PermissionGroupID:   copyUintPointer(defaultGroupID),
-		},
-		{
-			Code:                "pro",
-			Name:                "Pro",
-			Description:         "轻度使用套餐",
-			FeatureJSON:         `{"priority":"standard"}`,
-			PeriodCreditNanousd: 30000000000,
-			SortOrder:           20,
-			IsActive:            true,
-			PermissionGroupID:   copyUintPointer(defaultGroupID),
-		},
-		{
-			Code:                "max",
-			Name:                "Max",
-			Description:         "中度使用套餐",
-			FeatureJSON:         `{"priority":"advanced"}`,
-			PeriodCreditNanousd: 75000000000,
-			SortOrder:           30,
-			IsActive:            true,
-			PermissionGroupID:   copyUintPointer(defaultGroupID),
-		},
-		{
-			Code:                "ultra",
-			Name:                "Ultra",
-			Description:         "重度使用套餐",
-			FeatureJSON:         `{"priority":"premium"}`,
-			PeriodCreditNanousd: 300000000000,
-			SortOrder:           40,
-			IsActive:            true,
-			PermissionGroupID:   copyUintPointer(defaultGroupID),
-		},
-	}
-	return db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(&plans).Error; err != nil {
-			return err
-		}
-
-		planIDByCode := make(map[string]uint, len(plans))
-		for _, item := range plans {
-			planIDByCode[item.Code] = item.ID
-		}
-
-		prices := []models.BillingPrice{
-			{PlanID: planIDByCode["free"], Code: "free-default", BillingInterval: models.BillingIntervalLifetime, Currency: "USD", AmountCents: 0, IsActive: true, IsDefault: true},
-			{PlanID: planIDByCode["pro"], Code: "pro-monthly", BillingInterval: models.BillingIntervalMonth, Currency: "USD", AmountCents: 2000, IsActive: true, IsDefault: true},
-			{PlanID: planIDByCode["max"], Code: "max-monthly", BillingInterval: models.BillingIntervalMonth, Currency: "USD", AmountCents: 5000, IsActive: true, IsDefault: true},
-			{PlanID: planIDByCode["ultra"], Code: "ultra-monthly", BillingInterval: models.BillingIntervalMonth, Currency: "USD", AmountCents: 20000, IsActive: true, IsDefault: true},
-		}
-		return tx.Create(&prices).Error
-	})
-}
-
-func defaultPermissionGroupID(db *gorm.DB) (*uint, error) {
-	var group models.PermissionGroup
-	if err := db.Where("is_default = ?", true).Order("id ASC").First(&group).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, nil
-		}
-		return nil, err
-	}
-	return &group.ID, nil
-}
-
-func bindBillingPlansToDefaultGroup(db *gorm.DB, defaultGroupID *uint) error {
-	if defaultGroupID == nil {
-		return nil
-	}
-	return db.Model(&models.BillingPlan{}).
-		Where("permission_group_id IS NULL").
-		Update("permission_group_id", *defaultGroupID).Error
-}
-
-func clearDefaultPermissionGroupUsers(db *gorm.DB) error {
-	defaultGroupIDs := db.Model(&models.PermissionGroup{}).
-		Select("id").
-		Where("is_default = ?", true)
-	return db.Where("group_id IN (?)", defaultGroupIDs).
-		Delete(&models.PermissionGroupUserAccess{}).Error
-}
-
-func copyUintPointer(value *uint) *uint {
-	if value == nil {
-		return nil
-	}
-	copied := *value
-	return &copied
+	return nil
 }

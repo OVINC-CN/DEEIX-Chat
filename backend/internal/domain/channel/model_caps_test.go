@@ -80,30 +80,6 @@ func TestResolveModelCapsWithFallbackOnlyChangesUnknownModels(t *testing.T) {
 	}
 }
 
-func TestCompactionThresholdUsesEffectiveBudgetPercentage(t *testing.T) {
-	const fallbackWindow = 256_000
-	wantBudget := fallbackWindow - defaultMaxOutputTokens - autocompactBufferTokens
-	wantThreshold := int64(wantBudget * 80 / 100)
-
-	got := CompactionThresholdFromCapabilitiesWithFallback(
-		"enterprise-private-v2",
-		"",
-		fallbackWindow,
-		80,
-	)
-	if got != wantThreshold {
-		t.Fatalf("threshold = %d, want %d", got, wantThreshold)
-	}
-	if disabled := CompactionThresholdFromCapabilitiesWithFallback(
-		"enterprise-private-v2",
-		"",
-		fallbackWindow,
-		0,
-	); disabled != 0 {
-		t.Fatalf("disabled threshold = %d, want 0", disabled)
-	}
-}
-
 func TestModelCapsFromCapabilitiesOverridesNameInference(t *testing.T) {
 	resolved := ResolveModelCapsFromCapabilitiesWithFallback("custom-enterprise-model", `{
 		"contextWindow": 64000,

@@ -82,10 +82,6 @@ import {
 } from "./streamdown-icons";
 import { escapeUnsupportedInlineHTMLRehypePlugin } from "./streamdown-raw-html";
 import { normalizeBareURLRehypePlugin } from "./streamdown-url-normalize";
-import { scanUIBlockFences, UI_WIDGET_FENCE_LANGUAGE, widgetKey } from "@deeix/core";
-import { UIWidgetCompletionProvider } from "./ui-blocks";
-import { UIBlockOpenProvider } from "./ui-blocks/ui-block-actions";
-import { type UIBlockStateBinding, UIBlockStateProvider, useMessageUIBlockStateBinding } from "./ui-blocks/ui-block-state";
 import { useMarkdownCopy } from "./use-markdown-copy";
 
 type StreamdownRenderProps = {
@@ -99,17 +95,10 @@ type StreamdownRenderProps = {
   artifactActions?: MarkdownArtifactActions;
   // Persisted state of the interactive component blocks in this content; absent
   // when the surface has no conversation to restore from (share page, preview).
-  uiBlockState?: UIBlockStateBinding;
 };
 
 // Interactive component blocks read and write their own state through this
 // context; without a binding they stay local to the component instance.
-function UIBlockStateHost({ uiBlockState, children }: { uiBlockState?: UIBlockStateBinding; children: React.ReactNode }) {
-  if (!uiBlockState) {
-    return children;
-  }
-  return <UIBlockStateProvider binding={uiBlockState}>{children}</UIBlockStateProvider>;
-}
 
 type StreamdownFeatureFlags = {
   code: boolean;
@@ -750,26 +739,11 @@ export const StreamdownRender = React.memo(function StreamdownRender({
   autoExpandThinking = false,
   imageActions,
   artifactActions,
-  uiBlockState,
 }: StreamdownRenderProps) {
   const normalizedContent = React.useMemo(() => {
     const normalized = normalizeStreamdownContent(content, sourcePositions, streaming);
     return variant === "user" ? normalizeUserLineBreaks(normalized) : normalized;
   }, [content, sourcePositions, streaming, variant]);
-  // Read from the text the blocks are rendered from, so keys match the host's.
-  const messageUIBlockState = useMessageUIBlockStateBinding(uiBlockState, normalizedContent);
-  // Illustrations whose fence is closed render while the rest still streams.
-  const completeWidgets = React.useMemo(
-    () =>
-      new Set(
-        normalizedContent.includes(UI_WIDGET_FENCE_LANGUAGE)
-          ? scanUIBlockFences(normalizedContent)
-              .filter((fence) => fence.kind === "widget" && fence.closed)
-              .map((fence) => widgetKey(fence.body))
-          : [],
-      ),
-    [normalizedContent],
-  );
   const { plugins, mermaidPending } = useStreamdownPlugins(normalizedContent);
   const segments = React.useMemo(
     () =>
@@ -849,9 +823,6 @@ export const StreamdownRender = React.memo(function StreamdownRender({
           {markdownSegments.map((segment, index) => (
             <MarkdownArtifactActionsContext.Provider key={`markdown-${index}`} value={artifactActions ?? null}>
               <MarkdownImageActionsContext.Provider value={imageActions ?? null}>
-                <UIWidgetCompletionProvider complete={completeWidgets}>
-                <UIBlockOpenProvider open={artifactActions?.onOpenUIBlock ?? null}>
-                <UIBlockStateHost uiBlockState={messageUIBlockState}>
                   <HTMLInlineMarkdownProvider
                     className={activeMarkdownClassName}
                     components={components}
@@ -880,9 +851,6 @@ export const StreamdownRender = React.memo(function StreamdownRender({
                       {segment.content}
                     </Streamdown>
                   </HTMLInlineMarkdownProvider>
-                </UIBlockStateHost>
-                </UIBlockOpenProvider>
-                </UIWidgetCompletionProvider>
               </MarkdownImageActionsContext.Provider>
             </MarkdownArtifactActionsContext.Provider>
           ))}

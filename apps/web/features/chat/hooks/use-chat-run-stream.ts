@@ -1,10 +1,8 @@
 "use client";
 
-import { UI_BLOCK_FORMAT_VERSION } from "@deeix/core";
 import { splitControlSelections } from "@/features/chat/model/chat-model-controls";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { toast } from "sonner";
 import type { ChatSubmitTask } from "@/features/chat/model/chat-task";
 import { buildMediaImagePreviewMarkdown } from "@/features/chat/model/media-image-preview";
 import { mergeProcessTraceSnapshot, toPendingProcessTrace } from "@/features/chat/model/message-submit";
@@ -27,12 +25,10 @@ import type {
   MediaImageRequest,
   MediaVideoExtensionRequest,
   MediaVideoRequest,
-  MessageUIStateInput,
   SendMessageRequest,
   SendMessageResult,
   StreamMessageEvent,
 } from "@/shared/api/conversation-types";
-import type { SkillSummaryDTO } from "@/shared/api/skills-types";
 
 // Streaming execution of a single generation: register stream event callbacks, dispatch the request by task type, and settle the exchange on completion.
 export function useChatRunStream({
@@ -73,11 +69,6 @@ export function useChatRunStream({
       options,
       effectiveAttachments,
       platformModelName,
-      selectedToolIDs,
-      selectedSkills,
-      selectedKnowledgeBaseIDs,
-      uiComponentIDs,
-      uiStates,
       htmlVisualPromptEnabled,
       parentMessagePublicID,
       sourceMessagePublicID,
@@ -94,11 +85,6 @@ export function useChatRunStream({
       options: ConversationOptions;
       effectiveAttachments: PendingAttachment[];
       platformModelName: string;
-      selectedToolIDs: number[];
-      selectedSkills: SkillSummaryDTO[];
-      selectedKnowledgeBaseIDs: string[];
-      uiComponentIDs: number[];
-      uiStates?: MessageUIStateInput[];
       htmlVisualPromptEnabled: boolean;
       parentMessagePublicID: string | null;
       sourceMessagePublicID: string | null;
@@ -151,16 +137,7 @@ export function useChatRunStream({
             assistantText: previewMarkdown,
           }));
         },
-        onCompactDone: (event) => {
-          updatePendingExchange(exchangeKey, (current) => ({
-            ...current,
-            compactDone: {
-              method: event.method,
-              freed_tokens: event.freed_tokens,
-              summary_preview: event.summary_preview,
-            },
-          }));
-        },
+
         onProcessUpdate: (event) => {
           updatePendingExchange(exchangeKey, (current) => ({
             ...current,
@@ -199,43 +176,6 @@ export function useChatRunStream({
               event.reasoning_tokens > 0 ? event.reasoning_tokens : current.assistantReasoningTokens,
           }));
         },
-        onModerationChecking: () => {
-          updatePendingExchange(exchangeKey, (current) => ({
-            ...current,
-            assistantFileProc: true,
-            assistantActivityLabel: t("moderationChecking"),
-          }));
-        },
-        onModerationBlocked: (event) => {
-          const categories = Array.isArray(event.categories) ? event.categories : [];
-          updatePendingExchange(exchangeKey, (current) => ({
-            ...current,
-            assistantPending: false,
-            assistantStreaming: false,
-            assistantFileProc: false,
-            assistantActivityLabel: undefined,
-            assistantText: "",
-            assistantAttachments: [],
-            assistantProcessTrace: undefined,
-            assistantStatus: "blocked",
-            assistantErrorCode: "content_moderation.blocked",
-            assistantErrorMessage: t("moderationBlocked"),
-            assistantInlineAlert: {
-              title: t("moderationBlocked"),
-              message: [
-                t("moderationBlockedDescription"),
-                event.eventID ? t("moderationEventId", { id: event.eventID }) : "",
-                categories.length > 0 ? t("moderationCategories", { categories: categories.join(", ") }) : "",
-                event.billedReason ? t("moderationBlockedBilled") : "",
-              ]
-                .filter(Boolean)
-                .join("\n"),
-            },
-          }));
-          toast.error(t("moderationBlocked"), {
-            description: t("moderationBlockedDescription"),
-          });
-        },
       };
 
       // Control selections only apply to chat; media requests keep their raw task options.
@@ -258,13 +198,7 @@ export function useChatRunStream({
           contentType: effectiveAttachments.length > 0 ? "mixed" : "text",
           content,
           controls,
-          selectedToolIDs: selectedToolIDs.length > 0 ? selectedToolIDs : undefined,
-          skillIDs: selectedSkills.length > 0 ? selectedSkills.map((skill) => skill.id) : undefined,
-          knowledgeBaseIDs: selectedKnowledgeBaseIDs,
           htmlVisualPrompt: htmlVisualPromptEnabled || undefined,
-          uiComponentIDs: uiComponentIDs.length > 0 ? uiComponentIDs : undefined,
-          uiBlockVersion: uiComponentIDs.length > 0 ? UI_BLOCK_FORMAT_VERSION : undefined,
-          uiStates: uiStates && uiStates.length > 0 ? uiStates : undefined,
         };
         completed = await streamConversationMessage(token, conversationID, chatPayload, streamOptions);
       } else if (submitTask === "video_generation") {

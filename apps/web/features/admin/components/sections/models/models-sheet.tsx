@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState, useEffect, useMemo, useRef } from "react";
-import { Check, ChevronDownIcon, CircleHelp, Plus, ShieldAlert, Trash2 } from "lucide-react";
+import { Check, ChevronDownIcon, CircleHelp, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useLocale, useTranslations } from "next-intl";
 
@@ -46,30 +46,25 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { SpinnerLabel } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { FeatureGate, useFeature } from "@/shared/capabilities";
-import { resolveAutomaticModelContextWindow } from "@/features/admin/model/openrouter-model-catalog";
+import { editableModelCapabilities } from "@/features/admin/model/capabilities-json";
 import { useAdminModelsCapabilityContext } from "@/features/admin/hooks/use-admin-models-capability-context";
 import { useAdminModelsOpenrouterCatalog } from "@/features/admin/hooks/use-admin-models-openrouter-catalog";
-import { useAdminModelsPermissionGroups } from "@/features/admin/hooks/use-admin-models-permission-groups";
 import { useAdminModelsSheetSources } from "@/features/admin/hooks/use-admin-models-sheet-sources";
 import {
   type AdminModelSheetForm,
   FOLLOW_VENDOR_GROUP,
-  isSameContextWindowTarget,
   useAdminModelsSheetSubmit,
 } from "@/features/admin/hooks/use-admin-models-sheet-submit";
 import {
   ADMIN_LLM_ADAPTERS,
   isAdminLLMAdapter,
   isAdminLLMModelAccessScope,
-  isAdminLLMModelCbPolicyMode,
   isAdminLLMStatus,
 } from "@/features/admin/model/admin-unions";
 import {
@@ -104,28 +99,15 @@ import {
   setImageStreamEnabledInCapabilities,
 } from "@/features/admin/components/sections/models/models-capabilities-config";
 import {
-  modelContextWindowOverride,
-  normalizeCatalogContextWindow,
-  setModelContextWindowInCapabilities,
-} from "@/features/admin/model/model-context-window";
-import {
   DEFAULT_MODEL_SOURCE_BIND_DRAFT,
   createModelSourceBindDraftRow,
   modelSourceBindDraftHasSelection,
   type ModelSourceBindDraftRow,
 } from "@/features/admin/model/models-source-binding";
-import { PermissionGroupSelector } from "@/features/admin/components/shared/permission-group-selector";
-import { ModelContextWindowField } from "@/features/admin/components/sections/models/models-context-window-field";
 import { ModelModalitiesField } from "@/features/admin/components/sections/models/models-modalities-field";
-import { ModelReasoningField } from "@/features/admin/components/sections/models/models-reasoning-field";
 import { ModelsCatalogSyncButton } from "@/features/admin/components/sections/models/models-catalog-sync-button";
 import { useAdminModelsCatalogSync } from "@/features/admin/hooks/use-admin-models-catalog-sync";
 import { useAdminModelsCatalogResolve } from "@/features/admin/hooks/use-admin-models-catalog-resolve";
-import {
-  type ModelReasoningDeclaration,
-  modelReasoningOverride,
-  setModelReasoningInCapabilities,
-} from "@/features/admin/model/model-reasoning";
 import {
   type ModelModality,
   modelInputModalitiesOverride,
@@ -156,24 +138,6 @@ const IMAGE_MEDIA_PROTOCOLS = new Set([
   "xai_image_edits",
 ]);
 
-function formatCircuitUntil(until: string, locale: string): string {
-  const raw = until.trim();
-  if (!raw) {
-    return "-";
-  }
-  const timestamp = Number(raw);
-  const date = Number.isFinite(timestamp) && timestamp > 0 ? new Date(timestamp * 1000) : new Date(raw);
-  if (Number.isNaN(date.getTime())) {
-    return raw;
-  }
-  return new Intl.DateTimeFormat(locale, {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
-}
-
 function buildInitialState(target: AdminLLMModelDTO | null): FormState {
   if (!target) {
     return {
@@ -183,14 +147,8 @@ function buildInitialState(target: AdminLLMModelDTO | null): FormState {
       kinds: [],
       icon: "",
       capabilitiesJSON: "",
-      systemPrompt: "",
       accessScope: "public",
       status: "active",
-      description: "",
-      cbPolicyMode: "default",
-      cbFailureThreshold: "0",
-      cbDurationMin: "0",
-      cbWindowMin: "0",
     };
   }
   let kinds: string[] = [];
@@ -201,25 +159,14 @@ function buildInitialState(target: AdminLLMModelDTO | null): FormState {
     displayGroupID: target.displayGroupID ? String(target.displayGroupID) : FOLLOW_VENDOR_GROUP,
     kinds,
     icon: target.icon ?? "",
-    capabilitiesJSON: normalizeCapabilitiesText(target.capabilitiesJSON),
-    systemPrompt: target.systemPrompt ?? "",
+    capabilitiesJSON: editableModelCapabilities(target.capabilitiesJSON),
     accessScope: target.accessScope === "internal" ? "internal" : "public",
     status: target.status,
-    description: target.description ?? "",
-    cbPolicyMode: target.cbPolicyMode === "enforced" ? "enforced" : "default",
-    cbFailureThreshold: String(target.cbFailureThreshold ?? 0),
-    cbDurationMin: String(target.cbDurationMin ?? 0),
-    cbWindowMin: String(target.cbWindowMin ?? 0),
   };
 }
 
 function normalizeVendorValue(value: string): string {
   return value.trim().toLowerCase();
-}
-
-function normalizeCapabilitiesText(value: string | null | undefined): string {
-  const trimmed = value?.trim() ?? "";
-  return trimmed === "{}" ? "" : trimmed;
 }
 
 function VendorOptionIcon({
@@ -273,7 +220,7 @@ export function ModelSheet({ open, mode, target, models, vendors, displayGroups,
   const [expandedSections, setExpandedSections] = useState<string[]>([]);
   const [showCapabilitiesJSONAdvanced, setShowCapabilitiesJSONAdvanced] = useState(false);
   const sheetContentRef = useRef<HTMLDivElement | null>(null);
-  const { nativeTools, capabilitySourceModels, contextWindowFallbackTokens } = useAdminModelsCapabilityContext({ open, models });
+  const { nativeTools, capabilitySourceModels } = useAdminModelsCapabilityContext({ open, models });
   const { openRouterCatalog, loadOpenRouterCatalog, replaceOpenRouterCatalog } = useAdminModelsOpenrouterCatalog(open);
   const [catalogRevision, setCatalogRevision] = useState(0);
   const bumpCatalogRevision = useCallback(() => setCatalogRevision((value) => value + 1), []);
@@ -292,24 +239,11 @@ export function ModelSheet({ open, mode, target, models, vendors, displayGroups,
     upstreamModelsLoadingByID,
     loadUpstreamModels,
   } = useAdminModelsSheetSources({ open, mode, target });
-  const multiUser = useFeature("multiUser");
-  const {
-    permissionGroups,
-    manualPermissionGroupIDs,
-    setManualPermissionGroupIDs,
-    matchedPermissionGroupIDs,
-    effectivePermissionGroupIDs,
-    permissionGroupsUnassigned,
-    permissionGroupsLoading,
-    saveModelPermissionGroups,
-  } = useAdminModelsPermissionGroups({ open, mode, target, multiUser });
   const { pending, submit } = useAdminModelsSheetSubmit({
     mode,
     target,
     openRouterCatalog,
     loadOpenRouterCatalog,
-    manualPermissionGroupIDs,
-    saveModelPermissionGroups,
     onClose,
     onSuccess,
   });
@@ -332,49 +266,8 @@ export function ModelSheet({ open, mode, target, models, vendors, displayGroups,
     protocols: routeProtocols,
     capabilitiesJSON: form.capabilitiesJSON,
   }, catalogRevision);
-  const contextWindowOverride = useMemo(
-    () => modelContextWindowOverride(form.capabilitiesJSON),
-    [form.capabilitiesJSON],
-  );
-  const effectiveContextWindow = useMemo(() => {
-    if (contextWindowOverride !== null) {
-      return contextWindowOverride;
-    }
-    // Same order as the value written on save: models.dev, then OpenRouter, then what the server resolved before.
-    const modelsDevContextWindow = normalizeCatalogContextWindow(catalogResolution.result?.contextWindow);
-    if (modelsDevContextWindow !== null) {
-      return modelsDevContextWindow;
-    }
-    if (openRouterCatalog.status === "loaded") {
-      const resolved = resolveAutomaticModelContextWindow(
-        openRouterCatalog.items,
-        form.platformModelName,
-        form.vendor,
-      );
-      if (resolved !== null) {
-        return resolved;
-      }
-    }
-    const targetUnchanged = isSameContextWindowTarget(target, form.platformModelName, form.vendor);
-    if (targetUnchanged && target?.contextWindow) {
-      return target.contextWindow;
-    }
-    return contextWindowFallbackTokens;
-  }, [
-    catalogResolution.result?.contextWindow,
-    contextWindowFallbackTokens,
-    contextWindowOverride,
-    form.platformModelName,
-    form.vendor,
-    openRouterCatalog,
-    target,
-  ]);
   const inputModalitiesOverride = useMemo(
     () => modelInputModalitiesOverride(form.capabilitiesJSON),
-    [form.capabilitiesJSON],
-  );
-  const reasoningOverride = useMemo(
-    () => modelReasoningOverride(form.capabilitiesJSON),
     [form.capabilitiesJSON],
   );
   function applyCapabilitiesJSON(nextValue: string | null): boolean {
@@ -387,19 +280,6 @@ export function ModelSheet({ open, mode, target, models, vendors, displayGroups,
   }
   function updateInputModalitiesOverride(value: ModelModality[] | null): boolean {
     return applyCapabilitiesJSON(setModelInputModalitiesInCapabilities(form.capabilitiesJSON, value));
-  }
-  function updateReasoningOverride(value: ModelReasoningDeclaration | null): boolean {
-    return applyCapabilitiesJSON(setModelReasoningInCapabilities(form.capabilitiesJSON, value));
-  }
-
-  function updateContextWindowOverride(value: number | null): boolean {
-    const nextValue = setModelContextWindowInCapabilities(form.capabilitiesJSON, value);
-    if (nextValue === null) {
-      toast.error(t("sheet.capabilitiesQuick.invalidJSON"));
-      return false;
-    }
-    setField("capabilitiesJSON", nextValue);
-    return true;
   }
 
   function toggleKind(kind: string) {
@@ -553,8 +433,6 @@ export function ModelSheet({ open, mode, target, models, vendors, displayGroups,
   }
   const imageStreamEnabled = imageStreamEnabledFromCapabilities(form.capabilitiesJSON);
   const showImageStreamControl = routeProtocols.some((protocol) => IMAGE_MEDIA_PROTOCOLS.has(protocol.trim()));
-  const showPermissionGroupUnassigned =
-    !permissionGroupsLoading && permissionGroupsUnassigned && effectivePermissionGroupIDs.length === 0;
 
   function updateImageStreamEnabled(enabled: boolean) {
     const nextValue = setImageStreamEnabledInCapabilities(form.capabilitiesJSON, enabled);
@@ -606,7 +484,6 @@ export function ModelSheet({ open, mode, target, models, vendors, displayGroups,
     if (iconUploading) return;
     await submit({
       form,
-      contextWindowOverride,
       routeProtocols,
       bindRows,
       normalizeCapabilities: (capabilitiesJSON) => normalizeModelCapabilitiesJSON(capabilitiesJSON, nativeTools, routeProtocols),
@@ -737,7 +614,6 @@ export function ModelSheet({ open, mode, target, models, vendors, displayGroups,
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="text-xs leading-5 text-muted-foreground">{t("sheet.displayGroupDescription")}</p>
               </div>
 
               <div className="min-w-0 space-y-1">
@@ -816,6 +692,25 @@ export function ModelSheet({ open, mode, target, models, vendors, displayGroups,
                   </p>
                 ) : null}
               </div>
+
+              <div className="min-w-0 space-y-1">
+                <Label htmlFor="model-access-scope" className="text-xs font-normal text-muted-foreground">{t("sheet.accessScope")}</Label>
+                <Select
+                  value={form.accessScope}
+                  onValueChange={(v) => {
+                    if (isAdminLLMModelAccessScope(v)) setField("accessScope", v);
+                  }}
+                  disabled={pending}
+                >
+                  <SelectTrigger id="model-access-scope">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="public">{t("accessScope.public")}</SelectItem>
+                    <SelectItem value="internal">{t("accessScope.internal")}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
 
             <Accordion
@@ -846,18 +741,6 @@ export function ModelSheet({ open, mode, target, models, vendors, displayGroups,
                     resolution={catalogResolution.result}
                     disabled={pending}
                     onChange={updateInputModalitiesOverride}
-                  />
-                  <ModelContextWindowField
-                    value={contextWindowOverride}
-                    effectiveValue={effectiveContextWindow}
-                    disabled={pending}
-                    onChange={updateContextWindowOverride}
-                  />
-                  <ModelReasoningField
-                    override={reasoningOverride}
-                    resolution={catalogResolution.result}
-                    disabled={pending}
-                    onChange={updateReasoningOverride}
                   />
                   {showImageStreamControl ? (
                     <div className="pb-1">
@@ -927,159 +810,6 @@ export function ModelSheet({ open, mode, target, models, vendors, displayGroups,
                       />
                     </div>
                   ) : null}
-                </AccordionContent>
-              </AccordionItem>
-
-              <AccordionItem value="circuit-breaker" className="border-border/60">
-                <AccordionTrigger className="h-11 items-center py-0 text-xs font-normal text-muted-foreground hover:text-foreground hover:no-underline data-[state=open]:font-medium data-[state=open]:text-foreground [&_.accordion-trigger-icon]:translate-y-0">
-                  {t("sheet.circuitBreak")}
-                </AccordionTrigger>
-                <AccordionContent className="space-y-3 pb-4 pt-0">
-                  <p className="text-xs leading-5 text-muted-foreground">
-                    {t("sheet.circuitBreakDescription")}
-                  </p>
-                  <div className="grid min-w-0 grid-cols-1 gap-3">
-                    <div className="space-y-1">
-                      <Label className="text-xs font-normal text-muted-foreground" htmlFor="model-cb-policy-mode">
-                        {t("sheet.circuitPolicyMode")}
-                      </Label>
-                      <Select
-                        value={form.cbPolicyMode}
-                        onValueChange={(v) => {
-                          if (isAdminLLMModelCbPolicyMode(v)) setField("cbPolicyMode", v);
-                        }}
-                        disabled={pending}
-                      >
-                        <SelectTrigger id="model-cb-policy-mode">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="default">{t("sheet.circuitPolicyDefault")}</SelectItem>
-                          <SelectItem value="enforced">{t("sheet.circuitPolicyEnforced")}</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-xs font-normal text-muted-foreground" htmlFor="model-cb-failure-threshold">
-                        {t("sheet.failureThreshold")}
-                      </Label>
-                      <Input
-                        id="model-cb-failure-threshold"
-                        type="number"
-                        min={0}
-                        step={1}
-                        value={form.cbFailureThreshold}
-                        onChange={(e) => setField("cbFailureThreshold", e.target.value)}
-                        disabled={pending}
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-xs font-normal text-muted-foreground" htmlFor="model-cb-duration-min">
-                        {t("sheet.circuitDuration")}
-                      </Label>
-                      <Input
-                        id="model-cb-duration-min"
-                        type="number"
-                        min={0}
-                        step={1}
-                        value={form.cbDurationMin}
-                        onChange={(e) => setField("cbDurationMin", e.target.value)}
-                        disabled={pending}
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-xs font-normal text-muted-foreground" htmlFor="model-cb-window-min">
-                        {t("sheet.circuitWindow")}
-                      </Label>
-                      <Input
-                        id="model-cb-window-min"
-                        type="number"
-                        min={0}
-                        step={1}
-                        value={form.cbWindowMin}
-                        onChange={(e) => setField("cbWindowMin", e.target.value)}
-                        disabled={pending}
-                      />
-                    </div>
-                  </div>
-                </AccordionContent>
-              </AccordionItem>
-
-              <AccordionItem value="other" className="border-border/60">
-                <AccordionTrigger className="h-11 items-center py-0 text-xs font-normal text-muted-foreground hover:text-foreground hover:no-underline data-[state=open]:font-medium data-[state=open]:text-foreground [&_.accordion-trigger-icon]:translate-y-0">
-                  {t("sheet.otherInfo")}
-                </AccordionTrigger>
-                <AccordionContent className="space-y-4 pb-4 pt-0">
-                  <div className="space-y-1">
-                    <Label className="text-xs font-normal text-muted-foreground">{t("sheet.accessScope")}</Label>
-                    <Select
-                      value={form.accessScope}
-                      onValueChange={(v) => {
-                        if (isAdminLLMModelAccessScope(v)) setField("accessScope", v);
-                      }}
-                      disabled={pending}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="public">{t("accessScope.public")}</SelectItem>
-                        <SelectItem value="internal">{t("accessScope.internal")}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <FeatureGate feature="multiUser">
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-normal text-muted-foreground">
-                        {t("sheet.permissionGroups")}
-                      </Label>
-                      <PermissionGroupSelector
-                        groups={permissionGroups}
-                        selectedIDs={manualPermissionGroupIDs}
-                        matchedIDs={matchedPermissionGroupIDs}
-                        disabled={pending}
-                        loading={permissionGroupsLoading}
-                        placeholder={t("sheet.permissionGroupsPlaceholder")}
-                        emptyLabel={t("sheet.permissionGroupsEmpty")}
-                        autoBadgeLabel={t("sheet.permissionGroupsAutoBadge")}
-                        onSelectedIDsChange={setManualPermissionGroupIDs}
-                      />
-                      <p className={cn("text-[11px] leading-4", showPermissionGroupUnassigned ? "text-destructive" : "text-muted-foreground")}>
-                        {showPermissionGroupUnassigned
-                          ? t("sheet.permissionGroupsUnassigned")
-                          : t("sheet.permissionGroupsDescription")}
-                      </p>
-                    </div>
-                  </FeatureGate>
-
-                  <div className="space-y-1">
-                    <Label className="text-xs font-normal text-muted-foreground" htmlFor="model-desc">{t("sheet.description")}</Label>
-                    <Textarea
-                      id="model-desc"
-                      value={form.description}
-                      placeholder={t("sheet.descriptionPlaceholder")}
-                      className="h-20 resize-none overflow-y-auto [field-sizing:fixed]"
-                      onChange={(e) => setField("description", e.target.value)}
-                      disabled={pending}
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label className="text-xs font-normal text-muted-foreground" htmlFor="model-system-prompt">{t("sheet.systemPrompt")}</Label>
-                    <Textarea
-                      id="model-system-prompt"
-                      value={form.systemPrompt}
-                      placeholder={t("sheet.systemPromptPlaceholder")}
-                      className="h-28 resize-none overflow-y-auto [field-sizing:fixed]"
-                      onChange={(e) => setField("systemPrompt", e.target.value)}
-                      disabled={pending}
-                      maxLength={20000}
-                    />
-                    <p className="mt-1 text-[11px] text-muted-foreground">
-                      {t("sheet.systemPromptDescription")}
-                    </p>
-                  </div>
                 </AccordionContent>
               </AccordionItem>
 
@@ -1329,22 +1059,7 @@ export function ModelSheet({ open, mode, target, models, vendors, displayGroups,
                               </span>
                             </div>
                             <div className="flex shrink-0 items-center">
-                              {src.circuitOpen ? (
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <ShieldAlert
-                                      className="size-4 text-destructive"
-                                      aria-label={t("status.circuitOpen")}
-                                    />
-                                  </TooltipTrigger>
-                                  <TooltipContent side="top" className="text-xs">
-                                    <div className="space-y-1">
-                                      <div>{t("status.circuitOpen")}</div>
-                                      <div>{t("sources.circuitUntil", { time: formatCircuitUntil(src.circuitUntil, locale) })}</div>
-                                    </div>
-                                  </TooltipContent>
-                                </Tooltip>
-                              ) : src.status === "inactive" || src.upstreamStatus === "inactive" || src.upstreamModelStatus === "inactive" ? (
+                              {src.status === "inactive" || src.upstreamStatus === "inactive" || src.upstreamModelStatus === "inactive" ? (
                                 <Badge variant="ghost" className="h-5 rounded-md px-1.5 text-[10px] font-normal text-muted-foreground">
                                   {t("status.inactive")}
                                 </Badge>

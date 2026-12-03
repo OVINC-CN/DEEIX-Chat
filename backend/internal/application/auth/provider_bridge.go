@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
@@ -28,8 +27,6 @@ const (
 	ProviderAuthWebClientID = "deeix-web"
 	// ProviderAuthNativeClientID 标识提供方交接请求中的原生客户端。
 	ProviderAuthNativeClientID = "com.deeix.chat.native"
-	// ProviderAuthDesktopClientID 标识提供方交接请求中的桌面客户端。
-	ProviderAuthDesktopClientID = "com.deeix.chat.desktop"
 
 	providerAuthBridgeAudience = "provider_auth_bridge_v1"
 	providerAuthTransactionTTL = 10 * time.Minute
@@ -394,18 +391,6 @@ func (s *Service) validateProviderAuthClientRedirect(slug string, clientID strin
 	case ProviderAuthNativeClientID:
 		if trimmedRedirectURI != providerAuthNativeRedirect {
 			return ErrProviderNativeRedirectInvalid
-		}
-		return nil
-	case ProviderAuthDesktopClientID:
-		parsed, err := url.Parse(trimmedRedirectURI)
-		if err != nil || parsed.Scheme != "http" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
-			return ErrProviderDesktopRedirectInvalid
-		}
-		if !isLoopbackHost(parsed.Hostname()) || parsed.Port() == "" || parsed.Path != "/oauth/callback" {
-			return ErrProviderDesktopRedirectInvalid
-		}
-		if port, portErr := strconv.Atoi(parsed.Port()); portErr != nil || port < 1 || port > 65535 {
-			return ErrProviderDesktopRedirectInvalid
 		}
 		return nil
 	default:

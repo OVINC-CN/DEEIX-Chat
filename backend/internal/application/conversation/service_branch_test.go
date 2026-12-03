@@ -58,34 +58,6 @@ func buildBranchContextMessages(count int) []model.Message {
 	return messages
 }
 
-func TestLoadMessageBranchContextStopsAtVerifiedSnapshotBoundary(t *testing.T) {
-	messages := buildBranchContextMessages(600)
-	repo := &branchContextRepositoryStub{messages: messages}
-	service := &Service{repo: repo, logger: zap.NewNop()}
-	parentID := uint(600)
-	branch := &messageBranchState{ParentMessageID: &parentID}
-	snapshot := &model.ContextSnapshot{
-		SummaryText:           "summary",
-		CoveredUntilMessageID: 300,
-		CoveredUntilPublicID:  "message_300",
-		CoveragePathHash:      "verified",
-		CoveredMessageCount:   300,
-	}
-
-	if err := service.loadMessageBranchContext(t.Context(), 9, branch, snapshot); err != nil {
-		t.Fatalf("loadMessageBranchContext() error = %v", err)
-	}
-	if repo.calls != 2 {
-		t.Fatalf("expected two bounded ancestor pages, got %d", repo.calls)
-	}
-	if len(branch.ExistingMessages) != 301 {
-		t.Fatalf("expected boundary through leaf, got %d messages", len(branch.ExistingMessages))
-	}
-	if branch.ExistingMessages[0].ID != 300 || branch.ExistingMessages[len(branch.ExistingMessages)-1].ID != 600 {
-		t.Fatalf("expected active path 300..600, got %d..%d", branch.ExistingMessages[0].ID, branch.ExistingMessages[len(branch.ExistingMessages)-1].ID)
-	}
-}
-
 func TestLoadMessageBranchContextReadsRootWithoutSnapshot(t *testing.T) {
 	messages := buildBranchContextMessages(600)
 	repo := &branchContextRepositoryStub{messages: messages}
@@ -93,7 +65,7 @@ func TestLoadMessageBranchContextReadsRootWithoutSnapshot(t *testing.T) {
 	parentID := uint(600)
 	branch := &messageBranchState{ParentMessageID: &parentID}
 
-	if err := service.loadMessageBranchContext(t.Context(), 9, branch, nil); err != nil {
+	if err := service.loadMessageBranchContext(t.Context(), 9, branch); err != nil {
 		t.Fatalf("loadMessageBranchContext() error = %v", err)
 	}
 	if repo.calls != 3 {
@@ -399,7 +371,7 @@ func TestCanceledAssistantDoesNotTruncatePriorDefaultContext(t *testing.T) {
 	service := &Service{repo: repo, logger: zap.NewNop()}
 	branch := &messageBranchState{ParentMessageID: &canceledAssistantID}
 
-	if err := service.loadMessageBranchContext(t.Context(), 9, branch, nil); err != nil {
+	if err := service.loadMessageBranchContext(t.Context(), 9, branch); err != nil {
 		t.Fatalf("loadMessageBranchContext() error = %v", err)
 	}
 	currentUser := &model.Message{

@@ -6,7 +6,7 @@ export type ConversationVisibilityRule =
   | { field: string; equals: string }
   | { all: ConversationVisibilityRule[] };
 
-export type ConversationSettingsSection = "conversation" | "contextManagement" | "optionPassthrough";
+export type ConversationSettingsSection = "conversation" | "optionPassthrough";
 
 export type ConversationSettingsField = {
   section: ConversationSettingsSection;
@@ -15,25 +15,9 @@ export type ConversationSettingsField = {
     | "conversation_default_model"
     | "conversation_task_model"
     | "default_system_prompt"
-    | "ui_components_enabled"
     | "process_trace_enabled"
     | "conversation_title_prompt"
     | "conversation_labels_prompt"
-    | "context_compact_enabled"
-    | "context_token_budget_enabled"
-    | "context_max_turns"
-    | "context_window_fallback_tokens"
-    | "context_compact_trigger_percent"
-    | "context_compact_preserve_recent_turns"
-    | "context_compact_highlights_per_role"
-    | "context_compact_snippet_chars"
-    | "context_artifact_retention_days"
-    | "compact_async_enabled"
-    | "compact_llm_enabled"
-    | "compact_task_model"
-    | "compact_max_failures"
-    | "compact_system_prompt"
-    | "compact_light_prompt"
     | "model_option_policy_mode"
     | "model_option_allowed_paths"
     | "model_option_denied_paths";
@@ -49,18 +33,6 @@ export type ConversationSettingsField = {
 
 export const CONVERSATION_TASK_MODEL_FOLLOW = "follow";
 export const CONVERSATION_DEFAULT_MODEL_SYSTEM = "";
-
-export const CONTEXT_COMPACT_ENABLED_RULE: ConversationVisibilityRule = {
-  field: "chat.context_compact_enabled",
-  equals: "true",
-};
-
-export const COMPACT_LLM_ENABLED_RULE: ConversationVisibilityRule = {
-  all: [
-    CONTEXT_COMPACT_ENABLED_RULE,
-    { field: "chat.compact_llm_enabled", equals: "true" },
-  ],
-};
 
 export const DEFAULT_MODEL_OPTION_ALLOWED_PATHS = `{
   "default": [
@@ -91,7 +63,6 @@ export const DEFAULT_MODEL_OPTION_ALLOWED_PATHS = `{
   ],
   "openai_image_generations": [
     "background",
-    "moderation",
     "n",
     "output_compression",
     "output_format",
@@ -305,174 +276,10 @@ export function buildConversationSettingsFields(t: ConversationSettingsTranslato
     {
       section: "conversation",
       namespace: "chat",
-      key: "ui_components_enabled",
-      label: t("fields.uiComponentsEnabled.label"),
-      description: t("fields.uiComponentsEnabled.description"),
-      type: "bool",
-    },
-    {
-      section: "conversation",
-      namespace: "chat",
       key: "process_trace_enabled",
       label: t("fields.processTraceEnabled.label"),
       description: t("fields.processTraceEnabled.description"),
       type: "bool",
-    },
-    {
-      section: "contextManagement",
-      namespace: "chat",
-      key: "context_window_fallback_tokens",
-      label: t("fields.contextWindowFallbackTokens.label"),
-      description: t("fields.contextWindowFallbackTokens.description"),
-      type: "int",
-      placeholder: t("fields.contextWindowFallbackTokens.placeholder"),
-    },
-    {
-      section: "contextManagement",
-      namespace: "chat",
-      key: "context_token_budget_enabled",
-      label: t("fields.contextTokenBudget.label"),
-      description: t("fields.contextTokenBudget.description"),
-      type: "bool",
-    },
-    {
-      section: "contextManagement",
-      namespace: "chat",
-      key: "context_compact_enabled",
-      label: t("fields.contextCompactEnabled.label"),
-      description: t("fields.contextCompactEnabled.description"),
-      type: "bool",
-    },
-    {
-      section: "contextManagement",
-      namespace: "chat",
-      key: "context_max_turns",
-      label: t("fields.contextMaxTurns.label"),
-      description: t("fields.contextMaxTurns.description"),
-      type: "int",
-      placeholder: t("fields.contextMaxTurns.placeholder"),
-      visibleWhen: CONTEXT_COMPACT_ENABLED_RULE,
-      subgroupKey: "context_compact",
-    },
-    {
-      section: "contextManagement",
-      namespace: "chat",
-      key: "context_compact_trigger_percent",
-      label: t("fields.contextCompactTriggerPercent.label"),
-      description: t("fields.contextCompactTriggerPercent.description"),
-      type: "int",
-      placeholder: t("fields.contextCompactTriggerPercent.placeholder"),
-      valueSuffix: "%",
-      visibleWhen: CONTEXT_COMPACT_ENABLED_RULE,
-      subgroupKey: "context_compact",
-    },
-    {
-      section: "contextManagement",
-      namespace: "chat",
-      key: "context_compact_preserve_recent_turns",
-      label: t("fields.contextCompactPreserveTurns.label"),
-      description: t("fields.contextCompactPreserveTurns.description"),
-      type: "int",
-      placeholder: t("fields.contextCompactPreserveTurns.placeholder"),
-      visibleWhen: CONTEXT_COMPACT_ENABLED_RULE,
-      subgroupKey: "context_compact",
-    },
-    {
-      section: "contextManagement",
-      namespace: "chat",
-      key: "context_compact_highlights_per_role",
-      label: t("fields.contextCompactHighlightsPerRole.label"),
-      description: t("fields.contextCompactHighlightsPerRole.description"),
-      type: "int",
-      placeholder: t("fields.contextCompactHighlightsPerRole.placeholder"),
-      visibleWhen: CONTEXT_COMPACT_ENABLED_RULE,
-      subgroupKey: "context_compact",
-    },
-    {
-      section: "contextManagement",
-      namespace: "chat",
-      key: "context_compact_snippet_chars",
-      label: t("fields.contextCompactSnippetChars.label"),
-      description: t("fields.contextCompactSnippetChars.description"),
-      type: "int",
-      placeholder: t("fields.contextCompactSnippetChars.placeholder"),
-      visibleWhen: CONTEXT_COMPACT_ENABLED_RULE,
-      subgroupKey: "context_compact",
-    },
-    {
-      section: "contextManagement",
-      namespace: "chat",
-      key: "context_artifact_retention_days",
-      label: t("fields.contextArtifactRetentionDays.label"),
-      description: t("fields.contextArtifactRetentionDays.description"),
-      type: "int",
-      placeholder: t("fields.contextArtifactRetentionDays.placeholder"),
-      visibleWhen: CONTEXT_COMPACT_ENABLED_RULE,
-      subgroupKey: "context_compact",
-    },
-    {
-      section: "contextManagement",
-      namespace: "chat",
-      key: "compact_async_enabled",
-      label: t("fields.compactAsync.label"),
-      description: t("fields.compactAsync.description"),
-      type: "bool",
-      visibleWhen: CONTEXT_COMPACT_ENABLED_RULE,
-      subgroupKey: "context_compact",
-    },
-    {
-      section: "contextManagement",
-      namespace: "chat",
-      key: "compact_llm_enabled",
-      label: t("fields.compactLLM.label"),
-      description: t("fields.compactLLM.description"),
-      type: "bool",
-      visibleWhen: CONTEXT_COMPACT_ENABLED_RULE,
-      subgroupKey: "context_compact",
-    },
-    {
-      section: "contextManagement",
-      namespace: "chat",
-      key: "compact_task_model",
-      label: t("fields.compactTaskModel.label"),
-      description: t("fields.compactTaskModel.description"),
-      type: "select",
-      options: [{ label: t("taskModel.follow"), value: CONVERSATION_TASK_MODEL_FOLLOW }],
-      visibleWhen: COMPACT_LLM_ENABLED_RULE,
-      subgroupKey: "compact_llm",
-    },
-    {
-      section: "contextManagement",
-      namespace: "chat",
-      key: "compact_max_failures",
-      label: t("fields.compactMaxFailures.label"),
-      description: t("fields.compactMaxFailures.description"),
-      type: "int",
-      placeholder: t("fields.compactMaxFailures.placeholder"),
-      visibleWhen: COMPACT_LLM_ENABLED_RULE,
-      subgroupKey: "compact_llm",
-    },
-    {
-      section: "contextManagement",
-      namespace: "chat",
-      key: "compact_system_prompt",
-      label: t("fields.compactSystemPrompt.label"),
-      description: t("fields.compactSystemPrompt.description"),
-      type: "textarea",
-      placeholder: t("fields.defaultPromptPlaceholder"),
-      visibleWhen: COMPACT_LLM_ENABLED_RULE,
-      subgroupKey: "compact_llm",
-    },
-    {
-      section: "contextManagement",
-      namespace: "chat",
-      key: "compact_light_prompt",
-      label: t("fields.compactLightPrompt.label"),
-      description: t("fields.compactLightPrompt.description"),
-      type: "textarea",
-      placeholder: t("fields.defaultPromptPlaceholder"),
-      visibleWhen: COMPACT_LLM_ENABLED_RULE,
-      subgroupKey: "compact_llm",
     },
   ];
 }
@@ -503,17 +310,11 @@ export function applyConversationDefaults(settings: Record<string, string>): Rec
   if (!(result["chat.model_option_denied_paths"] ?? "").trim()) {
     result["chat.model_option_denied_paths"] = DEFAULT_MODEL_OPTION_DENIED_PATHS;
   }
-  if (!(result["chat.compact_task_model"] ?? "").trim()) {
-    result["chat.compact_task_model"] = CONVERSATION_TASK_MODEL_FOLLOW;
-  }
-  if (!(result["chat.context_artifact_retention_days"] ?? "").trim()) {
-    result["chat.context_artifact_retention_days"] = "90";
-  }
+
+
   result["chat.conversation_title_prompt"] = normalizeConversationPromptValue(result["chat.conversation_title_prompt"] ?? "");
   result["chat.conversation_labels_prompt"] = normalizeConversationPromptValue(result["chat.conversation_labels_prompt"] ?? "");
   result["chat.default_system_prompt"] = normalizeConversationPromptValue(result["chat.default_system_prompt"] ?? "");
-  result["chat.compact_system_prompt"] = normalizeConversationPromptValue(result["chat.compact_system_prompt"] ?? "");
-  result["chat.compact_light_prompt"] = normalizeConversationPromptValue(result["chat.compact_light_prompt"] ?? "");
   return result;
 }
 

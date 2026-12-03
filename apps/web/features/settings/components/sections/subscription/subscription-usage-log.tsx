@@ -377,7 +377,7 @@ function buildServiceBillingTooltipLines(item: BillingUsageLedgerDTO, labels: Bi
   const cacheWriteRate = readSnapshotNumber(snapshot, "cache_write_nanousd_per_m_tokens");
   const billedOutputTokens = item.outputTokens + item.reasoningTokens;
   const totalBilledNanousd = mainBilledNanousd + currentServiceBilledNanousd;
-  // Free models can still incur charges from service items like MCP; only show as free when the whole bill is 0, consistent with chat messages.
+  // Free models can still incur charges from service items; only show as free when the whole bill is 0, consistent with chat messages.
   const freeOfCharge = item.isFreeModel && totalBilledNanousd <= 0;
   const totalLine = formatBillingTotalLine(labels.total, freeOfCharge ? `${formatTooltipUsageCost(0, billingDisplay)} (${labels.freeModelNoBilling})` : formatTooltipUsageCost(nanousdToUSD(totalBilledNanousd), billingDisplay));
   const cacheWriteLabel = cacheWriteBillingLabel(snapshot, labels.display);

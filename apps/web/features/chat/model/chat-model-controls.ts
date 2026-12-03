@@ -95,7 +95,7 @@ export function controlSelectionsForRequest(
 }
 
 // Client-only envelope key: the composer carries control selections inside its options object so
-// queued submissions and "Regenerate with…" overrides keep them; the API layer moves them to the
+// queued submissions keep them; the API layer moves them to the
 // request's `controls` field and never sends this key upstream.
 export const CHAT_CONTROLS_OPTION_KEY = "__controls";
 
@@ -105,6 +105,29 @@ export function withControlSelections(
 ): ConversationOptions {
   const { [CHAT_CONTROLS_OPTION_KEY]: _previous, ...rest } = options;
   return controls && Object.keys(controls).length > 0 ? { ...rest, [CHAT_CONTROLS_OPTION_KEY]: controls } : rest;
+}
+
+// The backend applies model defaults before control patches. Sending an unchanged form value as
+// an advanced override would undo the user's selection. Keep native tool choices explicit.
+export function chatOptionsForSelectedControls(options: ConversationOptions, defaults?: ConversationOptions): ConversationOptions {
+  if (!defaults || !isRecord(options[CHAT_CONTROLS_OPTION_KEY])) return options;
+  const overrides = changedOptionFields(options, defaults);
+  if ("tools" in options) overrides.tools = options.tools;
+  return overrides;
+}
+
+function changedOptionFields(options: ConversationOptions, defaults: ConversationOptions): ConversationOptions {
+  const result: ConversationOptions = {};
+  for (const [key, value] of Object.entries(options)) {
+    const base = defaults[key];
+    if (isRecord(value) && isRecord(base)) {
+      const nested = changedOptionFields(value, base);
+      if (Object.keys(nested).length > 0) result[key] = nested;
+    } else if (value !== base && !(Array.isArray(value) && Array.isArray(base) && JSON.stringify(value) === JSON.stringify(base))) {
+      result[key] = value;
+    }
+  }
+  return result;
 }
 
 /** Splits the composer envelope into raw options and control selections for a request payload. */
@@ -119,19 +142,4 @@ export function splitControlSelections(options: ConversationOptions | undefined)
     options: Object.keys(rest).length > 0 ? rest : undefined,
     controls: Object.keys(controls).length > 0 ? controls : undefined,
   };
-}
-
-/** Merges single-request overrides; control selections are merged per control instead of replaced. */
-export function mergeChatOptionsOverride(
-  options: ConversationOptions,
-  override: ConversationOptions | undefined,
-): ConversationOptions {
-  if (!override) return options;
-  const merged = { ...options, ...override };
-  const baseControls = parseSelections(options[CHAT_CONTROLS_OPTION_KEY]);
-  const overrideControls = parseSelections(override[CHAT_CONTROLS_OPTION_KEY]);
-  if (Object.keys(baseControls).length > 0 || Object.keys(overrideControls).length > 0) {
-    merged[CHAT_CONTROLS_OPTION_KEY] = { ...baseControls, ...overrideControls };
-  }
-  return merged;
 }

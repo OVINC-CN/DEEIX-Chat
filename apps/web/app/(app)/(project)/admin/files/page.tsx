@@ -1,5 +1,5 @@
-import { AdminFilesPage } from "@/features/admin";
+import { redirect } from "next/navigation";
 
 export default function Page() {
-  return <AdminFilesPage />;
+  redirect("/admin/conversation#files");
 }

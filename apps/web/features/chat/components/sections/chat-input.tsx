@@ -1,10 +1,9 @@
 "use client";
 
-import { ArrowUp, Square, Box, CircleAlert, CornerDownRight, Eye, EyeOff, HatGlasses, LoaderCircle, PencilLine, TextQuote, Trash2 } from "lucide-react";
+import { CodeXml, ArrowUp, Square, CircleAlert, CornerDownRight, Eye, EyeOff, HatGlasses, LoaderCircle, PencilLine, TextQuote, Trash2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { toast } from "sonner";
 
 import { Crop } from "lucide-react";
 import { Link as LinkIcon } from "lucide-react";
@@ -34,13 +33,9 @@ import {
 } from "@/components/ui/input-group";
 import { Plus as PlusIcon } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { ChatKnowledgeBases } from "@/features/chat/components/sections/chat-knowledge-bases";
-import { ChatMCP } from "@/features/chat/components/sections/chat-mcp";
-import { ChatUIComponents } from "@/features/chat/components/sections/chat-ui-components";
 import { ChatModelConfig } from "@/features/chat/components/sections/chat-model-config";
 import { ChatModelPicker } from "@/features/chat/components/sections/chat-model-picker";
 import { ChatModelControls } from "@/features/chat/components/sections/chat-model-controls";
-import { useChatModelControlPlacements } from "@/features/chat/hooks/use-chat-model-control-placements";
 import type { ChatModelControlSelections } from "@/features/chat/model/chat-model-controls";
 import {
   applyOptionControlValue,
@@ -57,7 +52,6 @@ import {
 import { useOptionalAuthSession } from "@/shared/auth/auth-session-context";
 import { ChatMentionMenuPortal } from "@/features/chat/components/shared/chat-mention-menu";
 import { useChatMentionMenu } from "@/features/chat/hooks/use-chat-mention-menu";
-import { MAX_SELECTED_KNOWLEDGE_BASES } from "@/features/chat/hooks/use-chat-knowledge-base-catalog";
 import { useChatPreviewSync } from "@/features/chat/hooks/use-chat-preview-sync";
 import { isMediaSubmitTask, resolveChatSubmitDecision } from "@/features/chat/model/chat-task";
 import type {
@@ -73,12 +67,8 @@ import type { SendShortcut } from "@/features/settings";
 import { cn } from "@/lib/utils";
 import type { ConversationOptions } from "@/shared/api/conversation-types";
 import type { FileObjectDTO } from "@/shared/api/file-types";
-import type { MCPToolDTO } from "@/shared/api/mcp-types";
-import type { SkillSummaryDTO } from "@/shared/api/skills-types";
-import type { UIComponentDTO } from "@/shared/api/ui-components-types";
 import { StreamdownRender } from "@/shared/components/markdown/streamdown-render";
 import { useDialogSnapshot } from "@/shared/hooks/use-dialog-snapshot";
-import { useFeaturePolicy } from "@/shared/hooks/use-feature-policy";
 import { useScrollFadeFallbackRef } from "@/shared/hooks/use-scroll-fade-fallback-ref";
 import type { BillingDisplayCurrency } from "@/entities/billing";
 import {
@@ -96,7 +86,7 @@ const TEMPORARY_NOTICE_TRANSITION = {
   duration: 0.22,
   ease: [0.16, 1, 0.3, 1] as const,
 };
-const TEMPORARY_MENTION_KINDS = ["model", "knowledge", "tool", "skill", "prompt"] as const;
+const TEMPORARY_MENTION_KINDS = ["model"] as const;
 
 type QueuedComposerMessage = {
   id: string;
@@ -110,32 +100,15 @@ type ChatInputProps = {
   sending: boolean;
   uploading: boolean;
   isConversationMode: boolean;
-  fileMode?: "auto" | "full_context" | "rag";
-  ragAvailable: boolean | null;
-  ragAvailabilityReason: string;
   sendShortcut?: SendShortcut;
   inputHeight?: "compact" | "standard" | "loose";
   attachments: PendingAttachment[];
   uploadingAttachments: UploadingAttachment[];
   modelOptions: ChatModelOption[];
   billingDisplayCurrency: BillingDisplayCurrency;
-  billingDisplayUsdToCnyRate: number | null;
-  billingEnabled: boolean;
   selectedPlatformModelName: string;
-  availableTools: MCPToolDTO[];
-  selectedToolIDs: number[];
-  selectedSkills: SkillSummaryDTO[];
-  selectedKnowledgeBaseIDs: string[];
-  defaultToolIDs: number[];
-  uiComponents: UIComponentDTO[];
-  uiComponentsLoading: boolean;
-  selectedUIComponentIDs: number[];
-  defaultUIComponentIDs: number[];
   queuedMessages: QueuedComposerMessage[];
   htmlVisualPromptEnabled: boolean;
-  maxSelectedTools: number;
-  maxSelectedSkills: number;
-  toolsLoading: boolean;
   options: ConversationOptions;
   defaultOptions: ConversationOptions;
   modelOptionPolicy: ModelOptionPolicy | null;
@@ -147,11 +120,6 @@ type ChatInputProps = {
   onDraftChange: (value: string) => void;
   onModelChange: (platformModelName: string) => void;
   onModelCatalogRefresh?: () => void | Promise<void>;
-  onSelectedToolsChange: (toolIDs: number[]) => void;
-  onSelectedSkillsChange: (skills: SkillSummaryDTO[]) => void;
-  onSelectedKnowledgeBasesChange: (ids: string[]) => void;
-  onSelectedUIComponentsChange: (ids: number[]) => void;
-  onDefaultToolsChange: (toolIDs: number[]) => void | Promise<void>;
   onHTMLVisualPromptChange: (enabled: boolean) => void;
   onOptionsChange: React.Dispatch<React.SetStateAction<ConversationOptions>>;
   // Model control selections of the selected model (remembered per model by the caller).
@@ -208,32 +176,15 @@ function ChatInputComponent({
   sending,
   uploading,
   isConversationMode,
-  fileMode,
-  ragAvailable,
-  ragAvailabilityReason,
   sendShortcut = "ctrl_enter",
   inputHeight = "standard",
   attachments,
   uploadingAttachments,
   modelOptions,
   billingDisplayCurrency,
-  billingDisplayUsdToCnyRate,
-  billingEnabled,
   selectedPlatformModelName,
-  availableTools,
-  selectedToolIDs,
-  selectedSkills,
-  selectedKnowledgeBaseIDs,
-  defaultToolIDs,
-  uiComponents,
-  uiComponentsLoading,
-  selectedUIComponentIDs,
-  defaultUIComponentIDs,
   queuedMessages,
   htmlVisualPromptEnabled,
-  maxSelectedTools,
-  maxSelectedSkills,
-  toolsLoading,
   options,
   defaultOptions,
   modelOptionPolicy,
@@ -245,11 +196,6 @@ function ChatInputComponent({
   onDraftChange,
   onModelChange,
   onModelCatalogRefresh,
-  onSelectedToolsChange,
-  onSelectedSkillsChange,
-  onSelectedKnowledgeBasesChange,
-  onSelectedUIComponentsChange,
-  onDefaultToolsChange,
   onHTMLVisualPromptChange,
   onOptionsChange,
   controlSelections,
@@ -268,14 +214,12 @@ function ChatInputComponent({
 }: ChatInputProps) {
   const tChat = useTranslations("chat");
   const tComposer = useTranslations("chat.composer");
-  const { knowledgeBaseEnabled } = useFeaturePolicy();
   const tFileStatus = useTranslations("files.status");
   const [_toolsMenuHovered, setToolsMenuHovered] = React.useState(false);
   const [toolsMenuOpen, setToolsMenuOpen] = React.useState(false);
   const [editingQueuedMessageID, setEditingQueuedMessageID] = React.useState<string | null>(null);
   const [editingQueuedMessageContent, setEditingQueuedMessageContent] = React.useState("");
   const [_hoveredTool, setHoveredTool] = React.useState<"upload" | "screenshot" | null>(null);
-  const [ragWarnDismissed, setRagWarnDismissed] = React.useState(false);
   const [previewAttachment, setPreviewAttachment] = React.useState<PendingAttachment | null>(null);
   const [markdownPreview, setMarkdownPreview] = React.useState(false);
   const stablePreviewAttachment = useDialogSnapshot(previewAttachment);
@@ -307,13 +251,6 @@ function ChatInputComponent({
     textareaRef,
   });
 
-  // Only relevant in RAG mode: all document attachments opted out of RAG.
-  const docAttachments = attachments.filter((a) => a.fileCategory !== "image");
-  const allRagOptOut =
-    fileMode === "rag" &&
-    docAttachments.length > 0 &&
-    docAttachments.every((a) => a.ragOptOut === true);
-  const showRagWarn = allRagOptOut && !ragWarnDismissed;
 
   const closePreviewDialog = React.useCallback((open: boolean) => {
     if (!open) {
@@ -443,8 +380,10 @@ function ChatInputComponent({
     ).filter((control) =>
       !modelOptionPolicy || selectedProtocols.length === 0 || selectedProtocols.some((protocol) =>
         !isModelOptionPathFiltered({ policy: modelOptionPolicy, protocol, path: control.path })));
-    return modelControlsFromOptionControls([...taskOptionControls, ...inferred], taskDefaultOptions);
-  }, [isMediaMode, modelConfigOptions, modelOptionPolicy, modelOptionPolicyDisabled, selectedProtocols, taskDefaultOptions, taskOptionConfig, taskOptionControls]);
+    const lockedPaths = taskOptionConfig ? [] : selectedModel?.lockedOptionPaths ?? [];
+    return modelControlsFromOptionControls([...taskOptionControls, ...inferred], taskDefaultOptions)
+      .filter((control) => !lockedPaths.includes(control.id));
+  }, [isMediaMode, modelConfigOptions, modelOptionPolicy, modelOptionPolicyDisabled, selectedModel, selectedProtocols, taskDefaultOptions, taskOptionConfig, taskOptionControls]);
   const mediaControlSelections = React.useMemo(
     () => optionControlSelections(mediaControls, modelConfigOptions),
     [mediaControls, modelConfigOptions],
@@ -456,7 +395,6 @@ function ChatInputComponent({
     }
   }, [mediaControls, onOptionsChange, taskDefaultOptions]);
   const mediaParametersLabel = isMediaMode ? tComposer(`mediaMode.parameters.${submitTask}`) : "";
-  const { placements: controlPlacements, setPlacements: setControlPlacements } = useChatModelControlPlacements();
   const nativeToolOptions = React.useMemo(
     () => (isMediaMode || !selectedModel
       ? []
@@ -475,10 +413,7 @@ function ChatInputComponent({
   const handleNativeToolChange = React.useCallback((tool: NativeToolVisualOption, enabled: boolean) => {
     onOptionsChange((current) => setProviderToolEnabled(current, tool.variants, enabled));
   }, [onOptionsChange]);
-  const showMCPToolsButton = availableTools.length > 0 && !isMediaMode;
-  const showHTMLVisualPromptButton = !isMediaMode;
   const hasComposerAttachments = attachments.length > 0 || uploadingAttachments.length > 0;
-  const showSelectedSkills = selectedSkills.length > 0 && !isMediaMode;
   const {
     activeRowKey: mentionActiveRowKey,
     activeTab: mentionActiveTab,
@@ -500,47 +435,21 @@ function ChatInputComponent({
     tabs: mentionTabs,
   } = useChatMentionMenu({
     attachments,
-    availableTools,
-    // Same gate as the composer's knowledge-base button, plus any RAG outage: the button explains an
-    // outage, while @ simply does not offer knowledge bases that cannot be searched.
-    knowledgeBasesDisabled: isMediaMode || !knowledgeBaseEnabled || ragAvailable === false,
-    maxSelectedKnowledgeBases: MAX_SELECTED_KNOWLEDGE_BASES,
-    selectedKnowledgeBaseIDs,
-    onSelectedKnowledgeBasesChange,
-    onKnowledgeBaseLimitReached: () => {
-      toast.error(tComposer("knowledgeBaseLimit", { limit: MAX_SELECTED_KNOWLEDGE_BASES }));
-    },
     defaultFileLabel: tComposer("mention.fileFallback"),
     disabled: loading || uploading || modelLoading || modelDisabled,
     draft,
-    maxSelectedTools,
-    maxSelectedSkills,
     modelOptions,
-    selectedSkills,
     selectedPlatformModelName,
-    selectedToolIDs,
     anchorRef: inputGroupRef,
     textareaRef,
-    toolsDisabled: isMediaMode,
     enabledKinds: temporaryMode ? TEMPORARY_MENTION_KINDS : undefined,
     onDraftChange,
     onFileSelect: onAttachExistingFile,
     onModelCatalogRefresh,
     onModelChange,
-    onSelectedSkillsChange,
     placementAnchor: "container",
     placementPreference: isConversationMode ? "top" : "bottom",
-    onSelectedToolsChange,
-    onSkillLimitReached: () => {
-      toast.error(tComposer("skillLimitTitle"), {
-        description: tComposer("skillLimitDescription", { limit: maxSelectedSkills }),
-      });
-    },
-    onToolLimitReached: () => {
-      toast.error(tComposer("mcpToolLimitTitle"), {
-        description: tComposer("mcpToolLimitDescription", { limit: maxSelectedTools }),
-      });
-    },
+
   });
   // Forget pasted texts whose attachment left the composer (removed, sent, or another conversation).
   React.useEffect(() => {
@@ -788,28 +697,6 @@ function ChatInputComponent({
         style={inputGroupHeight === null ? undefined : { height: inputGroupHeight }}
       >
         <div ref={inputGroupMeasureRef} className="flex w-full flex-col">
-          {showSelectedSkills ? (
-            <div className="flex w-full max-h-14 flex-wrap items-center justify-start gap-x-3 gap-y-1 overflow-y-auto px-5 pt-3">
-              {selectedSkills.map((skill) => (
-                <button
-                  key={skill.id}
-                  type="button"
-                  className="group inline-flex h-6 max-w-48 items-center gap-1.5 text-sm font-medium text-primary transition-colors hover:text-primary/85 disabled:opacity-60"
-                  disabled={loading || uploading}
-                  onClick={() => onSelectedSkillsChange(selectedSkills.filter((item) => item.id !== skill.id))}
-                  aria-label={skill.title}
-                >
-                  <Box className="size-4 shrink-0" strokeWidth={1.7} />
-                  <span className="min-w-0 truncate">{skill.trigger || skill.title}</span>
-                  <XIcon
-                    size={12}
-                    strokeWidth={1.7}
-                    className="shrink-0 opacity-45 transition-opacity group-hover:opacity-80"
-                  />
-                </button>
-              ))}
-            </div>
-          ) : null}
 
           {blockedNotice ? (
             <div className="flex w-full items-center gap-1.5 px-5 pt-3 text-[11px] leading-4 text-destructive">
@@ -820,20 +707,6 @@ function ChatInputComponent({
 
           {hasComposerAttachments ? (
             <div className="w-full space-y-1 px-2.5 pt-1">
-              {showRagWarn ? (
-                <div className="flex items-center gap-2 rounded-lg border border-amber-200/70 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-700 dark:border-amber-700/40 dark:bg-amber-950/30 dark:text-amber-400">
-                  <span className="shrink-0">⚠</span>
-                  <span className="flex-1">{tComposer("ragAllDisabled")}</span>
-                  <button
-                    type="button"
-                    className="shrink-0 text-amber-500 hover:text-amber-700 dark:text-amber-500 dark:hover:text-amber-300"
-                    onClick={() => setRagWarnDismissed(true)}
-                    aria-label={tComposer("closeHint")}
-                  >
-                    ✕
-                  </button>
-                </div>
-              ) : null}
               <AttachmentGroup
                 ref={attachmentScrollFadeRef}
                 className="max-h-[196px] w-full flex-col gap-2 overflow-y-auto scroll-fade-12 px-1.5 pb-1 pt-1 [-ms-overflow-style:none] [scrollbar-width:none] max-sm:scroll-fade-none sm:max-h-none sm:flex-row sm:scroll-fade-x sm:overflow-x-auto sm:overflow-y-visible sm:pr-1.5 [&::-webkit-scrollbar]:hidden"
@@ -869,14 +742,6 @@ function ChatInputComponent({
                           >
                             {failed || backgroundProcessing ? `${badge.label} · ${meta}` : meta}
                           </span>
-                          {item.ragOptOut && item.fileCategory !== "image" ? (
-                            <span
-                              className="shrink-0 rounded-md bg-muted/60 px-1.5 py-0.5 text-[10px] font-medium leading-none text-muted-foreground/65"
-                              title={tComposer("ragDisabledTitle")}
-                            >
-                              {tComposer("ragOff")}
-                            </span>
-                          ) : null}
                         </AttachmentDescription>
                       </AttachmentContent>
                       <AttachmentTrigger
@@ -993,7 +858,7 @@ function ChatInputComponent({
             style={{ fontFamily: "var(--font-chat)", fontWeight: "var(--font-chat-weight)" }}
             className={cn(
               "rounded-3xl min-h-12 overflow-y-auto px-5 text-[15px] leading-6 placeholder:text-muted-foreground placeholder:font-[inherit] placeholder:leading-[inherit]",
-              showSelectedSkills || hasComposerAttachments ? "pt-2" : "pt-4",
+              hasComposerAttachments ? "pt-2" : "pt-4",
               inputHeightClassName,
             )}
             onFocus={handleMentionFocus}
@@ -1126,45 +991,42 @@ function ChatInputComponent({
                     </DropdownMenuItem>
                   </DropdownMenuContent>
               </DropdownMenu>
-
-
-              {showMCPToolsButton ? (
-                <ChatMCP
-                  availableTools={availableTools}
-                  selectedToolIDs={selectedToolIDs}
-                  defaultToolIDs={defaultToolIDs}
-                  maxSelectedTools={maxSelectedTools}
+              {!isMediaMode && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <InputGroupButton
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      disabled={loading || uploading}
+                      aria-label={tComposer("htmlLayout")}
+                      aria-pressed={htmlVisualPromptEnabled}
+                      onClick={() => onHTMLVisualPromptChange(!htmlVisualPromptEnabled)}
+                      className={cn(
+                        "size-7 shrink-0 rounded-md text-muted-foreground hover:text-foreground sm:size-8",
+                        htmlVisualPromptEnabled && "bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary",
+                      )}
+                    >
+                      <CodeXml className="size-4" />
+                    </InputGroupButton>
+                  </TooltipTrigger>
+                  <TooltipContent side="top">{tComposer("htmlLayout")}</TooltipContent>
+                </Tooltip>
+              )}
+              {selectedModel ? (
+                <ChatModelControls
+                  controls={isMediaMode ? mediaControls : selectedModel.controls}
+                  selections={isMediaMode ? mediaControlSelections : controlSelections}
+                  nativeTools={nativeToolOptions}
+                  isNativeToolEnabled={isNativeToolEnabled}
+                  disabled={loading || uploading || modelLoading}
                   placementPreference={isConversationMode ? "top" : "bottom"}
-                  disabled={loading || uploading || toolsLoading}
-                  onSelectedToolsChange={onSelectedToolsChange}
-                  onDefaultToolsChange={onDefaultToolsChange}
+                  onControlChange={isMediaMode ? handleMediaControlChange : onControlChange}
+                  onNativeToolChange={handleNativeToolChange}
+                  advancedOptions={showAdvancedOptions ? { label: tComposer("advancedOptions"), onOpen: () => setAdvancedOptionsOpen(true) } : undefined}
+                  labels={isMediaMode ? { title: mediaParametersLabel, more: mediaParametersLabel } : undefined}
                 />
               ) : null}
-
-              {!isMediaMode ? (
-                <ChatKnowledgeBases
-                  selectedIDs={selectedKnowledgeBaseIDs}
-                  placementPreference={isConversationMode ? "top" : "bottom"}
-                  disabled={loading || uploading}
-                  available={ragAvailable}
-                  unavailableReason={ragAvailabilityReason}
-                  onChange={onSelectedKnowledgeBasesChange}
-                />
-              ) : null}
-
-              {!isMediaMode ? (
-                <ChatUIComponents
-                  components={uiComponents}
-                  selectedIDs={selectedUIComponentIDs}
-                  defaultIDs={defaultUIComponentIDs}
-                  loading={uiComponentsLoading}
-                  placementPreference={isConversationMode ? "top" : "bottom"}
-                  disabled={loading || uploading}
-                  onChange={onSelectedUIComponentsChange}
-                  htmlVisual={showHTMLVisualPromptButton ? { enabled: htmlVisualPromptEnabled, onChange: onHTMLVisualPromptChange } : undefined}
-                />
-              ) : null}
-
               {hasDraftText ? (
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -1195,22 +1057,6 @@ function ChatInputComponent({
             </div>
 
             <div className="flex min-w-0 flex-1 items-center justify-end gap-1 overflow-hidden sm:gap-1.5">
-              {selectedModel ? (
-                <ChatModelControls
-                  controls={isMediaMode ? mediaControls : selectedModel.controls}
-                  selections={isMediaMode ? mediaControlSelections : controlSelections}
-                  nativeTools={nativeToolOptions}
-                  isNativeToolEnabled={isNativeToolEnabled}
-                  placements={controlPlacements}
-                  disabled={loading || uploading || modelLoading}
-                  placementPreference={isConversationMode ? "top" : "bottom"}
-                  onControlChange={isMediaMode ? handleMediaControlChange : onControlChange}
-                  onNativeToolChange={handleNativeToolChange}
-                  onPlacementsChange={(next) => void setControlPlacements(next)}
-                  advancedOptions={showAdvancedOptions ? { label: tComposer("advancedOptions"), onOpen: () => setAdvancedOptionsOpen(true) } : undefined}
-                  labels={isMediaMode ? { title: mediaParametersLabel, more: mediaParametersLabel } : undefined}
-                />
-              ) : null}
               {showAdvancedOptions ? (
                 <ChatModelConfig
                   open={advancedOptionsOpen}
@@ -1232,8 +1078,6 @@ function ChatInputComponent({
               <ChatModelPicker
                 modelOptions={modelOptions}
                 billingDisplayCurrency={billingDisplayCurrency}
-                billingDisplayUsdToCnyRate={billingDisplayUsdToCnyRate}
-                billingEnabled={billingEnabled}
                 selectedPlatformModelName={selectedPlatformModelName}
                 loading={modelLoading}
                 disabled={modelDisabled}

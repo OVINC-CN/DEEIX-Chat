@@ -1,7 +1,6 @@
 package conversation
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -9,10 +8,8 @@ import (
 
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/billing"
 	appconversation "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/conversation"
-	apppersonalprovider "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/personalprovider"
 	appprocessing "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/processing"
 	appupload "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/upload"
-	domainbilling "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/billing"
 	model "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/config"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/lifecycle"
@@ -104,12 +101,6 @@ var sendMessageErrorStatuses = []sendMessageErrorStatus{
 	{err: appconversation.ErrFileTooLarge, status: http.StatusRequestEntityTooLarge},
 	{err: appconversation.ErrInvalidMessageBranch, status: http.StatusBadRequest},
 	{err: appconversation.ErrTooManyMessageFiles, status: http.StatusBadRequest},
-	{err: appconversation.ErrTooManySelectedTools, status: http.StatusBadRequest},
-	{err: appconversation.ErrMultipleImageAttachmentProcessors, status: http.StatusBadRequest},
-	{err: appconversation.ErrImageAttachmentProcessingFailed, status: http.StatusBadGateway},
-	{err: appconversation.ErrTooManySelectedSkills, status: http.StatusBadRequest},
-	{err: appconversation.ErrSkillNotFound, status: http.StatusNotFound},
-	{err: appconversation.ErrInvalidSkillUse, status: http.StatusBadRequest},
 	{err: appconversation.ErrFileProcessingNotReady, status: http.StatusBadRequest},
 	{err: appconversation.ErrFileTooLargeForFullContext, status: http.StatusBadRequest},
 	{err: appconversation.ErrEmbeddingUnavailable, status: http.StatusBadRequest},
@@ -118,7 +109,6 @@ var sendMessageErrorStatuses = []sendMessageErrorStatus{
 	{err: appconversation.ErrKnowledgeBaseNotReady, status: http.StatusConflict},
 	{err: appconversation.ErrModelRouteNotConfigured, status: http.StatusServiceUnavailable},
 	{err: appconversation.ErrModelAccessDenied, status: http.StatusForbidden},
-	{err: apppersonalprovider.ErrModelUnavailable, status: http.StatusServiceUnavailable},
 	{err: appconversation.ErrStorageQuotaExceeded, status: http.StatusConflict},
 	{err: appconversation.ErrGeneratedMediaArtifactUnavailable, status: http.StatusBadGateway},
 	{err: appconversation.ErrUpstreamEmptyResponse, status: http.StatusBadGateway},
@@ -202,49 +192,6 @@ func streamErrorPayloadWithResult(c *gin.Context, err error, result *appconversa
 			requestID = middleware.MustRequestID(c)
 		}
 		payload["data"] = toSendMessageResponse(result, requestID)
-	}
-	return payload
-}
-
-// moderationBlockedStreamPayload 仅保留用于恢复/重连时的组装。
-// 实时流在 ApplyRunBlock 提交后通过 OnEvent 接收 moderation_blocked。
-// 此时运行已定稿，可直接按结算结论标注"拦截后上游用量照常计费"。
-func moderationBlockedStreamPayload(result *appconversation.SendMessageResult, authorization *domainbilling.UsageAuthorization) map[string]any {
-	payload := map[string]any{
-		"type": "moderation_blocked",
-	}
-	if result == nil {
-		return payload
-	}
-	if billedReason := appconversation.ModerationBlockedBilledReason(result, authorization); billedReason != "" {
-		payload["billedReason"] = billedReason
-	}
-	if result.Moderation != nil && result.Moderation.Blocked {
-		payload["eventID"] = result.Moderation.EventID
-		payload["direction"] = result.Moderation.Direction
-		if len(result.Moderation.Categories) > 0 {
-			payload["categories"] = result.Moderation.Categories
-		}
-		return payload
-	}
-	eventID := strings.TrimSpace(result.AssistantMessage.ModerationEventID)
-	if eventID == "" {
-		eventID = strings.TrimSpace(result.UserMessage.ModerationEventID)
-	}
-	direction := "output"
-	if strings.EqualFold(strings.TrimSpace(result.UserMessage.Status), "blocked") {
-		direction = "input"
-	}
-	categoriesJSON := result.AssistantMessage.ModerationCategoriesJSON
-	if strings.TrimSpace(categoriesJSON) == "" || categoriesJSON == "[]" {
-		categoriesJSON = result.UserMessage.ModerationCategoriesJSON
-	}
-	var categories []string
-	_ = json.Unmarshal([]byte(categoriesJSON), &categories)
-	payload["eventID"] = eventID
-	payload["direction"] = direction
-	if len(categories) > 0 {
-		payload["categories"] = categories
 	}
 	return payload
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -97,7 +96,6 @@ const VERIFICATION_CODE_RESEND_COOLDOWN_MS = 60_000;
 
 export function useSettingsAccount(): UseSettingsAccountResult {
   const { flags: capabilities } = useCapabilities();
-  const router = useRouter();
   const t = useTranslations("settings.accountPage.toasts");
   const translateError = useLocalizedErrorMessage();
   const [viewer, setViewer] = React.useState<UserDTO | null>(null);
@@ -589,22 +587,19 @@ export function useSettingsAccount(): UseSettingsAccountResult {
       if (!provider.loginEnabled) {
         throw new Error(t("providerUnavailable"));
       }
-      const callbackPath = await beginProviderAuthorization({
+      await beginProviderAuthorization({
         slug: provider.slug,
         intent: "bind",
         next: "/settings/account",
         accessToken: token,
       });
-      if (callbackPath) {
-        router.replace(callbackPath);
-      }
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {
         return;
       }
       toast.error(t("bindIdentityFailed"), { description: translateError(error, t("retryLater")) });
     }
-  }, [router, t, translateError]);
+  }, [t, translateError]);
 
   return {
     viewer,

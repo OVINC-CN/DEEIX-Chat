@@ -6,10 +6,6 @@ export {
   type ConversationLabelsTarget,
 } from "@/entities/conversation/components/conversation-labels-manager-dialog";
 export { ConversationLabelsMenuItem } from "@/entities/conversation/components/conversation-labels-menu-item";
-export {
-  ConversationProjectMenuItems,
-  ConversationProjectSubmenu,
-} from "@/entities/conversation/components/conversation-project-submenu";
 export { ConversationShareDialog } from "@/entities/conversation/components/conversation-share-dialog";
 export {
   ConversationShareExportIconDropdown,

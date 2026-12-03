@@ -116,7 +116,6 @@ type messageTraceRecorder struct {
 	upstreamThinkPendingReason  *traceReasoning
 	upstreamThinkBufferedByte   int
 	failed                      bool
-	compactionPreviousSummary   string
 	toolLastLiveFlush           time.Time
 	toolLastPersist             time.Time
 
@@ -149,23 +148,6 @@ func joinTraceParts(parts ...string) string {
 		}
 	}
 	return strings.Join(items, "；")
-}
-
-func traceNameScope(names []string) string {
-	cleaned := make([]string, 0, len(names))
-	for _, name := range names {
-		value := strings.TrimSpace(name)
-		if value != "" {
-			cleaned = append(cleaned, value)
-		}
-	}
-	if len(cleaned) == 0 {
-		return ""
-	}
-	if len(cleaned) <= 3 {
-		return "（" + strings.Join(cleaned, "、") + "）"
-	}
-	return fmt.Sprintf("（%s 等 %d 个）", strings.Join(cleaned[:2], "、"), len(cleaned))
 }
 
 func traceErrorSummary(err error) string {
@@ -229,76 +211,6 @@ func (r *messageTraceRecorder) enabled() bool {
 	return r != nil && r.cfg.ProcessTraceEnabled && r.assistant != nil
 }
 
-// completeForBackgroundContinuation 同步落盘当前 trace 后切换到后台上下文。
-// 进程 trace 在存在后台压缩阶段时保持 streaming，工具与模型思考仍正常收尾；
-// 这样响应消息能明确展示“压缩排队中”，后台完成或失败后再原位更新该阶段。
-func (r *messageTraceRecorder) completeForBackgroundContinuation() {
-	if !r.enabled() {
-		return
-	}
-	ctx, cancel := background.WithTimeout(r.ctx, 5*time.Second)
-	defer cancel()
-	now := time.Now()
-	for _, draft := range []*messageTraceDraft{r.process, r.tools, r.upstreamThink} {
-		if draft == nil || draft.status == messageTraceStatusCompleted || draft.status == messageTraceStatusError {
-			continue
-		}
-		if draft == r.process && processTraceStageHasStatus(draft.payload, processTraceKindCompaction, processTraceStatusPending) {
-			r.persistDraftCtx(ctx, draft, true)
-			continue
-		}
-		draft.status = messageTraceStatusCompleted
-		draft.endedAt = &now
-		if draft.traceType != messageTraceTypeTools {
-			r.upsertSnapshotEvent(draft, tracePayloadJSON(draft.payload))
-		}
-		r.persistDraftCtx(ctx, draft, true)
-	}
-	r.ctx = background.Detach(r.ctx)
-	r.onEvent = nil
-}
-
-func (r *messageTraceRecorder) setCompactionProcessStage(summary string, markdown string, payload *tracePayload) {
-	if !r.enabled() {
-		return
-	}
-	draft := r.ensureDraft(messageTraceTypeProcess)
-	if draft == nil {
-		return
-	}
-	if value := strings.TrimSpace(markdown); value != "" && !strings.Contains(draft.contentMarkdown, value) {
-		if draft.contentMarkdown != "" {
-			draft.contentMarkdown += "\n\n"
-		}
-		draft.contentMarkdown += value
-	}
-	stage := firstTraceStage(payload)
-	stageStatus := ""
-	if stage != nil {
-		stageStatus = stage.Status
-	}
-	if strings.TrimSpace(stageStatus) == processTraceStatusPending &&
-		!processTraceStageHasStatus(draft.payload, processTraceKindCompaction, processTraceStatusPending) {
-		r.compactionPreviousSummary = draft.summary
-	}
-	if value := strings.TrimSpace(summary); value != "" {
-		draft.summary = value
-	}
-	if stage != nil {
-		upsertProcessTraceStagePayload(draft.payload, stage)
-	}
-	if payload != nil {
-		metadata := payload.clone()
-		metadata.TraceStage = nil
-		metadata.Stages = nil
-		mergeTracePayload(draft.payload, metadata)
-	}
-	draft.status = messageTraceStatusStreaming
-	draft.endedAt = nil
-	r.persistDraft(draft, false)
-	r.emitProcessUpdate()
-}
-
 // replaceProcessSection 用新的段落替换之前记录的同一处理阶段：替换 markdown 段落与文件分组，
 // 按阶段类型覆盖状态。用于路由故障转移后，让文件上下文展示与实际发出请求的路由一致。
 func (r *messageTraceRecorder) replaceProcessSection(previousSummary string, previousMarkdown string, summary string, markdown string, payload *tracePayload) {
@@ -325,24 +237,6 @@ func (r *messageTraceRecorder) replaceProcessSection(previousSummary string, pre
 	}
 	r.persistDraft(draft, false)
 	r.emitProcessUpdate()
-}
-
-func (r *messageTraceRecorder) removeProcessStage(kind string) {
-	if !r.enabled() || r.process == nil {
-		return
-	}
-	stages := append([]traceStage(nil), r.process.payload.Stages...)
-	filtered := stages[:0]
-	for _, stage := range stages {
-		if strings.TrimSpace(stage.Kind) != strings.TrimSpace(kind) {
-			filtered = append(filtered, stage)
-		}
-	}
-	r.process.payload.Stages = filtered
-	if value := strings.TrimSpace(r.compactionPreviousSummary); value != "" {
-		r.process.summary = value
-	}
-	r.compactionPreviousSummary = ""
 }
 
 func (r *messageTraceRecorder) ensureDraft(traceType string) *messageTraceDraft {
@@ -1599,18 +1493,6 @@ func upsertProcessTraceStagePayload(dst *tracePayload, stage *traceStage) {
 	dst.Stages = append(dst.Stages, stageCopy)
 }
 
-func processTraceStageHasStatus(payload *tracePayload, kind string, status string) bool {
-	if payload == nil {
-		return false
-	}
-	for _, stage := range payload.Stages {
-		if strings.TrimSpace(stage.Kind) == strings.TrimSpace(kind) && strings.TrimSpace(stage.Status) == strings.TrimSpace(status) {
-			return true
-		}
-	}
-	return false
-}
-
 func isToolTracePayload(payload *tracePayload) bool {
 	return payload != nil && len(payload.ToolCalls) > 0
 }
@@ -2025,34 +1907,6 @@ func attachmentTracePayloadMap(payload attachmentTracePayload) *tracePayload {
 	}
 }
 
-func buildRAGProcessTrace(
-	query string,
-	fileObjs []model.FileObject,
-	chunks []model.RAGChunk,
-) (string, string, *tracePayload) {
-	if len(fileObjs) == 0 {
-		return "", "", nil
-	}
-	names := make([]string, 0, len(fileObjs))
-	for _, item := range fileObjs {
-		name := strings.TrimSpace(item.FileName)
-		if name == "" {
-			name = strings.TrimSpace(item.FileID)
-		}
-		names = append(names, name)
-	}
-	citations := make([]traceCitation, 0, len(chunks))
-	for _, chunk := range chunks {
-		citations = append(citations, traceCitation{FileName: chunk.FileName, FileID: chunk.FileID, ChunkIndex: chunk.ChunkIndex, Score: chunk.Score, Preview: textutil.CompactSnippet(chunk.Content, 100), Modality: chunk.Modality})
-	}
-	detail := fmt.Sprintf("检索已完成，共检索 %d 个文件，命中 %d 个段落。", len(names), len(chunks))
-	stage := traceStage{Kind: processTraceKindRetrieval, Status: processTraceStatusCompleted, FileCount: len(names), ChunkCount: len(chunks)}
-	return fmt.Sprintf("检索到 %d 段相关内容", len(chunks)), formatTraceStep("内容检索", detail), &tracePayload{
-		Query: textutil.CompactSnippet(query, 240), FileNames: names, HitChunkCount: len(chunks), Citations: citations,
-		TraceStage: &stage,
-	}
-}
-
 func buildToolTrace(rows []model.ToolCall) (string, string, *tracePayload) {
 	if len(rows) == 0 {
 		return "", "", nil
@@ -2273,33 +2127,6 @@ func stringFromJSONValue(value any) string {
 
 func collapseWhitespace(value string) string {
 	return strings.Join(strings.Fields(value), " ")
-}
-
-func buildCompactionProcessTrace(snapshot *model.ContextSnapshot) (string, string, *tracePayload) {
-	if snapshot == nil {
-		return "", "", nil
-	}
-	detail := strings.Join([]string{
-		"对话已压缩并生成滚动摘要。",
-		fmt.Sprintf("- 压缩区间：第 %d-%d 轮。", snapshot.FromTurn, snapshot.ToTurn),
-		fmt.Sprintf("- Tokens 缩减：%d → %d。", snapshot.SourceTokens, snapshot.SummaryTokens),
-	}, "\n")
-	stage := traceStage{Kind: processTraceKindCompaction, Status: processTraceStatusCompleted, FromTurn: snapshot.FromTurn, ToTurn: snapshot.ToTurn, SourceTokens: snapshot.SourceTokens, SummaryTokens: snapshot.SummaryTokens}
-	return fmt.Sprintf("已压缩第 %d-%d 轮上下文", snapshot.FromTurn, snapshot.ToTurn), formatTraceStep("上下文压缩", detail), &tracePayload{
-		Strategy: snapshot.Strategy, FromTurn: snapshot.FromTurn, ToTurn: snapshot.ToTurn,
-		SourceTokens: snapshot.SourceTokens, SummaryTokens: snapshot.SummaryTokens,
-		TraceStage: &stage,
-	}
-}
-
-func buildPendingCompactionProcessTrace() (string, *tracePayload) {
-	stage := traceStage{Kind: processTraceKindCompaction, Status: processTraceStatusPending}
-	return "正在压缩上下文", &tracePayload{TraceStage: &stage}
-}
-
-func buildFailedCompactionProcessTrace() (string, *tracePayload) {
-	stage := traceStage{Kind: processTraceKindCompaction, Status: processTraceStatusFailed}
-	return "上下文压缩未完成", &tracePayload{TraceStage: &stage}
 }
 
 func buildPromptTraceSummary(trace *model.MessagePromptTrace) string {

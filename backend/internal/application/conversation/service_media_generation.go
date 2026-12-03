@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/channel"
-	appcm "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/contentmoderation"
 	appupload "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/upload"
 	domainbilling "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/billing"
 	model "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
@@ -132,49 +131,24 @@ func (s *Service) StreamMediaImage(ctx context.Context, input MediaImageInput) (
 	if err = s.claimConversationRun(ctx, run); err != nil {
 		return nil, err
 	}
-	var moderationCoord *appcm.RunCoordinator
 	var userMessage *model.Message
 	var assistantMessage *model.Message
 	defer func() {
-		// 生成失败时，若审核处于活动状态，仍需完成仅输入审核。
-		if retErr != nil && moderationCoord != nil {
-			if result == nil && userMessage != nil && assistantMessage != nil {
-				result = &SendMessageResult{
-					UserMessage:      *userMessage,
-					AssistantMessage: *assistantMessage,
-					Billable:         false,
-					StartedAt:        startedAt,
-				}
-			}
-			moderationCtx, cancelModeration := background.WithTimeout(ctx, moderationFinalizationTimeout)
-			s.completeModerationAfterFailure(moderationCtx, moderationCoord, result)
-			cancelModeration()
-		}
+
 		endedAt := time.Now()
 		run.EndedAt = &endedAt
 		run.TotalLatencyMS = endedAt.Sub(startedAt).Milliseconds()
 		switch {
-		case result != nil && result.IsModerationBlocked():
-			applyBlockedRunFields(run, result)
 		case retErr == nil:
 			run.Status = "success"
-			if result != nil {
-				applyModerationRunState(run, result)
-			}
 		case errors.Is(retErr, ErrMessageGenerationCanceled):
 			run.Status = "canceled"
 			run.ErrorCode = classifyRunErrorCode(retErr)
 			run.ErrorMessage = textutil.TruncateTrimmed(messageErrorSummary(retErr), 255)
-			if result != nil {
-				applyModerationRunState(run, result)
-			}
 		default:
 			run.Status = "error"
 			run.ErrorCode = classifyRunErrorCode(retErr)
 			run.ErrorMessage = textutil.TruncateTrimmed(messageErrorSummary(retErr), 255)
-			if result != nil {
-				applyModerationRunState(run, result)
-			}
 		}
 		persistCtx, cancelPersist := background.WithTimeout(ctx, 5*time.Second)
 		defer cancelPersist()
@@ -312,30 +286,11 @@ func (s *Service) StreamMediaImage(ctx context.Context, input MediaImageInput) (
 	}
 	traceRecorder := newMessageTraceRecorder(s, ctx, assistantMessage, input.OnEvent)
 	defer func() {
-		if retErr != nil && (result == nil || !result.IsModerationBlocked()) && traceRecorder != nil {
+		if retErr != nil && traceRecorder != nil {
 			traceRecorder.fail(retErr)
 			traceRecorder.attachToMessage(assistantMessage)
 		}
 	}()
-	// 优先使用显式 FileIDs；否则回退到已解析的编辑附件。
-	moderationFileIDs := append([]string{}, input.FileIDs...)
-	if len(moderationFileIDs) == 0 {
-		for _, item := range resolvedAttachments {
-			if id := strings.TrimSpace(item.FileID); id != "" {
-				moderationFileIDs = append(moderationFileIDs, id)
-			}
-		}
-	}
-	moderationCoord = s.startModerationRun(ctx, SendMessageInput{
-		UserID:             input.UserID,
-		ConversationID:     input.ConversationID,
-		RequestID:          input.RequestID,
-		Content:            strings.TrimSpace(input.Prompt),
-		FileIDs:            moderationFileIDs,
-		ClientRunID:        runID,
-		OnEvent:            input.OnEvent,
-		UsageAuthorization: input.UsageAuthorization,
-	}, runID, userMessage, assistantMessage)
 	emitMediaEvent(input.OnEvent, "queued", "image task queued")
 
 	cfg := s.cfg.Snapshot()
@@ -452,7 +407,6 @@ func (s *Service) StreamMediaImage(ctx context.Context, input MediaImageInput) (
 	}
 	uploaded := make([]model.FileObject, 0, len(output.GeneratedImages))
 	attachmentRows := make([]model.Attachment, 0, len(output.GeneratedImages))
-	generatedBytesByFileID := make(map[string][]byte, len(output.GeneratedImages))
 	now := time.Now()
 	for i, image := range output.GeneratedImages {
 		data, mimeType, readErr := s.readGeneratedImage(ctx, image, mediaArtifactSourceFor(route))
@@ -476,7 +430,6 @@ func (s *Service) StreamMediaImage(ctx context.Context, input MediaImageInput) (
 		}
 		file := uploadResult.File
 		uploaded = append(uploaded, file)
-		generatedBytesByFileID[file.FileID] = data
 		attachmentRows = append(attachmentRows, model.Attachment{
 			ConversationID: input.ConversationID,
 			MessageID:      assistantMessage.ID,
@@ -591,20 +544,7 @@ func (s *Service) StreamMediaImage(ctx context.Context, input MediaImageInput) (
 		LatencyMS:           latencyMS,
 		StartedAt:           startedAt,
 	}
-	if moderationCoord != nil {
-		outputImages := loadOutputImagesFromFiles(moderationCoord, uploaded, generatedBytesByFileID)
-		s.completeModerationAfterSuccess(ctx, completeModerationAfterSuccessInput{
-			Coordinator:  moderationCoord,
-			Result:       result,
-			OutputText:   moderationOutputText(output.Text, traceRecorder.upstreamThinkContent()),
-			OutputImages: outputImages,
-			EmbedInput: SendMessageInput{
-				UserID:         input.UserID,
-				ConversationID: input.ConversationID,
-			},
-			ReuseUserMessage: reuseUserMessage,
-		})
-	}
+
 	return result, nil
 }
 

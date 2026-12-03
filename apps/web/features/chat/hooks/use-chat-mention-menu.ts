@@ -15,23 +15,14 @@ import {
 import { resolveModelOptionLabel } from "@/entities/model";
 import type { ChatModelOption, PendingAttachment } from "@/features/chat/types/chat-runtime";
 import type { FileObjectDTO } from "@/shared/api/file-types";
-import { listVisibleKnowledgeBases } from "@/shared/api/knowledge-bases";
-import type { KnowledgeBaseDTO } from "@/shared/api/knowledge-bases-types";
-import type { MCPToolDTO } from "@/shared/api/mcp-types";
-import { listVisiblePromptPresets } from "@/shared/api/prompt-presets";
-import type { PromptPresetDTO } from "@/shared/api/prompt-presets-types";
-import { listVisibleSkills } from "@/shared/api/skills";
-import type { SkillSummaryDTO } from "@/shared/api/skills-types";
 import { resolveAccessToken } from "@/shared/auth/resolve-access-token";
 import { readSessionRevision } from "@/shared/auth/session";
 import { resolveModelPresentationGroup } from "@/entities/model";
 
-const DEFAULT_MENTION_MENU_KINDS: readonly ChatMentionMenuKind[] = ["model", "file", "knowledge", "tool", "skill", "prompt"];
-const MENTION_TRIGGER_KINDS: readonly ChatMentionMenuKind[] = ["model", "file", "knowledge", "tool"];
-const PROMPT_TRIGGER_KINDS: readonly ChatMentionMenuKind[] = ["skill", "prompt"];
-const EMPTY_KNOWLEDGE_BASE_IDS: string[] = [];
+const DEFAULT_MENTION_MENU_KINDS: readonly ChatMentionMenuKind[] = ["model", "file"];
+const MENTION_TRIGGER_KINDS: readonly ChatMentionMenuKind[] = ["model", "file"];
 
-export type ChatMentionMenuKind = "file" | "knowledge" | "tool" | "model" | "skill" | "prompt";
+export type ChatMentionMenuKind = "file" | "model";
 export type ChatMentionMenuTab = "all" | ChatMentionMenuKind;
 
 type ChatMentionFileMenuItem = {
@@ -43,23 +34,6 @@ type ChatMentionFileMenuItem = {
   selected: boolean;
 };
 
-type ChatMentionKnowledgeBaseMenuItem = {
-  id: string;
-  kind: "knowledge";
-  label: string;
-  description: string;
-  knowledgeBase: KnowledgeBaseDTO;
-  selected: boolean;
-};
-
-type ChatMentionToolMenuItem = {
-  id: string;
-  kind: "tool";
-  label: string;
-  description: string;
-  tool: MCPToolDTO;
-  selected: boolean;
-};
 
 type ChatMentionModelMenuItem = {
   id: string;
@@ -70,31 +44,10 @@ type ChatMentionModelMenuItem = {
   selected: boolean;
 };
 
-type ChatMentionPromptMenuItem = {
-  id: string;
-  kind: "prompt";
-  label: string;
-  description: string;
-  prompt: PromptPresetDTO;
-  selected: boolean;
-};
-
-type ChatMentionSkillMenuItem = {
-  id: string;
-  kind: "skill";
-  label: string;
-  description: string;
-  skill: SkillSummaryDTO;
-  selected: boolean;
-};
 
 export type ChatMentionMenuItem =
   | ChatMentionFileMenuItem
-  | ChatMentionKnowledgeBaseMenuItem
-  | ChatMentionToolMenuItem
-  | ChatMentionModelMenuItem
-  | ChatMentionSkillMenuItem
-  | ChatMentionPromptMenuItem;
+  | ChatMentionModelMenuItem;
 
 export type ChatMentionMenuRow =
   | { type: "header"; key: string; labelKey?: string; label?: string }
@@ -118,40 +71,24 @@ export type ChatMentionMenuLayout = {
 
 type ChatMentionMenuPlacementPreference = "auto" | "bottom" | "top";
 type ChatMentionMenuPlacementAnchor = "caret" | "container";
-type ChatMentionTriggerKind = "mention" | "prompt";
+type ChatMentionTriggerKind = "mention";
 
 type ChatMentionMenuControllerArgs = {
-  availableTools: MCPToolDTO[];
   attachments: PendingAttachment[];
   defaultFileLabel: string;
   disabled: boolean;
   draft: string;
-  maxSelectedTools: number;
-  maxSelectedSkills: number;
-  maxSelectedKnowledgeBases?: number;
   modelOptions: ChatModelOption[];
-  selectedSkills?: SkillSummaryDTO[];
   selectedPlatformModelName: string;
-  selectedToolIDs: number[];
-  selectedKnowledgeBaseIDs?: string[];
   anchorRef: React.RefObject<HTMLElement | null>;
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
-  toolsDisabled: boolean;
-  /** Knowledge-base feature off, RAG unavailable, or a mode without retrieval. */
-  knowledgeBasesDisabled?: boolean;
   onDraftChange: (value: string) => void;
   enabledKinds?: readonly ChatMentionMenuKind[];
   onFileSelect: (file: FileObjectDTO) => void | Promise<void>;
   onModelChange: (platformModelName: string) => void;
-  onSelectedSkillsChange?: (skills: SkillSummaryDTO[]) => void;
   placementAnchor?: ChatMentionMenuPlacementAnchor;
   placementPreference?: ChatMentionMenuPlacementPreference;
   onModelCatalogRefresh?: () => void | Promise<void>;
-  onSelectedToolsChange: (toolIDs: number[]) => void;
-  onSelectedKnowledgeBasesChange?: (ids: string[]) => void;
-  onKnowledgeBaseLimitReached?: () => void;
-  onSkillLimitReached?: () => void;
-  onToolLimitReached?: () => void;
 };
 
 type ChatMentionTriggerQuery = {
@@ -177,7 +114,7 @@ type ChatMentionSelection = {
 
 type CommandRecentsSnapshot = Partial<Record<CommandRecentsKind, CommandRecentsEntry[]>>;
 
-function canStartTrigger(value: string, triggerIndex: number, trigger: "@" | "/"): boolean {
+function canStartTrigger(value: string, triggerIndex: number): boolean {
   if (triggerIndex === 0) {
     return true;
   }
@@ -189,23 +126,14 @@ function canStartTrigger(value: string, triggerIndex: number, trigger: "@" | "/"
   if (/[[({<，。！？、：；,.!?;:]/.test(previous)) {
     return true;
   }
-  if (trigger === "@") {
-    return !/[A-Za-z0-9._-]/.test(previous);
-  }
-  return !/[A-Za-z0-9._~:/?#@!$&'()*+,;=%-]/.test(previous);
+  return !/[A-Za-z0-9._-]/.test(previous);
 }
 
 function resolveTriggerQuery(value: string, caretIndex: number): ChatMentionTriggerQuery | null {
   const end = Math.min(Math.max(caretIndex, 0), value.length);
   const prefix = value.slice(0, end);
-  const mentionIndex = prefix.lastIndexOf("@");
-  const promptIndex = prefix.lastIndexOf("/");
-  const triggerIndex = Math.max(mentionIndex, promptIndex);
-  const trigger = triggerIndex >= 0 ? prefix[triggerIndex] : "";
-  if (trigger !== "@" && trigger !== "/") {
-    return null;
-  }
-  if (!canStartTrigger(value, triggerIndex, trigger)) {
+  const triggerIndex = prefix.lastIndexOf("@");
+  if (triggerIndex < 0 || !canStartTrigger(value, triggerIndex)) {
     return null;
   }
 
@@ -215,7 +143,7 @@ function resolveTriggerQuery(value: string, caretIndex: number): ChatMentionTrig
   }
 
   return {
-    kind: trigger === "@" ? "mention" : "prompt",
+    kind: "mention",
     query: query.toLowerCase(),
     range: { start: triggerIndex, end },
   };
@@ -314,29 +242,6 @@ function removeTriggerRange(value: string, range: ChatMentionTriggerQuery["range
   };
 }
 
-function replaceTriggerRange(value: string, range: ChatMentionTriggerQuery["range"], content: string): {
-  caretIndex: number;
-  value: string;
-} {
-  const nextContent = content.trim();
-  return {
-    caretIndex: range.start + nextContent.length,
-    value: `${value.slice(0, range.start)}${nextContent}${value.slice(range.end)}`,
-  };
-}
-
-function insertAtCaret(value: string, caretIndex: number, content: string): {
-  caretIndex: number;
-  value: string;
-} {
-  const index = Math.min(Math.max(caretIndex, 0), value.length);
-  const nextContent = content.trim();
-  return {
-    caretIndex: index + nextContent.length,
-    value: `${value.slice(0, index)}${nextContent}${value.slice(index)}`,
-  };
-}
-
 function itemMatchesQuery(values: Array<string | undefined>, query: string): boolean {
   const normalizedQuery = query.trim().toLowerCase();
   if (!normalizedQuery) {
@@ -345,17 +250,7 @@ function itemMatchesQuery(values: Array<string | undefined>, query: string): boo
   return values.join(" ").toLowerCase().includes(normalizedQuery);
 }
 
-function resolveToolLabel(tool: MCPToolDTO): string {
-  const displayName = typeof tool.displayName === "string" ? tool.displayName.trim() : "";
-  const name = typeof tool.name === "string" ? tool.name.trim() : "";
-  return displayName || name || String(tool.id);
-}
 
-function resolveToolDescription(tool: MCPToolDTO): string {
-  const serverName = tool.serverName?.trim() ?? "";
-  const description = tool.description?.trim() ?? "";
-  return [serverName, description].filter(Boolean).join(" - ");
-}
 
 function filterModels(
   modelOptions: ChatModelOption[],
@@ -364,79 +259,19 @@ function filterModels(
 ): ChatMentionModelMenuItem[] {
   return modelOptions
     .filter((model) =>
-      itemMatchesQuery([model.platformModelName, model.vendor, model.personalProviderName ?? ""], query),
+      itemMatchesQuery([model.platformModelName, model.vendor], query),
     )
     .map((model) => ({
       id: `model:${model.platformModelName}`,
       kind: "model" as const,
       label: resolveModelOptionLabel(model.platformModelName),
-      description: model.personalProviderName ?? model.vendor,
+      description: model.vendor,
       model,
       selected: model.platformModelName === selectedPlatformModelName,
     }));
 }
 
-function promptsToItems(prompts: PromptPresetDTO[]): ChatMentionPromptMenuItem[] {
-  return prompts.map((prompt) => ({
-    id: `prompt:${prompt.id}`,
-    kind: "prompt" as const,
-    label: prompt.trigger || prompt.title,
-    description: prompt.description || prompt.content,
-    prompt,
-    selected: false,
-  }));
-}
 
-function skillsToItems(skills: SkillSummaryDTO[], selectedSkills: SkillSummaryDTO[]): ChatMentionSkillMenuItem[] {
-  const selectedIDs = new Set(selectedSkills.map((skill) => skill.id));
-  return skills.map((skill) => ({
-    id: `skill:${skill.id}`,
-    kind: "skill" as const,
-    label: skill.trigger || skill.title,
-    description: skill.description,
-    skill,
-    selected: selectedIDs.has(skill.id),
-  }));
-}
-
-function filterTools(
-  availableTools: MCPToolDTO[],
-  query: string,
-  selectedToolIDs: number[],
-): ChatMentionToolMenuItem[] {
-  const selectedIDs = new Set(selectedToolIDs);
-  return availableTools
-    .filter((tool) =>
-      itemMatchesQuery([resolveToolLabel(tool), tool.name, tool.serverName, tool.description], query),
-    )
-    .map((tool) => ({
-      id: `tool:${tool.id}`,
-      kind: "tool" as const,
-      label: resolveToolLabel(tool),
-      description: resolveToolDescription(tool),
-      tool,
-      selected: selectedIDs.has(tool.id),
-    }));
-}
-
-// A knowledge base without a retrievable file cannot be selected (the composer popover disables it),
-// so the menu only lists ready ones, plus any already selected so they can still be removed.
-function knowledgeBasesToItems(
-  knowledgeBases: KnowledgeBaseDTO[],
-  selectedKnowledgeBaseIDs: string[],
-): ChatMentionKnowledgeBaseMenuItem[] {
-  const selectedIDs = new Set(selectedKnowledgeBaseIDs);
-  return knowledgeBases
-    .filter((knowledgeBase) => knowledgeBase.readyFileCount > 0 || selectedIDs.has(knowledgeBase.publicID))
-    .map((knowledgeBase) => ({
-      id: `knowledge:${knowledgeBase.publicID}`,
-      kind: "knowledge" as const,
-      label: knowledgeBase.name,
-      description: knowledgeBase.description.trim(),
-      knowledgeBase,
-      selected: selectedIDs.has(knowledgeBase.publicID),
-    }));
-}
 
 function filesToItems(
   files: FileObjectDTO[],
@@ -460,14 +295,7 @@ function mentionItemRecentsID(item: ChatMentionMenuItem): string {
       return item.model.platformModelName;
     case "file":
       return item.file.fileID;
-    case "knowledge":
-      return item.knowledgeBase.publicID;
-    case "tool":
-      return String(item.tool.id);
-    case "skill":
-      return String(item.skill.id);
-    case "prompt":
-      return String(item.prompt.id);
+
   }
 }
 
@@ -534,27 +362,6 @@ type BuildRowsArgs = {
   filesLoadingMore: boolean;
 };
 
-function buildScopeGroupedRows(
-  rows: ChatMentionMenuRow[],
-  items: ChatMentionMenuItem[],
-  scopeOf: (item: ChatMentionMenuItem) => "builtin" | "user",
-) {
-  const builtin = items.filter((item) => scopeOf(item) === "builtin");
-  const mine = items.filter((item) => scopeOf(item) !== "builtin");
-  if (builtin.length > 0) {
-    rows.push({ type: "header", key: "header:builtin", labelKey: "mention.groups.builtin" });
-    for (const item of builtin) {
-      rows.push({ type: "item", key: `tab:${item.id}`, item });
-    }
-  }
-  if (mine.length > 0) {
-    rows.push({ type: "header", key: "header:mine", labelKey: "mention.groups.mine" });
-    for (const item of mine) {
-      rows.push({ type: "item", key: `tab:${item.id}`, item });
-    }
-  }
-}
-
 function buildKindTabRows(
   kind: ChatMentionMenuKind,
   data: ChatMentionKindData,
@@ -597,53 +404,7 @@ function buildKindTabRows(
     return rows;
   }
 
-  if (kind === "tool") {
-    const groups = new Map<string, { label: string; items: ChatMentionMenuItem[] }>();
-    for (const item of data.items) {
-      if (item.kind !== "tool") {
-        continue;
-      }
-      const serverName = item.tool.serverName?.trim() ?? "";
-      const key = Number.isFinite(item.tool.serverID) && item.tool.serverID > 0
-        ? `server:${item.tool.serverID}`
-        : `server-name:${serverName || "unknown"}`;
-      const group = groups.get(key);
-      if (group) {
-        group.items.push(item);
-      } else {
-        groups.set(key, { label: serverName, items: [item] });
-      }
-    }
-    for (const [key, group] of groups) {
-      if (group.label) {
-        rows.push({ type: "header", key: `header:${key}`, label: group.label });
-      }
-      for (const item of group.items) {
-        rows.push({ type: "item", key: `tab:${item.id}`, item });
-      }
-    }
-    return rows;
-  }
 
-  if (kind === "knowledge") {
-    for (const item of data.items) {
-      rows.push({ type: "item", key: `tab:${item.id}`, item });
-    }
-    if (data.loading && data.items.length === 0) {
-      rows.push({ type: "loading", key: "loading:knowledge" });
-    }
-    return rows;
-  }
-
-  if (kind === "skill") {
-    buildScopeGroupedRows(rows, data.items, (item) => (item.kind === "skill" ? item.skill.scope : "user"));
-    return rows;
-  }
-
-  if (kind === "prompt") {
-    buildScopeGroupedRows(rows, data.items, (item) => (item.kind === "prompt" ? item.prompt.scope : "user"));
-    return rows;
-  }
 
   for (const item of data.items) {
     rows.push({ type: "item", key: `tab:${item.id}`, item });
@@ -825,42 +586,26 @@ function mentionMenuLayoutsEqual(
 
 export function useChatMentionMenu({
   attachments,
-  availableTools,
   defaultFileLabel,
   disabled,
   draft,
-  maxSelectedTools,
-  maxSelectedSkills,
-  maxSelectedKnowledgeBases = 0,
   modelOptions,
-  selectedSkills = [],
   selectedPlatformModelName,
-  selectedToolIDs,
-  selectedKnowledgeBaseIDs = EMPTY_KNOWLEDGE_BASE_IDS,
   anchorRef,
   textareaRef,
-  toolsDisabled,
-  knowledgeBasesDisabled = false,
   onDraftChange,
-  onSelectedSkillsChange,
   enabledKinds = DEFAULT_MENTION_MENU_KINDS,
   onFileSelect,
   onModelChange,
   placementAnchor = "caret",
   placementPreference = "auto",
   onModelCatalogRefresh,
-  onSelectedToolsChange,
-  onSelectedKnowledgeBasesChange,
-  onKnowledgeBaseLimitReached,
-  onSkillLimitReached,
-  onToolLimitReached,
 }: ChatMentionMenuControllerArgs) {
   const menuRef = React.useRef<HTMLDivElement | null>(null);
   const menuID = React.useId();
   const [inputFocused, setInputFocused] = React.useState(false);
   const [activeIndex, setActiveIndex] = React.useState(0);
   const [activeTab, setActiveTab] = React.useState<ChatMentionMenuTab>("all");
-  const [browseKind, setBrowseKind] = React.useState<ChatMentionTriggerKind | null>(null);
   const [dismissedTriggerKey, setDismissedTriggerKey] = React.useState<string | null>(null);
   const [menuLayout, setMenuLayout] = React.useState<ChatMentionMenuLayout | null>(null);
   const [recentsSnapshot, setRecentsSnapshot] = React.useState<CommandRecentsSnapshot>({});
@@ -870,15 +615,6 @@ export function useChatMentionMenu({
   const [filesLoading, setFilesLoading] = React.useState(false);
   const [filesLoadingMore, setFilesLoadingMore] = React.useState(false);
   const [filesQueryKey, setFilesQueryKey] = React.useState<string | null>(null);
-  const [prompts, setPrompts] = React.useState<PromptPresetDTO[]>([]);
-  const [promptsTotal, setPromptsTotal] = React.useState(0);
-  const [promptsLoading, setPromptsLoading] = React.useState(false);
-  const [knowledgeBases, setKnowledgeBases] = React.useState<KnowledgeBaseDTO[]>([]);
-  const [knowledgeBasesTotal, setKnowledgeBasesTotal] = React.useState(0);
-  const [knowledgeBasesLoading, setKnowledgeBasesLoading] = React.useState(false);
-  const [skills, setSkills] = React.useState<SkillSummaryDTO[]>([]);
-  const [skillsTotal, setSkillsTotal] = React.useState(0);
-  const [skillsLoading, setSkillsLoading] = React.useState(false);
   const [selection, setSelection] = React.useState<ChatMentionSelection>(() => ({
     end: draft.length,
     start: draft.length,
@@ -887,9 +623,9 @@ export function useChatMentionMenu({
   const filesGenerationRef = React.useRef(0);
   const enabledKindSet = React.useMemo(() => new Set(enabledKinds), [enabledKinds]);
   const triggerQuery = selection.start === selection.end ? resolveTriggerQuery(draft, selection.start) : null;
-  const sessionKind: ChatMentionTriggerKind | null = triggerQuery?.kind ?? browseKind;
+  const sessionKind: ChatMentionTriggerKind | null = triggerQuery?.kind ?? null;
   const sessionActive = sessionKind !== null;
-  const query = triggerQuery ? triggerQuery.query : browseKind ? "" : null;
+  const query = triggerQuery?.query ?? null;
   const normalizedQuery = (query ?? "").trim().toLowerCase();
   const hasQuery = normalizedQuery.length > 0;
   const triggerKey = triggerQuery
@@ -900,16 +636,11 @@ export function useChatMentionMenu({
     if (sessionKind === "mention") {
       return MENTION_TRIGGER_KINDS.filter(
         (kind) =>
-          enabledKindSet.has(kind) &&
-          (kind !== "tool" || !toolsDisabled) &&
-          (kind !== "knowledge" || (!knowledgeBasesDisabled && onSelectedKnowledgeBasesChange !== undefined)),
+          enabledKindSet.has(kind),
       );
     }
-    if (sessionKind === "prompt") {
-      return PROMPT_TRIGGER_KINDS.filter((kind) => enabledKindSet.has(kind));
-    }
     return [];
-  }, [enabledKindSet, knowledgeBasesDisabled, onSelectedKnowledgeBasesChange, sessionKind, toolsDisabled]);
+  }, [enabledKindSet, sessionKind]);
   const showTabBar = sessionKinds.length > 1;
   const tabIDs = React.useMemo<ChatMentionMenuTab[]>(
     () => (showTabBar ? ["all", ...sessionKinds] : sessionKinds),
@@ -930,11 +661,6 @@ export function useChatMentionMenu({
     updateSelection();
   }, [draft, updateSelection]);
 
-  React.useEffect(() => {
-    if (disabled) {
-      setBrowseKind(null);
-    }
-  }, [disabled]);
 
   React.useEffect(() => {
     if (sessionKind === null) {
@@ -951,10 +677,6 @@ export function useChatMentionMenu({
     setRecentsSnapshot({
       model: readCommandRecents("model"),
       file: readCommandRecents("file"),
-      knowledge: readCommandRecents("knowledge"),
-      tool: readCommandRecents("tool"),
-      skill: readCommandRecents("skill"),
-      prompt: readCommandRecents("prompt"),
     });
   }, [sessionActive]);
 
@@ -1087,140 +809,6 @@ export function useChatMentionMenu({
     })();
   }, [fileSearchKey, files.length, filesLoading, filesLoadingMore, filesPage, filesQueryKey, filesTotal]);
 
-  const knowledgeBaseSearchKey = sessionKinds.includes("knowledge") && !disabled ? normalizedQuery : null;
-
-  React.useEffect(() => {
-    if (knowledgeBaseSearchKey === null) {
-      setKnowledgeBases([]);
-      setKnowledgeBasesTotal(0);
-      setKnowledgeBasesLoading(false);
-      return;
-    }
-
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      setKnowledgeBasesLoading(true);
-      void (async () => {
-        try {
-          const token = await resolveAccessToken();
-          if (!token || controller.signal.aborted) {
-            return;
-          }
-          const data = await listVisibleKnowledgeBases(
-            token,
-            { query: knowledgeBaseSearchKey, page: 1, pageSize: 50 },
-            controller.signal,
-          );
-          if (!controller.signal.aborted) {
-            setKnowledgeBases(data.results);
-            setKnowledgeBasesTotal(data.total ?? data.results.length);
-          }
-        } catch {
-          if (!controller.signal.aborted) {
-            setKnowledgeBases([]);
-            setKnowledgeBasesTotal(0);
-          }
-        } finally {
-          if (!controller.signal.aborted) {
-            setKnowledgeBasesLoading(false);
-          }
-        }
-      })();
-    }, 180);
-
-    return () => {
-      controller.abort();
-      window.clearTimeout(timer);
-    };
-  }, [knowledgeBaseSearchKey]);
-
-  const promptSearchKey =
-    sessionKind === "prompt" && enabledKindSet.has("prompt") && !disabled ? normalizedQuery : null;
-
-  React.useEffect(() => {
-    if (promptSearchKey === null) {
-      setPrompts([]);
-      setPromptsTotal(0);
-      setPromptsLoading(false);
-      return;
-    }
-
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      setPromptsLoading(true);
-      void (async () => {
-        try {
-          const token = await resolveAccessToken();
-          if (!token || controller.signal.aborted) {
-            return;
-          }
-          const data = await listVisiblePromptPresets(token, { query: promptSearchKey, page: 1, pageSize: 50 });
-          if (!controller.signal.aborted) {
-            setPrompts(data.results);
-            setPromptsTotal(data.total ?? data.results.length);
-          }
-        } catch {
-          if (!controller.signal.aborted) {
-            setPrompts([]);
-            setPromptsTotal(0);
-          }
-        } finally {
-          if (!controller.signal.aborted) {
-            setPromptsLoading(false);
-          }
-        }
-      })();
-    }, 180);
-
-    return () => {
-      controller.abort();
-      window.clearTimeout(timer);
-    };
-  }, [promptSearchKey]);
-
-  const skillSearchKey =
-    sessionKind === "prompt" && enabledKindSet.has("skill") && !disabled ? normalizedQuery : null;
-
-  React.useEffect(() => {
-    if (skillSearchKey === null) {
-      setSkills([]);
-      setSkillsTotal(0);
-      setSkillsLoading(false);
-      return;
-    }
-
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      setSkillsLoading(true);
-      void (async () => {
-        try {
-          const token = await resolveAccessToken();
-          if (!token || controller.signal.aborted) {
-            return;
-          }
-          const data = await listVisibleSkills(token, { query: skillSearchKey, page: 1, pageSize: 50 }, controller.signal);
-          if (!controller.signal.aborted) {
-            setSkills(data.results);
-            setSkillsTotal(data.total ?? data.results.length);
-          }
-        } catch {
-          if (!controller.signal.aborted) {
-            setSkills([]);
-            setSkillsTotal(0);
-          }
-        } finally {
-          if (!controller.signal.aborted) {
-            setSkillsLoading(false);
-          }
-        }
-      })();
-    }, 180);
-
-    return () => {
-      controller.abort();
-      window.clearTimeout(timer);
-    };
-  }, [skillSearchKey]);
 
   const kindData = React.useMemo<Partial<Record<ChatMentionMenuKind, ChatMentionKindData>>>(() => {
     if (query === null) {
@@ -1233,11 +821,7 @@ export function useChatMentionMenu({
         data.model = { items, total: items.length, loading: false };
         continue;
       }
-      if (kind === "tool") {
-        const items = filterTools(availableTools, normalizedQuery, selectedToolIDs);
-        data.tool = { items, total: items.length, loading: false };
-        continue;
-      }
+
       if (kind === "file") {
         const ready = filesQueryKey === normalizedQuery;
         const items = ready ? filesToItems(files, attachments, defaultFileLabel) : [];
@@ -1246,54 +830,22 @@ export function useChatMentionMenu({
           total: ready ? Math.max(filesTotal, items.length) : 0,
           loading: filesLoading || (!ready && fileSearchKey !== null),
         };
-        continue;
       }
-      if (kind === "knowledge") {
-        const items = knowledgeBasesToItems(knowledgeBases, selectedKnowledgeBaseIDs);
-        // The total counts every match on the server; drop the not-ready ones this page filtered out.
-        const hidden = knowledgeBases.length - items.length;
-        data.knowledge = {
-          items,
-          total: Math.max(knowledgeBasesTotal - hidden, items.length),
-          loading: knowledgeBasesLoading,
-        };
-        continue;
-      }
-      if (kind === "skill") {
-        const items = skillsToItems(skills, selectedSkills);
-        data.skill = { items, total: Math.max(skillsTotal, items.length), loading: skillsLoading };
-        continue;
-      }
-      const items = promptsToItems(prompts);
-      data.prompt = { items, total: Math.max(promptsTotal, items.length), loading: promptsLoading };
     }
     return data;
   }, [
     attachments,
-    availableTools,
     defaultFileLabel,
     fileSearchKey,
     files,
     filesLoading,
     filesQueryKey,
     filesTotal,
-    knowledgeBases,
-    knowledgeBasesLoading,
-    knowledgeBasesTotal,
     modelOptions,
     normalizedQuery,
-    prompts,
-    promptsLoading,
-    promptsTotal,
     query,
-    selectedKnowledgeBaseIDs,
     selectedPlatformModelName,
-    selectedSkills,
-    selectedToolIDs,
     sessionKinds,
-    skills,
-    skillsLoading,
-    skillsTotal,
   ]);
 
   const rows = React.useMemo(
@@ -1424,25 +976,10 @@ export function useChatMentionMenu({
   }, [textareaRef]);
 
   const closeSession = React.useCallback(() => {
-    if (browseKind !== null) {
-      setBrowseKind(null);
-    }
     if (!triggerQuery) {
       return;
     }
     const nextDraft = removeTriggerRange(draft, triggerQuery.range);
-    onDraftChange(nextDraft.value);
-    setDismissedTriggerKey(null);
-    focusTextarea(nextDraft.caretIndex);
-  }, [browseKind, draft, focusTextarea, onDraftChange, triggerQuery]);
-
-  // First multi-select pick: remove the trigger text but keep the menu open for more picks.
-  const enterBrowseMode = React.useCallback(() => {
-    if (!triggerQuery) {
-      return;
-    }
-    const nextDraft = removeTriggerRange(draft, triggerQuery.range);
-    setBrowseKind(triggerQuery.kind);
     onDraftChange(nextDraft.value);
     setDismissedTriggerKey(null);
     focusTextarea(nextDraft.caretIndex);
@@ -1471,112 +1008,15 @@ export function useChatMentionMenu({
         return;
       }
 
-      if (item.kind === "prompt") {
-        recordCommandRecentUsage("prompt", String(item.prompt.id));
-        if (triggerQuery) {
-          const nextDraft = replaceTriggerRange(draft, triggerQuery.range, item.prompt.content);
-          onDraftChange(nextDraft.value);
-          setDismissedTriggerKey(null);
-          setBrowseKind(null);
-          focusTextarea(nextDraft.caretIndex);
-          return;
-        }
-        const caret = readTextareaSelection(textareaRef.current, draft.length).start;
-        const nextDraft = insertAtCaret(draft, caret, item.prompt.content);
-        onDraftChange(nextDraft.value);
-        setBrowseKind(null);
-        focusTextarea(nextDraft.caretIndex);
-        return;
-      }
-
-      if (item.kind === "skill") {
-        const alreadySelected = selectedSkills.some((skill) => skill.id === item.skill.id);
-        if (!alreadySelected && selectedSkills.length >= maxSelectedSkills) {
-          onSkillLimitReached?.();
-          return;
-        }
-        if (!alreadySelected) {
-          recordCommandRecentUsage("skill", String(item.skill.id));
-        }
-        onSelectedSkillsChange?.(
-          alreadySelected
-            ? selectedSkills.filter((skill) => skill.id !== item.skill.id)
-            : [...selectedSkills, item.skill],
-        );
-        if (triggerQuery) {
-          enterBrowseMode();
-        }
-        return;
-      }
-
-      if (item.kind === "tool") {
-        const alreadySelected = selectedToolIDs.includes(item.tool.id);
-        if (!alreadySelected && selectedToolIDs.length >= maxSelectedTools) {
-          onToolLimitReached?.();
-          return;
-        }
-        if (!alreadySelected) {
-          recordCommandRecentUsage("tool", String(item.tool.id));
-        }
-        onSelectedToolsChange(
-          alreadySelected
-            ? selectedToolIDs.filter((toolID) => toolID !== item.tool.id)
-            : [...selectedToolIDs, item.tool.id],
-        );
-        if (triggerQuery) {
-          enterBrowseMode();
-        }
-        return;
-      }
-
-      if (item.kind === "knowledge") {
-        const publicID = item.knowledgeBase.publicID;
-        const alreadySelected = selectedKnowledgeBaseIDs.includes(publicID);
-        if (!alreadySelected && selectedKnowledgeBaseIDs.length >= maxSelectedKnowledgeBases) {
-          onKnowledgeBaseLimitReached?.();
-          return;
-        }
-        if (!alreadySelected) {
-          recordCommandRecentUsage("knowledge", publicID);
-        }
-        onSelectedKnowledgeBasesChange?.(
-          alreadySelected
-            ? selectedKnowledgeBaseIDs.filter((id) => id !== publicID)
-            : [...selectedKnowledgeBaseIDs, publicID],
-        );
-        if (triggerQuery) {
-          enterBrowseMode();
-        }
-        return;
-      }
-
       recordCommandRecentUsage("file", item.file.fileID);
       void onFileSelect(item.file);
       closeSession();
     },
     [
       closeSession,
-      draft,
-      enterBrowseMode,
-      focusTextarea,
-      maxSelectedKnowledgeBases,
-      maxSelectedSkills,
-      maxSelectedTools,
-      onDraftChange,
       onFileSelect,
-      onKnowledgeBaseLimitReached,
       onModelChange,
-      onSelectedKnowledgeBasesChange,
-      onSelectedSkillsChange,
-      onSelectedToolsChange,
-      onSkillLimitReached,
-      onToolLimitReached,
       selectTab,
-      selectedKnowledgeBaseIDs,
-      selectedSkills,
-      selectedToolIDs,
-      textareaRef,
-      triggerQuery,
     ],
   );
 
@@ -1585,13 +1025,10 @@ export function useChatMentionMenu({
       if (dismissedTriggerKey !== null) {
         setDismissedTriggerKey(null);
       }
-      if (browseKind !== null) {
-        setBrowseKind(null);
-      }
       updateSelection();
       onDraftChange(value);
     },
-    [browseKind, dismissedTriggerKey, onDraftChange, updateSelection],
+    [dismissedTriggerKey, onDraftChange, updateSelection],
   );
 
   const handleSelectionChange = React.useCallback(() => {
@@ -1648,16 +1085,12 @@ export function useChatMentionMenu({
       }
       if (event.key === "Escape") {
         event.preventDefault();
-        if (browseKind !== null) {
-          setBrowseKind(null);
-        } else {
-          setDismissedTriggerKey(triggerKey);
-        }
+        setDismissedTriggerKey(triggerKey);
         return true;
       }
       return false;
     },
-    [activeRow, browseKind, effectiveTab, open, select, selectTab, selectableRows.length, showTabBar, tabIDs, triggerKey],
+    [activeRow, effectiveTab, open, select, selectTab, selectableRows.length, showTabBar, tabIDs, triggerKey],
   );
 
   return {
@@ -1665,7 +1098,6 @@ export function useChatMentionMenu({
     activeTab: effectiveTab,
     handleBlur: () => {
       setInputFocused(false);
-      setBrowseKind(null);
     },
     handleChange,
     handleFocus: () => {

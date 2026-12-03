@@ -46,7 +46,6 @@ import { useAuthSession } from "@/shared/auth/auth-session-context";
 import { useDialogSnapshot } from "@/shared/hooks/use-dialog-snapshot";
 import { TimeZoneSelect } from "@/shared/components/time-zone-select";
 import type { AdminUserDTO, AdminUserRole, AdminUserStatus } from "@/features/admin/api/admin-types";
-import type { AdminBillingMode } from "@/features/admin/api/billing-types";
 import type { BillingDisplayOptions } from "@/entities/billing";
 
 import { UserAvatarEditorDialog } from "./users-avatar-dialog";
@@ -63,7 +62,6 @@ import {
   USER_ROLE_OPTIONS,
   USER_SORT_OPTIONS,
   USER_STATUS_OPTIONS,
-  USER_TIER_OPTIONS,
   isUserSortValue,
 } from "@/features/admin/types/users";
 import { isAdminUserRole, isAdminUserStatus } from "@/features/admin/model/admin-unions";
@@ -106,35 +104,6 @@ function useUserStatusLabel() {
           return t("suspended");
         case "deactivated":
           return t("deactivated");
-        default:
-          return value?.trim() || "-";
-      }
-    },
-    [t],
-  );
-}
-
-function useSubscriptionStatusLabel() {
-  const t = useTranslations("adminUsers.subscriptionStatus");
-  return React.useCallback(
-    (value: string | null | undefined) => {
-      switch (value?.trim()) {
-        case "active":
-          return t("active");
-        case "trialing":
-          return t("trialing");
-        case "past_due":
-          return t("pastDue");
-        case "canceled":
-          return t("canceled");
-        case "unpaid":
-          return t("unpaid");
-        case "incomplete":
-          return t("incomplete");
-        case "incomplete_expired":
-          return t("incompleteExpired");
-        case "paused":
-          return t("paused");
         default:
           return value?.trim() || "-";
       }
@@ -213,7 +182,6 @@ type AccountsUsersProps = {
 type UserTableRowProps = {
   item: AdminUserDTO;
   checked: boolean;
-  billingMode: AdminBillingMode;
   billingDisplay: BillingDisplayOptions;
   inlineRolePending: boolean;
   inlineStatusPending: boolean;
@@ -234,7 +202,6 @@ type UserTableRowProps = {
 const UserTableRow = React.memo(function UserTableRow({
   item,
   checked,
-  billingMode,
   billingDisplay,
   inlineRolePending,
   inlineStatusPending,
@@ -250,7 +217,6 @@ const UserTableRow = React.memo(function UserTableRow({
   const t = useTranslations("adminUsers");
   const locale = useLocale();
   const resolveUserStatusLabel = useUserStatusLabel();
-  const resolveSubscriptionStatusLabel = useSubscriptionStatusLabel();
   const resolveBillingAccountStatusLabel = useBillingAccountStatusLabel();
   const avatarAlt = item.displayName.trim() || item.username.trim() || item.publicID.trim() || t("fallbackUser");
   const disabled = Boolean(pendingAction) || !canManage;
@@ -355,27 +321,12 @@ const UserTableRow = React.memo(function UserTableRow({
           </Combobox>
         </div>
       </TableCell>
-      {billingMode === "period" ? (
-        <TableCell className="text-foreground">
-          <div
-            className="max-w-[10rem] truncate"
-            title={resolveValue(
-              item.subscriptionPlanName.trim() || item.subscriptionTier.trim() || resolveSubscriptionStatusLabel(item.subscriptionStatus),
-            )}
-          >
-            {resolveValue(
-              item.subscriptionPlanName.trim() || item.subscriptionTier.trim() || resolveSubscriptionStatusLabel(item.subscriptionStatus),
-            )}
-          </div>
-        </TableCell>
-      ) : null}
-      {billingMode !== "self" ? (
-        <TableCell className="whitespace-nowrap text-foreground">
+
+      <TableCell className="whitespace-nowrap text-foreground">
           <span title={resolveBillingAccountStatusLabel(item.billingAccountStatus || "active")}>
             {formatBillingBalance(item.billingBalanceUSD, billingDisplay)}
           </span>
         </TableCell>
-      ) : null}
       <TableCell className="text-muted-foreground">
         <div className="flex items-center justify-center">
           {item.twoFactorEnabled ? <ShieldCheck className="size-3.5" /> : <ShieldX className="size-3.5" />}
@@ -457,8 +408,6 @@ export function UsersPanel({
     setRoleFilter,
     statusFilter,
     setStatusFilter,
-    tierFilter,
-    setTierFilter,
     sortValue,
     setSortValue,
     selectedUserIDs,
@@ -476,9 +425,7 @@ export function UsersPanel({
     setEditPayload,
     resetPasswordDraft,
     setResetPasswordDraft,
-    billingMode,
     billingDisplay,
-    billingPlans,
     createAvatarSource,
     avatarDialogPreviewSrc,
     editStatusChanged,
@@ -561,9 +508,8 @@ export function UsersPanel({
     }
   }
 
-  const showBalanceColumn = billingMode !== "self";
   const baseColumnCount = 9;
-  const billingColumnCount = (billingMode === "period" ? 1 : 0) + (showBalanceColumn ? 1 : 0);
+  const billingColumnCount = 1;
   const tableColSpan = baseColumnCount + billingColumnCount;
 
   return (
@@ -572,7 +518,7 @@ export function UsersPanel({
         <div className="flex h-10 items-center px-1">
           <h3 className="text-sm font-semibold">{t("pageTitle")}</h3>
         </div>
-        
+
         <TableToolbar
           query={query}
           onQueryChange={setQuery}
@@ -598,24 +544,6 @@ export function UsersPanel({
                 ...USER_STATUS_OPTIONS.map((item) => ({ label: resolveUserStatusLabel(item), value: item })),
               ],
             },
-            ...(billingMode === "period"
-              ? [
-                  {
-                    key: "tier",
-                    label: t("fields.subscription"),
-                    value: tierFilter,
-                    onValueChange: setTierFilter,
-                    options: [
-                      { label: t("table.allSubscriptions"), value: "" },
-                      ...billingPlans.map((item) => ({ label: item.name || item.code, value: item.code })),
-                      ...USER_TIER_OPTIONS.filter((tier) => !billingPlans.some((plan) => plan.code === tier)).map((item) => ({
-                        label: item,
-                        value: item,
-                      })),
-                    ],
-                  },
-                ]
-              : []),
           ]}
           sort={{
             value: sortValue,
@@ -695,8 +623,7 @@ export function UsersPanel({
                 />
               </BulkActionControlRow>
 
-              {showBalanceColumn ? (
-                <BulkActionControlRow
+              <BulkActionControlRow
                   icon={<WalletCards className="size-3 stroke-1" />}
                   label={t("actions.apply")}
                   onApply={() => setBulkConfirmAction("balance")}
@@ -713,7 +640,6 @@ export function UsersPanel({
                     className="h-7 px-2 text-[11px]"
                   />
                 </BulkActionControlRow>
-              ) : null}
             </div>
           }
           bulkActions={[
@@ -786,8 +712,8 @@ export function UsersPanel({
                 <TableHead>{t("fields.info")}</TableHead>
                 <TableHead>{t("fields.role")}</TableHead>
                 <TableHead>{t("fields.status")}</TableHead>
-                {billingMode === "period" ? <TableHead>{t("fields.subscription")}</TableHead> : null}
-                {showBalanceColumn ? <TableHead>{t("fields.balance")}</TableHead> : null}
+
+                <TableHead>{t("fields.balance")}</TableHead>
                 <TableHead className="text-center">2FA</TableHead>
                 <TableHead>{t("fields.timezone")}</TableHead>
                 <TableHead>{t("fields.lastActive")}</TableHead>
@@ -805,7 +731,6 @@ export function UsersPanel({
                       key={item.id}
                       item={item}
                       checked={selectedUserIDs.has(item.id)}
-                      billingMode={billingMode}
                       billingDisplay={billingDisplay}
                       inlineRolePending={Boolean(inlinePending[resolveInlineKey(item.id, "role")])}
                       inlineStatusPending={Boolean(inlinePending[resolveInlineKey(item.id, "status")])}
@@ -900,8 +825,6 @@ export function UsersPanel({
           createDialogContentRef={createDialogContentRef}
           createPayload={createPayload}
           setCreatePayload={setCreatePayload}
-          billingMode={billingMode}
-          billingPlans={billingPlans}
           createAvatarSource={createAvatarSource}
           onOpenCreateAvatarDialog={handleOpenCreateAvatarDialog}
           onCreateSubmit={onCreateUser}
@@ -938,9 +861,7 @@ export function UsersPanel({
           editDialogTarget={stableEditDialogTarget}
           editPayload={editPayload}
           setEditPayload={setEditPayload}
-          billingMode={billingMode}
           billingDisplay={billingDisplay}
-          billingPlans={billingPlans}
           statusChanged={editStatusChanged}
           timeZoneOptions={timeZoneOptions}
           roleOptions={roleOptions}

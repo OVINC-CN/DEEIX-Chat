@@ -1,18 +1,17 @@
 # DEEIX Chat Backend
 
-DEEIX Chat 后端是 Go API 服务，负责认证、用户、对话、模型渠道、模型能力、文件处理、知识库、MCP 工具、官方原生工具、记忆、计费、支付、系统设置、审计日志与可观测性等核心业务。
+DEEIX Chat 后端是 Go API 服务，负责认证、用户、对话、模型渠道、模型能力、文件处理、官方原生工具、按量计费、系统设置、审计日志与可观测性等核心业务。
 
 ## 技术栈
 
 - Go 1.26.8
 - Gin
 - Gorm
-- PostgreSQL + pgvector 或 SQLite + sqlite-vec
+- MySQL 8.4
 - Redis 或进程内 memory cache
 - Swagger (`swag`)
 - S3 兼容对象存储（可选）
 - OpenTelemetry Trace（可选）
-- MCP Streamable HTTP JSON-RPC（可选）
 
 ## 运行时与目录结构
 
@@ -112,22 +111,16 @@ backend/
 
 默认读取仓库根目录下的 `config.yaml`，常用配置也支持环境变量覆盖。从 `backend/` 目录启动时会读取 `../config.yaml`。也可以通过 `CONFIG_FILE` 指定配置文件路径。配置模板在 `deploy/`，下面的复制命令从仓库根目录执行，并选择其中一个方案。
 
-默认开发配置（外部 PostgreSQL + Redis）：
+默认开发配置（外部 MySQL + Redis）：
 
 ```bash
 cp deploy/config.example.yaml config.yaml
 ```
 
-完整 Compose 配置（应用、PostgreSQL、Redis）：
+完整 Compose 配置（应用、MySQL、Redis）：
 
 ```bash
 cp deploy/config.full.example.yaml config.yaml
-```
-
-SQLite + 进程内缓存配置：
-
-```bash
-cp deploy/config.sqlite.example.yaml config.yaml
 ```
 
 关键配置：
@@ -137,8 +130,7 @@ cp deploy/config.sqlite.example.yaml config.yaml
 - `HTTP_PORT`：HTTP 端口
 - `FRONTEND_DIST_DIR`：静态前端目录；Docker 镜像默认使用 `/app/frontend/out`
 - `JWT_SECRET`：JWT 签名密钥
-- `MCP_USER_CONTEXT_SECRET`：MCP 用户上下文签名密钥；启用 `${DEEIX_SIGNED_USER_CONTEXT}` 时必须配置，并应与外部 MCP 网关共享
-- `POSTGRES_DSN`：PostgreSQL DSN
+- `MYSQL_DSN`：MySQL DSN
 - `REDIS_ADDR` / `REDIS_USERNAME` / `REDIS_PASSWORD` / `REDIS_DB` / `REDIS_TLS_ENABLED` / `REDIS_TLS_INSECURE_SKIP_VERIFY`：Redis 连接配置；`REDIS_TLS_INSECURE_SKIP_VERIFY` 会跳过证书校验，除非非标准 TLS 端点要求，否则保持关闭
 - `STORAGE_BACKEND`：`local` 或 `s3`
 - `GEOIP_PROVIDER`：`ipwhois`、`ipinfo`、`mmdb` 或 `none`
@@ -186,7 +178,7 @@ observability:
 
 ## OAuth 公共客户端授权桥（多端暂未发布）
 
-Web、App 和桌面端统一通过当前实例完成第三方 OAuth 回调。部署必须提供外部可访问的 `PUBLIC_API_BASE_URL`，身份源回调格式为：
+Web 与移动客户端统一通过当前实例完成第三方 OAuth 回调。部署必须提供外部可访问的 `PUBLIC_API_BASE_URL`，身份源回调格式为：
 
 ```text
 <PUBLIC_API_BASE_URL>/api/v1/auth/providers/<provider-slug>/callback
@@ -201,33 +193,15 @@ Web、App 和桌面端统一通过当前实例完成第三方 OAuth 回调。部
 - `APP_ENV=prod` 时，`DATA_ENCRYPTION_KEY` 不能为空、不能过短、不能使用默认开发值。
 - `APP_ENV=prod` 时，`CORS_ALLOW_ORIGIN` 不能为空或 `*`，`PUBLIC_API_BASE_URL` / `PUBLIC_WEB_BASE_URL` 必须是 HTTPS。
 
-Stripe Webhook 使用公开 API 地址：
-
-```text
-https://api.example.com/api/v1/billing/payments/stripe/webhook
-```
-
-在 Stripe Dashboard 中监听 `checkout.session.completed`，并把生成的 `whsec_...` 填入后台「计费 / 支付配置 / Stripe Webhook Secret」。
-
-易支付当前采用 `submit.php` 页面跳转 + MD5 签名协议。后台「页面跳转网关」可填写易支付站点地址或完整的 `submit.php` 地址，例如：
-
-```text
-https://pay.example.com
-https://pay.example.com/epay/
-https://pay.example.com/epay/submit.php
-```
-
-系统会为站点地址自动追加 `/submit.php`，并兼容既有的子目录站点配置。要求直接提交商户密钥的私有支付 API 不属于该协议；商户密钥只用于服务端签名，不会加入支付跳转 URL。
-
 ## 本地启动
 
 除 `make` 和 `go` 命令外，下面的 Docker 命令均在 `deploy/` 目录内执行（compose 挂载的是 `deploy/config.yaml`）。根据使用场景选择一种依赖方案。
 
-使用本机或外部 PostgreSQL、Redis：
+使用本机或外部 MySQL、Redis：
 
 ```bash
 cp deploy/config.example.yaml config.yaml
-# 按本机环境修改 database.postgres.dsn 和 database.redis.*
+# 按本机环境修改 database.mysql.dsn 和 database.redis.*
 ```
 
 使用完整本地依赖栈：
@@ -236,14 +210,6 @@ cp deploy/config.example.yaml config.yaml
 cd deploy
 cp config.full.example.yaml config.yaml
 docker compose -f docker-compose.full.yml up -d
-```
-
-使用 SQLite 和进程内缓存：
-
-```bash
-cd deploy
-cp config.sqlite.example.yaml config.yaml
-docker compose -f docker-compose.sqlite.yml up -d
 ```
 
 启动后端（仓库根目录）：
@@ -303,7 +269,7 @@ R2、OSS、MinIO、AWS S3 等统一走 S3 兼容协议，不为不同厂商维�
 
 | 位置 | 内容 | 写入方 |
 |---|---|---|
-| `internal/infra/catalogdata/data/*.json.gz` | 内置快照，随二进制发布（`go:embed`） | `make catalog-snapshot`；发布镜像与桌面端发布时刷新 |
+| `internal/infra/catalogdata/data/*.json.gz` | 内置快照，随二进制发布（`go:embed`） | `make catalog-snapshot`；发布镜像时刷新 |
 | `storage/catalogs/models-dev.json`、`storage/catalogs/openrouter-pricing.json` | 运行时最近一次同步结果（明文 JSON） | 管理员同步成功时写入；首次启动或缓存比内置快照旧时由内置快照写入 |
 
 运行时以 storage 中的数据为准；缺失、损坏、格式过旧或比内置快照旧时使用内置快照并写入 storage 作为种子。之后照常按需同步远端（models.dev 在管理员编辑模型或查看目录状态且超过 24 小时时后台同步；后台「编辑模型 → 模型能力」的「同步目录」会同时立即同步 models.dev 与 OpenRouter，对应 `POST /admin/llm/model-catalog/refresh` 与 `GET /admin/billing/official-pricing/openrouter?refresh=true`；OpenRouter 定价在管理员打开官方价格时按 24 小时有效期刷新）。远端不可达时继续使用已有数据，内网与离线部署也始终有可用目录；OpenRouter 定价来自内置快照时接口返回 `origin: "builtin"`，管理端会提示价格可能已变化。
@@ -325,17 +291,7 @@ go run ./cmd/catalog-snapshot -only models-dev          # 只刷新指定数据�
 go run ./cmd/catalog-snapshot -models-dev-input api.json  # 从本地文件生成，不访问网络
 ```
 
-刷新默认关闭，构建时按需开启：发布镜像（`.github/workflows/image.yml`）传 `--build-arg REFRESH_CATALOG_SNAPSHOTS=true`，桌面端发布设 `DEEIX_REFRESH_CATALOG_SNAPSHOTS=1`，两者都以 `-keep-on-error` 先刷新一次再编译，拉取或校验失败（条目数异常偏少）时保留仓库中已提交的快照，构建不受外部服务影响。直接 `docker build .` 用仓库中的快照，不访问网络。
-
-## 向量存储
-
-Embedding 输出支持 64–4096 维。系统会通过 OpenAI-compatible `dimensions` 参数请求目标维度，并校验上游实际返回的向量长度；维度不一致时明确失败，不会通过截断或补零伪装成目标维度。PostgreSQL 按模型原始维度保存向量，SQLite 因 vec0 固定槽限制在持久化边界补零至 4096 维。文件、历史消息和用户记忆向量都会记录模型、服务端点与维度共同生成的空间签名，检索只使用当前向量空间的数据。
-
-PostgreSQL 使用 4000 维 `halfvec` HNSW 表达式索引召回候选，再按完整 4096 维向量精确重排；这样既避开标准 `vector` ANN 的维度限制，也不会用降维距离作为最终排序结果。使用 PostgreSQL 时需安装 pgvector 0.8.0 或更高版本，以支持 `halfvec`、HNSW 迭代扫描和 4096 维 `vector` 存储；启用向量能力时，版本不满足要求会在启动迁移阶段明确失败。
-
-从旧版本升级时，PostgreSQL 会移除 `vector(1536)` 的固定维度约束，但不会扩展或重写已有向量行；SQLite 的 `FLOAT[1536]` vec0 表会迁移为固定 4096 维并在尾部补零。旧 PostgreSQL IVFFlat 索引会通过并发 DDL 替换为 HNSW 候选索引。没有向量签名的既有文件会进入待重建状态，旧历史消息和用户记忆向量在重新生成前不会参与语义检索。大型 PostgreSQL 实例首次构建 HNSW 索引仍可能消耗较多时间与数据库资源，应在维护窗口升级并先完成数据库备份。
-
-管理员切换 Embedding 模型、服务地址或输出维度时，系统只将不属于新空间的文件标记为待重建，不修改原始文件。后台重建按固定并发执行并按文件任务签名原子发布；新空间任务领取后，旧任务即使更晚完成也不能覆盖新分片或状态。1536 与 4096 可以双向切换，但切换完成前相关文件暂不参与新空间检索。
+刷新默认关闭，构建时按需开启：发布镜像（`.github/workflows/image.yml`）传 `--build-arg REFRESH_CATALOG_SNAPSHOTS=true`，镜像构建以 `-keep-on-error` 先刷新一次再编译，拉取或校验失败（条目数异常偏少）时保留仓库中已提交的快照，构建不受外部服务影响。直接 `docker build .` 用仓库中的快照，不访问网络。
 
 ## GeoIP
 
@@ -365,7 +321,7 @@ geoip:
 文件链路支持三类上下文策略：
 
 - 图片：模型支持图片输入时直接传原图上下文；模型声明不支持图片时，在所属轮次说明「当前模型不支持该类型的输入」，不发送图片。开启图片 OCR 后进入 OCR 文本提取链路。
-- 文本类文件：小文件可全文注入；超出阈值时按配置走 RAG 或回退策略。
+- 文本类文件按全文上限与 Token 预算纳入聊天上下文。
 - PDF/Office 等文档：通过内置提取、Tika、Docling、MinerU 或 OCR 引擎提取文本；PDF OCR 回退可单独控制。满足原生输入条件的 PDF 改为原生发送（见下文）。
 
 ### 原生输入
@@ -391,7 +347,7 @@ PDF 原生发送需同时满足：
 
 所有原生文件（PDF、音频、视频）单次请求最多 5 个、合计不超过 14MB（base64 后仍在 Gemini 内联 20MB 上限内）。文件一律以 base64 内嵌在请求体中，不使用各家 Files API。原生文件随提交它的那一轮发送，所属轮次的 `<documents>` 中保留文件名说明；路由故障转移时按新路由重新判断。PDF 上下文预算按每页 2000 token 偏高估算。
 
-每条回复的「处理完成 → 文件上下文」按实际发出请求的路由展示每个文件的处理方式：直读（图片内容块）、原生（原生 PDF、音频、视频）、预算 / 全文（提取文本）、检索（RAG 片段）、不支持（模型或路由不支持该类型输入）、未纳入。路由故障转移后，展示会更新为新路由的决定。上下文规划中原生文件的来源类型为 `file_native`，提取文本为 `file_full`。
+每条回复的「处理完成 → 文件上下文」按实际发出请求的路由展示每个文件的处理方式：直读（图片内容块）、原生（原生 PDF、音频、视频）、预算 / 全文（提取文本）、不支持（模型或路由不支持该类型输入）、未纳入。路由故障转移后，展示会更新为新路由的决定。上下文规划中原生文件的来源类型为 `file_native`，提取文本为 `file_full`。
 
 普通会话中，每个附件都随提交它的那一轮发送给模型：能全文注入的放全文，按问题检索的大文件和无法读取的文件只留一句说明，模型由此始终知道附件存在。按问题检索的文件如果本轮没有拿到任何片段、也无法回退全文，会在本轮的补充上下文中以 `<attachment_status>` 列出完整文件名、本轮/历史标记和检索结果（如 `rag_error`、`rag_timeout`、`rag_empty`、`rag_low_score`、`rag_no_match`），并提示模型不得仅凭文件名声称已读取内容。检索失败或超时时列出全部未取到内容的用户附件；未命中或部分命中时只列出本轮上传的附件，避免长对话中每轮重复。助手生成的文件不在此列。该状态只随本轮发送，不进入可缓存的提示词前缀，也不扩大文件访问范围。
 
@@ -400,10 +356,6 @@ MinerU 可在设置中选择处理的文件类型；云端 MinerU 支持 `.doc/.
 OCR 引擎配置由后台文件设置管理，当前支持 RapidOCR、Tesseract OCR、Paddle OCR、腾讯云 OCR、阿里云 OCR、Mistral OCR 与 LLM OCR。服务地址、鉴权密钥和超时时间按具体引擎配置。
 
 用户文件存储配额由运行时设置 `storage:user_storage_quota_bytes` 管理。后台 `/admin/files` 页面中的 `storage:max_upload_file_bytes`、`storage:user_storage_quota_bytes`、`file:image_max_bytes`、`file:doc_max_bytes` 和 `file:file_full_context_max_bytes` 统一按 MB 输入，设置值在 API、数据库和运行时内部统一按字节保存与计算；值为 `0` 表示不限制。非零时，上传、分享克隆和文件复用链路都会按用户维度校验并同步最新配额。前端 `/files` 页支持单个删除和批量删除，后端会在删除后释放对应配额。
-
-## 知识库
-
-知识库是独立于文件管理页面的检索集合。后端按 `domain/knowledgebase -> application/knowledgebase -> repository.KnowledgeBaseRepository -> infra/persistence/postgres/knowledgebase -> transport/http/knowledgebase` 分层，用户与管理员接口统一使用 `/api/v1/knowledge-bases` 资源路径。知识库只关联文件对象，不复制文件内容；删除知识库时仅在用户明确选择后清理未被其他资源引用的文件。
 
 ## 模型能力与官方原生工具
 
@@ -416,13 +368,11 @@ OCR 引擎配置由后台文件设置管理，当前支持 RapidOCR、Tesseract 
 - `inputModalities`：覆盖 models.dev 目录中的输入模态，取值为 `text`、`image`、`pdf`、`audio`、`video`；用于纠正目录、关闭某类原生输入，或为第三方 OpenAI 兼容地址开启原生 PDF。
 - `image.stream`：仅对图像类模型能力生效；未配置时保持默认流式，显式写 `false` 时关闭图像流式调用。
 
-用户手写 `tools` 时，只有命中 `nativeToolKeys` 的官方原生工具会作为官方工具保留，工具子参数会随该工具透传；普通用户不能通过 JSON 自行启用未被管理员允许的 MCP Tool 或官方原生工具。MCP Tool 仍必须由管理员在工具页配置和启用。
+用户手写 `tools` 时，只有命中 `nativeToolKeys` 的官方原生工具会作为官方工具保留，工具子参数会随该工具透传；普通用户不能通过 JSON 自行启用未被管理员允许的官方原生工具。
 
-## 模型熔断
+## 路由限流退避
 
-模型与上游两级熔断默认关闭，可在后台模型管理页统一开启。旧版本的 `circuit_breaker.defaults` 设置没有 `enabled` 字段时同样按关闭处理，不需要逐个模型调整阈值。
-
-关闭后，路由不会读取熔断状态，也不会因上游失败累计并触发自动熔断；HTTP 429 的路由级短期退避仍独立生效。退避优先采用上游 `Retry-After`，没有有效响应头时使用有上限的指数退避；同一上游的其他路由不会被连带暂停，成功请求会清除对应路由的累计退避。重新开启熔断前必须成功清理已有模型与上游熔断状态和失败计数；关闭后的清理由系统尽力执行。最近成功/失败健康元数据、API Key 轮询状态与限流状态不会被清理。
+HTTP 429 触发路由级短期退避。退避优先采用上游 `Retry-After`，缺少有效响应头时使用有上限的指数退避。同一上游的其他路由可继续使用，成功请求会清除当前路由的退避记录。
 
 ## 上游动态请求头
 
@@ -469,7 +419,7 @@ OpenAI 的 `X-Client-Request-Id` 要求每次请求使用唯一值，应配置�
 }
 ```
 
-官方 OpenAI 也可以用 `promptCache.enabled=false` 显式关闭。缓存策略完全由模型能力配置控制，用户消息请求中的同名 Options 会被忽略。启用显式缓存时，官方 OpenAI 默认发送消息块断点；兼容中转站必须再声明 `messageBreakpoints=true` 才会收到 `prompt_cache_breakpoint`。DEEIX 会把最后一条非空的前导 system 消息和每条非空历史 user 消息保留为断点；本轮 user、动态 RAG、本轮图片及其他当前轮上下文始终不标记。旧轮次断点必须继续保留，避免删除 marker 后改写后续缓存前缀；正常连续对话每轮只为上一轮 user 新增一个断点。OpenAI 每个请求最多创建 4 个新写入，并从最近 50 个对话断点中读取最长匹配前缀。该历史策略只作用于 explicit 模式，不改变仅使用稳定 `prompt_cache_key` 的 implicit 行为：
+官方 OpenAI 也可以用 `promptCache.enabled=false` 显式关闭。缓存策略完全由模型能力配置控制，用户消息请求中的同名 Options 会被忽略。启用显式缓存时，官方 OpenAI 默认发送消息块断点；兼容中转站必须再声明 `messageBreakpoints=true` 才会收到 `prompt_cache_breakpoint`。DEEIX 会把最后一条非空的前导 system 消息和每条非空历史 user 消息保留为断点；本轮 user、本轮图片及其他当前轮上下文始终不标记。旧轮次断点必须继续保留，避免删除 marker 后改写后续缓存前缀；正常连续对话每轮只为上一轮 user 新增一个断点。OpenAI 每个请求最多创建 4 个新写入，并从最近 50 个对话断点中读取最长匹配前缀。该历史策略只作用于 explicit 模式，不改变仅使用稳定 `prompt_cache_key` 的 implicit 行为：
 
 ```json
 {
@@ -486,36 +436,6 @@ OpenAI 的 `X-Client-Request-Id` 要求每次请求使用唯一值，应配置�
 
 显式缓存当前只接受 `ttl=30m`。隐式缓存使用上游默认保留策略；DEEIX 不配置或透传保留策略。未声明能力的兼容中转站不会收到 `prompt_cache_key`、`prompt_cache_options` 或 `prompt_cache_breakpoint`。DEEIX 不再依赖上游错误文本执行无记忆缓存重试。
 
-## MCP 工具
-
-MCP 能力由后台工具设置管理：
-
-- 后台配置 MCP Server，服务地址必填，可配置鉴权密钥与请求头。
-- Server 创建后默认启用，可同步远端 MCP Tool。
-- 工具可单独启停；用户在聊天输入区选择可用工具。
-- 单次 run 支持最大 LLM 调用轮数、最大工具调用次数、并发数、超时和失败重试配置。
-- 工具调用结果会进入消息处理轨迹，前端与“处理链路 / 思考链路”并列展示工具链路。
-
-管理员可在 MCP Server 的请求头中配置签名用户上下文头：把某个请求头的值填为占位符 `${DEEIX_SIGNED_USER_CONTEXT}`，每次用户工具调用时该头会被替换为 HMAC-SHA256 签名的 token，签名密钥来自独立的 `MCP_USER_CONTEXT_SECRET`，默认有效期 5 分钟。MCP 服务端或外部网关可用同一 MCP 密钥校验，按用户隔离单租户 MCP 工具。工具同步时会忽略该占位符，不会把占位符原文发送给 MCP。启用了占位符但未配置签名密钥时，工具调用会失败并不会发送请求。未配置占位符的服务端不会收到任何额外请求头。
-
-签名密钥对所有 MCP 服务端共用，token payload 因此除了用户身份还带有目标与调用标识，服务端应一并校验：
-
-- `user_id`、`conversation_id`：当前用户与会话。
-- `request_id`：一次用户触发的 run，同一 run 内多次工具调用共用，不能用作单次调用的幂等键。
-- `aud`：管理员在 DEEIX 中注册的该服务端 BaseURL 原文。服务端与自身配置的注册地址做精确字符串比较即可，不要从请求的 Host 或路径推导；不匹配即为被重放到其他服务端的 token。
-- `jti`：每次工具调用签发一次。DEEIX 对同一次调用的自动重试沿用同一 token，服务端在 `exp` 之前收到重复 `jti` 且 payload 相同时应视为幂等重试（返回首次结果或直接去重），而不是拒绝。
-- `exp`：过期时间（Unix 秒）。
-
-计费侧把一次用户触发的多轮 LLM + 工具调用视为一次 run 汇总统计。
-
-官方原生工具按上游返回的调用次数生成独立服务项；是否计费和每次调用价格由管理员在计费设置中统一配置，价格填 `0` 表示不单独计费。工具返回内容产生的模型 token 仍按模型定价计算。OpenRouter 官方模型价格导入会忽略这类工具按次费用（例如 `web_search`），避免与原生工具计费重复；模型输入、输出、缓存和 token 阶梯价格仍按模型定价导入。
-
-OpenRouter 快速配置只要求基础 `prompt`、`completion` 有效；无法映射的图片、音频、独立 1 小时缓存价格等附加字段会被忽略并提示，不阻断其余价格导入。`min_prompt_tokens` 的覆盖从超过阈值时生效；多个覆盖同时命中时，按原数组顺序逐字段覆盖，后出现的值优先。带时间条件的覆盖不会作为常驻 token 阶梯导入。
-
-导入的缓存写入价格保留官方公布值，包括显式的 `0`。`cacheWritePriceBasis=direct` 表示直接按配置价格计费；Claude 导入使用 `anthropic_5m`，表示价格已包含 5 分钟缓存写入费用，原生 Anthropic 的 1 小时价格按该配置值的 `8/5` 计算，兼容协议直接使用配置值。此规则不导入独立的 `input_cache_write_1h` 价格。未指定基准的已有配置沿用原有协议倍率。基准随价格保存、编辑及 JSON 导入导出一起保留。
-
-旧版官方价格目录缓存会触发刷新；上游不可用时仍返回基础价格，并标记旧缓存。旧缓存丢失覆盖顺序的阶梯、v3/v4 中经过换算而无法还原的 Claude 缓存写入价格会跳过并提示，刷新成功后恢复完整的可导入字段。
-
 ## 版本信息
 
 `GET /api/v1/version` 是公开接口，返回当前版本、提交、构建时间和 `buildID`，用于前端定期检测新部署并提示用户刷新。该接口设置为 no-store，避免被 CDN 或浏览器长期缓存。
@@ -527,11 +447,11 @@ OpenRouter 快速配置只要求基础 `prompt`、`completion` 有效；无法�
 OpenTelemetry Trace 为可选能力，当前覆盖：
 
 - Gin HTTP 请求，跳过 `/healthz`
-- PostgreSQL Gorm callback
+- MySQL Gorm callback
 - Redis 命令
 - S3 Put/Open/Delete，其中 Open 覆盖完整 reader 生命周期
-- 出站 HTTP：LLM、MCP、Embedding、OAuth/OIDC、GeoIP、文件提取/OCR
-- 会话关键路径：发送、RAG 检索、LLM 生成、工具执行、持久化
+- 出站 HTTP：LLM、OAuth/OIDC、GeoIP、文件提取/OCR
+- 会话关键路径：发送、LLM 生成、工具执行、持久化
 
 Trace 不记录 prompt、文件内容、工具参数、API Key 或鉴权密钥。
 

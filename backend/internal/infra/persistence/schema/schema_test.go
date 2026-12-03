@@ -1,76 +1,16 @@
 package schema
 
 import (
-	"strings"
 	"testing"
-	"time"
 
-	domainchannel "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/channel"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/models"
-	"gorm.io/driver/sqlite"
-	"gorm.io/gorm"
+	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/testdata/mysqltest"
 )
 
-type legacyMCPTool struct {
-	ID              uint `gorm:"primaryKey"`
-	ServerID        uint
-	Name            string
-	DisplayName     string
-	Description     string
-	InputSchemaJSON string
-	Status          string
-	SortOrder       int
-	UpdatedAt       time.Time
-}
-
-func (legacyMCPTool) TableName() string {
-	return "mcp_tools"
-}
-
-func TestMigrateLeavesLegacyMCPToolMetadataPendingConfirmation(t *testing.T) {
-	dbName := strings.NewReplacer("/", "_", " ", "_").Replace(t.Name())
-	db, err := gorm.Open(sqlite.Open("file:"+dbName+"?mode=memory&cache=shared"), &gorm.Config{})
-	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
-	}
-	if err = db.AutoMigrate(&legacyMCPTool{}); err != nil {
-		t.Fatalf("migrate legacy MCP tool: %v", err)
-	}
-	updatedAt := time.Date(2026, time.January, 2, 3, 4, 5, 0, time.UTC)
-	legacy := legacyMCPTool{
-		ServerID:        1,
-		Name:            "tool_a",
-		DisplayName:     "Existing title",
-		Description:     "Existing description",
-		InputSchemaJSON: "{}",
-		Status:          "active",
-		UpdatedAt:       updatedAt,
-	}
-	if err = db.Create(&legacy).Error; err != nil {
-		t.Fatalf("create legacy MCP tool: %v", err)
-	}
-
-	if err = Migrate(db); err != nil {
-		t.Fatalf("Migrate() error = %v", err)
-	}
-
-	var migrated models.MCPTool
-	if err = db.First(&migrated, legacy.ID).Error; err != nil {
-		t.Fatalf("load migrated MCP tool: %v", err)
-	}
-	if migrated.MetadataCustomized != nil {
-		t.Fatalf("legacy metadata state = %v, want pending confirmation", *migrated.MetadataCustomized)
-	}
-	if !migrated.UpdatedAt.Equal(updatedAt) {
-		t.Fatalf("legacy updated_at = %s, want %s", migrated.UpdatedAt, updatedAt)
-	}
-}
-
 func TestBackfillContextArtifactMessageIDsUsesAssistantRunOwner(t *testing.T) {
-	dbName := strings.NewReplacer("/", "_", " ", "_").Replace(t.Name())
-	db, err := gorm.Open(sqlite.Open("file:"+dbName+"?mode=memory&cache=shared"), &gorm.Config{})
+	db, err := mysqltest.Open(t)
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open mysql: %v", err)
 	}
 	t.Cleanup(func() {
 		sqlDB, dbErr := db.DB()
@@ -230,152 +170,10 @@ func TestBackfillContextArtifactMessageIDsUsesAssistantRunOwner(t *testing.T) {
 	}
 }
 
-func TestSeedBillingCatalogBindsDefaultPermissionGroup(t *testing.T) {
-	db := openSchemaTestDB(t)
-	if err := SeedPermissionGroups(db); err != nil {
-		t.Fatalf("SeedPermissionGroups() error = %v", err)
-	}
-	if err := SeedBillingCatalog(db); err != nil {
-		t.Fatalf("SeedBillingCatalog() error = %v", err)
-	}
-
-	var plans []models.BillingPlan
-	if err := db.Order("code ASC").Find(&plans).Error; err != nil {
-		t.Fatalf("list plans: %v", err)
-	}
-	if len(plans) == 0 {
-		t.Fatal("expected seeded billing plans")
-	}
-	for _, plan := range plans {
-		if plan.PermissionGroupID == nil {
-			t.Fatalf("plan %q PermissionGroupID is nil", plan.Code)
-		}
-	}
-}
-
-func TestSeedBillingCatalogBackfillsExistingPlans(t *testing.T) {
-	db := openSchemaTestDB(t)
-	if err := SeedPermissionGroups(db); err != nil {
-		t.Fatalf("SeedPermissionGroups() error = %v", err)
-	}
-	if err := db.Create(&models.BillingPlan{
-		Code:     "pro",
-		Name:     "Pro",
-		IsActive: true,
-	}).Error; err != nil {
-		t.Fatalf("seed plan: %v", err)
-	}
-
-	if err := SeedBillingCatalog(db); err != nil {
-		t.Fatalf("SeedBillingCatalog() error = %v", err)
-	}
-
-	var plan models.BillingPlan
-	if err := db.Where("code = ?", "pro").First(&plan).Error; err != nil {
-		t.Fatalf("get plan: %v", err)
-	}
-	if plan.PermissionGroupID == nil {
-		t.Fatal("expected existing plan to be bound to default permission group")
-	}
-}
-
-func TestSeedPermissionGroupsClearsDefaultGroupUserAccess(t *testing.T) {
-	db := openSchemaTestDB(t)
-	defaultGroup := models.PermissionGroup{Name: "Default", IsDefault: true}
-	manualGroup := models.PermissionGroup{Name: "Manual"}
-	if err := db.Create(&[]models.PermissionGroup{defaultGroup, manualGroup}).Error; err != nil {
-		t.Fatalf("create groups: %v", err)
-	}
-	var groups []models.PermissionGroup
-	if err := db.Order("id ASC").Find(&groups).Error; err != nil {
-		t.Fatalf("list groups: %v", err)
-	}
-	if err := db.Create(&[]models.PermissionGroupUserAccess{
-		{GroupID: groups[0].ID, UserID: 1},
-		{GroupID: groups[1].ID, UserID: 1},
-	}).Error; err != nil {
-		t.Fatalf("create group users: %v", err)
-	}
-
-	if err := SeedPermissionGroups(db); err != nil {
-		t.Fatalf("SeedPermissionGroups() error = %v", err)
-	}
-
-	var defaultRows int64
-	if err := db.Model(&models.PermissionGroupUserAccess{}).
-		Where("group_id = ?", groups[0].ID).
-		Count(&defaultRows).Error; err != nil {
-		t.Fatalf("count default rows: %v", err)
-	}
-	if defaultRows != 0 {
-		t.Fatalf("expected default group user access to be cleared, got %d", defaultRows)
-	}
-	var manualRows int64
-	if err := db.Model(&models.PermissionGroupUserAccess{}).
-		Where("group_id = ?", groups[1].ID).
-		Count(&manualRows).Error; err != nil {
-		t.Fatalf("count manual rows: %v", err)
-	}
-	if manualRows != 1 {
-		t.Fatalf("expected manual group user access to remain, got %d", manualRows)
-	}
-}
-
-func TestSeedPermissionGroupsInitializesDefaultAllModelsRule(t *testing.T) {
-	db := openSchemaTestDB(t)
-	if err := SeedPermissionGroups(db); err != nil {
-		t.Fatalf("SeedPermissionGroups() error = %v", err)
-	}
-
-	var defaultGroup models.PermissionGroup
-	if err := db.Where("is_default = ?", true).First(&defaultGroup).Error; err != nil {
-		t.Fatalf("get default group: %v", err)
-	}
-	var rule models.PermissionGroupModelRule
-	if err := db.Where("group_id = ? AND rule_type = ?", defaultGroup.ID, domainchannel.PermissionGroupModelRuleAll).
-		First(&rule).Error; err != nil {
-		t.Fatalf("expected default all-model rule: %v", err)
-	}
-}
-
-func TestSeedPermissionGroupsDoesNotRecreateDefaultAllRuleAfterAccessConfigured(t *testing.T) {
-	db := openSchemaTestDB(t)
-	defaultGroup := models.PermissionGroup{Name: "Default", IsDefault: true}
-	if err := db.Create(&defaultGroup).Error; err != nil {
-		t.Fatalf("create default group: %v", err)
-	}
-	manualGroup := models.PermissionGroup{Name: "Manual"}
-	if err := db.Create(&manualGroup).Error; err != nil {
-		t.Fatalf("create manual group: %v", err)
-	}
-	if err := db.Create(&models.PermissionGroupModelRule{
-		GroupID:  manualGroup.ID,
-		RuleType: domainchannel.PermissionGroupModelRuleVendor,
-		Value:    "openai",
-	}).Error; err != nil {
-		t.Fatalf("create existing rule: %v", err)
-	}
-
-	if err := SeedPermissionGroups(db); err != nil {
-		t.Fatalf("SeedPermissionGroups() error = %v", err)
-	}
-
-	var count int64
-	if err := db.Model(&models.PermissionGroupModelRule{}).
-		Where("group_id = ? AND rule_type = ?", defaultGroup.ID, domainchannel.PermissionGroupModelRuleAll).
-		Count(&count).Error; err != nil {
-		t.Fatalf("count default all rule: %v", err)
-	}
-	if count != 0 {
-		t.Fatalf("expected no default all rule to be recreated after access was configured, got %d", count)
-	}
-}
-
 func TestSeedModelVendorsPromotesBuiltInsPreservesEditsAndBackfillsExistingKeys(t *testing.T) {
-	dbName := strings.NewReplacer("/", "_", " ", "_").Replace(t.Name())
-	db, err := gorm.Open(sqlite.Open("file:"+dbName+"?mode=memory&cache=shared"), &gorm.Config{})
+	db, err := mysqltest.Open(t)
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open mysql: %v", err)
 	}
 	if err = db.AutoMigrate(&models.LLMModelVendor{}, &models.LLMPlatformModel{}); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -398,7 +196,7 @@ func TestSeedModelVendorsPromotesBuiltInsPreservesEditsAndBackfillsExistingKeys(
 	}
 
 	var openAI models.LLMModelVendor
-	if err = db.Where("key = ?", "openai").First(&openAI).Error; err != nil {
+	if err = db.Where("`key` = ?", "openai").First(&openAI).Error; err != nil {
 		t.Fatalf("load OpenAI vendor: %v", err)
 	}
 	if openAI.Name != customized.Name || openAI.Icon != customized.Icon || openAI.SortOrder != customized.SortOrder {
@@ -408,72 +206,17 @@ func TestSeedModelVendorsPromotesBuiltInsPreservesEditsAndBackfillsExistingKeys(
 		t.Fatalf("expected matching custom vendor to be promoted to built-in, got %#v", openAI)
 	}
 	var custom models.LLMModelVendor
-	if err = db.Where("key = ?", "acme-ai").First(&custom).Error; err != nil {
+	if err = db.Where("`key` = ?", "acme-ai").First(&custom).Error; err != nil {
 		t.Fatalf("load backfilled vendor: %v", err)
 	}
 	if custom.Name != "acme-ai" || custom.BuiltIn {
 		t.Fatalf("unexpected backfilled vendor: %#v", custom)
 	}
 	var legacy models.LLMModelVendor
-	if err = db.Where("key = ?", "OpenAI").First(&legacy).Error; err != nil {
+	if err = db.Where("`key` = ?", "OpenAI").First(&legacy).Error; err != nil {
 		t.Fatalf("load legacy vendor with duplicate display name: %v", err)
 	}
 	if legacy.Name != "OpenAI" || legacy.BuiltIn {
 		t.Fatalf("unexpected legacy vendor: %#v", legacy)
-	}
-}
-
-func openSchemaTestDB(t *testing.T) *gorm.DB {
-	t.Helper()
-	dbName := strings.NewReplacer("/", "_", " ", "_").Replace(t.Name())
-	db, err := gorm.Open(sqlite.Open("file:"+dbName+"?mode=memory&cache=shared"), &gorm.Config{})
-	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
-	}
-	if err = db.AutoMigrate(
-		&models.PermissionGroup{},
-		&models.PermissionGroupUserAccess{},
-		&models.PermissionGroupModelAccess{},
-		&models.PermissionGroupModelRule{},
-		&models.BillingPlan{},
-		&models.BillingPrice{},
-	); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-	return db
-}
-
-func TestInvalidateUnsignedFileEmbeddingsQueuesOnlyLegacyVectors(t *testing.T) {
-	dbName := strings.NewReplacer("/", "_", " ", "_").Replace(t.Name())
-	db, err := gorm.Open(sqlite.Open("file:"+dbName+"?mode=memory&cache=shared"), &gorm.Config{})
-	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
-	}
-	if err = db.AutoMigrate(&models.FileObject{}, &models.FileChunk{}); err != nil {
-		t.Fatalf("migrate file models: %v", err)
-	}
-	files := []models.FileObject{
-		{FileID: "file_legacy_vector", UserID: 1, Status: "active", EmbedStatus: "ready"},
-		{FileID: "file_signed_vector", UserID: 1, Status: "active", EmbedStatus: "ready"},
-	}
-	if err = db.Create(&files).Error; err != nil {
-		t.Fatalf("create files: %v", err)
-	}
-	chunks := []models.FileChunk{
-		{FileObjID: files[0].ID, UserID: 1, Content: "legacy", EmbeddingSignature: ""},
-		{FileObjID: files[1].ID, UserID: 1, Content: "signed", EmbeddingSignature: "model@4096"},
-	}
-	if err = db.Create(&chunks).Error; err != nil {
-		t.Fatalf("create chunks: %v", err)
-	}
-	if err = invalidateUnsignedFileEmbeddings(db); err != nil {
-		t.Fatalf("invalidate unsigned file embeddings: %v", err)
-	}
-	var statuses []string
-	if err = db.Model(&models.FileObject{}).Order("id ASC").Pluck("embed_status", &statuses).Error; err != nil {
-		t.Fatalf("load embed statuses: %v", err)
-	}
-	if len(statuses) != 2 || statuses[0] != "stale" || statuses[1] != "ready" {
-		t.Fatalf("unexpected embed statuses: %#v", statuses)
 	}
 }

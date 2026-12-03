@@ -6,10 +6,8 @@ import (
 	"strings"
 
 	appconversation "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/conversation"
-	appembedding "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/embedding"
 	appprocessing "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/processing"
 	appupload "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/upload"
-	model "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/pagination"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/response"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/filecontent"
@@ -95,12 +93,8 @@ func (h *Handler) UploadFile(c *gin.Context) {
 		},
 	)
 
-	capability := h.processing.ResolveFileVectorizationCapabilities(
-		c.Request.Context(),
-		[]model.FileObject{result.File},
-	)[result.File.FileID]
 	response.Success(c, FileUploadResponse{
-		File:   toFileObjectResponse(&result.File, capability),
+		File:   toFileObjectResponse(&result.File),
 		Quota:  toStorageQuotaResponse(result.Quota),
 		Reused: result.Reused,
 	})
@@ -153,9 +147,8 @@ func (h *Handler) ListFiles(c *gin.Context) {
 		return
 	}
 	results := make([]FileObjectResponse, 0, len(result.Items))
-	capabilities := h.processing.ResolveFileVectorizationCapabilities(c.Request.Context(), result.Items)
 	for i := range result.Items {
-		results = append(results, toFileObjectResponse(&result.Items[i], capabilities[result.Items[i].FileID]))
+		results = append(results, toFileObjectResponse(&result.Items[i]))
 	}
 	response.Success(c, FileListResponse{
 		Total:   result.Total,
@@ -231,48 +224,6 @@ func (h *Handler) GetFileProcessingStatuses(c *gin.Context) {
 	response.Success(c, statuses)
 }
 
-// SubmitFileEmbeddings godoc
-// @Summary 批量提交指定文件向量化
-// @Description 为当前用户已完成文本提取的文件提交向量化任务，最多100个；重复提交会幂等跳过
-// @Tags chat
-// @Produce json
-// @Security BearerAuth
-// @Accept json
-// @Param request body SubmitFileEmbeddingsRequest true "文件ID，最多100个"
-// @Success 200 {object} FileEmbeddingSubmissionResponseDoc
-// @Failure 400 {object} ErrorDoc
-// @Failure 500 {object} ErrorDoc
-// @Failure 503 {object} ErrorDoc
-// @Router /files/embeddings [post]
-func (h *Handler) SubmitFileEmbeddings(c *gin.Context) {
-	var req SubmitFileEmbeddingsRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.InvalidRequestBody(c, err)
-		return
-	}
-	result, err := h.processing.SubmitFileEmbeddings(c.Request.Context(), middleware.MustUserID(c), req.FileIDs)
-	if err != nil {
-		response.RecordError(c, err)
-		switch {
-		case errors.Is(err, appembedding.ErrTooManyTargetedFiles):
-			response.ErrorWithCode(c, http.StatusBadRequest, "embedding.too_many_files")
-		case errors.Is(err, appembedding.ErrEmbeddingServiceNotConfigured):
-			response.ErrorWithCode(c, http.StatusServiceUnavailable, "embedding.service_not_configured")
-		case errors.Is(err, appembedding.ErrEmbeddingServiceUnavailable):
-			response.ErrorWithCode(c, http.StatusServiceUnavailable, "embedding.service_unavailable")
-		default:
-			response.ErrorWithCode(c, http.StatusInternalServerError, "embedding.submit_failed")
-		}
-		return
-	}
-	h.recordAudit(c, "submit_file_embeddings", "file", "", map[string]any{
-		"requested_file_ids": req.FileIDs,
-		"submitted_file_ids": result.SubmittedFileIDs,
-		"skipped_count":      len(result.Skipped),
-	})
-	response.Success(c, toFileEmbeddingSubmissionResponse(result))
-}
-
 // GetFileExtract 获取文件提取文本。
 // @Summary 获取文件提取文本
 // @Description 返回当前用户文件已完成提取的文本内容；提取尚未就绪时返回 409
@@ -336,7 +287,7 @@ func (h *Handler) GetChatFilePolicy(c *gin.Context) {
 
 // UpdateFile godoc
 // @Summary 更新文件属性
-// @Description 修改文件名或 RAG 检索开关，file_name 和 rag_opt_out 至少填一个
+// @Description 修改文件名
 // @Tags chat
 // @Accept json
 // @Produce json
@@ -361,66 +312,32 @@ func (h *Handler) UpdateFile(c *gin.Context) {
 		response.InvalidRequestBody(c, err)
 		return
 	}
-	if req.FileName == nil && req.RAGOptOut == nil {
-		response.ErrorFrom(c, http.StatusBadRequest, errAtLeastOneOfFileNameOrRAGOptOutRequired)
+	if req.FileName == nil {
+		response.ErrorFrom(c, http.StatusBadRequest, appconversation.ErrInvalidFileName)
 		return
 	}
-
-	var (
-		item *model.FileObject
-		err  error
-	)
-
-	if req.FileName != nil {
-		item, err = h.uploads.RenameFile(c.Request.Context(), userID, fileID, *req.FileName)
-		if err != nil {
-			switch {
-			case errors.Is(err, appconversation.ErrInvalidFileReference):
-				response.ErrorFrom(c, http.StatusBadRequest, errInvalidFileID)
-			case errors.Is(err, appconversation.ErrInvalidFileName):
-				response.ErrorFrom(c, http.StatusBadRequest, err)
-			case errors.Is(err, appconversation.ErrFileNotFound):
-				response.ErrorFrom(c, http.StatusNotFound, appconversation.ErrFileNotFound)
-			default:
-				response.InternalError(c, err)
-			}
-			return
+	item, err := h.uploads.RenameFile(c.Request.Context(), userID, fileID, *req.FileName)
+	if err != nil {
+		switch {
+		case errors.Is(err, appconversation.ErrInvalidFileReference):
+			response.ErrorFrom(c, http.StatusBadRequest, errInvalidFileID)
+		case errors.Is(err, appconversation.ErrInvalidFileName):
+			response.ErrorFrom(c, http.StatusBadRequest, err)
+		case errors.Is(err, appconversation.ErrFileNotFound):
+			response.ErrorFrom(c, http.StatusNotFound, appconversation.ErrFileNotFound)
+		default:
+			response.InternalError(c, err)
 		}
+		return
 	}
-
-	if req.RAGOptOut != nil {
-		item, err = h.uploads.UpdateFileRAGOptOut(c.Request.Context(), userID, fileID, *req.RAGOptOut)
-		if err != nil {
-			switch {
-			case errors.Is(err, appconversation.ErrInvalidFileReference):
-				response.ErrorFrom(c, http.StatusBadRequest, errInvalidFileID)
-			case errors.Is(err, appconversation.ErrFileNotFound):
-				response.ErrorFrom(c, http.StatusNotFound, appconversation.ErrFileNotFound)
-			default:
-				response.InternalError(c, err)
-			}
-			return
-		}
-	}
-
-	auditDetail := map[string]any{}
-	if req.FileName != nil {
-		auditDetail["file_name"] = item.FileName
-	}
-	if req.RAGOptOut != nil {
-		auditDetail["rag_opt_out"] = item.RAGOptOut
-	}
+	auditDetail := map[string]any{"file_name": item.FileName}
 	h.recordAudit(c, "update_file",
 		"file",
 		item.FileID,
 		auditDetail,
 	)
 
-	capability := h.processing.ResolveFileVectorizationCapabilities(
-		c.Request.Context(),
-		[]model.FileObject{*item},
-	)[item.FileID]
-	response.Success(c, toFileObjectResponse(item, capability))
+	response.Success(c, toFileObjectResponse(item))
 }
 
 // DeleteFile godoc

@@ -71,7 +71,7 @@ import type {
   UpdateAdminLLMUpstreamRequest,
 } from "@/features/admin/api/llm-types";
 import { useAdminUpstreamsSave } from "@/features/admin/hooks/use-admin-upstreams-save";
-import { isAdminLLMCbLogic, isAdminLLMCompatible, isAdminLLMStatus } from "@/features/admin/model/admin-unions";
+import {  isAdminLLMCompatible, isAdminLLMStatus } from "@/features/admin/model/admin-unions";
 import { COMPATIBLE_OPTIONS, resolveProtocolLabel } from "@/features/admin/utils/llm-display";
 import { JsonCodeEditor } from "@/shared/components/json-code-editor";
 import { useDialogSnapshot } from "@/shared/hooks/use-dialog-snapshot";
@@ -324,11 +324,6 @@ type FormState = {
   connectTimeoutMs: string;
   readTimeoutMs: string;
   streamIdleTimeoutMs: string;
-  cbFailureThreshold: string;
-  cbModelThreshold: string;
-  cbThresholdLogic: "or" | "and";
-  cbDurationMin: string;
-  cbWindowMin: string;
   headersJson: string;
 };
 
@@ -344,11 +339,6 @@ function buildInitialState(target: AdminLLMUpstreamView | null): FormState {
       connectTimeoutMs: "",
       readTimeoutMs: "",
       streamIdleTimeoutMs: "",
-      cbFailureThreshold: "",
-      cbModelThreshold: "",
-      cbThresholdLogic: "or",
-      cbDurationMin: "",
-      cbWindowMin: "",
       headersJson: "",
     };
   }
@@ -364,13 +354,6 @@ function buildInitialState(target: AdminLLMUpstreamView | null): FormState {
     streamIdleTimeoutMs: target.streamIdleTimeoutMS
       ? String(target.streamIdleTimeoutMS)
       : "",
-    cbFailureThreshold:
-      target.cbFailureThreshold != null ? String(target.cbFailureThreshold) : "",
-    cbModelThreshold:
-      target.cbModelThreshold != null ? String(target.cbModelThreshold) : "",
-    cbThresholdLogic: target.cbThresholdLogic ?? "or",
-    cbDurationMin: target.cbDurationMin ? String(target.cbDurationMin) : "",
-    cbWindowMin: target.cbWindowMin ? String(target.cbWindowMin) : "",
     headersJson: target.headersJSON || "",
   };
 }
@@ -481,13 +464,6 @@ export function UpstreamSheet({
           streamIdleTimeoutMS: form.streamIdleTimeoutMs
             ? Number(form.streamIdleTimeoutMs)
             : undefined,
-          cbFailureThreshold:
-            form.cbFailureThreshold !== "" ? Number(form.cbFailureThreshold) : undefined,
-          cbModelThreshold:
-            form.cbModelThreshold !== "" ? Number(form.cbModelThreshold) : undefined,
-          cbThresholdLogic: form.cbThresholdLogic,
-          cbDurationMin: form.cbDurationMin ? Number(form.cbDurationMin) : undefined,
-          cbWindowMin: form.cbWindowMin ? Number(form.cbWindowMin) : undefined,
           headersJSON: form.headersJson.trim() || undefined,
         };
         return { mode: "create", payload };
@@ -517,20 +493,6 @@ export function UpstreamSheet({
           payload.streamIdleTimeoutMS = form.streamIdleTimeoutMs
             ? Number(form.streamIdleTimeoutMs)
             : undefined;
-        if (form.cbFailureThreshold !== String(target.cbFailureThreshold ?? ""))
-          payload.cbFailureThreshold =
-            form.cbFailureThreshold !== "" ? Number(form.cbFailureThreshold) : undefined;
-        if (form.cbModelThreshold !== String(target.cbModelThreshold ?? ""))
-          payload.cbModelThreshold =
-            form.cbModelThreshold !== "" ? Number(form.cbModelThreshold) : undefined;
-        if (form.cbThresholdLogic !== (target.cbThresholdLogic ?? "or"))
-          payload.cbThresholdLogic = form.cbThresholdLogic;
-        if (form.cbDurationMin !== String(target.cbDurationMin ?? ""))
-          payload.cbDurationMin = form.cbDurationMin
-            ? Number(form.cbDurationMin)
-            : undefined;
-        if (form.cbWindowMin !== String(target.cbWindowMin ?? ""))
-          payload.cbWindowMin = form.cbWindowMin ? Number(form.cbWindowMin) : undefined;
         if (form.headersJson.trim() !== (target.headersJSON || ""))
           payload.headersJSON = form.headersJson.trim() || undefined;
         if (apiKeysJson) payload.addAPIKeys = apiKeysJson;
@@ -786,7 +748,6 @@ export function UpstreamSheet({
                   <span>{t("sheet.timeouts")}</span>
                 </AccordionTrigger>
                 <AccordionContent className="space-y-4 pb-4 pt-0">
-                  <p className="text-xs leading-5 text-muted-foreground">{t("sheet.circuitBreakDescription")}</p>
                   <div className="min-w-0 space-y-1">
                     <Label className="text-xs font-normal text-muted-foreground" htmlFor="connect-timeout">{t("sheet.connectTimeout")}</Label>
                     <Input
@@ -815,75 +776,6 @@ export function UpstreamSheet({
                       placeholder="60000"
                       value={form.streamIdleTimeoutMs}
                       onChange={(e) => setField("streamIdleTimeoutMs", e.target.value)}
-                    />
-                  </div>
-                </AccordionContent>
-              </AccordionItem>
-
-              <AccordionItem value="circuit-break" className="border-border/60">
-                <AccordionTrigger className="h-11 items-center py-0 text-xs font-normal text-muted-foreground hover:text-foreground hover:no-underline data-[state=open]:font-medium data-[state=open]:text-foreground [&_.accordion-trigger-icon]:translate-y-0">
-                  <span>{t("sheet.circuitBreak")}</span>
-                </AccordionTrigger>
-                <AccordionContent className="space-y-4 pb-4 pt-0">
-                  <div className="min-w-0 space-y-1">
-                    <Label className="text-xs font-normal text-muted-foreground" htmlFor="cb-failure-threshold">{t("sheet.failureThreshold")}</Label>
-                    <Input
-                      id="cb-failure-threshold"
-                      type="number"
-                      placeholder="0"
-                      value={form.cbFailureThreshold}
-                      onChange={(e) => setField("cbFailureThreshold", e.target.value)}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      {t("sheet.failureThresholdDescription")}
-                    </p>
-                  </div>
-                  <div className="min-w-0 space-y-1">
-                    <Label className="text-xs font-normal text-muted-foreground" htmlFor="cb-model-threshold">{t("sheet.modelThreshold")}</Label>
-                    <Input
-                      id="cb-model-threshold"
-                      type="number"
-                      placeholder="0"
-                      value={form.cbModelThreshold}
-                      onChange={(e) => setField("cbModelThreshold", e.target.value)}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      {t("sheet.modelThresholdDescription")}
-                    </p>
-                  </div>
-                  <div className="min-w-0 space-y-1">
-                    <Label className="text-xs font-normal text-muted-foreground">{t("sheet.thresholdLogic")}</Label>
-                    <Select
-                      value={form.cbThresholdLogic}
-                      onValueChange={(v) => {
-                        if (isAdminLLMCbLogic(v)) setField("cbThresholdLogic", v);
-                      }}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="or">{t("sheet.thresholdLogicOr")}</SelectItem>
-                        <SelectItem value="and">{t("sheet.thresholdLogicAnd")}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="min-w-0 space-y-1">
-                    <Label className="text-xs font-normal text-muted-foreground" htmlFor="cb-duration">{t("sheet.circuitDuration")}</Label>
-                    <Input
-                      id="cb-duration"
-                      type="number"
-                      value={form.cbDurationMin}
-                      onChange={(e) => setField("cbDurationMin", e.target.value)}
-                    />
-                  </div>
-                  <div className="min-w-0 space-y-1">
-                    <Label className="text-xs font-normal text-muted-foreground" htmlFor="cb-window">{t("sheet.circuitWindow")}</Label>
-                    <Input
-                      id="cb-window"
-                      type="number"
-                      value={form.cbWindowMin}
-                      onChange={(e) => setField("cbWindowMin", e.target.value)}
                     />
                   </div>
                 </AccordionContent>

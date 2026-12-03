@@ -7,9 +7,6 @@ import { toast } from "sonner";
 import {
   bindAdminLLMModelUpstreamSource,
   listAdminLLMModelUpstreamSources,
-  openAdminLLMUpstreamModelCircuit,
-  resetAdminLLMUpstreamCircuit,
-  resetAdminLLMUpstreamModelCircuit,
   updateAdminLLMModelUpstreamSource,
 } from "@/features/admin/api";
 import type {
@@ -17,7 +14,6 @@ import type {
   AdminLLMModelDTO,
   AdminLLMModelUpstreamSourceDTO,
   AdminLLMStatus,
-  UpdateAdminLLMModelUpstreamSourceRequest,
 } from "@/features/admin/api/llm-types";
 import { type ModelSourceBindDraft, resolveModelSourceBindDraft } from "@/features/admin/model/models-source-binding";
 import { resolveAdminErrorMessage } from "@/features/admin/utils/admin-error";
@@ -42,16 +38,14 @@ function routeDraftFromSource(source: AdminLLMModelUpstreamSourceDTO): ModelSour
 
 type UseAdminModelsSourcesOptions = {
   model: AdminLLMModelDTO | null;
-  circuitBreakerEnabled: boolean;
   onRefreshModel: () => void;
   onSourceAvailabilityChange?: (modelID: number, previousAvailable: boolean, nextAvailable: boolean) => void;
 };
 
 // Paged upstream sources of one model with inline route edits (priority,
-// weight, protocol, status, circuit) applied optimistically.
+// weight, protocol, status) applied optimistically.
 export function useAdminModelsSources({
   model,
-  circuitBreakerEnabled,
   onRefreshModel,
   onSourceAvailabilityChange,
 }: UseAdminModelsSourcesOptions) {
@@ -65,18 +59,6 @@ export function useAdminModelsSources({
   const [actionSourceID, setActionSourceID] = React.useState<number | null>(null);
   const [routeDrafts, setRouteDrafts] = React.useState<Record<number, ModelSourceRouteDraft>>({});
   const [bindPending, setBindPending] = React.useState(false);
-
-  React.useEffect(() => {
-    if (circuitBreakerEnabled) return;
-    setSources((current) =>
-      current.map((source) => ({
-        ...source,
-        circuitOpen: false,
-        circuitUntil: "",
-        circuitScope: "" as const,
-      })),
-    );
-  }, [circuitBreakerEnabled]);
 
   const loadSources = React.useCallback(
     async (modelId: number, nextPage = 1, nextPageSize = pageSize) => {
@@ -254,81 +236,6 @@ export function useAdminModelsSources({
     [model, onRefreshModel, onSourceAvailabilityChange, toastT],
   );
 
-  const handleCircuitAction = React.useCallback(
-    async (source: AdminLLMModelUpstreamSourceDTO, action: "open" | "reset") => {
-      if (!model) return;
-
-      const token = await resolveAccessToken();
-      if (!token) {
-        toast.error(toastT("sessionExpired"), { description: toastT("signInAgain") });
-        return;
-      }
-
-      const previousSource = source;
-      const nextSource =
-        action === "open"
-          ? {
-              ...source,
-              circuitOpen: true,
-              circuitUntil: String(Math.floor(Date.now() / 1000) + 24 * 60 * 60),
-              circuitScope: "source" as const,
-            }
-          : { ...source, circuitOpen: false, circuitUntil: "", circuitScope: "" as const };
-      const previousAvailable = isAdminLLMSourceAvailable(source, model.status);
-      const nextAvailable = isAdminLLMSourceAvailable(nextSource, model.status);
-      setActionSourceID(source.id);
-      setSources((current) => current.map((item) => (item.id === source.id ? nextSource : item)));
-      onSourceAvailabilityChange?.(model.id, previousAvailable, nextAvailable);
-      try {
-        if (action === "open") {
-          await openAdminLLMUpstreamModelCircuit(token, source.upstreamID, source.id);
-          toast.success(toastT("circuitOpened"));
-        } else if (source.circuitScope === "upstream") {
-          await resetAdminLLMUpstreamCircuit(token, source.upstreamID);
-          toast.success(toastT("circuitReset"));
-        } else {
-          await resetAdminLLMUpstreamModelCircuit(token, source.upstreamID, source.id);
-          toast.success(toastT("circuitReset"));
-        }
-        onRefreshModel();
-      } catch (error) {
-        setSources((current) => current.map((item) => (item.id === source.id ? previousSource : item)));
-        onSourceAvailabilityChange?.(model.id, nextAvailable, previousAvailable);
-        toast.error(toastT("operationFailed"), { description: resolveAdminErrorMessage(error) });
-      } finally {
-        setActionSourceID(null);
-      }
-    },
-    [model, onRefreshModel, onSourceAvailabilityChange, toastT],
-  );
-
-  /** Resolves `true` once saved so the caller can close the circuit dialog. */
-  const saveCircuitSettings = React.useCallback(async (
-    circuitSource: AdminLLMModelUpstreamSourceDTO,
-    payload: UpdateAdminLLMModelUpstreamSourceRequest,
-  ): Promise<boolean> => {
-    if (!model) return false;
-
-    const token = await resolveAccessToken();
-    if (!token) {
-      toast.error(toastT("sessionExpired"), { description: toastT("signInAgain") });
-      return false;
-    }
-
-    setActionSourceID(circuitSource.id);
-    try {
-      const data = await updateAdminLLMModelUpstreamSource(token, model.id, circuitSource.id, payload);
-      setSources((current) => current.map((item) => (item.id === circuitSource.id ? data.source : item)));
-      toast.success(t("circuitUpdated"));
-      return true;
-    } catch (error) {
-      toast.error(toastT("routeUpdateFailed"), { description: resolveAdminErrorMessage(error) });
-      return false;
-    } finally {
-      setActionSourceID(null);
-    }
-  }, [model, t, toastT]);
-
   /** Drops a route deleted elsewhere (e.g. from the probe dialog) from the current page. */
   const removeSource = React.useCallback((routeID: number) => {
     setSources((current) => current.filter((item) => item.id !== routeID));
@@ -386,8 +293,6 @@ export function useAdminModelsSources({
     handleRouteValueCommit,
     handleProtocolChange,
     handleToggleStatus,
-    handleCircuitAction,
-    saveCircuitSettings,
     removeSource,
     submitBind,
   };

@@ -30,7 +30,6 @@ export function useChatConversationActions({
   const regenerateTitleByPublicID = useSidebarConversationField("regenerateTitleByPublicID");
   const updateLabelsByPublicID = useSidebarConversationField("updateLabelsByPublicID");
   const setStarByPublicID = useSidebarConversationField("setStarByPublicID");
-  const setProjectByPublicID = useSidebarConversationField("setProjectByPublicID");
   const deleteByPublicID = useSidebarConversationField("deleteByPublicID");
 
   const [manualConversationTitle, setManualConversationTitle] = React.useState("");
@@ -134,15 +133,6 @@ export function useChatConversationActions({
     }
   }, [actionConversationID, canOperateConversation, deleteByPublicID, deleteFiles, router]);
 
-  const onSetActiveConversationProject = React.useCallback(
-    async (projectID?: string) => {
-      if (!canOperateConversation) {
-        return;
-      }
-      await setProjectByPublicID(actionConversationID, projectID);
-    },
-    [actionConversationID, canOperateConversation, setProjectByPublicID],
-  );
 
   const onShareActiveConversation = React.useCallback(() => {
     if (!canOperateConversation) {
@@ -183,7 +173,6 @@ export function useChatConversationActions({
     onUpdateActiveConversationLabels,
     onRequestDeleteActiveConversation,
     onConfirmDeleteActiveConversation,
-    onSetActiveConversationProject,
     onShareActiveConversation,
     onExportActiveConversation,
   };

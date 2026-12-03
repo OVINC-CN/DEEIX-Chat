@@ -2,12 +2,10 @@ package conversation
 
 import (
 	"encoding/json"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/pkg/textutil"
 	"strings"
 	"time"
 
 	appconversation "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/conversation"
-	appembedding "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/embedding"
 	appprocessing "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/processing"
 	appupload "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/upload"
 	model "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
@@ -19,8 +17,6 @@ import (
 type ConversationResponse struct {
 	PublicID            string     `json:"publicID"`
 	UserID              uint       `json:"userID"`
-	ProjectID           string     `json:"projectID"`
-	ProjectName         string     `json:"projectName"`
 	Title               string     `json:"title"`
 	LabelsJSON          string     `json:"labelsJSON"`
 	Model               string     `json:"model"`
@@ -30,8 +26,6 @@ type ConversationResponse struct {
 	StarredAt           *time.Time `json:"starredAt" extensions:"x-nullable,!x-omitempty"`
 	MessageCount        int        `json:"messageCount"`
 	Status              string     `json:"status"`
-	ContextPolicy       string     `json:"contextPolicyJSON"`
-	LastCompactedAt     *time.Time `json:"lastCompactedAt" extensions:"x-nullable,!x-omitempty"`
 	LastResponseID      string     `json:"lastResponseID"`
 	ShareStatus         string     `json:"shareStatus"`
 	ShareID             string     `json:"shareID"`
@@ -44,8 +38,6 @@ type ConversationResponse struct {
 // ConversationSearchResultResponse 会话搜索结果 DTO。
 type ConversationSearchResultResponse struct {
 	PublicID     string    `json:"publicID"`
-	ProjectID    string    `json:"projectID"`
-	ProjectName  string    `json:"projectName"`
 	Title        string    `json:"title"`
 	LabelsJSON   string    `json:"labelsJSON"`
 	IsStarred    bool      `json:"isStarred"`
@@ -105,8 +97,6 @@ func toConversationResponse(item *model.Conversation) ConversationResponse {
 	return ConversationResponse{
 		PublicID:            item.PublicID,
 		UserID:              item.UserID,
-		ProjectID:           item.ProjectPublicID,
-		ProjectName:         item.ProjectName,
 		Title:               item.Title,
 		LabelsJSON:          labelsJSON,
 		Model:               item.Model,
@@ -116,8 +106,6 @@ func toConversationResponse(item *model.Conversation) ConversationResponse {
 		StarredAt:           item.StarredAt,
 		MessageCount:        item.MessageCount,
 		Status:              item.Status,
-		ContextPolicy:       item.ContextPolicy,
-		LastCompactedAt:     item.LastCompactedAt,
 		LastResponseID:      item.LastResponseID,
 		ShareStatus:         shareStatus,
 		ShareID:             item.ShareID,
@@ -135,8 +123,6 @@ func toConversationSearchResultResponse(item appconversation.ConversationSearchR
 	}
 	return ConversationSearchResultResponse{
 		PublicID:     item.Conversation.PublicID,
-		ProjectID:    item.Conversation.ProjectPublicID,
-		ProjectName:  item.Conversation.ProjectName,
 		Title:        item.Conversation.Title,
 		LabelsJSON:   labelsJSON,
 		IsStarred:    item.Conversation.IsStarred,
@@ -156,11 +142,6 @@ func toConversationPreviewMessageResponse(item model.Message) ConversationPrevie
 }
 
 func toConversationExportResponse(item *appconversation.ConversationExportResult) ConversationExportResponse {
-	return ToConversationExportResponse(item)
-}
-
-// ToConversationExportResponse 转换导出结果为响应 DTO（供跨包复用）。
-func ToConversationExportResponse(item *appconversation.ConversationExportResult) ConversationExportResponse {
 	if item == nil {
 		return ConversationExportResponse{}
 	}
@@ -179,7 +160,6 @@ func ToConversationExportResponse(item *appconversation.ConversationExportResult
 	}
 	messages := make([]MessageResponse, 0, len(item.Messages))
 	for _, message := range item.Messages {
-		// 用户自有归档：保留可恢复的用户内容；被拦截的助手正文在 DB 中本就为空。
 		messages = append(messages, toMessageResponseWithRunAndFallback(message, runModels[strings.TrimSpace(message.RunID)], fallbackModel))
 	}
 
@@ -198,78 +178,6 @@ func ToConversationExportResponse(item *appconversation.ConversationExportResult
 			Notes:  "Full backup export. Import compatibility is not guaranteed.",
 		},
 	}
-}
-
-// ToAdminConversationExportResponse 为管理员批量导出脱敏被拦截的原文。
-func ToAdminConversationExportResponse(item *appconversation.ConversationExportResult) ConversationExportResponse {
-	resp := ToConversationExportResponse(item)
-	if item == nil {
-		return resp
-	}
-	runModels := make(map[string]model.Run, len(item.Runs))
-	for _, run := range item.Runs {
-		if runID := strings.TrimSpace(run.RunID); runID != "" {
-			runModels[runID] = run
-		}
-	}
-	fallbackModel := ""
-	if item.Conversation != nil {
-		fallbackModel = item.Conversation.Model
-	}
-	messages := make([]MessageResponse, 0, len(item.Messages))
-	for _, message := range item.Messages {
-		messages = append(messages, toMessageResponseWithRunAndFallbackAdmin(message, runModels[strings.TrimSpace(message.RunID)], fallbackModel))
-	}
-	resp.Messages = messages
-	resp.Compatibility.Notes = "Admin export redacts blocked content. Originals are only available via content moderation event APIs."
-	return resp
-}
-
-// ConversationProjectResponse 对外会话项目响应 DTO。
-type ConversationProjectResponse struct {
-	PublicID                string    `json:"publicID"`
-	Name                    string    `json:"name"`
-	Description             string    `json:"description"`
-	SystemPrompt            string    `json:"systemPrompt"`
-	DefaultModel            string    `json:"defaultModel"`
-	MCPDefaultMode          string    `json:"mcpDefaultMode"`
-	DefaultMCPToolIDs       []uint    `json:"defaultMCPToolIDs"`
-	DefaultSkillIDs         []uint    `json:"defaultSkillIDs"`
-	DefaultKnowledgeBaseIDs []string  `json:"defaultKnowledgeBaseIDs"`
-	Color                   string    `json:"color"`
-	Icon                    string    `json:"icon"`
-	SortOrder               int       `json:"sortOrder"`
-	Status                  string    `json:"status"`
-	CreatedAt               time.Time `json:"createdAt"`
-	UpdatedAt               time.Time `json:"updatedAt"`
-}
-
-func toConversationProjectResponse(item *model.ConversationProject) ConversationProjectResponse {
-	if item == nil {
-		return ConversationProjectResponse{}
-	}
-	return ConversationProjectResponse{
-		PublicID:                item.PublicID,
-		Name:                    item.Name,
-		Description:             item.Description,
-		SystemPrompt:            item.SystemPrompt,
-		DefaultModel:            item.DefaultModel,
-		MCPDefaultMode:          item.MCPDefaultMode,
-		DefaultMCPToolIDs:       append([]uint{}, item.DefaultMCPToolIDs...),
-		DefaultSkillIDs:         append([]uint{}, item.DefaultSkillIDs...),
-		DefaultKnowledgeBaseIDs: append([]string{}, item.DefaultKnowledgeBaseIDs...),
-		Color:                   item.Color,
-		Icon:                    item.Icon,
-		SortOrder:               item.SortOrder,
-		Status:                  item.Status,
-		CreatedAt:               item.CreatedAt,
-		UpdatedAt:               item.UpdatedAt,
-	}
-}
-
-// BatchSetConversationProjectResponse 批量设置会话项目归属响应 DTO。
-type BatchSetConversationProjectResponse struct {
-	Updated int64 `json:"updated"`
 }
 
 // ConversationShareResponse 会话分享响应 DTO。
@@ -390,9 +298,6 @@ type PublicSharedConversationResponse struct {
 	LastAccessedAt          *time.Time                    `json:"lastAccessedAt" extensions:"x-nullable,!x-omitempty"`
 	DefaultMessagePublicIDs []string                      `json:"defaultMessagePublicIDs"`
 	Messages                []PublicSharedMessageResponse `json:"messages"`
-
-	// UIComponentsEnabled 为 false 时，分享页不渲染 deeix-ui 组件块。
-	UIComponentsEnabled bool `json:"uiComponentsEnabled"`
 }
 
 func toPublicSharedConversationResponse(item *appconversation.PublicSharedConversationResult) PublicSharedConversationResponse {
@@ -408,8 +313,6 @@ func toPublicSharedConversationResponse(item *appconversation.PublicSharedConver
 		LastAccessedAt:          item.LastAccessedAt,
 		DefaultMessagePublicIDs: item.DefaultMessageIDs,
 		Messages:                messages,
-
-		UIComponentsEnabled: item.UIComponentsEnabled,
 	}
 }
 
@@ -459,19 +362,13 @@ type FileObjectResponse struct {
 	ProcessingErrorCode    string     `json:"processingErrorCode"`
 	ProcessingErrorMessage string     `json:"processingErrorMessage"`
 	ExtractStatus          string     `json:"extractStatus"`
-	EmbedStatus            string     `json:"embedStatus"`
-	EmbedError             string     `json:"embedError"`
-	ChunkCount             int        `json:"chunkCount"`
-	RAGOptOut              bool       `json:"ragOptOut"`
-	CanVectorize           bool       `json:"canVectorize"`
-	VectorizationReason    string     `json:"vectorizationReason"`
 	LastAccessedAt         *time.Time `json:"lastAccessedAt" extensions:"x-nullable,!x-omitempty"`
 	ExpiresAt              *time.Time `json:"expiresAt" extensions:"x-nullable,!x-omitempty"`
 	CreatedAt              time.Time  `json:"createdAt"`
 	UpdatedAt              time.Time  `json:"updatedAt"`
 }
 
-func toFileObjectResponse(item *model.FileObject, capability appembedding.FileVectorizationCapability) FileObjectResponse {
+func toFileObjectResponse(item *model.FileObject) FileObjectResponse {
 	return FileObjectResponse{
 		FileID:                 item.FileID,
 		Purpose:                item.Purpose,
@@ -487,12 +384,6 @@ func toFileObjectResponse(item *model.FileObject, capability appembedding.FileVe
 		ProcessingErrorCode:    item.ProcessingErrorCode,
 		ProcessingErrorMessage: appprocessing.HumanizeFileProcessingError(item.FileCategory, item.ProcessingErrorCode, item.ProcessingErrorMessage),
 		ExtractStatus:          item.ExtractStatus,
-		EmbedStatus:            item.EmbedStatus,
-		EmbedError:             item.EmbedError,
-		ChunkCount:             item.ChunkCount,
-		RAGOptOut:              item.RAGOptOut,
-		CanVectorize:           capability.CanVectorize,
-		VectorizationReason:    capability.Reason,
 		LastAccessedAt:         item.LastAccessedAt,
 		ExpiresAt:              item.ExpiresAt,
 		CreatedAt:              item.CreatedAt,
@@ -867,34 +758,23 @@ type MessageResponse struct {
 	ErrorMessage    string  `json:"errorMessage"`
 	// ErrorRequestID 是失败助手消息（status 为 error / interrupted）对应生成请求的 requestId，
 	// 即用户可见的“错误 ID”，管理员凭它检索访问日志；其他消息为空串。
-	ErrorRequestID    string `json:"errorRequestID"`
-	Attachments       string `json:"attachments"`
-	PlatformModelName string `json:"platformModelName"`
-	UpstreamModelName string `json:"upstreamModelName"`
-	ModelVendor       string `json:"modelVendor"`
-	ModelIcon         string `json:"modelIcon"`
-	ParentPublicID    string `json:"parentPublicID"`
-	SourcePublicID    string `json:"sourcePublicID"`
-	MyFeedback        string `json:"myFeedback"`
-	ThumbsUpCount     int64  `json:"thumbsUpCount"`
-	ThumbsDownCount   int64  `json:"thumbsDownCount"`
-	// UIState 是交互式组件块已保存的状态快照，键为块 id、值为该块的差量状态；没有状态时省略。
-	UIState          map[string]json.RawMessage       `json:"uiState,omitempty" swaggertype:"object"`
-	BillingCost      *MessageBillingCostResponse      `json:"billingCost,omitempty"`
-	KnowledgeSources []MessageKnowledgeSourceResponse `json:"knowledgeSources,omitempty"`
-	ProcessTrace     *MessageProcessTraceResponse     `json:"processTrace,omitempty"`
-	Moderation       *MessageModerationResponse       `json:"moderation,omitempty"`
-	EditedAt         *time.Time                       `json:"editedAt" extensions:"x-nullable,!x-omitempty"`
-	CreatedAt        time.Time                        `json:"createdAt"`
-	UpdatedAt        time.Time                        `json:"updatedAt"`
-}
-
-// MessageModerationResponse 向客户端暴露软审核状态。
-type MessageModerationResponse struct {
-	State      string   `json:"state,omitempty"`
-	Direction  string   `json:"direction,omitempty"`
-	EventID    string   `json:"eventID,omitempty"`
-	Categories []string `json:"categories,omitempty"`
+	ErrorRequestID    string                           `json:"errorRequestID"`
+	Attachments       string                           `json:"attachments"`
+	PlatformModelName string                           `json:"platformModelName"`
+	UpstreamModelName string                           `json:"upstreamModelName"`
+	ModelVendor       string                           `json:"modelVendor"`
+	ModelIcon         string                           `json:"modelIcon"`
+	ParentPublicID    string                           `json:"parentPublicID"`
+	SourcePublicID    string                           `json:"sourcePublicID"`
+	MyFeedback        string                           `json:"myFeedback"`
+	ThumbsUpCount     int64                            `json:"thumbsUpCount"`
+	ThumbsDownCount   int64                            `json:"thumbsDownCount"`
+	BillingCost       *MessageBillingCostResponse      `json:"billingCost,omitempty"`
+	KnowledgeSources  []MessageKnowledgeSourceResponse `json:"knowledgeSources,omitempty"`
+	ProcessTrace      *MessageProcessTraceResponse     `json:"processTrace,omitempty"`
+	EditedAt          *time.Time                       `json:"editedAt" extensions:"x-nullable,!x-omitempty"`
+	CreatedAt         time.Time                        `json:"createdAt"`
+	UpdatedAt         time.Time                        `json:"updatedAt"`
 }
 
 func toOptionalTraceTime(t time.Time) *time.Time {
@@ -1090,19 +970,6 @@ func toMessageResponseWithRunAndFallback(m model.Message, run model.Run, fallbac
 	if platformModelName == "" {
 		platformModelName = strings.TrimSpace(fallbackModel)
 	}
-	// 服务端脱敏被拦截的助手内容（面向用户时保留被拦截的用户文本）。
-	content := m.Content
-	attachments := m.Attachments
-	knowledgeSources := m.KnowledgeSources
-	processTrace := m.ProcessTrace
-	uiState := m.UIState
-	if strings.EqualFold(strings.TrimSpace(m.Status), "blocked") && m.Role == "assistant" {
-		content = ""
-		attachments = "[]"
-		knowledgeSources = nil
-		processTrace = nil
-		uiState = nil
-	}
 	return MessageResponse{
 		ID:                m.ID,
 		ConversationID:    m.ConversationID,
@@ -1112,7 +979,7 @@ func toMessageResponseWithRunAndFallback(m model.Message, run model.Run, fallbac
 		RunID:             m.RunID,
 		Role:              m.Role,
 		ContentType:       m.ContentType,
-		Content:           content,
+		Content:           m.Content,
 		BranchReason:      m.BranchReason,
 		SourceMessageID:   m.SourceMessageID,
 		TokenUsage:        m.TokenUsage,
@@ -1127,7 +994,7 @@ func toMessageResponseWithRunAndFallback(m model.Message, run model.Run, fallbac
 		ErrorCode:         m.ErrorCode,
 		ErrorMessage:      m.ErrorMessage,
 		ErrorRequestID:    messageErrorRequestID(m, run.RequestID),
-		Attachments:       attachments,
+		Attachments:       m.Attachments,
 		PlatformModelName: platformModelName,
 		UpstreamModelName: strings.TrimSpace(run.UpstreamModelName),
 		ModelVendor:       strings.TrimSpace(run.ModelVendor),
@@ -1135,13 +1002,11 @@ func toMessageResponseWithRunAndFallback(m model.Message, run model.Run, fallbac
 		ParentPublicID:    m.ParentPublicID,
 		SourcePublicID:    m.SourcePublicID,
 		MyFeedback:        m.MyFeedback,
-		UIState:           appconversation.MergedMessageUIState(uiState),
 		ThumbsUpCount:     m.ThumbsUpCount,
 		ThumbsDownCount:   m.ThumbsDownCount,
 		BillingCost:       toMessageBillingCostResponse(m),
-		KnowledgeSources:  toMessageKnowledgeSourceResponses(knowledgeSources),
-		ProcessTrace:      toMessageProcessTraceResponse(processTrace),
-		Moderation:        toMessageModerationResponse(m, run),
+		KnowledgeSources:  toMessageKnowledgeSourceResponses(m.KnowledgeSources),
+		ProcessTrace:      toMessageProcessTraceResponse(m.ProcessTrace),
 		EditedAt:          m.EditedAt,
 		CreatedAt:         m.CreatedAt,
 		UpdatedAt:         m.UpdatedAt,
@@ -1149,7 +1014,7 @@ func toMessageResponseWithRunAndFallback(m model.Message, run model.Run, fallbac
 }
 
 // messageErrorRequestID 只为失败的助手消息返回其生成请求的 requestId。
-// 成功、取消（用户主动）、拦截（有独立审核事件编号）的消息不需要排障凭证，返回空串。
+// 成功、取消（用户主动）的消息不需要排障凭证，返回空串。
 func messageErrorRequestID(m model.Message, requestID string) string {
 	if m.Role != "assistant" {
 		return ""
@@ -1178,80 +1043,6 @@ func toMessageKnowledgeSourceResponses(items []model.MessageKnowledgeSource) []M
 		})
 	}
 	return result
-}
-
-func toMessageModerationResponse(m model.Message, run model.Run) *MessageModerationResponse {
-	eventID := strings.TrimSpace(m.ModerationEventID)
-	if eventID == "" {
-		eventID = strings.TrimSpace(run.ModerationEventID)
-	}
-	state := strings.TrimSpace(run.ModerationState)
-	if strings.EqualFold(strings.TrimSpace(m.Status), "blocked") {
-		state = "blocked"
-	}
-	if eventID == "" && state == "" {
-		return nil
-	}
-	categories := parseStringJSONArray(firstNonEmptyModerationJSON(m.ModerationCategoriesJSON, run.ModerationCategoriesJSON))
-	direction := ""
-	if strings.EqualFold(m.Status, "blocked") && m.Role == "user" {
-		direction = "input"
-	} else if strings.EqualFold(m.Status, "blocked") {
-		direction = "output"
-	}
-	return &MessageModerationResponse{
-		State:      state,
-		Direction:  direction,
-		EventID:    eventID,
-		Categories: categories,
-	}
-}
-
-func firstNonEmptyModerationJSON(values ...string) string {
-	for _, v := range values {
-		if strings.TrimSpace(v) != "" && strings.TrimSpace(v) != "[]" {
-			return v
-		}
-	}
-	return "[]"
-}
-
-func parseStringJSONArray(raw string) []string {
-	raw = strings.TrimSpace(raw)
-	if raw == "" || raw == "[]" || raw == "null" {
-		return nil
-	}
-	var items []string
-	if err := json.Unmarshal([]byte(raw), &items); err != nil {
-		return nil
-	}
-	return items
-}
-
-// toMessageResponseWithRunAndFallbackAdmin 为管理端日志/导出脱敏被拦截的原文。
-func toMessageResponseWithRunAndFallbackAdmin(m model.Message, run model.Run, fallbackModel string) MessageResponse {
-	resp := toMessageResponseWithRunAndFallback(m, run, fallbackModel)
-	if !strings.EqualFold(strings.TrimSpace(m.Status), "blocked") {
-		return resp
-	}
-	eventID := strings.TrimSpace(textutil.FirstNonEmpty(m.ModerationEventID, run.ModerationEventID))
-	placeholder := "[blocked by content moderation"
-	if eventID != "" {
-		placeholder += "; event " + eventID
-	}
-	placeholder += "]"
-	if m.Role == "user" {
-		resp.Content = placeholder
-		resp.Attachments = "[]"
-	} else if m.Role == "assistant" {
-		resp.Content = ""
-		resp.Attachments = "[]"
-		resp.ProcessTrace = nil
-		if strings.TrimSpace(resp.ErrorMessage) == "" {
-			resp.ErrorMessage = placeholder
-		}
-	}
-	return resp
 }
 
 // ---------- 发送消息 ----------
@@ -1302,13 +1093,6 @@ type MessageFeedbackResponse struct {
 	MyFeedback      string `json:"myFeedback"`
 	ThumbsUpCount   int64  `json:"thumbsUpCount"`
 	ThumbsDownCount int64  `json:"thumbsDownCount"`
-}
-
-// MessageUIStateResponse 消息组件状态写入结果。
-type MessageUIStateResponse struct {
-	MessageID       uint                       `json:"messageID"`
-	MessagePublicID string                     `json:"messagePublicID"`
-	UIState         map[string]json.RawMessage `json:"uiState" swaggertype:"object"`
 }
 
 func toMessageFeedbackResponse(r *appconversation.MessageFeedbackResult) MessageFeedbackResponse {
@@ -1407,79 +1191,42 @@ type ConversationRunStatusResponse struct {
 
 // ---------- 文件处理状态 ----------
 
-// FileEmbeddingSkipResponse 表示未提交向量化的文件及原因。
-type FileEmbeddingSkipResponse struct {
-	FileID string `json:"fileID"`
-	Reason string `json:"reason"`
-}
-
-// FileEmbeddingSubmissionResponse 表示定向向量化任务提交结果。
-type FileEmbeddingSubmissionResponse struct {
-	SubmittedFileIDs []string                    `json:"submittedFileIDs"`
-	Skipped          []FileEmbeddingSkipResponse `json:"skipped"`
-}
-
-func toFileEmbeddingSubmissionResponse(result appembedding.TargetedSubmissionResult) FileEmbeddingSubmissionResponse {
-	skipped := make([]FileEmbeddingSkipResponse, 0, len(result.Skipped))
-	for _, item := range result.Skipped {
-		skipped = append(skipped, FileEmbeddingSkipResponse{FileID: item.FileID, Reason: item.Reason})
-	}
-	return FileEmbeddingSubmissionResponse{
-		SubmittedFileIDs: result.SubmittedFileIDs,
-		Skipped:          skipped,
-	}
-}
-
 // FileProcessingStatusResponse 文件处理状态响应 DTO。
 type FileProcessingStatusResponse struct {
-	FileID              string     `json:"fileID"`
-	DetectedMIME        string     `json:"detectedMIME"`
-	FileCategory        string     `json:"fileCategory"`
-	ProcessingStatus    string     `json:"processingStatus"`
-	ProcessingReady     bool       `json:"processingReady"`
-	ExtractStatus       string     `json:"extractStatus"`
-	EmbedStatus         string     `json:"embedStatus"`
-	PreviewText         string     `json:"previewText"`
-	OCRUsed             bool       `json:"ocrUsed"`
-	RAGReady            bool       `json:"ragReady"`
-	RAGReason           string     `json:"ragReason"`
-	ErrorCode           string     `json:"errorCode"`
-	ErrorMessage        string     `json:"errorMessage"`
-	ExtractChars        int        `json:"extractChars"`
-	ExtractPages        int        `json:"extractPages"`
-	ChunkCount          int        `json:"chunkCount"`
-	EmbedError          string     `json:"embedError"`
-	CanVectorize        bool       `json:"canVectorize"`
-	VectorizationReason string     `json:"vectorizationReason"`
-	StartedAt           *time.Time `json:"startedAt" extensions:"x-nullable,!x-omitempty"`
-	CompletedAt         *time.Time `json:"completedAt" extensions:"x-nullable,!x-omitempty"`
-	UpdatedAt           time.Time  `json:"updatedAt"`
+	FileID           string     `json:"fileID"`
+	DetectedMIME     string     `json:"detectedMIME"`
+	FileCategory     string     `json:"fileCategory"`
+	ProcessingStatus string     `json:"processingStatus"`
+	ProcessingReady  bool       `json:"processingReady"`
+	ExtractStatus    string     `json:"extractStatus"`
+	PreviewText      string     `json:"previewText"`
+	OCRUsed          bool       `json:"ocrUsed"`
+	ErrorCode        string     `json:"errorCode"`
+	ErrorMessage     string     `json:"errorMessage"`
+	ExtractChars     int        `json:"extractChars"`
+	ExtractPages     int        `json:"extractPages"`
+	StartedAt        *time.Time `json:"startedAt" extensions:"x-nullable,!x-omitempty"`
+	CompletedAt      *time.Time `json:"completedAt" extensions:"x-nullable,!x-omitempty"`
+	UpdatedAt        time.Time  `json:"updatedAt"`
 }
 
 func toFileProcessingStatusResponse(d *appprocessing.FileProcessingStatusDTO) FileProcessingStatusResponse {
 	return FileProcessingStatusResponse{
-		FileID:              d.FileID,
-		DetectedMIME:        d.DetectedMIME,
-		FileCategory:        d.FileCategory,
-		ProcessingStatus:    d.ProcessingStatus,
-		ProcessingReady:     d.ProcessingReady,
-		ExtractStatus:       d.ExtractStatus,
-		EmbedStatus:         d.EmbedStatus,
-		PreviewText:         d.PreviewText,
-		OCRUsed:             d.OCRUsed,
-		RAGReady:            d.RAGReady,
-		RAGReason:           d.RAGReason,
-		ErrorCode:           d.ErrorCode,
-		ErrorMessage:        appprocessing.HumanizeFileProcessingError(d.FileCategory, d.ErrorCode, d.ErrorMessage),
-		ExtractChars:        d.ExtractChars,
-		ExtractPages:        d.ExtractPages,
-		ChunkCount:          d.ChunkCount,
-		EmbedError:          d.EmbedError,
-		CanVectorize:        d.CanVectorize,
-		VectorizationReason: d.VectorizationReason,
-		StartedAt:           d.StartedAt,
-		CompletedAt:         d.CompletedAt,
-		UpdatedAt:           d.UpdatedAt,
+		FileID:           d.FileID,
+		DetectedMIME:     d.DetectedMIME,
+		FileCategory:     d.FileCategory,
+		ProcessingStatus: d.ProcessingStatus,
+		ProcessingReady:  d.ProcessingReady,
+		ExtractStatus:    d.ExtractStatus,
+		PreviewText:      d.PreviewText,
+		OCRUsed:          d.OCRUsed,
+		ErrorCode:        d.ErrorCode,
+		ErrorMessage:     appprocessing.HumanizeFileProcessingError(d.FileCategory, d.ErrorCode, d.ErrorMessage),
+		ExtractChars:     d.ExtractChars,
+		ExtractPages:     d.ExtractPages,
+		StartedAt:        d.StartedAt,
+		CompletedAt:      d.CompletedAt,
+		UpdatedAt:        d.UpdatedAt,
 	}
 }
 
@@ -1518,8 +1265,6 @@ type ChatFilePolicyResponse struct {
 	FullContextMaxBytes    int64    `json:"fullContextMaxBytes"`
 	FullContextMaxTokens   int      `json:"fullContextMaxTokens"`
 	FullContextPDFMaxPages int      `json:"fullContextPDFMaxPages"`
-	RAGAvailable           bool     `json:"ragAvailable"`
-	RAGAvailabilityReason  string   `json:"ragAvailabilityReason"`
 	CapabilityMode         string   `json:"capabilityMode"`
 	FileMode               string   `json:"fileMode"`
 }
@@ -1536,8 +1281,6 @@ func toChatFilePolicyResponse(d *appconversation.ChatFilePolicyDTO) ChatFilePoli
 		FullContextMaxBytes:    d.FullContextMaxBytes,
 		FullContextMaxTokens:   d.FullContextMaxTokens,
 		FullContextPDFMaxPages: d.FullContextPDFMaxPages,
-		RAGAvailable:           d.RAGAvailable,
-		RAGAvailabilityReason:  d.RAGAvailabilityReason,
 		CapabilityMode:         d.CapabilityMode,
 		FileMode:               d.FileMode,
 	}
@@ -1567,12 +1310,6 @@ type DeleteFileResponseDoc struct {
 type FileUpdateResponseDoc struct {
 	ErrorMsg string             `json:"errorMsg"`
 	Data     FileObjectResponse `json:"data"`
-}
-
-// FileEmbeddingSubmissionResponseDoc 文件向量化提交响应文档。
-type FileEmbeddingSubmissionResponseDoc struct {
-	ErrorMsg string                          `json:"errorMsg"`
-	Data     FileEmbeddingSubmissionResponse `json:"data"`
 }
 
 // FileProcessingStatusResponseDoc 单文件处理状态响应文档。
@@ -1632,24 +1369,6 @@ type ConversationPreviewMessageListResponseDoc struct {
 	Data     []ConversationPreviewMessageResponse `json:"data"`
 }
 
-// ConversationProjectResponseDoc 会话项目响应文档。
-type ConversationProjectResponseDoc struct {
-	ErrorMsg string                      `json:"errorMsg"`
-	Data     ConversationProjectResponse `json:"data"`
-}
-
-// ConversationProjectListResponseDoc 会话项目列表响应文档。
-type ConversationProjectListResponseDoc struct {
-	ErrorMsg string                        `json:"errorMsg"`
-	Data     []ConversationProjectResponse `json:"data"`
-}
-
-// BatchSetConversationProjectResponseDoc 批量设置会话项目响应文档。
-type BatchSetConversationProjectResponseDoc struct {
-	ErrorMsg string                              `json:"errorMsg"`
-	Data     BatchSetConversationProjectResponse `json:"data"`
-}
-
 // MessageListResponseDoc 消息分页响应文档。
 type MessageListResponseDoc struct {
 	ErrorMsg string `json:"errorMsg"`
@@ -1675,12 +1394,6 @@ type MessageResponseDoc struct {
 type MessageFeedbackResponseDoc struct {
 	ErrorMsg string                  `json:"errorMsg"`
 	Data     MessageFeedbackResponse `json:"data"`
-}
-
-// MessageUIStateResponseDoc 保存消息组件状态响应文档。
-type MessageUIStateResponseDoc struct {
-	ErrorMsg string                 `json:"errorMsg"`
-	Data     MessageUIStateResponse `json:"data"`
 }
 
 // ConversationRunListResponseDoc 运行日志分页响应文档。

@@ -3,39 +3,24 @@ package conversation
 import (
 	"context"
 	"errors"
-	"sync"
 	"time"
 
 	appaudit "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/audit"
 	appbilling "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/billing"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/channel"
-	appcompact "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/compact"
-	appcm "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/contentmoderation"
-	appembedding "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/embedding"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/extraction"
 	appstorage "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/objectstorage"
 	appprocessing "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/processing"
-	apprag "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/rag"
-	appskill "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/skill"
 	appupload "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/upload"
 	domainbilling "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/billing"
 	model "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
-	domainknowledgebase "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/knowledgebase"
-	domainmcp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/mcp"
-	domainmemory "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/memory"
-	domainskill "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/skill"
-	domainuicomponent "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/uicomponent"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/config"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/ports/llm"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/ports/mcp"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/repository"
 	"go.uber.org/zap"
 )
 
-const (
-	// semanticRecallDeadline：语义召回截止时限，超时后优雅跳过，不阻塞 LLM 关键路径。
-	semanticRecallDeadline = 200 * time.Millisecond
-)
+const ()
 
 type routeResolver interface {
 	ResolveRoute(ctx context.Context, input channel.ResolveRouteInput) (*channel.ResolvedRoute, error)
@@ -50,41 +35,9 @@ type defaultRouteResolver interface {
 }
 
 // activeModelCatalogResolver 提供用户可见的静态模型目录。
-// 项目默认模型校验不应依赖瞬时路由健康或熔断状态。
+// 默认模型校验不依赖瞬时路由健康状态。
 type activeModelCatalogResolver interface {
-	ListActiveModels(ctx context.Context, userID uint) ([]channel.ModelView, error)
-}
-
-type memoryRecorder interface {
-	UpsertUserMemory(ctx context.Context, userID uint, memoryKey string, value string, scope string, updatedBy string) error
-	ListUserMemories(ctx context.Context, userID uint) ([]domainmemory.UserMemory, error)
-	SearchUserMemoriesByEmbedding(ctx context.Context, userID uint, queryEmbedding []float32, embeddingSignature string, topK int, minSimilarity float64) ([]domainmemory.UserMemory, error)
-	UpsertUserMemoryEmbedding(ctx context.Context, userID uint, memoryKey string, expectedValue string, embedding []float32, embeddingSignature string) error
-}
-
-type skillResolver interface {
-	ResolveAvailable(ctx context.Context, userID uint, id uint) (*domainskill.Skill, error)
-	ListVisible(ctx context.Context, userID uint, input appskill.ListInput) ([]domainskill.Skill, int64, error)
-}
-
-// uiComponentResolver 按会话勾选的 ID 解析当前用户可用的交互式组件。
-type uiComponentResolver interface {
-	ResolveVisible(ctx context.Context, userID uint, ids []uint) ([]domainuicomponent.Component, error)
-}
-
-type knowledgeBaseResolver interface {
-	ResolveFiles(ctx context.Context, userID uint, publicIDs []string) ([]domainknowledgebase.KnowledgeBase, []model.FileObject, error)
-}
-
-type mcpToolResolver interface {
-	ListToolsByIDs(ctx context.Context, toolIDs []uint) ([]domainmcp.Tool, error)
-	ListServers(ctx context.Context) ([]domainmcp.Server, error)
-	GetServer(ctx context.Context, serverID uint) (*domainmcp.Server, error)
-}
-
-// mcpToolCaller 执行远端 MCP 工具调用。
-type mcpToolCaller interface {
-	CallTool(ctx context.Context, cfg mcp.CallConfig, input mcp.CallInput) (string, error)
+	ListActiveModels(ctx context.Context) ([]channel.ModelView, error)
 }
 
 type auditWriter interface {
@@ -108,13 +61,6 @@ func isMediaArtifactResponseTooLarge(err error) bool {
 	return errors.As(err, &target)
 }
 
-type basicServiceBillingContextKey struct{}
-
-type basicServiceBillingContext struct {
-	UserID         uint
-	ConversationID uint
-}
-
 // llmGateway 定义会话推理、媒体生成与后台响应管理所需的上游调用能力。
 type llmGateway interface {
 	Generate(ctx context.Context, route llm.RouteConfig, input llm.GenerateInput) (*llm.GenerateOutput, error)
@@ -129,31 +75,18 @@ type Service struct {
 	repo            repository.ConversationRepository
 	cache           repository.UserSettingCacheRepository
 	routeResolver   routeResolver
-	memoryRecorder  memoryRecorder
-	mcpRepo         mcpToolResolver
 	llmClient       llmGateway
 	mediaDownloader generatedMediaDownloader
 	// untrustedMediaDownloader 下载用户自带 Key 端点返回的制品：始终只允许公网目标，端点不放宽出站策略。
 	untrustedMediaDownloader generatedMediaDownloader
-	mcpClient                mcpToolCaller
 	uploadSvc                *appupload.Service
-	compactSvc               *appcompact.Service
-	embeddingSvc             *appembedding.Service
 	processingSvc            *appprocessing.Service
 	extractSvc               *extraction.Service
-	ragSvc                   *apprag.Service
-	skillResolver            skillResolver
-	uiComponentResolver      uiComponentResolver
-	knowledgeBaseResolver    knowledgeBaseResolver
 	billingSvc               *appbilling.Service
 	auditWriter              auditWriter
 	storeProvider            appstorage.Provider
 	logger                   *zap.Logger
-	moderationSvc            *appcm.Service
-	toolLimiters             sync.Map
 	generationStreams        *generationStreamRegistry
-	snapshotCache            sync.Map // conversationID (uint) → *cachedSnapshot
-	userMemCache             sync.Map // userID (uint) → *cachedUserMemories
 	imageContextCache        *preparedConversationImageCache
 }
 
@@ -210,38 +143,15 @@ type SendMessageInput struct {
 	AllowRawOptions         bool
 	ClientRunID             string
 	FileIDs                 []string
-	SelectedToolIDs         []uint
-	SkillIDs                []uint
-	KnowledgeBaseIDs        []string
 	HTMLVisualPromptEnabled bool
-	UIComponentIDs          []uint
-	// UIBlockVersion 是客户端能渲染的块格式版本；0 按静态格式处理。
-	UIBlockVersion int
-	// UIStates 是用户在当前分支的交互式组件里设定的状态；只用于本轮上下文，不落库。
-	UIStates              []MessageUIStateInput
-	ParentMessagePublicID string
-	SourceMessagePublicID string
-	BranchReason          string
-	Cancelable            bool
+	ParentMessagePublicID   string
+	SourceMessagePublicID   string
+	BranchReason            string
+	Cancelable              bool
 	// UsageAuthorization 是请求级计费授权；提示词形状确定后据此把预算预留抬高到预估成本。
 	UsageAuthorization *domainbilling.UsageAuthorization
 	// OnEvent 用于向调用方推送中间事件（如 rag_search），流式场景使用。
 	OnEvent func(eventType string, payload map[string]any) error
-}
-
-// SetSkillResolver 注入会话技能解析器。
-func (s *Service) SetSkillResolver(resolver skillResolver) {
-	s.skillResolver = resolver
-}
-
-// SetUIComponentResolver 注入交互式组件解析器。
-func (s *Service) SetUIComponentResolver(resolver uiComponentResolver) {
-	s.uiComponentResolver = resolver
-}
-
-// SetKnowledgeBaseResolver 注入会话知识库解析器。
-func (s *Service) SetKnowledgeBaseResolver(resolver knowledgeBaseResolver) {
-	s.knowledgeBaseResolver = resolver
 }
 
 // SendMessageResult 返回用户消息与 AI 消息。
@@ -264,17 +174,12 @@ type SendMessageResult struct {
 	CacheWrite5mTokens  int64
 	CacheWrite1hTokens  int64
 	ServerSideToolUsage map[string]int64
-	// MCPToolUsage 聚合本次运行成功的 MCP 调用计量，供计费台账消费。
-	MCPToolUsage []MCPToolUsageItem
 	// LLMCallCount 是本次运行成功返回的上游 LLM 调用数，工具循环的每次回灌都是一次独立调用；
 	// 按次计费按该计数结算，中断运行由计费层保底至少计 1 次。
 	LLMCallCount    int
 	LatencyMS       int64
 	DurationSeconds int64
 	StartedAt       time.Time
-	// 执行了软审核屏障时设置 Moderation；Blocked 表示已撤回。
-	Moderation            *MessageModerationOutcome
-	postBillingCompaction *postBillingCompactionTask
 }
 
 // MessageFeedbackResult 返回反馈后的当前状态（内部传输，不携带序列化标记）。
@@ -292,18 +197,13 @@ type Dependencies struct {
 	Repository      repository.ConversationRepository
 	Cache           repository.ConversationCacheRepository
 	RouteResolver   routeResolver
-	MemoryRecorder  memoryRecorder
 	LLMClient       llmGateway
 	MediaDownloader generatedMediaDownloader
 	// UntrustedMediaDownloader 用于用户自带 Key 的路由，必须使用只允许公网目标的出站策略。
 	UntrustedMediaDownloader generatedMediaDownloader
-	MCPClient                mcpToolCaller
-	CompactService           *appcompact.Service
-	EmbeddingService         *appembedding.Service
 	ProcessingService        *appprocessing.Service
 	UploadService            *appupload.Service
 	ExtractService           *extraction.Service
-	RAGService               *apprag.Service
 	Logger                   *zap.Logger
 }
 
@@ -315,23 +215,17 @@ func NewServiceWithRuntime(deps Dependencies) *Service {
 		repo:                     deps.Repository,
 		cache:                    deps.Cache,
 		routeResolver:            deps.RouteResolver,
-		memoryRecorder:           deps.MemoryRecorder,
 		llmClient:                deps.LLMClient,
 		mediaDownloader:          deps.MediaDownloader,
 		untrustedMediaDownloader: deps.UntrustedMediaDownloader,
-		mcpClient:                deps.MCPClient,
-		compactSvc:               deps.CompactService,
-		embeddingSvc:             deps.EmbeddingService,
 		processingSvc:            deps.ProcessingService,
 		uploadSvc:                deps.UploadService,
 		extractSvc:               deps.ExtractService,
-		ragSvc:                   deps.RAGService,
 		logger:                   deps.Logger,
 		generationStreams:        newGenerationStreamRegistry(deps.Cache, defaultGenerationStreamOptions()),
 		imageContextCache:        defaultPreparedConversationImageCache(),
 	}
 	// 注入 LLM 语义压缩回调（在 svc 完全初始化后绑定）
-	svc.compactSvc.SetLLMSummarizer(svc.callCompactLLM)
 	return svc
 }
 
@@ -357,12 +251,6 @@ func UploadErrorSet() appupload.ErrorSet {
 	}
 }
 
-// InvalidateMemoryCache 清除指定用户的记忆缓存，使下一次请求重新从 DB 加载。
-// 由外部（memory handler 写入后）通过回调触发，避免循环依赖。
-func (s *Service) InvalidateMemoryCache(userID uint) {
-	s.userMemCache.Delete(userID)
-}
-
 // SetBillingService 注入计费服务，用于记录标题、标签、上下文压缩等基础 LLM 服务用量。
 func (s *Service) SetBillingService(billingSvc *appbilling.Service) {
 	s.billingSvc = billingSvc
@@ -378,9 +266,4 @@ func (s *Service) SetObjectStoreProvider(provider appstorage.Provider) {
 	if provider != nil {
 		s.storeProvider = provider
 	}
-}
-
-// SetMCPRepository 注入会话运行所需的 MCP 工具查询能力。
-func (s *Service) SetMCPRepository(repo mcpToolResolver) {
-	s.mcpRepo = repo
 }

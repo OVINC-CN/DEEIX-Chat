@@ -67,9 +67,6 @@ export function settleCompletedExchange(
   const { assistantOnlyBranch, clientRunID, terminalStreamError, t } = params;
   const assistantMessageStatus = completed.assistantMessage.status || "success";
   const streamedText = current.assistantText;
-  const assistantMessageBlocked =
-    assistantMessageStatus.trim().toLowerCase() === "blocked" ||
-    completed.assistantMessage.errorCode === "content_moderation.blocked";
   const terminalError = terminalStreamError ? streamEventErrorToApiError(terminalStreamError, t("retryLater")) : undefined;
   // The alert renders the error ID in its own row, so the message text itself stays free of it. The
   // persisted message's errorRequestID is authoritative; the terminal event covers older servers.
@@ -140,12 +137,8 @@ export function settleCompletedExchange(
     assistantStatus: assistantMessageStatus,
     assistantErrorCode: completed.assistantMessage.errorCode,
     assistantErrorMessage: completed.assistantMessage.errorMessage,
-    assistantInlineAlert: assistantMessageBlocked
-      ? current.assistantInlineAlert ?? {
-          title: t("moderationBlocked"),
-          message: t("moderationBlockedDescription"),
-        }
-      : completed.assistantMessage.status === "error" || completed.assistantMessage.status === "interrupted"
+    assistantInlineAlert:
+      completed.assistantMessage.status === "error" || completed.assistantMessage.status === "interrupted"
         ? {
             title: t("generationInterrupted"),
             message: terminalErrorMessage || completedErrorMessage || t("retryLater"),
@@ -153,11 +146,7 @@ export function settleCompletedExchange(
             details: terminalStreamError?.debug,
           }
         : undefined,
-    assistantText: assistantMessageBlocked
-      ? ""
-      : streamedText === completed.assistantMessage.content
-        ? current.assistantText
-        : completed.assistantMessage.content,
+    assistantText: streamedText === completed.assistantMessage.content ? current.assistantText : completed.assistantMessage.content,
   };
 }
 

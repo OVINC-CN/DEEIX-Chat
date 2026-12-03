@@ -421,40 +421,6 @@ func TestGenerationStreamRegistryRejectsTextReplayWithoutSnapshot(t *testing.T) 
 	}
 }
 
-func TestGenerationStreamRegistryResetClearsTextSnapshot(t *testing.T) {
-	store := cachememory.New()
-	registry := newGenerationStreamRegistry(store, generationStreamOptions{
-		Retention:        time.Minute,
-		ActiveTTL:        time.Minute,
-		MaxEvents:        3,
-		SubscriberBuffer: 4,
-	})
-	runID := EnsureMessageGenerationRunID("")
-	ctx, cleanup := registerTestGeneration(t, registry, runID, 7, "conv_test", func() {})
-	defer cleanup()
-	publishTestGeneration(t, registry, ctx, runID, map[string]any{"type": "delta", "delta": "blocked text"})
-	lease, ok := registry.leaseForContext(ctx, runID)
-	if !ok {
-		t.Fatal("expected registered generation lease")
-	}
-	if reset, err := store.ResetGenerationStreamEvents(ctx, lease); err != nil || !reset {
-		t.Fatalf("reset generation events: reset=%v err=%v", reset, err)
-	}
-	publishTestGeneration(t, registry, ctx, runID, map[string]any{"type": "moderation_blocked"})
-
-	replay, events, unsubscribe, ok := registry.subscribe(ctx, 7, runID, 0, true)
-	if !ok {
-		t.Fatal("expected blocked stream to remain subscribable")
-	}
-	defer unsubscribe()
-	if len(replay) != 1 || replay[0].Payload["type"] != "moderation_blocked" {
-		t.Fatalf("blocked content was retained after reset: %+v", replay)
-	}
-	if _, ok := <-events; ok {
-		t.Fatal("expected moderation block to terminate replay")
-	}
-}
-
 func TestGenerationStreamRegistryCancelUsesSharedMarker(t *testing.T) {
 	registry := newGenerationStreamRegistry(cachememory.New(), generationStreamOptions{
 		Retention:        time.Minute,
@@ -979,9 +945,7 @@ func TestGenerationStreamRegistryRejectsReplacementAfterLeaseExpires(t *testing.
 	if renewed, err := firstRegistry.renewActiveLease(context.Background(), runID, firstActive); err != nil || renewed {
 		t.Fatalf("stale lease renewal = %v, err=%v; want rejected", renewed, err)
 	}
-	if reset, err := store.ResetGenerationStreamEvents(context.Background(), firstActive.lease(runID)); err != nil || reset {
-		t.Fatalf("stale stream reset = %v, err=%v; want rejected", reset, err)
-	}
+
 	if _, accepted := firstRegistry.publish(firstCtx, runID, map[string]any{"type": "error", "error": "stale"}); accepted {
 		t.Fatal("stale execution appended a terminal event")
 	}

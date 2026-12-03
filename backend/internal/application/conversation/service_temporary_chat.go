@@ -8,7 +8,6 @@ import (
 
 	appbilling "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/billing"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/channel"
-	appcm "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/contentmoderation"
 	domainbilling "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/billing"
 	model "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/ports/llm"
@@ -25,23 +24,15 @@ type TemporaryChatMessage struct {
 
 // TemporaryChatInput 描述不创建会话、消息和运行记录的临时推理请求。
 type TemporaryChatInput struct {
-	UserID                  uint
-	RequestID               string
-	SessionID               string
-	ClientRunID             string
-	Model                   string
-	Options                 map[string]any
-	Controls                map[string]any
-	AllowRawOptions         bool
-	SelectedToolIDs         []uint
-	SkillIDs                []uint
-	KnowledgeBaseIDs        []string
-	HTMLVisualPromptEnabled bool
-	UIComponentIDs          []uint
-	// UIBlockVersion 是客户端能渲染的块格式版本；0 按静态格式处理。
-	UIBlockVersion int
-	// UIStates 是用户在本次临时对话的交互式组件里设定的状态，按 Messages 下标定位。
-	UIStates                 []TemporaryChatUIStateInput
+	UserID                   uint
+	RequestID                string
+	SessionID                string
+	ClientRunID              string
+	Model                    string
+	Options                  map[string]any
+	Controls                 map[string]any
+	AllowRawOptions          bool
+	HTMLVisualPromptEnabled  bool
 	Messages                 []TemporaryChatMessage
 	Attachments              []TemporaryChatAttachment
 	ReleaseAttachmentSources func()
@@ -105,11 +96,7 @@ func (s *Service) StreamTemporaryChat(
 		return nil, err
 	}
 	messages = attachmentContext.messages
-	uiComponents, err := s.resolveUIComponents(ctx, input.UserID, input.UIComponentIDs)
-	if err != nil {
-		return nil, err
-	}
-	systemPrompt := resolveMessageSystemPromptInjection(cfg, route, "", requestPromptOptions{HTMLVisual: input.HTMLVisualPromptEnabled, UIComponents: uiComponents, UIBlockVersion: input.UIBlockVersion})
+	systemPrompt := resolveMessageSystemPromptInjection(cfg, route, requestPromptOptions{HTMLVisual: input.HTMLVisualPromptEnabled})
 	if systemPrompt.Content != "" {
 		if systemPrompt.InlineToUser {
 			messages = inlineSystemPromptIntoLatestUserMessage(messages, systemPrompt.Content)
@@ -117,37 +104,12 @@ func (s *Service) StreamTemporaryChat(
 			messages = append([]llm.Message{{Role: "system", Content: systemPrompt.Content}}, messages...)
 		}
 	}
-	if err := s.ValidateSelectedToolIDs(input.SelectedToolIDs); err != nil {
-		return nil, err
-	}
-	toolRuntime, err := s.resolveSelectedToolRuntime(ctx, input.SelectedToolIDs)
-	if err != nil {
-		return nil, err
-	}
-	// 附件处理器依赖持久化的文件 ID。请求作用域的临时
-	// 附件改为直接注入模型上下文。
-	toolRuntime = toolRuntime.withoutAttachmentProcessor()
-	skillPrompts, err := s.resolveSkillPrompts(ctx, SendMessageInput{
-		UserID:   input.UserID,
-		SkillIDs: input.SkillIDs,
-	})
-	if err != nil {
-		traceRecorder.fail(err)
-		return nil, err
-	}
-	recordSkillPromptTrace(traceRecorder, skillPrompts)
-	knowledgeContext, knowledgeSources, err := s.prepareTemporaryKnowledgeContext(ctx, input, traceRecorder)
-	if err != nil {
-		traceRecorder.fail(err)
-		return nil, err
-	}
-	knowledgeContext.UIStates = resolveTemporaryUIStates(cfg, input.Messages, input.UIStates)
+
+	var userContext userContextInput
 	promptPlan := buildPromptPlan(ctx, promptPlanInput{
 		BaseMessages:   messages,
 		TurnDocuments:  attachmentContext.documents,
-		DynamicContext: knowledgeContext,
-		SkillPrompts:   skillPrompts,
-		ToolRuntime:    toolRuntime,
+		DynamicContext: userContext,
 		Config:         cfg,
 	})
 	messages = stripTemporaryMessageCacheControls(promptPlan.Messages)
@@ -161,26 +123,10 @@ func (s *Service) StreamTemporaryChat(
 		Controls:              input.Controls,
 	})
 	filteredOptions = stripTemporaryChatProviderStateOptions(filteredOptions)
-	var moderationCoord *appcm.RunCoordinator
-	if s.moderationSvc != nil {
-		moderationCoord = s.moderationSvc.BeginRun(ctx, appcm.RunMeta{
-			UserID:          input.UserID,
-			RunID:           strings.TrimSpace(input.ClientRunID),
-			MessagePublicID: uuid.NewString(),
-			Ephemeral:       true,
-		})
-		if moderationCoord != nil {
-			if input.OnEvent != nil {
-				moderationCoord.SetLiveEmitter(moderationLiveEmitter(input.OnEvent, input.UsageAuthorization))
-			}
-			moderationCoord.EnqueueInputText(lastUser.Content)
-			moderationCoord.EnqueueInputImageSources(attachmentContext.moderationImages)
-		}
-	}
+
 	generateInput := llm.GenerateInput{
 		RequestID: strings.TrimSpace(input.RequestID),
 		Messages:  messages,
-		Tools:     toolRuntime.definitions,
 		Options:   filteredOptions,
 		Ephemeral: true,
 	}
@@ -206,9 +152,7 @@ func (s *Service) StreamTemporaryChat(
 		InputTokens:  estimateGenerateInputTokens(generateInput),
 		OutputTokens: messageRequestMaxOutputTokens(filteredOptions),
 	}); err != nil {
-		if moderationCoord != nil {
-			moderationCoord.WaitInputOnly(ctx)
-		}
+
 		traceRecorder.fail(err)
 		return nil, err
 	}
@@ -218,7 +162,6 @@ func (s *Service) StreamTemporaryChat(
 		Route:         route,
 		RouteConfig:   routeConfig,
 		InitialInput:  generateInput,
-		ToolRuntime:   toolRuntime,
 		TraceRecorder: traceRecorder,
 		StartedAt:     startedAt,
 		OnDelta:       onDelta,
@@ -226,25 +169,16 @@ func (s *Service) StreamTemporaryChat(
 	output := generation.Output
 	if generateErr != nil {
 		if output == nil || output.Text == "" && generation.Usage == (llm.Usage{}) {
-			if moderationCoord != nil {
-				moderationCoord.WaitInputOnly(ctx)
-			}
 			traceRecorder.fail(generateErr)
 			return nil, wrapTemporaryGenerationError(generateErr)
 		}
 	}
 	if output == nil {
-		if moderationCoord != nil {
-			moderationCoord.WaitInputOnly(ctx)
-		}
 		traceRecorder.fail(ErrUpstreamEmptyResponse)
 		return nil, ErrUpstreamEmptyResponse
 	}
 	assistantText := output.Text
 	if generateErr == nil && strings.TrimSpace(assistantText) == "" {
-		if moderationCoord != nil {
-			moderationCoord.WaitInputOnly(ctx)
-		}
 		traceRecorder.fail(ErrUpstreamEmptyResponse)
 		return nil, ErrUpstreamEmptyResponse
 	}
@@ -276,7 +210,6 @@ func (s *Service) StreamTemporaryChat(
 	temporaryAssistant.TokenUsage = outputTokens
 	temporaryAssistant.LatencyMS = firstTokenLatencyMS
 	temporaryAssistant.Status = "success"
-	temporaryAssistant.KnowledgeSources = knowledgeSources
 	temporaryAssistant.UpdatedAt = now
 	if generateErr != nil {
 		traceRecorder.fail(generateErr)
@@ -316,14 +249,11 @@ func (s *Service) StreamTemporaryChat(
 		CacheWrite5mTokens:  usage.CacheWrite5mTokens,
 		CacheWrite1hTokens:  usage.CacheWrite1hTokens,
 		ServerSideToolUsage: output.ServerSideToolUsage,
-		MCPToolUsage:        generation.MCPToolUsage,
 		LLMCallCount:        generation.LLMCallCount,
 		LatencyMS:           time.Since(startedAt).Milliseconds(),
 		StartedAt:           startedAt,
 	}
-	if moderationCoord != nil {
-		applyBarrierOutcome(result, moderationCoord.AfterGeneration(ctx, assistantText, nil))
-	}
+
 	if generateErr != nil {
 		return result, wrapTemporaryGenerationError(generateErr)
 	}
@@ -399,20 +329,6 @@ func ValidateTemporaryChatInput(input TemporaryChatInput) error {
 	}
 	if len(input.Attachments) > TemporaryChatMaxAttachments {
 		return ErrTooManyMessageFiles
-	}
-	if len(input.KnowledgeBaseIDs) > 8 {
-		return ErrInvalidMessageContent
-	}
-	seenKnowledgeBases := make(map[string]struct{}, len(input.KnowledgeBaseIDs))
-	for _, publicID := range input.KnowledgeBaseIDs {
-		normalized := strings.TrimSpace(publicID)
-		if normalized == "" || len([]rune(normalized)) > 32 {
-			return ErrInvalidMessageContent
-		}
-		if _, exists := seenKnowledgeBases[normalized]; exists {
-			return ErrInvalidMessageContent
-		}
-		seenKnowledgeBases[normalized] = struct{}{}
 	}
 	attachmentCounts := make(map[int]int)
 	for _, attachment := range input.Attachments {

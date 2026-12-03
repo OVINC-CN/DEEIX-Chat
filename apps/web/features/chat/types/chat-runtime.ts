@@ -6,7 +6,7 @@ import type {
 } from "@/features/chat/types/messages";
 import type { ConversationOptions } from "@/shared/api/conversation-types";
 import type { PublicModelPricingDTO } from "@/shared/api/model-types";
-import type { ModelControl, ModelNativeToolConfig, ModelReasoningCapability, ReasoningEffortLevel } from "@/entities/model";
+import type { ModelControl, ModelNativeToolConfig, ReasoningEffortLevel } from "@/entities/model";
 
 export type ViewerProfile = {
   name: string;
@@ -23,9 +23,7 @@ export type ChatModelOption = {
   displayGroupName: string;
   displayGroupIcon: string;
   // Set for models served by the user's own key (named after their provider); null for platform models.
-  personalProviderName: string | null;
   // Icon slug resolved on the client: the user's own pick, else the preset matched by address.
-  personalProviderIcon: string;
   kinds: string[];
   protocols: string[];
   defaultOptions: ConversationOptions;
@@ -36,7 +34,6 @@ export type ChatModelOption = {
   pricing: PublicModelPricingDTO | null;
   videoExtension: ModelMediaTaskConfig | null;
   // Normalized reasoning effort capability (explicit or inferred by the backend); null when unsupported.
-  reasoning: ModelReasoningCapability | null;
   // User-facing controls declared by the administrator (the reasoning switcher is one of them).
   controls: ModelControl[];
   // Input modalities the model accepts (explicit declaration, else models.dev); empty when unknown.
@@ -85,11 +82,7 @@ export type PendingAttachment = {
   processingErrorCode?: string;
   processingErrorMessage?: string;
   extractStatus?: string;
-  embedStatus?: string;
-  ragReady?: boolean;
-  ragReason?: string;
   ocrUsed?: boolean;
-  ragOptOut?: boolean;
   localFile?: File;
 };
 
@@ -142,7 +135,6 @@ export type PendingExchange = {
   assistantReasoningTokens?: number;
   assistantReasoningEffort?: ReasoningEffortLevel | null;
   assistantLatencyMS?: number;
-  compactDone?: { method: string; freed_tokens: number; summary_preview: string };
 };
 
 export type PendingExchangeMap = Record<string, PendingExchange>;

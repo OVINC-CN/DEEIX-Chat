@@ -25,12 +25,8 @@
     "subjectSelect": {
       "allUsers": "All users",
       "users": "Users",
-      "permissionGroups": "Permission groups",
       "searchUsers": "Search username, name, or email",
-      "searchPermissionGroups": "Search permission groups",
       "emptyUsers": "No matching users.",
-      "emptyPermissionGroups": "No matching permission groups.",
-      "memberCount": "{count} users",
       "loadFailed": "Could not load users"
     }
   },
@@ -58,20 +54,6 @@
     "referenceLoadFailed": "Could not load dashboard filters",
     "sessionExpired": "Session expired",
     "signInAgain": "Sign in again and retry."
-  },
-  "moderation": {
-    "title": "Content moderation",
-    "trendTitle": "Moderation trend",
-    "empty": "No moderation aggregates in the last 90 days.",
-    "loadFailed": "Could not load moderation statistics",
-    "avgLatencyLabel": "Average moderation latency",
-    "metrics": {
-      "checks": "Checks",
-      "hits": "Hits",
-      "failures": "Failure-open",
-      "hitRate": "Hit rate",
-      "latency": "Avg latency"
-    }
   },
   "personalKey": "BYOK"
 }

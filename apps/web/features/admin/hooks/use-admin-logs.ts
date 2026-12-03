@@ -6,8 +6,6 @@ import { resolveAccessToken } from "@/shared/auth/resolve-access-token";
 import {
   listAdminAuditLogs,
   listAdminConversationEvents,
-  listAdminPaymentOrders,
-  listAdminRedemptions,
   listAdminUsageLogs,
   listAdminUserAuthEvents,
 } from "@/features/admin/api";
@@ -16,8 +14,6 @@ import { listAllAdminPages } from "@/features/admin/api/shared";
 import type {
   AdminAuditLogDTO,
   AdminConversationEventDTO,
-  AdminPaymentOrderDTO,
-  AdminRedemptionRecordDTO,
   AdminUsageLogDTO,
   AdminUserAuthEventDTO,
 } from "@/features/admin/api/admin-types";
@@ -50,18 +46,6 @@ export const USAGE_LOG_SORT_OPTIONS = [
   { labelKey: "sort.latencyDesc", value: "latency_desc" },
 ] as const;
 
-export const PAYMENT_ORDER_SORT_OPTIONS = [
-  { labelKey: "sort.createdDesc", value: "created_desc" },
-  { labelKey: "sort.createdAsc", value: "created_asc" },
-  { labelKey: "sort.paidDesc", value: "paid_desc" },
-  { labelKey: "sort.amountDesc", value: "amount_desc" },
-] as const;
-
-export const REDEMPTION_SORT_OPTIONS = [
-  { labelKey: "sort.createdDesc", value: "created_desc" },
-  { labelKey: "sort.createdAsc", value: "created_asc" },
-] as const;
-
 export const CONVERSATION_EVENT_SORT_OPTIONS = [
   { labelKey: "sort.createdDesc", value: "created_desc" },
   { labelKey: "sort.createdAsc", value: "created_asc" },
@@ -72,16 +56,12 @@ export const CONVERSATION_EVENT_SORT_OPTIONS = [
 export type AuditLogSortValue = (typeof AUDIT_LOG_SORT_OPTIONS)[number]["value"];
 export type SecurityLogSortValue = (typeof SECURITY_LOG_SORT_OPTIONS)[number]["value"];
 export type UsageLogSortValue = (typeof USAGE_LOG_SORT_OPTIONS)[number]["value"];
-export type PaymentOrderSortValue = (typeof PAYMENT_ORDER_SORT_OPTIONS)[number]["value"];
-export type RedemptionSortValue = (typeof REDEMPTION_SORT_OPTIONS)[number]["value"];
 export type ConversationEventSortValue = (typeof CONVERSATION_EVENT_SORT_OPTIONS)[number]["value"];
 
 const sortValuesOf = <T extends string>(options: readonly { value: T }[]): T[] => options.map((option) => option.value);
 export const isAuditLogSortValue = isOneOf(sortValuesOf(AUDIT_LOG_SORT_OPTIONS));
 export const isSecurityLogSortValue = isOneOf(sortValuesOf(SECURITY_LOG_SORT_OPTIONS));
 export const isUsageLogSortValue = isOneOf(sortValuesOf(USAGE_LOG_SORT_OPTIONS));
-export const isPaymentOrderSortValue = isOneOf(sortValuesOf(PAYMENT_ORDER_SORT_OPTIONS));
-export const isRedemptionSortValue = isOneOf(sortValuesOf(REDEMPTION_SORT_OPTIONS));
 export const isConversationEventSortValue = isOneOf(sortValuesOf(CONVERSATION_EVENT_SORT_OPTIONS));
 
 const AUDIT_RESOURCE_VALUES = [
@@ -248,54 +228,6 @@ type UseAdminLogsUsageState = {
   setSortValue: (value: UsageLogSortValue) => void;
   platformModelOptions: ModelSelectOption[];
   loadUsageLogs: (page?: number, pageSize?: number) => Promise<void>;
-};
-
-type UseAdminLogsPaymentOrdersState = {
-  orders: AdminPaymentOrderDTO[];
-  total: number;
-  page: number;
-  pageSize: number;
-  pageCount: number;
-  loading: boolean;
-  query: string;
-  setQuery: (value: string) => void;
-  orderTypeFilter: string;
-  setOrderTypeFilter: (value: string) => void;
-  providerFilter: string;
-  setProviderFilter: (value: string) => void;
-  statusFilter: string;
-  setStatusFilter: (value: string) => void;
-  createdFromFilter: string;
-  setCreatedFromFilter: (value: string) => void;
-  createdToFilter: string;
-  setCreatedToFilter: (value: string) => void;
-  sortValue: PaymentOrderSortValue;
-  setSortValue: (value: PaymentOrderSortValue) => void;
-  loadPaymentOrders: (page?: number, pageSize?: number) => Promise<void>;
-};
-
-type UseAdminLogsRedemptionsState = {
-  records: AdminRedemptionRecordDTO[];
-  total: number;
-  page: number;
-  pageSize: number;
-  pageCount: number;
-  loading: boolean;
-  query: string;
-  setQuery: (value: string) => void;
-  rewardTypeFilter: string;
-  setRewardTypeFilter: (value: string) => void;
-  codeIDFilter: number;
-  setCodeIDFilter: (value: number) => void;
-  userIDFilter: number;
-  setUserIDFilter: (value: number) => void;
-  createdFromFilter: string;
-  setCreatedFromFilter: (value: string) => void;
-  createdToFilter: string;
-  setCreatedToFilter: (value: string) => void;
-  sortValue: RedemptionSortValue;
-  setSortValue: (value: RedemptionSortValue) => void;
-  loadRedemptions: (page?: number, pageSize?: number) => Promise<void>;
 };
 
 type UseAdminLogsConversationEventsState = {
@@ -775,241 +707,6 @@ export function useAdminLogsUsage(): UseAdminLogsUsageState {
     setSortValue,
     platformModelOptions,
     loadUsageLogs,
-  };
-}
-
-export function useAdminLogsPaymentOrders(): UseAdminLogsPaymentOrdersState {
-  const t = useTranslations("adminLogs");
-  const [orders, setOrders] = React.useState<AdminPaymentOrderDTO[]>([]);
-  const [total, setTotal] = React.useState(0);
-  const [page, setPage] = React.useState(1);
-  const [pageSize, setPageSize] = React.useState(ADMIN_LOGS_PAGE_SIZE);
-  const [loading, setLoading] = React.useState(true);
-  const [query, setQueryState] = React.useState("");
-  const debouncedQuery = useDebouncedValue(query.trim());
-  const [orderTypeFilter, setOrderTypeFilterState] = React.useState("");
-  const [providerFilter, setProviderFilterState] = React.useState("");
-  const [statusFilter, setStatusFilterState] = React.useState("");
-  const [createdFromFilter, setCreatedFromFilterState] = React.useState("");
-  const [createdToFilter, setCreatedToFilterState] = React.useState("");
-  const [sortValue, setSortValueState] = React.useState<PaymentOrderSortValue>("created_desc");
-  const requestSeqRef = React.useRef(0);
-
-  const loadPaymentOrders = React.useCallback(async (nextPage = 1, nextPageSize = pageSize) => {
-    const requestSeq = requestSeqRef.current + 1;
-    requestSeqRef.current = requestSeq;
-    setLoading(true);
-    try {
-      const token = await resolveAccessToken();
-      if (!token) {
-        if (requestSeq !== requestSeqRef.current) {
-          return;
-        }
-        toast.error(t("toast.sessionExpired"), { description: t("toast.signInAgain") });
-        return;
-      }
-      const data = await listAdminPaymentOrders(token, {
-        page: nextPage,
-        pageSize: nextPageSize,
-        query: /^\d+$/.test(debouncedQuery) ? undefined : debouncedQuery,
-        userID: parsePositiveInt(debouncedQuery),
-        orderType: orderTypeFilter,
-        provider: providerFilter,
-        status: statusFilter,
-        createdFrom: toRFC3339DateRangeBound(createdFromFilter, "start"),
-        createdTo: toRFC3339DateRangeBound(createdToFilter, "end"),
-        sort: sortValue,
-      });
-      if (requestSeq !== requestSeqRef.current) return;
-      setOrders(data.results);
-      setTotal(data.total);
-      setPage(nextPage);
-      setPageSize(nextPageSize);
-    } catch (error) {
-      if (requestSeq !== requestSeqRef.current) {
-        return;
-      }
-      toast.error(t("toast.ordersLoadFailed"), { description: resolveAdminErrorMessage(error) });
-    } finally {
-      if (requestSeq === requestSeqRef.current) {
-        setLoading(false);
-      }
-    }
-  }, [createdFromFilter, createdToFilter, debouncedQuery, orderTypeFilter, pageSize, providerFilter, sortValue, statusFilter, t]);
-
-  React.useEffect(() => {
-    void loadPaymentOrders(1);
-  }, [loadPaymentOrders]);
-
-  const setQuery = React.useCallback((value: string) => {
-    setQueryState(value);
-    setPage(1);
-  }, []);
-  const setOrderTypeFilter = React.useCallback((value: string) => {
-    setOrderTypeFilterState(value);
-    setPage(1);
-  }, []);
-  const setProviderFilter = React.useCallback((value: string) => {
-    setProviderFilterState(value);
-    setPage(1);
-  }, []);
-  const setStatusFilter = React.useCallback((value: string) => {
-    setStatusFilterState(value);
-    setPage(1);
-  }, []);
-  const setCreatedFromFilter = React.useCallback((value: string) => {
-    setCreatedFromFilterState(value);
-    setPage(1);
-  }, []);
-  const setCreatedToFilter = React.useCallback((value: string) => {
-    setCreatedToFilterState(value);
-    setPage(1);
-  }, []);
-  const setSortValue = React.useCallback((value: PaymentOrderSortValue) => {
-    setSortValueState(value);
-    setPage(1);
-  }, []);
-
-  return {
-    orders,
-    total,
-    page,
-    pageSize,
-    pageCount: Math.max(1, Math.ceil(total / pageSize)),
-    loading,
-    query,
-    setQuery,
-    orderTypeFilter,
-    setOrderTypeFilter,
-    providerFilter,
-    setProviderFilter,
-    statusFilter,
-    setStatusFilter,
-    createdFromFilter,
-    setCreatedFromFilter,
-    createdToFilter,
-    setCreatedToFilter,
-    sortValue,
-    setSortValue,
-    loadPaymentOrders,
-  };
-}
-
-export function useAdminLogsRedemptions(initialCodeID?: number): UseAdminLogsRedemptionsState {
-  const t = useTranslations("adminLogs");
-  const [records, setRecords] = React.useState<AdminRedemptionRecordDTO[]>([]);
-  const [total, setTotal] = React.useState(0);
-  const [page, setPage] = React.useState(1);
-  const [pageSize, setPageSize] = React.useState(ADMIN_LOGS_PAGE_SIZE);
-  const [loading, setLoading] = React.useState(true);
-  const [query, setQueryState] = React.useState("");
-  const debouncedQuery = useDebouncedValue(query.trim());
-  const [rewardTypeFilter, setRewardTypeFilterState] = React.useState("");
-  const [codeIDFilter, setCodeIDFilterState] = React.useState(
-    initialCodeID && initialCodeID > 0 ? initialCodeID : 0,
-  );
-  const [userIDFilter, setUserIDFilterState] = React.useState(0);
-  const [createdFromFilter, setCreatedFromFilterState] = React.useState("");
-  const [createdToFilter, setCreatedToFilterState] = React.useState("");
-  const [sortValue, setSortValueState] = React.useState<RedemptionSortValue>("created_desc");
-  const requestSeqRef = React.useRef(0);
-
-  const loadRedemptions = React.useCallback(async (nextPage = 1, nextPageSize = pageSize) => {
-    const requestSeq = requestSeqRef.current + 1;
-    requestSeqRef.current = requestSeq;
-    setLoading(true);
-    try {
-      const token = await resolveAccessToken();
-      if (!token) {
-        if (requestSeq !== requestSeqRef.current) {
-          return;
-        }
-        toast.error(t("toast.sessionExpired"), { description: t("toast.signInAgain") });
-        return;
-      }
-      const data = await listAdminRedemptions(token, {
-        page: nextPage,
-        pageSize: nextPageSize,
-        query: debouncedQuery,
-        userID: userIDFilter > 0 ? userIDFilter : undefined,
-        codeID: codeIDFilter > 0 ? codeIDFilter : undefined,
-        rewardType: rewardTypeFilter,
-        createdFrom: toRFC3339DateRangeBound(createdFromFilter, "start"),
-        createdTo: toRFC3339DateRangeBound(createdToFilter, "end"),
-        sort: sortValue,
-      });
-      if (requestSeq !== requestSeqRef.current) return;
-      setRecords(data.results);
-      setTotal(data.total);
-      setPage(nextPage);
-      setPageSize(nextPageSize);
-    } catch (error) {
-      if (requestSeq !== requestSeqRef.current) {
-        return;
-      }
-      toast.error(t("toast.redemptionsLoadFailed"), { description: resolveAdminErrorMessage(error) });
-    } finally {
-      if (requestSeq === requestSeqRef.current) {
-        setLoading(false);
-      }
-    }
-  }, [codeIDFilter, createdFromFilter, createdToFilter, debouncedQuery, pageSize, rewardTypeFilter, sortValue, t, userIDFilter]);
-
-  React.useEffect(() => {
-    void loadRedemptions(1);
-  }, [loadRedemptions]);
-
-  const setQuery = React.useCallback((value: string) => {
-    setQueryState(value);
-    setPage(1);
-  }, []);
-  const setRewardTypeFilter = React.useCallback((value: string) => {
-    setRewardTypeFilterState(value);
-    setPage(1);
-  }, []);
-  const setCodeIDFilter = React.useCallback((value: number) => {
-    setCodeIDFilterState(value > 0 ? value : 0);
-    setPage(1);
-  }, []);
-  const setUserIDFilter = React.useCallback((value: number) => {
-    setUserIDFilterState(value > 0 ? value : 0);
-    setPage(1);
-  }, []);
-  const setCreatedFromFilter = React.useCallback((value: string) => {
-    setCreatedFromFilterState(value);
-    setPage(1);
-  }, []);
-  const setCreatedToFilter = React.useCallback((value: string) => {
-    setCreatedToFilterState(value);
-    setPage(1);
-  }, []);
-  const setSortValue = React.useCallback((value: RedemptionSortValue) => {
-    setSortValueState(value);
-    setPage(1);
-  }, []);
-
-  return {
-    records,
-    total,
-    page,
-    pageSize,
-    pageCount: Math.max(1, Math.ceil(total / pageSize)),
-    loading,
-    query,
-    setQuery,
-    rewardTypeFilter,
-    setRewardTypeFilter,
-    codeIDFilter,
-    setCodeIDFilter,
-    userIDFilter,
-    setUserIDFilter,
-    createdFromFilter,
-    setCreatedFromFilter,
-    createdToFilter,
-    setCreatedToFilter,
-    sortValue,
-    setSortValue,
-    loadRedemptions,
   };
 }
 

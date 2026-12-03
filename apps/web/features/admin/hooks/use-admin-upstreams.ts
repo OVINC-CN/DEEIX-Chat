@@ -27,10 +27,6 @@ type UpstreamSheetState =
   | { open: true; mode: "create" }
   | { open: true; mode: "edit"; target: AdminLLMUpstreamView };
 
-type UpstreamCircuitState =
-  | { open: false }
-  | { open: true; target: AdminLLMUpstreamView; action: "open" | "reset" };
-
 type UseAdminUpstreamsState = {
   loading: boolean;
   total: number;
@@ -59,7 +55,6 @@ type UseAdminUpstreamsState = {
   sheetState: UpstreamSheetState;
   deleteTarget: AdminLLMUpstreamView | null;
   bulkDeleteTargets: AdminLLMUpstreamView[];
-  circuitState: UpstreamCircuitState;
   modelsTarget: AdminLLMUpstreamView | null;
   modelsOpen: boolean;
   load: () => Promise<void>;
@@ -70,11 +65,6 @@ type UseAdminUpstreamsState = {
   handleEdit: (item: AdminLLMUpstreamView) => void;
   handleManageModels: (item: AdminLLMUpstreamView) => void;
   closeModels: () => void;
-  handleCircuitAction: (
-    item: AdminLLMUpstreamView,
-    action: "open" | "reset",
-  ) => void;
-  closeCircuit: () => void;
   handleToggleStatus: (item: AdminLLMUpstreamView) => Promise<void>;
   handleBulkApplyStatus: () => Promise<void>;
   handleDelete: (item: AdminLLMUpstreamView) => void;
@@ -84,7 +74,6 @@ type UseAdminUpstreamsState = {
   handleSheetSuccess: (item: AdminLLMUpstreamView) => void;
   handleDeleted: (id: number) => void;
   handleBulkDeleted: (result: AdminBatchDeleteData) => void;
-  handleCircuitDone: (updated: AdminLLMUpstreamView) => void;
   handleUpstreamUpdated: (updated: AdminLLMUpstreamView) => void;
 };
 
@@ -96,7 +85,7 @@ function mergeUpstreamListView(current: AdminLLMUpstreamView, updated: AdminLLMU
 }
 
 function normalizeUpstreamListAvailability(item: AdminLLMUpstreamView): AdminLLMUpstreamView {
-  if (item.status === "active" && !item.circuitOpen) {
+  if (item.status === "active") {
     return item;
   }
   return {
@@ -130,7 +119,6 @@ export function useAdminUpstreams(): UseAdminUpstreamsState {
   const [sheetState, setSheetState] = React.useState<UpstreamSheetState>({ open: false });
   const [deleteTarget, setDeleteTarget] = React.useState<AdminLLMUpstreamView | null>(null);
   const [bulkDeleteTargets, setBulkDeleteTargets] = React.useState<AdminLLMUpstreamView[]>([]);
-  const [circuitState, setCircuitState] = React.useState<UpstreamCircuitState>({ open: false });
   const [modelsTarget, setModelsTarget] = React.useState<AdminLLMUpstreamView | null>(null);
   const [modelsOpen, setModelsOpen] = React.useState(false);
   const requestSeqRef = React.useRef(0);
@@ -240,17 +228,6 @@ export function useAdminUpstreams(): UseAdminUpstreamsState {
   function closeModels() {
     setModelsOpen(false);
     setModelsTarget(null);
-  }
-
-  function handleCircuitAction(
-    item: AdminLLMUpstreamView,
-    action: "open" | "reset",
-  ) {
-    setCircuitState({ open: true, target: item, action });
-  }
-
-  function closeCircuit() {
-    setCircuitState({ open: false });
   }
 
   async function handleToggleStatus(item: AdminLLMUpstreamView) {
@@ -415,13 +392,6 @@ export function useAdminUpstreams(): UseAdminUpstreamsState {
     setBulkDeleteTargets([]);
   }
 
-  function handleCircuitDone(updated: AdminLLMUpstreamView) {
-    setItems((prev) =>
-      prev.map((item) => (item.id === updated.id ? normalizeUpstreamListAvailability(mergeUpstreamListView(item, updated)) : item)),
-    );
-    void load();
-  }
-
   function handleUpstreamUpdated(updated: AdminLLMUpstreamView) {
     setItems((prev) =>
       prev.map((item) => (item.id === updated.id ? mergeUpstreamListView(item, updated) : item)),
@@ -460,7 +430,6 @@ export function useAdminUpstreams(): UseAdminUpstreamsState {
     sheetState,
     deleteTarget,
     bulkDeleteTargets,
-    circuitState,
     modelsTarget,
     modelsOpen,
     load,
@@ -471,8 +440,6 @@ export function useAdminUpstreams(): UseAdminUpstreamsState {
     handleEdit,
     handleManageModels,
     closeModels,
-    handleCircuitAction,
-    closeCircuit,
     handleToggleStatus,
     handleBulkApplyStatus,
     handleDelete,
@@ -482,7 +449,6 @@ export function useAdminUpstreams(): UseAdminUpstreamsState {
     handleSheetSuccess,
     handleDeleted,
     handleBulkDeleted,
-    handleCircuitDone,
     handleUpstreamUpdated,
   };
 }

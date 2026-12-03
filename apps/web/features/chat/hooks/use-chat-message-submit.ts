@@ -63,12 +63,9 @@ import type {
   ConversationDTO,
   ConversationOptions,
   MessageDTO,
-  MessageUIStateInput,
   SendMessageResult,
   StreamMessageEvent,
 } from "@/shared/api/conversation-types";
-import { ApiError } from "@/shared/api/http-client";
-import type { SkillSummaryDTO } from "@/shared/api/skills-types";
 import { resolveAccessToken } from "@/shared/auth/resolve-access-token";
 import { notifyResponseCompletion } from "@/shared/lib/browser-notifications";
 
@@ -78,10 +75,6 @@ export function useChatMessageSubmit({
   activeConversation,
   selectedPlatformModelName,
   modelOptions,
-  selectedToolIDs,
-  selectedSkills,
-  selectedKnowledgeBaseIDs,
-  uiComponentIDs,
   htmlVisualPromptEnabled,
   options,
   draft,
@@ -125,17 +118,12 @@ export function useChatMessageSubmit({
   onConversationRunFinished,
   onConversationRunStarted,
   resumeGenerationActive = false,
-  collectUIStates,
 }: {
   conversationID: string | null;
   conversationScopeKey: string;
   activeConversation: ConversationDTO | null;
   selectedPlatformModelName: string;
   modelOptions: ChatModelOption[];
-  selectedToolIDs: number[];
-  selectedSkills: SkillSummaryDTO[];
-  selectedKnowledgeBaseIDs: string[];
-  uiComponentIDs: number[];
   htmlVisualPromptEnabled: boolean;
   options: ConversationOptions;
   draft: string;
@@ -180,7 +168,6 @@ export function useChatMessageSubmit({
   onConversationRunStarted?: (runID: string, conversationPublicID: string) => void;
   resumeGenerationActive?: boolean;
   // Interactive component state on the branch being continued, attached to chat turns.
-  collectUIStates?: (messages: readonly ChatAreaMessage[]) => MessageUIStateInput[];
 }) {
   const t = useTranslations("chat.submit");
   const activeStreamsRef = React.useRef(new Map<string, ActiveStream>());
@@ -291,7 +278,7 @@ export function useChatMessageSubmit({
       sourceMessagePublicID,
       branchReason,
       queuedSubmission,
-      optionsOverride,
+
     }: {
       content: string;
       currentAttachments: PendingAttachment[];
@@ -300,7 +287,7 @@ export function useChatMessageSubmit({
       sourceMessagePublicID?: string | null;
       branchReason?: "default" | "retry" | "edit";
       queuedSubmission?: QueuedChatSubmission;
-      optionsOverride?: ConversationOptions;
+
     }) => {
       const planResult = planChatSubmission({
         content,
@@ -309,17 +296,13 @@ export function useChatMessageSubmit({
         sourceMessagePublicID,
         branchReason,
         queuedSubmission,
-        optionsOverride,
+
         attachmentFallbackContent: t("attachmentOnlyContent"),
         uploading,
         maxFilesPerMessage,
         modelOptions,
         selectedPlatformModelName,
         options,
-        selectedToolIDs,
-        selectedSkills,
-        selectedKnowledgeBaseIDs,
-        uiComponentIDs,
         htmlVisualPromptEnabled,
         visibleConversationScopeKey: conversationScopeKeyRef.current,
         visibleBranchScopePath: visibleBranchScopePathRef.current,
@@ -349,7 +332,6 @@ export function useChatMessageSubmit({
       // Snapshot before the optimistic exchange joins the branch: the server keeps
       // only blocks on the new message's own ancestor chain, so retries and edits
       // can send the whole visible branch.
-      const turnUIStates = plan.submitTask === "chat" ? collectUIStates?.(visibleMessagesRef.current) : undefined;
       const {
         payloadContent,
         platformModelName,
@@ -555,11 +537,6 @@ export function useChatMessageSubmit({
           options: plan.sanitizedOptions,
           effectiveAttachments,
           platformModelName,
-          selectedToolIDs: plan.selectedToolIDs,
-          selectedSkills: plan.selectedSkills,
-          selectedKnowledgeBaseIDs: plan.selectedKnowledgeBaseIDs,
-          uiComponentIDs: plan.uiComponentIDs,
-          uiStates: turnUIStates,
           htmlVisualPromptEnabled: plan.htmlVisualPromptEnabled,
           parentMessagePublicID: resolvedParentPublicID,
           sourceMessagePublicID: plan.resolvedSourcePublicID,
@@ -688,15 +665,6 @@ export function useChatMessageSubmit({
           updatePendingExchange(exchangeKey, (current) => abortPendingExchange(current, clientRunID));
           return false;
         }
-        if (error instanceof ApiError && error.errorCode === "content_moderation.blocked") {
-          // UI already updated via onModerationBlocked; settle as a soft block with retry.
-          shouldKeepConversationLayout = true;
-          releaseAttachments(currentAttachments);
-          if (conversationScopeKeyRef.current === targetConversationScopeKey) {
-            reload();
-          }
-          return false;
-        }
         const errorMessage = resolveErrorReason(error, t("retryLater"));
         const errorDetails = resolveErrorDetails(error);
         const errorSummary = resolveErrorSummary(error, t("retryLater"));
@@ -782,7 +750,6 @@ export function useChatMessageSubmit({
     [
       activeGenerationRunsRef,
       autoGenerateLabels,
-      collectUIStates,
       combinedMessages,
       flushStreamTextNow,
       flushUpstreamThinkNow,
@@ -800,11 +767,7 @@ export function useChatMessageSubmit({
       resetStreamBuffer,
       restoreDraftOnFailure,
       runStream,
-      selectedKnowledgeBaseIDs,
-      uiComponentIDs,
       selectedPlatformModelName,
-      selectedSkills,
-      selectedToolIDs,
       sendQueuedAfterCurrentRef,
       setAttachments,
       setBranchSelections,
@@ -892,10 +855,6 @@ export function useChatMessageSubmit({
           attachments: currentAttachments,
           platformModelName: selectedPlatformModelName,
           options: sanitizeConversationOptions(options),
-          selectedToolIDs: selectedToolIDs.slice(),
-          selectedSkills: selectedSkills.slice(),
-          selectedKnowledgeBaseIDs: selectedKnowledgeBaseIDs.slice(),
-          uiComponentIDs: uiComponentIDs.slice(),
           htmlVisualPromptEnabled,
         },
       ];
@@ -915,10 +874,6 @@ export function useChatMessageSubmit({
     htmlVisualPromptEnabled,
     options,
     selectedPlatformModelName,
-    selectedSkills,
-    selectedKnowledgeBaseIDs,
-    uiComponentIDs,
-    selectedToolIDs,
     setAttachments,
     setDraft,
     transferAttachments,

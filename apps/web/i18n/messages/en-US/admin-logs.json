@@ -126,10 +126,7 @@
     "audit": "Operation audit",
     "usage": "Model calls",
     "auth": "Auth security",
-    "orders": "Order records",
-    "redemptions": "Redemptions",
     "conversation": "Conversation events",
-    "moderation": "Moderation events",
     "errors": "Errors"
   },
   "cleanup": {
@@ -150,7 +147,6 @@
       "usage": "Model calls",
       "orders": "Order records",
       "conversation": "Conversation events",
-      "moderation": "Moderation events",
       "errors": "Errors"
     },
     "impacts": {
@@ -159,7 +155,6 @@
       "usage": "Deletes usage and cost ledgers. Historical daily and monthly usage, current-cycle quota calculations, and billing traceability are affected, and cleared periods may show lower consumed quota.",
       "orders": "Deletes payment orders and callback correlation data. Granted balances and subscriptions are not revoked, but old callbacks may fail and payment traceability and idempotency evidence are lost.",
       "conversation": "Deletes message processing traces, tool calls, and run events. Conversations and message content remain, but historical processing and tool details may no longer appear.",
-      "moderation": "Deletes content moderation events and their verdicts. Moderation settings and conversation content are unaffected.",
       "errors": "Deletes the raw causes of failed requests; those requests can no longer be looked up by error ID. Conversations, usage and other business data are not affected."
     },
     "toast": {
@@ -243,45 +238,6 @@
   "auth": {
     "searchPlaceholder": "Search user ID or event type",
     "empty": "No auth logs"
-  },
-  "orders": {
-    "searchPlaceholder": "Search user ID, order no., provider, status, or external payment ID",
-    "empty": "No order records",
-    "filters": {
-      "all": "All",
-      "orderType": "Order type",
-      "provider": "Provider",
-      "status": "Payment status"
-    },
-    "types": {
-      "subscription": "Subscription",
-      "topup": "Top-up"
-    },
-    "status": {
-      "pending": "Pending",
-      "paid": "Paid",
-      "expired": "Expired",
-      "failed": "Failed"
-    }
-  },
-  "redemptions": {
-    "searchPlaceholder": "Search redemption ref no., code hint, or note",
-    "empty": "No redemption records",
-    "filters": {
-      "all": "All",
-      "rewardType": "Reward type",
-      "codeID": "Code ID",
-      "codeIDPlaceholder": "Enter code ID",
-      "userID": "User ID",
-      "userIDPlaceholder": "Enter user ID",
-      "clearCodeID": "Clear code ID",
-      "clearUserID": "Clear user ID"
-    },
-    "rewards": {
-      "balance": "Balance",
-      "subscription": "Subscription plan",
-      "durationDays": "{count} days"
-    }
   },
   "conversation": {
     "searchPlaceholder": "Search user ID, run ID, error ID, event, stage, title or tool",
@@ -424,50 +380,6 @@
     "jsonOmitted": "{label} is {size}, above the safe viewing limit, so it was not loaded.",
     "copied": "{label} copied",
     "copyFailed": "Copy failed"
-  },
-  "moderation": {
-    "searchPlaceholder": "Search exact event ID, user, result, or run ID…",
-    "empty": "No moderation events yet.",
-    "loadFailed": "Could not load moderation events",
-    "viewDetail": "View detail",
-    "detailTitle": "Moderation event detail",
-    "detailFailed": "Could not load event detail",
-    "detailText": "Decrypted text",
-    "detailImages": "Isolated images",
-    "detailImageAlt": "Moderation image {index}",
-    "imageLoadFailed": "Failed to load one or more isolated images",
-    "filters": {
-      "all": "All"
-    },
-    "results": {
-      "passed": "Passed",
-      "hit": "Hit",
-      "failedOpen": "Failed open"
-    },
-    "directions": {
-      "input": "Input",
-      "output": "Output"
-    },
-    "modalities": {
-      "text": "Text",
-      "image": "Image"
-    },
-    "columns": {
-      "eventId": "Event ID",
-      "user": "User",
-      "result": "Result",
-      "direction": "Direction",
-      "modality": "Modality",
-      "latency": "Latency",
-      "createdAt": "Created",
-      "actions": "Actions",
-      "model": "Model",
-      "userID": "User ID",
-      "runID": "Run ID"
-    },
-    "blocks": {
-      "event": "Event"
-    }
   },
   "errors": {
     "searchPlaceholder": "Paste an error ID for an exact match, or search route, code, upstream response",

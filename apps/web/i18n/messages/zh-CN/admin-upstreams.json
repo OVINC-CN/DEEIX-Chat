@@ -18,8 +18,7 @@
   },
   "status": {
     "active": "正常",
-    "inactive": "停用",
-    "circuitOpen": "熔断中"
+    "inactive": "停用"
   },
   "compatible": {
     "custom": "自定义"
@@ -38,7 +37,6 @@
     "empty": "暂无上游数据",
     "protocolDefaultsCount": "{count} 项",
     "noDefaults": "无默认",
-    "circuitUntil": "预计恢复: {time}",
     "unknown": "未知",
     "modelCountSummary": "活跃 {active} / 总数 {total}",
     "toggleStatus": "{action}上游 {name}",
@@ -52,8 +50,6 @@
     "edit": "编辑上游",
     "manageModels": "管理模型",
     "syncRemoteModels": "同步远端模型",
-    "resetCircuit": "结束熔断",
-    "openCircuit": "立即熔断",
     "disable": "停用",
     "enable": "启用",
     "disableUpstream": "停用上游",
@@ -84,11 +80,7 @@
     "bulkStatusAlreadyApplied": "所选上游已是该状态",
     "bulkStatusUpdated": "已更新 {count} 个上游状态",
     "bulkStatusPartialFailed": "部分上游状态更新失败",
-    "bulkStatusFailed": "上游状态更新失败",
-    "circuitOpened": "已触发熔断",
-    "circuitReset": "熔断已结束",
-    "circuitOpenFailed": "触发熔断失败",
-    "circuitResetFailed": "结束熔断失败"
+    "bulkStatusFailed": "上游状态更新失败"
   },
   "deleteDialog": {
     "title": "删除上游",
@@ -105,14 +97,6 @@
     "description": "将对已选的 {count} 项应用此批量修改。",
     "confirm": "确认应用",
     "pending": "应用中"
-  },
-  "circuitDialog": {
-    "openTitle": "立即触发熔断",
-    "resetTitle": "结束熔断",
-    "openDescription": "确定要对上游 \"{name}\" 立即触发熔断吗？触发后该上游将停止接收新请求，直到熔断持续时间结束或手动结束。",
-    "resetDescription": "确定要结束上游 \"{name}\" 的熔断状态吗？结束后该上游将恢复正常接收请求。",
-    "opening": "触发中…",
-    "resetting": "结束中…"
   },
   "sheet": {
     "createTitle": "新建上游",
@@ -141,17 +125,6 @@
     "connectTimeout": "连接超时（ms）",
     "readTimeout": "读取超时（ms）",
     "streamTimeout": "流超时（ms）",
-    "circuitBreak": "熔断机制",
-    "circuitBreakDescription": "仅在自动熔断开启后生效。",
-    "failureThreshold": "调用失败次数阈值",
-    "failureThresholdDescription": "上游窗口内累计失败达此数则触发上游熔断（0 = 禁用）",
-    "modelThreshold": "模型失败个数阈值",
-    "modelThresholdDescription": "已熔断模型数达此数时触发上游熔断（0 = 禁用）",
-    "thresholdLogic": "阈值逻辑",
-    "thresholdLogicOr": "OR（任一条件满足）",
-    "thresholdLogicAnd": "AND（两个条件均满足）",
-    "circuitDuration": "熔断持续时长（分钟）",
-    "circuitWindow": "熔断滑动窗口（分钟）",
     "headers": "请求头",
     "quickFillHeaders": "快捷填充",
     "commonHeaderPresets": "通用标识",
@@ -210,12 +183,6 @@
     "loadingRemote": "正在获取远端模型",
     "remoteCatalogSummary": "远端目录 {total} 个模型",
     "syncSearchPlaceholder": "搜索上游模型名、平台模型名、协议或状态",
-    "permissionGroups": "权限组",
-    "importPermissionGroups": "加入权限组",
-    "permissionGroupsPlaceholder": "选择本次导入模型要加入的权限组",
-    "permissionGroupsEmpty": "暂无权限组",
-    "permissionGroupsAutoBadge": "自动",
-    "permissionGroupsLoadFailed": "权限组加载失败",
     "reloadRemote": "重新拉取",
     "upstreamModelName": "上游模型名",
     "noMatchedModels": "暂无匹配的模型",

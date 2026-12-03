@@ -7,8 +7,6 @@ import { toast } from "sonner";
 import {
   batchDeleteAdminLLMUpstreams,
   deleteAdminLLMUpstream,
-  openAdminLLMUpstreamCircuit,
-  resetAdminLLMUpstreamCircuit,
 } from "@/features/admin/api";
 import type { AdminBatchDeleteData, AdminLLMUpstreamView } from "@/features/admin/api/llm-types";
 import { useLocalizedErrorMessage } from "@/i18n/use-localized-error";
@@ -82,33 +80,5 @@ export function useAdminUpstreamsActions() {
     }
   }
 
-  async function runCircuitAction(
-    upstream: AdminLLMUpstreamView,
-    action: "open" | "reset",
-    { onDone, onClose }: UpstreamActionCallbacks<AdminLLMUpstreamView>,
-  ) {
-    const isOpen = action === "open";
-    setPending(true);
-    try {
-      const token = await resolveAccessToken();
-      if (isOpen) {
-        await openAdminLLMUpstreamCircuit(token, upstream.id);
-        onDone({ ...upstream, circuitOpen: true });
-        toast.success(t("toast.circuitOpened"));
-      } else {
-        await resetAdminLLMUpstreamCircuit(token, upstream.id);
-        onDone({ ...upstream, circuitOpen: false });
-        toast.success(t("toast.circuitReset"));
-      }
-      onClose();
-    } catch (error) {
-      toast.error(isOpen ? t("toast.circuitOpenFailed") : t("toast.circuitResetFailed"), {
-        description: resolveErrorMessage(error),
-      });
-    } finally {
-      setPending(false);
-    }
-  }
-
-  return { pending, deleteUpstream, bulkDeleteUpstreams, runCircuitAction };
+  return { pending, deleteUpstream, bulkDeleteUpstreams,  };
 }

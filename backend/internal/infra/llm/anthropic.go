@@ -548,7 +548,7 @@ func anthropicUnsupportedNativeToolMessage(toolName string) string {
 	if name == "" {
 		name = "native_tool"
 	}
-	return fmt.Sprintf("Anthropic native tool %q must be executed server-side, but the selected upstream returned it as a client-side tool call. Disable this Claude native tool for the channel or use an MCP tool instead.", name)
+	return fmt.Sprintf("Anthropic native tool %q must be executed server-side, but the selected upstream returned it as a client-side tool call. Disable this tool for the selected upstream.", toolName)
 }
 
 // normalizeAnthropicRole 将内部 role 映射到 Anthropic 的 user/assistant。
@@ -781,8 +781,6 @@ func applyAnthropicBetaHeaders(req *http.Request, payload map[string]any, option
 		switch strings.TrimSpace(getString(tool["type"])) {
 		case "advisor_20260301":
 			betas = appendUniqueStrings(betas, "advisor-2026-03-01")
-		case "mcp_toolset_20251119":
-			betas = appendUniqueStrings(betas, "mcp-client-2025-11-20")
 		}
 	}
 	if len(betas) == 0 {

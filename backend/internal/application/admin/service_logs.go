@@ -30,37 +30,10 @@ func (s *Service) ListUsageLogs(ctx context.Context, page int, pageSize int, fil
 
 // GetUsageStatistics 查询管理员仪表盘的全局用量聚合。
 func (s *Service) GetUsageStatistics(ctx context.Context, filter billing.UsageStatisticsFilter) (domainbilling.UsageStatistics, error) {
-	if filter.UserID > 0 && filter.PermissionGroupID > 0 {
-		return domainbilling.UsageStatistics{}, billing.ErrInvalidUsageStatisticsSubject
-	}
-	if filter.PermissionGroupID > 0 {
-		if s.permissionGroupRepo == nil {
-			return domainbilling.UsageStatistics{}, ErrPermissionGroupRepoUnavailable
-		}
-		if _, err := s.permissionGroupRepo.GetPermissionGroup(ctx, filter.PermissionGroupID); err != nil {
-			return domainbilling.UsageStatistics{}, mapPermissionGroupRepoError(err)
-		}
-	}
 	if s.usageStatisticsService == nil {
 		return domainbilling.UsageStatistics{}, errors.New("usage statistics service unavailable")
 	}
 	return s.usageStatisticsService.GetUsageStatistics(ctx, filter)
-}
-
-// ListPaymentOrders 查询管理员支付订单记录。
-func (s *Service) ListPaymentOrders(ctx context.Context, page int, pageSize int, filter billing.PaymentOrderListFilter) ([]domainbilling.PaymentOrder, int64, error) {
-	if s.orderLogService == nil {
-		return []domainbilling.PaymentOrder{}, 0, nil
-	}
-	return s.orderLogService.ListPaymentOrders(ctx, page, pageSize, filter)
-}
-
-// ListRedemptions 查询管理员兑换记录。
-func (s *Service) ListRedemptions(ctx context.Context, page int, pageSize int, filter billing.RedemptionListFilter) ([]billing.RedemptionRecordView, int64, error) {
-	if s.orderLogService == nil {
-		return []billing.RedemptionRecordView{}, 0, nil
-	}
-	return s.orderLogService.ListRedemptions(ctx, page, pageSize, filter)
 }
 
 // ListConversationEventLogs 查询管理员对话事件。

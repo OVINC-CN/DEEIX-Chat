@@ -25,12 +25,8 @@
     "subjectSelect": {
       "allUsers": "全部用户",
       "users": "用户",
-      "permissionGroups": "权限组",
       "searchUsers": "搜索用户名、昵称或邮箱",
-      "searchPermissionGroups": "搜索权限组",
       "emptyUsers": "没有匹配的用户。",
-      "emptyPermissionGroups": "没有匹配的权限组。",
-      "memberCount": "{count} 人",
       "loadFailed": "用户列表加载失败"
     }
   },
@@ -58,20 +54,6 @@
     "referenceLoadFailed": "仪表盘筛选项加载失败",
     "sessionExpired": "登录状态已失效",
     "signInAgain": "请重新登录后重试。"
-  },
-  "moderation": {
-    "title": "内容审核统计",
-    "trendTitle": "审核趋势",
-    "empty": "近 90 天暂无审核聚合数据。",
-    "loadFailed": "内容审核统计加载失败",
-    "avgLatencyLabel": "平均审核耗时",
-    "metrics": {
-      "checks": "检查数",
-      "hits": "命中",
-      "failures": "失败开放",
-      "hitRate": "命中率",
-      "latency": "平均耗时"
-    }
   },
   "personalKey": "自有"
 }

@@ -80,7 +80,7 @@ func TestResolveChatModelOptionsAppliesControls(t *testing.T) {
 }
 
 func TestResolveChatModelOptionsCatalogAutoSendsNothing(t *testing.T) {
-	policy := reasoningPolicy(`{}`)
+	policy := reasoningPolicy(`{"controls":[{"kind":"reasoning"}]}`)
 	policy.CatalogReasoning = testCatalogCapability()
 	policy.Controls = map[string]any{"reasoning": "auto"}
 	if got, level := resolveChatModelOptions(nil, llm.AdapterAnthropicMessages, policy); got != nil || level != "" {
@@ -89,6 +89,35 @@ func TestResolveChatModelOptionsCatalogAutoSendsNothing(t *testing.T) {
 	policy.Controls = map[string]any{"reasoning": "high"}
 	if got, level := resolveChatModelOptions(nil, llm.AdapterAnthropicMessages, policy); level != "high" || got["thinking"] == nil {
 		t.Fatalf("expected selected catalog level to be translated, got %#v (%q)", got, level)
+	}
+}
+
+func TestConfiguredReasoningEffortControls(t *testing.T) {
+	for _, tc := range []struct{ protocol, path, defaults string }{
+		{llm.AdapterOpenAIChatCompletions, "reasoning_effort", `{"reasoning_effort":"low"}`},
+		{llm.AdapterOpenAIResponses, "reasoning.effort", `{"reasoning":{"effort":"low"}}`},
+	} {
+		t.Run(tc.protocol, func(t *testing.T) {
+			key := modelOptionPolicyProtocolKey(tc.protocol)
+			for _, locked := range []bool{false, true} {
+				raw := fmt.Sprintf(`{"defaultOptions":%s,"optionControls":[{"path":%q,"type":"select","label":"Effort","options":["low","high"],"locked":%t}]}`, tc.defaults, tc.path, locked)
+				capability, source := domainchannel.ResolveReasoningCapability(key, raw, nil)
+				controls := domainchannel.ResolveModelControls(raw, []string{key}, capability, source)
+				if len(controls) != 1 || controls[0].ID != tc.path || controls[0].Label != "Effort" || controls[0].Locked != locked {
+					t.Fatalf("expected the configured control, got %#v", controls)
+				}
+				policy := reasoningPolicy(raw)
+				policy.Controls = map[string]any{tc.path: "high"}
+				got, level := resolveChatModelOptions(nil, tc.protocol, policy)
+				want := "high"
+				if locked {
+					want = "low"
+				}
+				if value, _ := readModelOptionPath(got, splitModelOptionPath(tc.path)); value != want || level != want {
+					t.Fatalf("expected %s=%s, got %#v (%s)", tc.path, want, got, level)
+				}
+			}
+		})
 	}
 }
 

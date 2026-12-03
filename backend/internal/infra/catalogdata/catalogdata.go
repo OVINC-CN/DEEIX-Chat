@@ -3,7 +3,7 @@
 // 每份快照对应一个外部数据源，运行时以 storage/catalogs 中最近一次同步的结果为准；
 // 缺失、损坏或比内置快照旧时，由内置快照写入 storage 作为种子，之后照常按需同步远端。
 //
-// 快照由 `make catalog-snapshot`（cmd/catalog-snapshot）生成。镜像与桌面端构建时会先刷新一次，
+// 快照由 `make catalog-snapshot`（cmd/catalog-snapshot）生成。镜像构建时会先刷新一次，
 // 拉取失败则保留仓库中已提交的版本，构建不受影响。
 package catalogdata
 

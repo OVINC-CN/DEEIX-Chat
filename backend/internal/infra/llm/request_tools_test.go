@@ -477,8 +477,8 @@ func TestApplyAnthropicBetaHeadersForNativeTools(t *testing.T) {
 	if !strings.Contains(header, "advisor-2026-03-01") {
 		t.Fatalf("expected advisor beta header, got %q", header)
 	}
-	if !strings.Contains(header, "mcp-client-2025-11-20") {
-		t.Fatalf("expected mcp client beta header, got %q", header)
+	if strings.Contains(header, "mcp-client-2025-11-20") {
+		t.Fatalf("unexpected MCP beta header, got %q", header)
 	}
 	if !strings.Contains(header, "existing-beta") {
 		t.Fatalf("expected existing beta header to be preserved, got %q", header)

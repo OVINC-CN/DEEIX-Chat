@@ -14,14 +14,10 @@ type ConversationRepository interface {
 	ConversationForkRepository
 	MessageRepository
 	MessageFeedbackRepository
-	MessageUIStateRepository
 	ConversationTraceRepository
 	ContextArtifactRepository
-	MessageEmbeddingRepository
-	ModerationFileRepository
 	FileBatchRepository
 	UploadRepository
-	FileEmbeddingArtifactsRepository
 	ConversationSettingsRepository
 	// 文件处理状态只在读取附件状态与复制分享文件时用到这两项，不嵌入处理流水线的完整仓储接口。
 	GetFileObjectProcessingByObjectID(ctx context.Context, fileObjID uint) (*domainconversation.FileObjectProcessing, error)

@@ -6,14 +6,7 @@ type FileProcessingView = {
   processingErrorCode?: string;
   processingErrorMessage?: string;
   extractStatus?: string;
-  embedStatus?: string;
-  embedError?: string;
-  ragReady?: boolean;
-  ragOptOut?: boolean;
-  chunkCount?: number;
   ocrUsed?: boolean;
-  canVectorize?: boolean;
-  vectorizationReason?: string;
 };
 
 type FileProcessingBadge = {
@@ -28,17 +21,7 @@ export function isFileProcessing(file: FileProcessingView): boolean {
   if (typeof file.processing === "boolean") {
     return file.processing;
   }
-  return ["queued", "processing"].includes(file.embedStatus ?? "")
-    || ["uploaded", "queued", "extracting", "embedding"].includes(file.processingStatus ?? "");
-}
-
-export function canManuallyVectorizeFile(file: FileProcessingView): boolean {
-  return file.canVectorize === true;
-}
-
-export function isVectorIndexOutdated(file: FileProcessingView): boolean {
-  return file.embedStatus === "stale"
-    || (file.canVectorize === true && file.vectorizationReason === "outdated_index");
+  return ["uploaded", "queued", "extracting"].includes(file.processingStatus ?? "");
 }
 
 function translateFileProcessing(
@@ -57,8 +40,8 @@ function translateFileProcessing(
   }
 }
 
-export function isFileEmpty(file: Pick<FileProcessingView, "embedStatus" | "extractStatus">): boolean {
-  return file.embedStatus === "empty" || file.extractStatus === "empty";
+export function isFileEmpty(file: Pick<FileProcessingView, "extractStatus">): boolean {
+  return file.extractStatus === "empty";
 }
 
 export function resolveFileProcessingBadge(
@@ -80,43 +63,7 @@ export function resolveFileProcessingBadge(
     return {
       label: translateFileProcessing(translate, "noText", "No text"),
       tone: "neutral",
-      detail: translateFileProcessing(translate, "noTextDetail", "No readable text was found in this file, so it is not indexed for retrieval."),
-    };
-  }
-
-  if (file.embedStatus === "failed") {
-    return {
-      label: translateFileProcessing(translate, "indexFailed", "Index failed"),
-      tone: "warning",
-      detail: file.embedError?.trim() || translateFileProcessing(translate, "indexFailedDetail", "The file is available for full-context chat, but smart retrieval indexing failed."),
-    };
-  }
-
-  if (file.embedStatus === "processing") {
-    return {
-      label: translateFileProcessing(translate, "embedding", "Vectorizing"),
-      tone: "info",
-      detail: translateFileProcessing(translate, "embeddingDetail", "Text extraction is complete. Semantic vector index is being generated."),
-    };
-  }
-
-  if (file.embedStatus === "queued") {
-    return {
-      label: translateFileProcessing(translate, "queued", "Queued"),
-      tone: "info",
-      detail: translateFileProcessing(translate, "embeddingQueuedDetail", "The vectorization job is queued and will start shortly."),
-    };
-  }
-
-  if (isVectorIndexOutdated(file)) {
-    return {
-      label: translateFileProcessing(translate, "indexOutdated", "Index update required"),
-      tone: "warning",
-      detail: translateFileProcessing(
-        translate,
-        "indexOutdatedDetail",
-        "This file uses an older vector space and must be vectorized again for the current retrieval configuration.",
-      ),
+      detail: translateFileProcessing(translate, "noTextDetail", "No readable text was found in this file."),
     };
   }
 
@@ -143,20 +90,7 @@ export function resolveFileProcessingBadge(
           ? translateFileProcessing(translate, "ocrDetail", "OCR is recognizing and extracting text.")
           : translateFileProcessing(translate, "extractingDetail", "Extracting text content from the file."),
       };
-    case "embedding":
-      return {
-        label: translateFileProcessing(translate, "embedding", "Vectorizing"),
-        tone: "info",
-        detail: translateFileProcessing(translate, "embeddingDetail", "Text extraction is complete. Semantic vector index is being generated."),
-      };
     case "ready":
-      if (file.embedStatus === "ready" || file.ragReady) {
-        return {
-          label: translateFileProcessing(translate, "ready", "Ready"),
-          tone: "success",
-          detail: translateFileProcessing(translate, "readyRagDetail", "File is ready and supports full-context injection and smart retrieval (RAG)."),
-        };
-      }
       return {
         label: translateFileProcessing(translate, "ready", "Ready"),
         tone: "success",
@@ -185,85 +119,6 @@ export function resolveFileProcessingBadge(
     tone: "info",
     detail: translateFileProcessing(translate, "preparingDetail", "Preparing the file. Please wait."),
   };
-}
-
-/** Resolves whether a processed file can actually participate in semantic retrieval. */
-export function resolveFileRetrievalBadge(
-  file: FileProcessingView,
-  translate?: FileProcessingTranslator,
-): FileProcessingBadge {
-  if (file.ragOptOut) {
-    return {
-      label: translateFileProcessing(translate, "retrievalDisabled", "Retrieval disabled"),
-      tone: "neutral",
-    };
-  }
-
-  if (isVectorIndexOutdated(file)) {
-    return {
-      label: translateFileProcessing(translate, "indexOutdated", "Index update required"),
-      tone: "warning",
-      detail: translateFileProcessing(
-        translate,
-        "indexOutdatedDetail",
-        "This file uses an older vector space and must be vectorized again for the current retrieval configuration.",
-      ),
-    };
-  }
-
-  if (isFileEmpty(file)) {
-    return resolveFileProcessingBadge(file, translate);
-  }
-
-  if (file.processingReady && file.embedStatus === "ready" && (file.chunkCount ?? 0) > 0) {
-    return {
-      label: translateFileProcessing(translate, "searchable", "Searchable"),
-      tone: "success",
-    };
-  }
-
-  if (["queued", "processing"].includes(file.embedStatus ?? "")) {
-    return {
-      label: translateFileProcessing(translate, "embedding", "Vectorizing"),
-      tone: "info",
-    };
-  }
-
-  const processingBadge = resolveFileProcessingBadge(file, translate);
-  if (processingBadge.tone === "danger" || processingBadge.tone === "warning") {
-    return processingBadge;
-  }
-
-  if (file.processingReady || file.processingStatus === "ready") {
-    return {
-      label: translateFileProcessing(translate, "embedPending", "Index pending"),
-      tone: "neutral",
-    };
-  }
-
-  return processingBadge;
-}
-
-export function resolveEmbedStatusLabel(embedStatus: string | null | undefined, translate?: FileProcessingTranslator): string {
-  switch (embedStatus?.trim()) {
-    case "ready":
-      return translateFileProcessing(translate, "embedReady", "Smart retrieval ready ✓");
-    case "processing":
-      return translateFileProcessing(translate, "embedProcessing", "Indexing…");
-    case "queued":
-      return translateFileProcessing(translate, "embedQueued", "Index queued");
-    case "failed":
-      return translateFileProcessing(translate, "embedFailed", "Index failed");
-    case "empty":
-      return translateFileProcessing(translate, "noText", "No text");
-    case "none":
-    case "":
-    case undefined:
-    case null:
-      return translateFileProcessing(translate, "embedPending", "Index pending");
-    default:
-      return embedStatus ?? translateFileProcessing(translate, "unknown", "Unknown");
-  }
 }
 
 export function resolveExtractStatusLabel(extractStatus: string | null | undefined, translate?: FileProcessingTranslator): string {

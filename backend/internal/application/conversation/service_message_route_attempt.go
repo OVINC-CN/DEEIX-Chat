@@ -2,7 +2,6 @@ package conversation
 
 import (
 	"context"
-	domainuicomponent "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/uicomponent"
 
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/channel"
 	model "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
@@ -12,10 +11,7 @@ import (
 
 type messageRoutePromptInput struct {
 	UserContent              string
-	ProjectSystemPrompt      string
 	HTMLVisualPromptEnabled  bool
-	UIComponents             []domainuicomponent.Component
-	UIBlockVersion           int
 	ReasoningContentPassback bool
 	DomainMessages           []model.Message
 	// ConversationFiles 是本轮文件规划结果（含历史轮次与本轮，已带 ContextMode）。
@@ -25,8 +21,6 @@ type messageRoutePromptInput struct {
 	NativeInputs         *nativeInputCache
 	DynamicContext       userContextInput
 	PreferencePrompt     string
-	SkillPrompts         *skillPrompts
-	ToolRuntime          selectedToolRuntime
 	SkipImageAttachments bool
 	Config               config.Config
 }
@@ -103,7 +97,7 @@ func (s *Service) buildMessageRoutePrompt(ctx context.Context, route *channel.Re
 	// ContextAssembler 只负责稳定的槽位排序与去重；最终模型窗口由完整请求预算器
 	// 统一约束，避免旧的固定 32K 上限提前丢弃偏好等系统上下文。
 	assembler := NewContextAssembler(0)
-	systemPrompt := resolveMessageSystemPromptInjection(input.Config, route, input.ProjectSystemPrompt, requestPromptOptions{HTMLVisual: input.HTMLVisualPromptEnabled, UIComponents: input.UIComponents, UIBlockVersion: input.UIBlockVersion})
+	systemPrompt := resolveMessageSystemPromptInjection(input.Config, route, requestPromptOptions{HTMLVisual: input.HTMLVisualPromptEnabled})
 	if systemPrompt.Content != "" {
 		if systemPrompt.InlineToUser {
 			historyMessages = inlineSystemPromptIntoLatestUserMessage(historyMessages, systemPrompt.Content)
@@ -119,8 +113,6 @@ func (s *Service) buildMessageRoutePrompt(ctx context.Context, route *channel.Re
 		BaseMessages:   baseMessages,
 		TurnDocuments:  documents,
 		DynamicContext: dynamicContext,
-		SkillPrompts:   input.SkillPrompts,
-		ToolRuntime:    input.ToolRuntime,
 		Config:         input.Config,
 		StoreProvider:  s.storeProvider,
 	}), nil

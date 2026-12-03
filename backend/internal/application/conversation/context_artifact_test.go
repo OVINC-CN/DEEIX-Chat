@@ -2,12 +2,10 @@ package conversation
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 	"testing"
 
 	model "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
-	domainmemory "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/memory"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/config"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/repository"
 )
@@ -26,75 +24,6 @@ func (r *toolArtifactCaptureRepository) CreateConversationToolCalls(_ context.Co
 func (r *toolArtifactCaptureRepository) CreateContextArtifacts(_ context.Context, items []model.ContextArtifact) error {
 	r.artifacts = append(r.artifacts, items...)
 	return nil
-}
-
-func TestBuildPromptContextArtifactsRecordsRAGFallbackAndRecall(t *testing.T) {
-	items := buildPromptContextArtifacts(promptContextArtifactInput{
-		ConversationID: 7,
-		UserID:         11,
-		MessageID:      13,
-		RunID:          "run_1",
-		Query:          "解释文件",
-		RAGChunks: []model.RAGChunk{{
-			FileID:     "file_a",
-			FileName:   "A.md",
-			ChunkIndex: 2,
-			Content:    "RAG 命中的证据",
-			Score:      0.87,
-		}},
-		RAGFallbacks: []ragFallbackEvidence{{
-			Reason: "rag_empty",
-			Attachment: AttachmentInput{
-				FileID:        "file_b",
-				FileName:      "B.md",
-				SHA256:        "sha_b",
-				ExtractStatus: "ready",
-				EmbedStatus:   "ready",
-				ExtractedText: "全文回退证据",
-			},
-		}},
-		RecallChunks: []model.MessageChunk{{
-			MessageID:  3,
-			Role:       "assistant",
-			ChunkIndex: 1,
-			Content:    "历史语义召回证据",
-			Similarity: 0.82,
-		}},
-		Memories: []domainmemory.UserMemory{{
-			MemoryKey: "language",
-			Value:     "优先使用中文回答",
-			Scope:     "profile",
-			UpdatedBy: "manual",
-		}},
-	})
-
-	if len(items) != 4 {
-		t.Fatalf("expected 4 artifacts, got %#v", items)
-	}
-	if items[0].Kind != model.ContextArtifactFileRAGChunk || items[0].SourceID != "file_a:2" {
-		t.Fatalf("expected file rag artifact, got %#v", items[0])
-	}
-	if items[1].Kind != model.ContextArtifactFileRAGFallback || items[1].SourceID != "file_b" {
-		t.Fatalf("expected fallback artifact, got %#v", items[1])
-	}
-	if !hasContextArtifact(items, model.ContextArtifactSemanticRecall, "3:1") {
-		t.Fatalf("expected recall artifact, got %#v", items)
-	}
-	if !hasContextArtifact(items, model.ContextArtifactUserMemory, "language") {
-		t.Fatalf("expected memory artifact, got %#v", items)
-	}
-	for _, item := range items {
-		if item.ConversationID != 7 || item.UserID != 11 || item.MessageID != 13 || item.RunID != "run_1" {
-			t.Fatalf("artifact identity mismatch: %#v", item)
-		}
-		if item.ContentHash == "" || item.TokenEstimate <= 0 || item.MetadataJSON == "" {
-			t.Fatalf("artifact missing trace fields: %#v", item)
-		}
-		var metadata map[string]any
-		if err := json.Unmarshal([]byte(item.MetadataJSON), &metadata); err != nil {
-			t.Fatalf("invalid metadata json: %v", err)
-		}
-	}
 }
 
 func TestPersistMessageToolCallsAnchorsEvidenceToAssistantMessage(t *testing.T) {
@@ -121,42 +50,6 @@ func TestPersistMessageToolCallsAnchorsEvidenceToAssistantMessage(t *testing.T) 
 	}
 	if len(repo.artifacts) != 1 || repo.artifacts[0].MessageID != 22 {
 		t.Fatalf("expected tool evidence on assistant message, got %#v", repo.artifacts)
-	}
-}
-
-func hasContextArtifact(items []model.ContextArtifact, kind model.ContextArtifactKind, sourceID string) bool {
-	for _, item := range items {
-		if item.Kind == kind && item.SourceID == sourceID {
-			return true
-		}
-	}
-	return false
-}
-
-func TestBuildPromptContextArtifactsSkipsEmptyEvidence(t *testing.T) {
-	items := buildPromptContextArtifacts(promptContextArtifactInput{
-		RAGChunks: []model.RAGChunk{{
-			FileID:     "file_a",
-			ChunkIndex: 1,
-			Content:    " ",
-		}},
-		RAGFallbacks: []ragFallbackEvidence{{
-			Attachment: AttachmentInput{
-				FileID:        "file_b",
-				ExtractedText: "",
-			},
-		}},
-		RecallChunks: []model.MessageChunk{{
-			MessageID: 1,
-			Content:   "",
-		}},
-		Memories: []domainmemory.UserMemory{{
-			MemoryKey: "empty",
-			Value:     "",
-		}},
-	})
-	if len(items) != 0 {
-		t.Fatalf("expected empty artifacts, got %#v", items)
 	}
 }
 
@@ -242,34 +135,6 @@ func TestBuildToolContextArtifactsKeepsHeadAndTailForLargeResults(t *testing.T) 
 	}
 	if !strings.Contains(items[0].MetadataJSON, `"truncated":true`) {
 		t.Fatalf("expected truncated metadata, got %q", items[0].MetadataJSON)
-	}
-}
-
-func TestBuildSnapshotContextArtifactRecordsSummary(t *testing.T) {
-	item := buildSnapshotContextArtifact(snapshotContextArtifactInput{
-		ConversationID: 7,
-		UserID:         11,
-		MessageID:      14,
-		RunID:          "run_1",
-		Snapshot: &model.ContextSnapshot{
-			ID:            3,
-			RunID:         "run_1",
-			FromTurn:      1,
-			ToTurn:        6,
-			SourceTokens:  1000,
-			SummaryTokens: 120,
-			SummaryText:   "压缩摘要内容",
-			Strategy:      "token_cap",
-		},
-	})
-	if item == nil {
-		t.Fatal("expected snapshot artifact")
-	}
-	if item.Kind != model.ContextArtifactSummary || item.SourceID != "3" || item.MessageID != 14 {
-		t.Fatalf("unexpected snapshot artifact: %#v", item)
-	}
-	if item.TokenEstimate != 120 || item.ContentHash == "" || item.MetadataJSON == "" {
-		t.Fatalf("snapshot artifact missing fields: %#v", item)
 	}
 }
 

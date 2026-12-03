@@ -44,8 +44,6 @@ type PublicSharedConversationResult struct {
 	Messages          []model.Message
 	RunModels         map[string]PublicSharedRunModel
 	DefaultMessageIDs []string
-	// UIComponentsEnabled 是全局开关快照；关闭时分享页把组件块降级为原始内容，与站内一致。
-	UIComponentsEnabled bool
 }
 
 // PublicSharedRunModel 是公开分享页可展示的模型快照。
@@ -251,8 +249,6 @@ func (s *Service) GetPublicSharedConversation(ctx context.Context, shareID strin
 		Messages:          messages,
 		RunModels:         runModels,
 		DefaultMessageIDs: resolvePublicDefaultMessageIDs(share.DefaultMessageIDsJSON, messages),
-
-		UIComponentsEnabled: s.cfg.Snapshot().UIComponentsEnabled,
 	}, nil
 }
 
@@ -298,18 +294,16 @@ func (s *Service) CloneSharedConversation(ctx context.Context, userID uint, shar
 		platformModel = sourceConversation.Model
 	}
 	targetConversation := &model.Conversation{
-		UserID:          userID,
-		PublicID:        normalizePublicID(uuid.NewString()),
-		Title:           title,
-		LabelsJSON:      "[]",
-		Model:           platformModel,
-		Provider:        inferProvider(platformModel),
-		SessionKey:      uuid.NewString(),
-		MessageCount:    0,
-		Status:          "active",
-		ContextPolicy:   buildContextPolicyJSON(s.cfg.Snapshot()),
-		LastCompactedAt: nil,
-		LastResponseID:  "",
+		UserID:         userID,
+		PublicID:       normalizePublicID(uuid.NewString()),
+		Title:          title,
+		LabelsJSON:     "[]",
+		Model:          platformModel,
+		Provider:       inferProvider(platformModel),
+		SessionKey:     uuid.NewString(),
+		MessageCount:   0,
+		Status:         "active",
+		LastResponseID: "",
 	}
 	if err = s.repo.CreateConversation(ctx, targetConversation); err != nil {
 		return nil, err
@@ -436,7 +430,6 @@ func (s *Service) cloneSharedFiles(
 		if err = s.repo.CloneFileObjectProcessingState(ctx, source.ID, target.ID, targetUserID); err != nil {
 			return nil, err
 		}
-		s.cloneOrTriggerEmbedding(ctx, source, target)
 		cloned[sourceFileID] = target
 	}
 	return cloned, nil

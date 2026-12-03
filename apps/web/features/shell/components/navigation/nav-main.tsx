@@ -22,7 +22,6 @@ import {
   filterConversationSearchResults,
   NAVIGATION_SEARCH_PAGE_SIZE,
 } from "@/features/shell/model/navigation-search";
-import { useFeaturePolicy } from "@/shared/hooks/use-feature-policy";
 
 export function NavMain({
   onCreateConversation,
@@ -30,7 +29,6 @@ export function NavMain({
   onCreateConversation: () => void;
 }) {
   const t = useTranslations("common.navigation");
-  const { knowledgeBaseEnabled } = useFeaturePolicy();
   const isMobile = useSidebarIsMobile();
   const { setOpenMobile } = useSidebarActions();
   const state = useSidebarVisualState();
@@ -77,7 +75,7 @@ export function NavMain({
 
         <SidebarMenu className="mt-4 gap-0.5">
           {NAVIGATION_ITEMS.filter(
-            (item) => item.group === "secondary" && (knowledgeBaseEnabled || item.id !== "knowledgeBases"),
+            (item) => item.group === "secondary",
           ).map((item) => (
             <NavMainItem
               key={item.id}

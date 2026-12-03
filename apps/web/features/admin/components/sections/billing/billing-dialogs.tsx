@@ -31,7 +31,6 @@ import {
   parsePrice,
   parseTieredPricingJSON,
   stringifyTieredPricing,
-  type PlanFormState,
   type PricingMode,
   type PricingFormState,
   type TieredPricingTierForm,
@@ -39,7 +38,6 @@ import {
 import { normalizeSchedulePeriods, parseSchedulePricing, schedulePeriodsToForm } from "@/entities/billing";
 import { isRecord, parseJSON, type UnknownRecord } from "@/shared/lib/type-guards";
 import { BillingScheduleEditor } from "./billing-schedule-editor";
-import type { PermissionGroup } from "@/features/admin/api/permission-groups";
 
 function pricingFormToJSON(form: PricingFormState): string {
   const pricingMode = normalizePricingMode(form.pricingMode);
@@ -133,115 +131,6 @@ function pricingFormFromJSON(
     }
   }
   return next;
-}
-
-type PlanBillingDialogProps = {
-  open: boolean;
-  saving: boolean;
-  planForm: PlanFormState | null;
-  setPlanForm: React.Dispatch<React.SetStateAction<PlanFormState | null>>;
-  permissionGroups: PermissionGroup[];
-  onOpenChange: (open: boolean) => void;
-  onCancel: () => void;
-  onSubmit: (event?: React.FormEvent<HTMLFormElement>) => void;
-};
-
-export function PlanBillingDialog({
-  open,
-  saving,
-  planForm,
-  setPlanForm,
-  permissionGroups,
-  onOpenChange,
-  onCancel,
-  onSubmit,
-}: PlanBillingDialogProps) {
-  const t = useTranslations("adminBilling");
-  const tActions = useTranslations("common.actions");
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-[560px]">
-        <DialogHeightTransition contentClassName="max-h-[min(86vh,760px)]">
-          <DialogHeader className="shrink-0 px-4 py-4">
-            <DialogTitle>{t("plans.dialogTitle")}</DialogTitle>
-            <DialogDescription>{t("plans.dialogDescription")}</DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-2">
-              {planForm ? (
-                <>
-                  <div className="grid grid-cols-2 gap-5">
-                    <div className="space-y-1">
-                      <p className="text-xs text-muted-foreground">{t("plans.name")}</p>
-                      <Input value={planForm.name} onChange={(event) => setPlanForm({ ...planForm, name: event.target.value })} required />
-                    </div>
-                    <div className="space-y-1">
-                      <p className="text-xs text-muted-foreground">{t("plans.price")}</p>
-                      <Input value={planForm.amount} type="number" min="0" step="0.01" onChange={(event) => setPlanForm({ ...planForm, amount: event.target.value })} />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-5">
-                    <div className="space-y-1">
-                      <p className="text-xs text-muted-foreground">{t("plans.interval")}</p>
-                      <Select value={planForm.billingInterval} onValueChange={(value) => setPlanForm({ ...planForm, billingInterval: value })}>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="lifetime">{t("plans.intervals.lifetime")}</SelectItem>
-                          <SelectItem value="month">{t("plans.intervals.month")}</SelectItem>
-                          <SelectItem value="year">{t("plans.intervals.year")}</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-1">
-                      <p className="text-xs text-muted-foreground">{t("plans.periodCredit")}</p>
-                      <Input value={planForm.periodCredit} type="number" min="0" step="0.01" onChange={(event) => setPlanForm({ ...planForm, periodCredit: event.target.value })} />
-                    </div>
-                    <div className="space-y-1">
-                      <p className="text-xs text-muted-foreground">{t("plans.description")}</p>
-                      <Input value={planForm.description} onChange={(event) => setPlanForm({ ...planForm, description: event.target.value })} />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1">
-                    <p className="text-xs text-muted-foreground">{t("plans.permissionGroup")}</p>
-                    <Select
-                      value={planForm.permissionGroupID}
-                      onValueChange={(value) => setPlanForm({ ...planForm, permissionGroupID: value })}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {permissionGroups.map((group) => (
-                          <SelectItem key={group.id} value={String(group.id)}>
-                            {group.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <p className="text-[11px] leading-5 text-muted-foreground">{t("plans.permissionGroupDescription")}</p>
-                  </div>
-                </>
-              ) : null}
-            </div>
-
-            <DialogFooter className="shrink-0 px-4 py-3">
-              <Button type="button" variant="ghost" onClick={onCancel} disabled={saving}>
-                {tActions("cancel")}
-              </Button>
-              <Button type="submit" disabled={saving || !planForm?.name.trim()}>
-                {saving ? <SpinnerLabel>{tActions("saving")}</SpinnerLabel> : tActions("save")}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogHeightTransition>
-      </DialogContent>
-    </Dialog>
-  );
 }
 
 type PricingBillingDialogProps = {

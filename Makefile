@@ -6,8 +6,8 @@
 SHELL := /bin/bash
 PNPM ?= pnpm
 
-.PHONY: help setup dev api web desktop build build-api build-web build-desktop \
-        release-desktop check test verify lint fmt api-docs version version-check clean
+.PHONY: help setup dev api web build build-api build-web \
+        check test verify lint fmt api-docs version version-check clean
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage: make <target>\n\n"} /^[a-zA-Z_-]+:.*?##/ { printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2 } /^##@/ { printf "\n%s\n", substr($$0, 5) }' $(MAKEFILE_LIST)
@@ -27,9 +27,6 @@ api: ## Run the Go API (backend/config.yaml)
 web: ## Run the web app at http://localhost:3000
 	$(PNPM) --filter @deeix/web dev
 
-desktop: ## Run the desktop app (dev identifier, own data dir)
-	$(PNPM) --filter @deeix/desktop dev
-
 ##@ Build
 build: ## Build every workspace (turbo, cached)
 	$(PNPM) build
@@ -39,12 +36,6 @@ build-api: ## Build the Go server into .cache/deeix-chat/
 
 build-web: ## Static export of the web app into apps/web/out
 	$(PNPM) --filter @deeix/web build
-
-build-desktop: ## Quick local desktop build (.app only, relaxed LTO)
-	$(PNPM) --filter @deeix/desktop build:app
-
-release-desktop: ## Desktop release build, signed when deploy/secrets/desktop-signing.env is filled
-	$(PNPM) --filter @deeix/desktop build:signed
 
 ##@ Quality
 check: ## Lint + typecheck + architecture rules, all workspaces

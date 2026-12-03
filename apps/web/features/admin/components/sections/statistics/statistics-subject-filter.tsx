@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { LoaderCircle, ShieldCheck, UsersRound } from "lucide-react";
+import { LoaderCircle, UsersRound } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -15,23 +15,16 @@ import {
   ComboboxList,
   ComboboxTrigger,
 } from "@/components/ui/combobox";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { PermissionGroup } from "@/features/admin/api";
 import type { AdminStatisticsSubject } from "@/features/admin/hooks/use-admin-statistics";
 import { useAdminStatisticsSubjectUsers } from "@/features/admin/hooks/use-admin-statistics-subject-users";
 import { cn } from "@/lib/utils";
 import type { AdminUserDTO } from "@/features/admin/api/admin-types";
-import { isOneOf } from "@/shared/lib/type-guards";
 import { resolveAvatarImageSrc } from "@/shared/lib/avatar";
 
-const SUBJECT_MODES = ["user", "permission-group"] as const;
-type SubjectMode = (typeof SUBJECT_MODES)[number];
-const isSubjectMode = isOneOf(SUBJECT_MODES);
 
 type SubjectFilterOption =
   | { key: "all"; type: "all" }
-  | { key: string; type: "user"; user: AdminUserDTO }
-  | { key: string; type: "permission-group"; permissionGroup: PermissionGroup };
+  | { key: string; type: "user"; user: AdminUserDTO };
 
 const ALL_SUBJECT_OPTION: SubjectFilterOption = { key: "all", type: "all" };
 
@@ -46,20 +39,17 @@ function userSecondaryLabel(user: AdminUserDTO): string {
 
 function subjectLabel(subject: AdminStatisticsSubject, allUsersLabel: string): string {
   if (subject.type === "user") return userPrimaryLabel(subject.user);
-  if (subject.type === "permission-group") return subject.permissionGroup.name;
   return allUsersLabel;
 }
 
 export function AdminStatisticsSubjectFilter({
   value,
-  permissionGroups,
   onChange,
   disabled = false,
   label,
   triggerClassName,
 }: {
   value: AdminStatisticsSubject;
-  permissionGroups: PermissionGroup[];
   onChange: (subject: AdminStatisticsSubject) => void;
   disabled?: boolean;
   label: string;
@@ -67,26 +57,10 @@ export function AdminStatisticsSubjectFilter({
 }) {
   const t = useTranslations("adminStatistics.filters.subjectSelect");
   const [open, setOpen] = React.useState(false);
-  const [mode, setMode] = React.useState<SubjectMode>("user");
   const [query, setQuery] = React.useState("");
-  const { users, loading } = useAdminStatisticsSubjectUsers({ enabled: open && mode === "user", query });
+  const { users, loading } = useAdminStatisticsSubjectUsers({ enabled: open, query });
 
   const options = React.useMemo<SubjectFilterOption[]>(() => {
-    if (mode === "permission-group") {
-      const normalizedQuery = query.trim().toLocaleLowerCase();
-      const groupOptions = permissionGroups
-        .filter((group) => {
-          if (!normalizedQuery) return true;
-          return `${group.name} ${group.description}`.toLocaleLowerCase().includes(normalizedQuery);
-        })
-        .map((permissionGroup) => ({
-          key: `permission-group:${permissionGroup.id}`,
-          type: "permission-group" as const,
-          permissionGroup,
-        }));
-      return normalizedQuery ? groupOptions : [ALL_SUBJECT_OPTION, ...groupOptions];
-    }
-
     const userOptions: SubjectFilterOption[] = users.map((user) => ({
       key: `user:${user.id}`,
       type: "user",
@@ -97,17 +71,11 @@ export function AdminStatisticsSubjectFilter({
       userOptions.unshift({ key: `user:${value.user.id}`, type: "user", user: value.user });
     }
     return [ALL_SUBJECT_OPTION, ...userOptions];
-  }, [mode, permissionGroups, query, users, value]);
+  }, [query, users, value]);
 
   const selectedOption: SubjectFilterOption = value.type === "user"
     ? { key: `user:${value.user.id}`, type: "user", user: value.user }
-    : value.type === "permission-group"
-      ? {
-          key: `permission-group:${value.permissionGroup.id}`,
-          type: "permission-group",
-          permissionGroup: value.permissionGroup,
-        }
-      : ALL_SUBJECT_OPTION;
+    : ALL_SUBJECT_OPTION;
 
   return (
     <Combobox<SubjectFilterOption>
@@ -120,26 +88,21 @@ export function AdminStatisticsSubjectFilter({
       disabled={disabled}
       itemToStringLabel={(option) => {
         if (option.type === "user") return userSecondaryLabel(option.user);
-        if (option.type === "permission-group") return option.permissionGroup.name;
         return t("allUsers");
       }}
       isItemEqualToValue={(option, selected) => option.key === selected.key}
       onInputValueChange={setQuery}
       onOpenChange={(nextOpen) => {
         setOpen(nextOpen);
-        if (nextOpen) {
-          setMode(value.type === "permission-group" ? "permission-group" : "user");
-        } else {
+        if (!nextOpen) {
           setQuery("");
         }
       }}
       onValueChange={(option) => {
         if (!option || option.type === "all") {
           onChange({ type: "all" });
-        } else if (option.type === "user") {
-          onChange({ type: "user", user: option.user });
         } else {
-          onChange({ type: "permission-group", permissionGroup: option.permissionGroup });
+          onChange({ type: "user", user: option.user });
         }
         setQuery("");
         setOpen(false);
@@ -165,31 +128,17 @@ export function AdminStatisticsSubjectFilter({
         }
       />
       <ComboboxContent side="right" align="start" sideOffset={8} className="w-[min(300px,calc(100vw-32px))]">
-        <Tabs
-          value={mode}
-          className="gap-0 px-1 pt-1"
-          onValueChange={(nextMode) => {
-            if (!isSubjectMode(nextMode)) return;
-            setMode(nextMode);
-            setQuery("");
-          }}
-        >
-          <TabsList className="w-full">
-            <TabsTrigger value="user">{t("users")}</TabsTrigger>
-            <TabsTrigger value="permission-group">{t("permissionGroups")}</TabsTrigger>
-          </TabsList>
-        </Tabs>
         <ComboboxInput
-          placeholder={mode === "user" ? t("searchUsers") : t("searchPermissionGroups")}
+          placeholder={t("searchUsers")}
           showTrigger={false}
           showClear={false}
           disabled={disabled}
         >
-          {mode === "user" && loading ? (
+          {loading ? (
             <LoaderCircle className="pointer-events-none absolute right-3 size-3.5 animate-spin text-muted-foreground" />
           ) : null}
         </ComboboxInput>
-        <ComboboxEmpty>{mode === "user" ? t("emptyUsers") : t("emptyPermissionGroups")}</ComboboxEmpty>
+        <ComboboxEmpty>{t("emptyUsers")}</ComboboxEmpty>
         <ComboboxList>
           {(option: SubjectFilterOption) => {
             if (option.type === "user") {
@@ -214,21 +163,6 @@ export function AdminStatisticsSubjectFilter({
                   </span>
                   <span className="absolute right-2 w-10 text-right font-mono text-[10px] tabular-nums text-muted-foreground group-data-[selected]/subject:hidden">
                     #{option.user.id}
-                  </span>
-                </ComboboxItem>
-              );
-            }
-            if (option.type === "permission-group") {
-              return (
-                <ComboboxItem key={option.key} value={option} className="group/subject h-8 py-0 pr-16">
-                  <Avatar className="size-5">
-                    <AvatarFallback>
-                      <ShieldCheck className="size-3 text-foreground" />
-                    </AvatarFallback>
-                  </Avatar>
-                  <span className="min-w-0 flex-1 truncate font-medium">{option.permissionGroup.name}</span>
-                  <span className="absolute right-2 text-[10px] tabular-nums text-muted-foreground group-data-[selected]/subject:hidden">
-                    {t("memberCount", { count: option.permissionGroup.userCount })}
                   </span>
                 </ComboboxItem>
               );

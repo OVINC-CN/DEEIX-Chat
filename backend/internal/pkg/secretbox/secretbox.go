@@ -1,4 +1,4 @@
-// Package secretbox 加密需要可还原的敏感数据（上游 API Key、TOTP 密钥、MCP 令牌等）。
+// Package secretbox 加密需要可还原的敏感数据（上游 API Key、TOTP 密钥等）。
 //
 // 服务器要用明文调用外部服务，所以这里是可解密的加密而不是哈希：能同时拿到数据库与主密钥的人
 // 可以解密。载荷格式为 v1:<base64(nonce || AES-256-GCM 密文)>，密钥为主密钥的 SHA-256。
@@ -14,11 +14,9 @@ import (
 	"bytes"
 	"crypto/aes"
 	"crypto/cipher"
-	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"errors"
 	"strings"
 )
@@ -193,20 +191,4 @@ func (k *Keyring) PreviousKeyCount() int {
 		return 0
 	}
 	return len(k.keys) - 1
-}
-
-// LookupHashes 返回 value 在每个主密钥下的 HMAC-SHA256（十六进制），当前密钥在前。
-// 用于需要按值查找的确定性索引（如兑换码）：新数据用第一个写入，查找时依次尝试，
-// 更换主密钥后用旧密钥写入的索引仍能找到。
-func (k *Keyring) LookupHashes(value string) []string {
-	if k == nil {
-		return nil
-	}
-	hashes := make([]string, 0, len(k.keys))
-	for _, key := range k.keys {
-		mac := hmac.New(sha256.New, key.secret)
-		mac.Write([]byte(value))
-		hashes = append(hashes, hex.EncodeToString(mac.Sum(nil)))
-	}
-	return hashes
 }

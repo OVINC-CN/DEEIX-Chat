@@ -22,12 +22,10 @@ const (
 )
 
 type memoryRepo struct {
-	mu          sync.Mutex
-	secrets     map[repository.SecretField]map[uint]string
-	settings    []repository.StoredSettingSecret
-	codes       map[uint]repository.StoredRedemptionCode
-	imageExpiry *time.Time
-	listErr     map[repository.SecretField]error
+	mu       sync.Mutex
+	secrets  map[repository.SecretField]map[uint]string
+	settings []repository.StoredSettingSecret
+	listErr  map[repository.SecretField]error
 	// conflict 让对应字段的条件替换总是失败，模拟其他实例已改写该记录。
 	conflict map[repository.SecretField]bool
 	// owners 与 publicIDs 是密文绑定到记录的字段所需的上下文（按记录 ID）。
@@ -39,7 +37,6 @@ type memoryRepo struct {
 func newMemoryRepo() *memoryRepo {
 	return &memoryRepo{
 		secrets:  map[repository.SecretField]map[uint]string{},
-		codes:    map[uint]repository.StoredRedemptionCode{},
 		listErr:  map[repository.SecretField]error{},
 		conflict: map[repository.SecretField]bool{},
 	}
@@ -92,33 +89,6 @@ func (r *memoryRepo) ListSettingSecrets(context.Context, []repository.SettingKey
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return append([]repository.StoredSettingSecret(nil), r.settings...), nil
-}
-
-func (r *memoryRepo) ListRedemptionCodes(_ context.Context, afterID uint, limit int) ([]repository.StoredRedemptionCode, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	var page []repository.StoredRedemptionCode
-	for id := afterID + 1; id <= afterID+uint(limit)+100 && len(page) < limit; id++ {
-		if code, ok := r.codes[id]; ok {
-			page = append(page, code)
-		}
-	}
-	return page, nil
-}
-
-func (r *memoryRepo) ReplaceRedemptionCode(_ context.Context, id uint, previous repository.StoredRedemptionCode, nextHash string, nextEncrypted string) (bool, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	current := r.codes[id]
-	if current.CodeHash != previous.CodeHash || current.CodeEncrypted != previous.CodeEncrypted {
-		return false, nil
-	}
-	r.codes[id] = repository.StoredRedemptionCode{ID: id, CodeHash: nextHash, CodeEncrypted: nextEncrypted}
-	return true, nil
-}
-
-func (r *memoryRepo) LatestIsolatedImageExpiry(context.Context, time.Time) (*time.Time, error) {
-	return r.imageExpiry, nil
 }
 
 func keyring(t *testing.T, active string, previous ...string) *secretbox.Keyring {
@@ -188,8 +158,6 @@ func TestRunReencryptsEveryFieldWithTheCurrentKey(t *testing.T) {
 		}
 	}
 	repo.settings = []repository.StoredSettingSecret{{ID: 9, Namespace: "auth", Key: "smtp_password", Value: encrypt(t, oldKey, "smtp-secret")}}
-	oldIndex := keyring(t, oldKey).LookupHashes("CODE-2026")[0]
-	repo.codes[1] = repository.StoredRedemptionCode{ID: 1, CodeHash: oldIndex, CodeEncrypted: encrypt(t, oldKey, "CODE-2026")}
 
 	service, logs := newObservedService(t, repo)
 	var evicted []string
@@ -213,17 +181,10 @@ func TestRunReencryptsEveryFieldWithTheCurrentKey(t *testing.T) {
 	if len(evicted) != 1 || evicted[0] != "auth.smtp_password" {
 		t.Fatalf("the cached setting must be evicted, got %v", evicted)
 	}
-	code := repo.codes[1]
-	if code.CodeHash != current.LookupHashes("CODE-2026")[0] {
-		t.Fatal("the redemption index must be recomputed with the current key")
-	}
-	if got, err := current.DecryptString(code.CodeEncrypted); err != nil || got != "CODE-2026" {
-		t.Fatalf("redemption code: %q, %v", got, err)
-	}
 
 	entry := onlyEntry(t, logs, "data_encryption_key_rotation_completed")
 	fields := entry.ContextMap()
-	if fields["reencrypted"] != int64(len(secretFields)+2) || fields["already_current"] != int64(len(secretFields)) || fields["failed"] != int64(0) {
+	if fields["reencrypted"] != int64(len(secretFields)+1) || fields["already_current"] != int64(len(secretFields)) || fields["failed"] != int64(0) {
 		t.Fatalf("summary = %v", fields)
 	}
 	if !strings.Contains(fields["detail"].(string), "DATA_ENCRYPTION_KEYS_PREVIOUS can now be removed") {
@@ -244,19 +205,16 @@ func TestRunReencryptsEveryFieldWithTheCurrentKey(t *testing.T) {
 func TestRunLeavesUndecryptableDataAndReportsWhyThePreviousKeyIsStillNeeded(t *testing.T) {
 	repo := newMemoryRepo()
 	foreign := encrypt(t, "unrelated-data-encryption-key-0123456789", "lost")
-	repo.secrets[repository.SecretFieldMCPAuthToken] = map[uint]string{5: foreign}
-	repo.codes[3] = repository.StoredRedemptionCode{ID: 3, CodeHash: "legacy-index"}
-	expiry := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
-	repo.imageExpiry = &expiry
+	repo.secrets[repository.SecretFieldIdentityProviderSecret] = map[uint]string{5: foreign}
 
 	service, logs := newObservedService(t, repo)
 	service.Run(context.Background())
 
-	if repo.secrets[repository.SecretFieldMCPAuthToken][5] != foreign {
+	if repo.secrets[repository.SecretFieldIdentityProviderSecret][5] != foreign {
 		t.Fatal("data that cannot be decrypted must be left unchanged")
 	}
 	failed := onlyEntry(t, logs, "data_encryption_key_rotation_record_failed").ContextMap()
-	if failed["field"] != string(repository.SecretFieldMCPAuthToken) || failed["record_id"] != uint64(5) {
+	if failed["field"] != string(repository.SecretFieldIdentityProviderSecret) || failed["record_id"] != uint64(5) {
 		t.Fatalf("failure entry = %v", failed)
 	}
 	entry := onlyEntry(t, logs, "data_encryption_key_rotation_incomplete")
@@ -264,7 +222,7 @@ func TestRunLeavesUndecryptableDataAndReportsWhyThePreviousKeyIsStillNeeded(t *t
 		t.Fatalf("level = %s", entry.Level)
 	}
 	reasons := strings.Join(entryStrings(entry, "reasons"), "\n")
-	for _, want := range []string{"1 record(s) could not be decrypted", "1 redemption code(s) were created before", "expires at 2026-11-01T00:00:00Z"} {
+	for _, want := range []string{"1 record(s) could not be decrypted"} {
 		if !strings.Contains(reasons, want) {
 			t.Fatalf("reasons %q lack %q", reasons, want)
 		}
@@ -296,7 +254,7 @@ func TestRunCountsRecordsChangedByAnotherWriter(t *testing.T) {
 func TestRunContinuesAfterADatabaseError(t *testing.T) {
 	repo := newMemoryRepo()
 	repo.listErr[repository.SecretFieldUpstreamAPIKeys] = errors.New("connection reset")
-	repo.secrets[repository.SecretFieldMCPAuthToken] = map[uint]string{1: encrypt(t, oldKey, "t")}
+	repo.secrets[repository.SecretFieldIdentityProviderSecret] = map[uint]string{1: encrypt(t, oldKey, "t")}
 
 	service, logs := newObservedService(t, repo)
 	service.Run(context.Background())
@@ -304,7 +262,7 @@ func TestRunContinuesAfterADatabaseError(t *testing.T) {
 	if aborted := onlyEntry(t, logs, "data_encryption_key_rotation_field_aborted"); aborted.Level != zapcore.ErrorLevel {
 		t.Fatalf("level = %s", aborted.Level)
 	}
-	if got, _ := keyring(t, newKey).DecryptString(repo.secrets[repository.SecretFieldMCPAuthToken][1]); got != "t" {
+	if got, _ := keyring(t, newKey).DecryptString(repo.secrets[repository.SecretFieldIdentityProviderSecret][1]); got != "t" {
 		t.Fatal("later fields must still be rotated")
 	}
 	reasons := strings.Join(entryStrings(onlyEntry(t, logs, "data_encryption_key_rotation_incomplete"), "reasons"), "\n")

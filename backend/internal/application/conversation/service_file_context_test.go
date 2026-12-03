@@ -10,32 +10,14 @@ import (
 	"image/png"
 	"strings"
 	"testing"
-	"time"
 
 	appstorage "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/objectstorage"
-	apprag "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/rag"
 	model "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
-	domainknowledgebase "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/knowledgebase"
 	domainmemory "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/memory"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/config"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/objectstorage"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/ports/llm"
 )
-
-func TestFileContextPlanRAGObjectsPreservesFileRevision(t *testing.T) {
-	updatedAt := time.Unix(123, 456)
-	files := fileContextPlanRAGObjects([]AttachmentInput{{
-		FileObjID:     7,
-		FileID:        "file_7",
-		FileName:      "policy.md",
-		EmbedStatus:   "ready",
-		ChunkCount:    3,
-		FileUpdatedAt: updatedAt,
-	}})
-	if len(files) != 1 || !files[0].UpdatedAt.Equal(updatedAt) {
-		t.Fatalf("fileContextPlanRAGObjects() = %#v, want file revision preserved", files)
-	}
-}
 
 type conversationTestStoreProvider struct {
 	store objectstorage.Store
@@ -83,62 +65,6 @@ func TestBindAttachmentMessageRolesPrefersUserOwnership(t *testing.T) {
 	got := bindAttachmentMessageRoles(items, messages)
 	if got[0].MessageRole != "user" || got[1].MessageRole != "assistant" {
 		t.Fatalf("expected user role to win for shared attachment, got %#v", got)
-	}
-}
-
-func TestResolveKnowledgeBaseRAGFilesFiltersAndDeduplicatesReadyFiles(t *testing.T) {
-	service := &Service{
-		cfg:    config.NewRuntime(config.Config{KnowledgeBaseEnabled: true}),
-		ragSvc: &apprag.Service{},
-		knowledgeBaseResolver: knowledgeBaseResolverStub{resolveFiles: func(context.Context, uint, []string) ([]domainknowledgebase.KnowledgeBase, []model.FileObject, error) {
-			return []domainknowledgebase.KnowledgeBase{{PublicID: "kb-one", ReadyFileCount: 1}}, []model.FileObject{
-				{ID: 1, FileID: "ready", ProcessingReady: true, EmbedStatus: "ready", ChunkCount: 2},
-				{ID: 1, FileID: "ready", ProcessingReady: true, EmbedStatus: "ready", ChunkCount: 2},
-				{ID: 2, FileID: "indexing", ProcessingReady: false, EmbedStatus: "processing"},
-			}, nil
-		}},
-	}
-
-	files, err := service.resolveKnowledgeBaseRAGFiles(context.Background(), 11, []string{"kb-one"}, true)
-	if err != nil {
-		t.Fatalf("resolveKnowledgeBaseRAGFiles() error = %v", err)
-	}
-	if len(files) != 1 || files[0].FileID != "ready" {
-		t.Fatalf("resolved files = %#v, want one ready deduplicated file", files)
-	}
-}
-
-func TestResolveKnowledgeBaseRAGFilesMapsUnavailableReference(t *testing.T) {
-	service := &Service{
-		cfg:    config.NewRuntime(config.Config{KnowledgeBaseEnabled: true}),
-		ragSvc: &apprag.Service{},
-		knowledgeBaseResolver: knowledgeBaseResolverStub{resolveFiles: func(context.Context, uint, []string) ([]domainknowledgebase.KnowledgeBase, []model.FileObject, error) {
-			return nil, nil, domainknowledgebase.ErrReferenceUnavailable
-		}},
-	}
-
-	_, err := service.resolveKnowledgeBaseRAGFiles(context.Background(), 11, []string{"missing"}, true)
-	if !errors.Is(err, ErrInvalidKnowledgeBaseReference) {
-		t.Fatalf("resolveKnowledgeBaseRAGFiles() error = %v, want ErrInvalidKnowledgeBaseReference", err)
-	}
-}
-
-func TestResolveKnowledgeBaseRAGFilesSkipsWhenFeatureDisabled(t *testing.T) {
-	service := &Service{
-		cfg:    config.NewRuntime(config.Config{KnowledgeBaseEnabled: false}),
-		ragSvc: &apprag.Service{},
-		knowledgeBaseResolver: knowledgeBaseResolverStub{resolveFiles: func(context.Context, uint, []string) ([]domainknowledgebase.KnowledgeBase, []model.FileObject, error) {
-			t.Fatal("resolver should not be called when knowledge base feature is disabled")
-			return nil, nil, nil
-		}},
-	}
-
-	files, err := service.resolveKnowledgeBaseRAGFiles(context.Background(), 11, []string{"kb-one"}, true)
-	if err != nil {
-		t.Fatalf("resolveKnowledgeBaseRAGFiles() error = %v", err)
-	}
-	if files != nil {
-		t.Fatalf("resolved files = %#v, want nil when feature disabled", files)
 	}
 }
 
@@ -355,7 +281,7 @@ func TestInjectUserContextSilentlySkipsImagesWithoutObjectStoreProvider(t *testi
 	}
 }
 
-func TestBuildConversationFileContextPlanSkipsOversizedFileWhenRAGUnavailable(t *testing.T) {
+func TestBuildConversationFileContextPlanSkipsOversizedFile(t *testing.T) {
 	cfg := config.Config{FileFullContextMaxTokens: 10}
 	plan := buildConversationFileContextPlan([]AttachmentInput{{
 		FileID:        "file_large",
@@ -363,9 +289,9 @@ func TestBuildConversationFileContextPlanSkipsOversizedFileWhenRAGUnavailable(t 
 		FileCategory:  "document",
 		ExtractedText: strings.Repeat("token ", 100),
 		EmbedStatus:   "pending",
-	}}, "auto", cfg, "gpt-5.5", "", false)
+	}}, cfg)
 
-	if len(plan.FullAttachments) != 0 || len(plan.RAGAttachments) != 0 || len(plan.Skipped) != 1 {
+	if len(plan.FullAttachments) != 0 || len(plan.Skipped) != 1 {
 		t.Fatalf("expected oversized unavailable file to be skipped, got %#v", plan)
 	}
 	if plan.Skipped[0].ContextMode != fileContextModeSkipped {
@@ -374,7 +300,7 @@ func TestBuildConversationFileContextPlanSkipsOversizedFileWhenRAGUnavailable(t 
 }
 
 func TestBuildConversationFileContextPlanOnlyDirectUploadsCurrentImages(t *testing.T) {
-	cfg := config.Config{RAGEnabled: true, EmbeddingEnabled: true}
+	cfg := config.Config{}
 	plan := buildConversationFileContextPlan([]AttachmentInput{
 		{
 			FileID:       "file_current_image",
@@ -390,7 +316,7 @@ func TestBuildConversationFileContextPlanOnlyDirectUploadsCurrentImages(t *testi
 			DetectedMIME: "image/png",
 			EmbedStatus:  "ready",
 		},
-	}, "auto", cfg, "gpt-5.5", "", true)
+	}, cfg)
 
 	if len(plan.FullAttachments) != 1 || plan.FullAttachments[0].FileID != "file_current_image" {
 		t.Fatalf("expected only current image to be direct/full context, got %#v", plan.FullAttachments)
@@ -398,11 +324,8 @@ func TestBuildConversationFileContextPlanOnlyDirectUploadsCurrentImages(t *testi
 	if plan.FullAttachments[0].ContextMode != fileContextModeDirectImage {
 		t.Fatalf("expected current image to use direct image mode, got %#v", plan.FullAttachments[0])
 	}
-	if len(plan.RAGAttachments) != 1 || plan.RAGAttachments[0].FileID != "file_history_image" {
-		t.Fatalf("expected historical OCR image to use RAG instead of direct upload, got %#v", plan.RAGAttachments)
-	}
-	if plan.RAGAttachments[0].ContextMode != fileContextModeRAG {
-		t.Fatalf("expected historical image context mode RAG, got %#v", plan.RAGAttachments[0])
+	if len(plan.Skipped) != 1 || plan.Skipped[0].FileID != "file_history_image" {
+		t.Fatalf("historical image without text should be skipped: %+v", plan.Skipped)
 	}
 }
 
@@ -413,32 +336,10 @@ func TestBuildConversationFileContextPlanDirectUploadsHistoricalUserImages(t *te
 		MimeType:     "image/png",
 		DetectedMIME: "image/png",
 		MessageRole:  "user",
-	}}, "rag", config.Config{RAGEnabled: true, EmbeddingEnabled: true}, "gpt-5.5", "", true)
+	}}, config.Config{})
 
 	if len(plan.FullAttachments) != 1 || plan.FullAttachments[0].ContextMode != fileContextModeDirectImage {
 		t.Fatalf("expected historical user image to remain direct image context, got %#v", plan)
-	}
-	if len(plan.RAGAttachments) != 0 {
-		t.Fatalf("expected historical user image not to fall back to OCR/RAG, got %#v", plan.RAGAttachments)
-	}
-}
-
-func TestBuildConversationFileContextPlanUsesRAGForHistoricalImageOCRWhenRequested(t *testing.T) {
-	cfg := config.Config{RAGEnabled: true, EmbeddingEnabled: true}
-	plan := buildConversationFileContextPlan([]AttachmentInput{{
-		FileID:        "file_history_image",
-		Kind:          "image",
-		MimeType:      "image/png",
-		DetectedMIME:  "image/png",
-		EmbedStatus:   "ready",
-		ExtractedText: "historical image OCR",
-	}}, "rag", cfg, "gpt-5.5", "", true)
-
-	if len(plan.RAGAttachments) != 1 || plan.RAGAttachments[0].FileID != "file_history_image" {
-		t.Fatalf("expected historical image OCR to use RAG in rag mode, got %#v", plan.RAGAttachments)
-	}
-	if len(plan.FullAttachments) != 0 {
-		t.Fatalf("expected no full attachments while RAG is available in rag mode, got %#v", plan.FullAttachments)
 	}
 }
 
@@ -450,16 +351,13 @@ func TestBuildConversationFileContextPlanUsesHistoricalImageOCRTextAsFullContext
 		DetectedMIME:  "image/png",
 		ExtractedText: "historical image OCR",
 		EmbedStatus:   "pending",
-	}}, "auto", config.Config{}, "gpt-5.5", "", false)
+	}}, config.Config{})
 
 	if len(plan.FullAttachments) != 1 || plan.FullAttachments[0].FileID != "file_history_image" {
 		t.Fatalf("expected historical image OCR text to use full context, got %#v", plan.FullAttachments)
 	}
 	if plan.FullAttachments[0].ContextMode != fileContextModeFull {
 		t.Fatalf("expected historical image OCR text context mode full, got %#v", plan.FullAttachments[0])
-	}
-	if len(plan.RAGAttachments) != 0 {
-		t.Fatalf("expected no RAG attachments when retrieval is unavailable, got %#v", plan.RAGAttachments)
 	}
 }
 
@@ -471,9 +369,9 @@ func TestBuildConversationFileContextPlanKeepsVideoOutOfTextContext(t *testing.T
 		DetectedMIME:  "video/mp4",
 		FileCategory:  fileCategoryVideo,
 		ExtractedText: "unexpected video text",
-	}}, "auto", config.Config{}, "gpt-5.5", "", false)
+	}}, config.Config{})
 
-	if len(plan.FullAttachments) != 0 || len(plan.RAGAttachments) != 0 {
+	if len(plan.FullAttachments) != 0 {
 		t.Fatalf("expected video to stay out of text context, got %#v", plan)
 	}
 	if len(plan.Skipped) != 1 || plan.Skipped[0].ContextMode != fileContextModeSkipped {
@@ -540,31 +438,6 @@ func TestShouldShowAttachmentProcessTraceKeepsCurrentOrIncludedFiles(t *testing.
 	}
 }
 
-func TestSplitRetrievalFallbackAttachmentsRespectsFullContextBudget(t *testing.T) {
-	cfg := config.Config{FileFullContextMaxTokens: 10}
-	fallbacks, skipped := splitRetrievalFallbackAttachments([]AttachmentInput{
-		{
-			FileID:        "small",
-			FileName:      "small.md",
-			FileCategory:  "document",
-			ExtractedText: "short text",
-		},
-		{
-			FileID:        "large",
-			FileName:      "large.md",
-			FileCategory:  "document",
-			ExtractedText: strings.Repeat("token ", 100),
-		},
-	}, cfg)
-
-	if len(fallbacks) != 1 || fallbacks[0].FileID != "small" || fallbacks[0].ContextMode != fileContextModeRAGFallback {
-		t.Fatalf("expected only small file to fallback, got %#v", fallbacks)
-	}
-	if len(skipped) != 1 || skipped[0].FileID != "large" || skipped[0].ContextMode != fileContextModeSkipped {
-		t.Fatalf("expected large file to be skipped, got %#v", skipped)
-	}
-}
-
 func TestInjectUserContextCombinesDataContexts(t *testing.T) {
 	messages := []llm.Message{{Role: "user", Content: "继续"}}
 	input := userContextInput{
@@ -603,21 +476,10 @@ func TestInjectUserContextCombinesDataContexts(t *testing.T) {
 	}
 }
 
-func TestFixedFileModeUsesFullAttachmentsWhileKnowledgeBaseRetrievalRemainsAvailable(t *testing.T) {
-	cfg := config.Config{KnowledgeBaseEnabled: true, FileFullContextMaxTokens: 1000}
-	service := &Service{cfg: config.NewRuntime(cfg), ragSvc: &apprag.Service{}, knowledgeBaseResolver: knowledgeBaseResolverStub{resolveFiles: func(context.Context, uint, []string) ([]domainknowledgebase.KnowledgeBase, []model.FileObject, error) {
-		return []domainknowledgebase.KnowledgeBase{{PublicID: "kb", ReadyFileCount: 1}}, []model.FileObject{{ID: 9, FileID: "kb-file", ProcessingReady: true, EmbedStatus: "ready", ChunkCount: 2}}, nil
-	}}}
-	mode, err := service.getUserSettingCached(context.Background(), 1, "chat.file_mode")
-	if err != nil {
-		t.Fatal(err)
-	}
-	plan := buildConversationFileContextPlan([]AttachmentInput{{FileID: "uploaded", FileName: "policy.md", FileCategory: "document", ExtractedText: "Entire uploaded document", EmbedStatus: "ready", ChunkCount: 2}}, mode, cfg, "gpt-5.5", "", true)
-	if len(plan.FullAttachments) != 1 || len(plan.RAGAttachments) != 0 || plan.FullAttachments[0].ContextMode != fileContextModeFull {
+func TestFixedFileModeUsesFullAttachments(t *testing.T) {
+	cfg := config.Config{FileFullContextMaxTokens: 1000}
+	plan := buildConversationFileContextPlan([]AttachmentInput{{FileID: "uploaded", FileName: "policy.md", FileCategory: "document", ExtractedText: "Entire uploaded document", EmbedStatus: "ready", ChunkCount: 2}}, cfg)
+	if len(plan.FullAttachments) != 1 || plan.FullAttachments[0].ContextMode != fileContextModeFull {
 		t.Fatalf("uploaded document was not kept in full context: %+v", plan)
-	}
-	knowledgeBaseFiles, err := service.resolveKnowledgeBaseRAGFiles(context.Background(), 1, []string{"kb"}, true)
-	if err != nil || len(knowledgeBaseFiles) != 1 || knowledgeBaseFiles[0].FileID != "kb-file" {
-		t.Fatalf("explicit knowledge base retrieval failed: %+v error=%v", knowledgeBaseFiles, err)
 	}
 }

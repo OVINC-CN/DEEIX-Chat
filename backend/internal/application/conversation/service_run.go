@@ -160,10 +160,7 @@ func (r *messageSendRunState) finalizeRun(retErr error) {
 	if r.run.TotalLatencyMS < 0 {
 		r.run.TotalLatencyMS = 0
 	}
-	if result := r.currentResult(); result != nil && result.IsModerationBlocked() {
-		applyBlockedRunFields(r.run, result)
-		return
-	}
+
 	switch {
 	case retErr == nil:
 		r.run.Status = "success"
@@ -180,10 +177,6 @@ func (r *messageSendRunState) finalizeRun(retErr error) {
 		r.run.ErrorCode = classifyRunErrorCode(retErr)
 		r.run.ErrorMessage = textutil.TruncateTrimmed(messageErrorSummary(retErr), 255)
 	}
-	// 保留运行中途写入的屏障通过/fail-open 状态（不要默认设为 not_required）。
-	if result := r.currentResult(); result != nil {
-		applyModerationRunState(r.run, result)
-	}
 }
 
 func (r *messageSendRunState) finalizeUserMessage(ctx context.Context, retErr error) {
@@ -194,10 +187,7 @@ func (r *messageSendRunState) finalizeUserMessage(ctx context.Context, retErr er
 	if userMessage == nil {
 		return
 	}
-	if result := r.currentResult(); result != nil && result.IsModerationBlocked() {
-		// 拦截路径已写入消息审核状态；不要覆盖。
-		return
-	}
+
 	messageStatus := "success"
 	messageErrorCode := ""
 	messageErrorMessage := ""
@@ -229,10 +219,7 @@ func (r *messageSendRunState) finalizeAssistantMessage(ctx context.Context, retE
 	if retErr == nil {
 		return
 	}
-	if result := r.currentResult(); result != nil && result.IsModerationBlocked() {
-		// 拦截路径已写入助手审核状态；不要覆盖。
-		return
-	}
+
 	assistantMessage := r.currentAssistantMessage()
 	if assistantMessage == nil {
 		return

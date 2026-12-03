@@ -36,8 +36,6 @@ type persistMessageGenerationInput struct {
 	PersistedToolCallKeys     map[string]struct{}
 	Route                     *channel.ResolvedRoute
 	ReuseUserMessage          bool
-	// SkipEmbed 将消息向量化推迟到审核屏障通过之后。
-	SkipEmbed bool
 }
 
 type persistInterruptedMessageGenerationInput struct {
@@ -62,11 +60,9 @@ type persistInterruptedMessageGenerationInput struct {
 	Route                    *channel.ResolvedRoute
 	EffectiveOptions         map[string]any
 	ServerSideToolUsage      map[string]int64
-	// MCPToolUsage 聚合中断前成功的 MCP 调用；错误中断时也需带出已产生的上游费用。
-	MCPToolUsage     []MCPToolUsageItem
-	LLMCallCount     int
-	StartedAt        time.Time
-	ReuseUserMessage bool
+	LLMCallCount             int
+	StartedAt                time.Time
+	ReuseUserMessage         bool
 }
 
 type interruptedMessageGenerationMetrics struct {
@@ -306,14 +302,6 @@ func (s *Service) finishSuccessfulMessageGeneration(ctx context.Context, input p
 	if normalizeBranchReason(input.SendInput.BranchReason) == "default" {
 		s.updateStatefulResponseAsync(ctx, input.SendInput.ConversationID, input.ResponseID, input.StatefulPromptFingerprint)
 	}
-	if input.SkipEmbed {
-		return nil
-	}
-	if input.ReuseUserMessage {
-		s.embedMessagePairAsync(ctx, input.SendInput, nil, input.AssistantMessage)
-	} else {
-		s.embedMessagePairAsync(ctx, input.SendInput, input.UserMessage, input.AssistantMessage)
-	}
 
 	return nil
 }
@@ -321,7 +309,6 @@ func (s *Service) finishSuccessfulMessageGeneration(ctx context.Context, input p
 // persistInterruptedMessageGeneration 在模型调用已经产生可见内容或工具轨迹后失败时，保留本轮 assistant 消息。
 // 显式取消由取消流程单独处理，避免把用户主动停止误标为异常中断。
 // 取消/中断/上游错误产生的部分输出在持久化后
-// 仍受审核屏障约束。
 func (s *Service) persistInterruptedMessageGeneration(ctx context.Context, input persistInterruptedMessageGenerationInput) *SendMessageResult {
 	if !shouldPersistInterruptedMessageGeneration(input) {
 		return nil
@@ -413,7 +400,7 @@ func shouldPersistInterruptedMessageGeneration(input persistInterruptedMessageGe
 	if input.Error == nil || input.UserMessage == nil || input.AssistantMessage == nil {
 		return false
 	}
-	hasRetainedToolTrace := len(input.ToolCallRows) > 0 || len(input.ServerSideToolUsage) > 0 || len(input.MCPToolUsage) > 0
+	hasRetainedToolTrace := len(input.ToolCallRows) > 0 || len(input.ServerSideToolUsage) > 0
 	hasObservedUsage := input.Usage.HasObservedInput() || input.Usage.HasObservedOutput()
 	hasEstimatedCanceledInput := errors.Is(input.Error, ErrMessageGenerationCanceled) &&
 		input.UpstreamCallStarted &&
@@ -548,7 +535,6 @@ func buildInterruptedSendMessageResult(input persistInterruptedMessageGeneration
 		CacheWrite5mTokens:  input.Usage.CacheWrite5mTokens,
 		CacheWrite1hTokens:  input.Usage.CacheWrite1hTokens,
 		ServerSideToolUsage: input.ServerSideToolUsage,
-		MCPToolUsage:        input.MCPToolUsage,
 		LLMCallCount:        input.LLMCallCount,
 		LatencyMS:           metrics.LatencyMS,
 		StartedAt:           input.StartedAt,
@@ -627,17 +613,5 @@ func (s *Service) updateStatefulResponseAsync(ctx context.Context, conversationI
 		bgCtx, cancel := background.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
 		_ = s.repo.UpdateConversationStatefulResponse(bgCtx, conversationID, respID, fingerprint)
-	})
-}
-
-func (s *Service) embedMessagePairAsync(ctx context.Context, input SendMessageInput, userMessage *model.Message, assistantMessage *model.Message) {
-	cfg := s.cfg.Snapshot()
-	if !cfg.EmbeddingEnabled || !cfg.MessageEmbeddingEnabled {
-		return
-	}
-	background.Go(s.logger, "message_pair_embedding", func() {
-		asyncCtx, cancel := background.WithTimeout(ctx, 30*time.Second)
-		defer cancel()
-		s.embedMessagePair(asyncCtx, input.ConversationID, input.UserID, userMessage, assistantMessage)
 	})
 }

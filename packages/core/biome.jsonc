@@ -28,9 +28,7 @@
               "next/navigation": "@deeix/core must not depend on Next.js.",
               "next/headers": "@deeix/core must not depend on Next.js.",
               "expo": "@deeix/core must not depend on Expo.",
-              "expo-secure-store": "@deeix/core must not depend on Expo.",
-              "@tauri-apps/api": "@deeix/core must not depend on Tauri.",
-              "@tauri-apps/plugin-store": "@deeix/core must not depend on Tauri."
+              "expo-secure-store": "@deeix/core must not depend on Expo."
             }
           }
         }

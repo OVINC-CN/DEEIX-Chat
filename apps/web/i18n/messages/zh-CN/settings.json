@@ -5,25 +5,7 @@
   "chat": "对话",
   "models": "模型",
   "subscription": "账单",
-  "about": "关于",
   "navigation": "设置导航",
-  "aboutPage": {
-    "title": "关于",
-    "description": "OVINC Chat 是面向多用户 AI 应用的模型接入与对话运营平台。它将模型目录、多上游路由、参数治理、文件与 RAG、MCP 工具、用量计费、身份安全、审计与运维配置整合到同一套控制面。",
-    "details": "产品信息",
-    "product": "产品",
-    "version": "版本",
-    "console": "控制台",
-    "userConsole": "用户端",
-    "official": "官方",
-    "website": "官网",
-    "repository": "仓库",
-    "social": "X",
-    "blog": "博客",
-    "contact": "联系与支持",
-    "copyright": "© 2026 DEEIX. OVINC Chat.",
-    "license": "代码遵循 Apache License 2.0 授权。"
-  },
   "appearance": "外观",
   "language": "语言",
   "languageDescription": "选择当前浏览器和账户使用的界面语言。",
@@ -163,7 +145,7 @@
     },
     "logoutAllDialog": {
       "title": "登出所有在线设备？",
-      "description": "确认后，此账号在其他浏览器、桌面端或移动设备上的在线会话都会失效。当前设备也会回到登录页。",
+      "description": "确认后，此账号在其他浏览器或移动设备上的在线会话都会失效。当前设备也会回到登录页。",
       "confirm": "确认登出所有设备"
     },
     "deleteDialog": {
@@ -467,44 +449,10 @@
       "cancel": "取消",
       "processing": "处理中"
     },
-    "interval": {
-      "lifetime": "永久",
-      "year": "年",
-      "month": "月"
-    },
-    "currentSubscription": {
-      "title": "当前订阅",
-      "none": "未订阅",
-      "empty": "当前没有可用订阅方案",
-      "subscribe": "订阅"
-    },
-    "periodUsage": {
-      "title": "套餐使用情况",
-      "currentPeriod": "当前计费周期",
-      "used": "已使用 {value}",
-      "total": "总额度 {value}"
-    },
-    "periodOverage": {
-      "title": "超额按量",
-      "balance": "可用余额 {value}"
-    },
-    "entitlements": {
-      "title": "订阅权益",
-      "count": "{count} 段",
-      "current": "当前",
-      "upcoming": "待生效",
-      "range": "{start} - {end}",
-      "credit": "{credit} 额度"
-    },
     "usageBilling": {
       "title": "按量付费",
       "balanceLabel": "账户余额",
-      "totalSpentLabel": "累计花费",
-      "topUp": "充值"
-    },
-    "selfMode": {
-      "title": "计费模式",
-      "value": "自用模式"
+      "totalSpentLabel": "累计花费"
     },
     "activity": {
       "title": "过去一年活跃概览",
@@ -607,77 +555,10 @@
         "amount": "金额"
       }
     },
-    "plans": {
-      "title": "订阅方案",
-      "actions": {
-        "current": "当前方案",
-        "unavailable": "不可用",
-        "renew": "续费",
-        "subscribe": "订阅",
-        "switch": "切换",
-        "upgrade": "升级",
-        "freeBlocked": "基础方案"
-      },
-      "features": {
-        "monthlyCredit": "{credit} 月额度",
-        "freeModelsNotIncluded": "免费模型不计入额度"
-      }
-    },
-    "payment": {
-      "title": "选择支付方式",
-      "renewTitle": "续费订阅",
-      "upgradeTitle": "升级订阅",
-      "description": "确认支付方式后继续。",
-      "renewDescription": "续费会追加当前方案的可用时间。",
-      "renewAfterHigherDescription": "将按该方案续费；当前更高方案权益和额度不变，新方案会在现有更高权益结束后生效。",
-      "upgradeDescription": "升级后更高方案立即生效，未用权益会顺延保留。",
-      "method": "支付方式",
-      "card": "银行卡",
-      "disabled": "未开启",
-      "continue": "继续支付",
-      "epay": {
-        "alipay": "支付宝",
-        "wxpay": "微信支付",
-        "qqpay": "QQ 钱包",
-        "custom": "自定义 · {type}"
-      }
-    },
-    "topUp": {
-      "title": "充值",
-      "description": "输入充值金额并确认支付方式。",
-      "currentBalance": "当前余额 {value}",
-      "amount": "充值金额",
-      "amountAria": "充值金额",
-      "confirm": "充值"
-    },
-    "redemption": {
-      "open": "兑换",
-      "title": "兑换码",
-      "description": "输入管理员提供的兑换码。",
-      "code": "兑换码",
-      "confirm": "兑换"
-    },
     "toasts": {
       "retryLater": "请稍后重试。",
-      "subscriptionLoadFailed": "订阅信息加载失败",
       "usageLogLoadFailed": "调用日志加载失败",
-      "checkoutCreateFailed": "支付创建失败",
-      "checkoutURLMissing": "支付渠道没有返回收银台地址。",
-      "planUpdated": "订阅方案已更新",
-      "subscribeFailed": "订阅失败",
-      "invalidTopUpAmount": "充值金额无效",
-      "invalidTopUpAmountDescription": "请输入大于 0 的美元金额。",
-      "planUnavailable": "套餐不可用",
-      "planUnavailableDescription": "当前套餐没有可用价格，请联系管理员检查计费配置。",
-      "paymentDisabled": "支付渠道未开启",
-      "paymentDisabledDescription": "需要先在后台完成支付配置，才能订阅付费套餐。",
-      "freeSwitchBlocked": "当前有有效订阅权益",
-      "freeSwitchBlockedDescription": "付费权益到期前不能切换到免费方案，可选择续费或订阅其他付费方案。",
-      "noPlanSelected": "未选择套餐",
-      "noPlanSelectedDescription": "请先选择要订阅的套餐。",
-      "invalidRedemptionCode": "请输入兑换码。",
-      "redemptionSucceeded": "兑换成功",
-      "redemptionFailed": "兑换失败"
+      "billingLoadFailed": "账单加载失败"
     }
   },
   "modelsPage": {

@@ -14,27 +14,9 @@ func TestCapabilitiesServerModeEnablesEverything(t *testing.T) {
 	}
 }
 
-func TestCapabilitiesLocalModeKeepsOnlyMetering(t *testing.T) {
-	cfg := Config{LocalMode: true}
-	want := map[string]bool{
-		"multiUser":         false,
-		"registration":      false,
-		"identityProviders": false,
-		"accountSecurity":   false,
-		"announcements":     false,
-		"billingGating":     false,
-		"usageMetering":     true,
-		"contentModeration": false,
-		"sharing":           false,
-	}
-	if got := cfg.Capabilities().Flags(); !reflect.DeepEqual(got, want) {
-		t.Fatalf("local mode capabilities = %v, want %v", got, want)
-	}
-}
-
 // Enabled 的 switch 与 JSON 键名是两份清单；任一方增删而另一方没有跟上都在这里暴露。
 func TestCapabilitiesEnabledMatchesEveryFlag(t *testing.T) {
-	for _, cfg := range []Config{{}, {LocalMode: true}} {
+	for _, cfg := range []Config{{}} {
 		caps := cfg.Capabilities()
 		flags := caps.Flags()
 		if len(flags) == 0 {

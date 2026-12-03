@@ -9,8 +9,6 @@ import {
   MoreHorizontal,
   Pencil,
   RotateCcw,
-  ShieldAlert,
-  SlidersHorizontal,
   Trash2,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -62,7 +60,6 @@ import {
 import { useVirtualTableRows, VirtualTablePaddingRow } from "@/components/ui/virtual-table";
 import type {
   AdminLLMModelAccessScope,
-  AdminLLMModelCbPolicyMode,
   AdminLLMModelDTO,
   AdminLLMModelUpstreamSourceDTO,
   AdminLLMStatus,
@@ -84,10 +81,6 @@ import { cn } from "@/lib/utils";
 import { ModelIcon, resolveModelIconURL, resolveModelIdentity } from "@/entities/model";
 import { useDialogSnapshot } from "@/shared/hooks/use-dialog-snapshot";
 import { isString, parseJSON } from "@/shared/lib/type-guards";
-import {
-  ModelSourceCircuitDialog,
-  type ModelSourceCircuitPayload,
-} from "./models-source-circuit-dialog";
 
 const EXPANDED_ROW_ANIMATION_MS = 220;
 
@@ -208,20 +201,6 @@ function useSourcesReveal(loading: boolean, expanded: boolean) {
   };
 }
 
-function formatCircuitUntil(until: string, locale: string): string {
-  if (!until) return "-";
-  const ts = Number(until);
-  const d = Number.isFinite(ts) && ts > 0 ? new Date(ts * 1000) : new Date(until);
-  if (Number.isNaN(d.getTime())) return until;
-  return new Intl.DateTimeFormat(locale, {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(d);
-}
-
 function ProtocolBadges({ protocols }: { protocols: string[] }) {
   const sortedProtocols = sortProtocolsForDisplay(protocols);
   if (sortedProtocols.length === 0) return <span className="text-muted-foreground">-</span>;
@@ -277,20 +256,13 @@ function SourceStatusText({
   status,
   upstreamStatus,
   upstreamModelStatus,
-  circuitOpen,
-  circuitUntil,
-  circuitScope,
 }: {
   modelStatus: AdminLLMStatus;
   status: AdminLLMStatus;
   upstreamStatus: AdminLLMStatus;
   upstreamModelStatus: AdminLLMStatus;
-  circuitOpen: boolean;
-  circuitUntil: string;
-  circuitScope: "upstream" | "source" | "";
 }) {
   const t = useTranslations("adminModels");
-  const locale = useLocale();
   const inactiveReason =
     modelStatus === "inactive"
       ? t("sources.platformModelInactive")
@@ -299,24 +271,6 @@ function SourceStatusText({
       : upstreamModelStatus === "inactive"
         ? t("sources.upstreamModelInactive")
         : t("status.inactive");
-  if (circuitOpen) {
-    return (
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <ShieldAlert
-            className="size-4 text-destructive"
-            aria-label={t("status.circuitOpen")}
-          />
-        </TooltipTrigger>
-        <TooltipContent side="top" className="text-xs">
-          <div className="space-y-1">
-            <div>{circuitScope === "upstream" ? t("sources.circuitScopeUpstream") : t("sources.circuitScopeSource")}</div>
-            <div>{t("sources.circuitUntil", { time: formatCircuitUntil(circuitUntil, locale) })}</div>
-          </div>
-        </TooltipContent>
-      </Tooltip>
-    );
-  }
   if (modelStatus === "inactive" || status === "inactive" || upstreamStatus === "inactive" || upstreamModelStatus === "inactive") {
     return (
       <Tooltip>
@@ -342,17 +296,10 @@ function SourceStatusText({
 
 type InlineSourceDeleteTarget = InlineSourceTarget;
 
-type InlineSourceCircuitTarget = {
-  modelId: number;
-  policyMode: AdminLLMModelCbPolicyMode;
-  source: AdminLLMModelUpstreamSourceDTO;
-};
-
 type ModelsTableProps = {
   items: AdminLLMModelDTO[];
   loading: boolean;
   batchApplying: boolean;
-  circuitBreakerEnabled: boolean;
   selectedModelIDs: Set<number>;
   onSelectedModelIDsChange: React.Dispatch<React.SetStateAction<Set<number>>>;
   onEdit: (item: AdminLLMModelDTO) => void;
@@ -363,14 +310,12 @@ type ModelsTableProps = {
   onDelete: (item: AdminLLMModelDTO) => void;
   onTestModel?: (item: AdminLLMModelDTO) => void;
   onTestSource?: (source: AdminLLMModelUpstreamSourceDTO) => void;
-  onRefreshModels?: () => void;
   onSourceAvailabilityChange?: (modelID: number, previousAvailable: boolean, nextAvailable: boolean) => void;
   onSourceDeleteChange?: (modelID: number, source: AdminLLMModelUpstreamSourceDTO, deleted: boolean) => void;
 };
 
 type ModelTableRowProps = {
   item: AdminLLMModelDTO;
-  circuitBreakerEnabled: boolean;
   selected: boolean;
   expanded: boolean;
   opening: boolean;
@@ -387,8 +332,6 @@ type ModelTableRowProps = {
   onTestModel?: (item: AdminLLMModelDTO) => void;
   onTestSource?: (source: AdminLLMModelUpstreamSourceDTO) => void;
   onInlineStatusToggle: (source: AdminLLMModelUpstreamSourceDTO, modelId: number) => void;
-  onInlineCircuit: (source: AdminLLMModelUpstreamSourceDTO, modelId: number, action: "open" | "reset") => void;
-  onInlineCircuitSettings: (target: InlineSourceCircuitTarget) => void;
   onInlineSourceDeleteRequest: (target: InlineSourceDeleteTarget) => void;
 };
 
@@ -400,7 +343,6 @@ function resolveModelProtocols(item: AdminLLMModelDTO): string[] {
 
 const ModelTableRow = React.memo(function ModelTableRow({
   item,
-  circuitBreakerEnabled,
   selected,
   expanded,
   opening,
@@ -417,8 +359,6 @@ const ModelTableRow = React.memo(function ModelTableRow({
   onTestModel,
   onTestSource,
   onInlineStatusToggle,
-  onInlineCircuit,
-  onInlineCircuitSettings,
   onInlineSourceDeleteRequest,
 }: ModelTableRowProps) {
   const t = useTranslations("adminModels");
@@ -701,9 +641,6 @@ const ModelTableRow = React.memo(function ModelTableRow({
                         status={source.status}
                         upstreamStatus={source.upstreamStatus}
                         upstreamModelStatus={source.upstreamModelStatus}
-                        circuitOpen={circuitBreakerEnabled && source.circuitOpen}
-                        circuitUntil={source.circuitUntil}
-                        circuitScope={source.circuitScope}
                       />
                     </div>
                   </CollapsibleTableCell>
@@ -747,16 +684,6 @@ const ModelTableRow = React.memo(function ModelTableRow({
                               {t("actions.test")}
                             </DropdownMenuItem>
                           ) : null}
-                          <DropdownMenuItem
-                            onSelect={() => onInlineCircuitSettings({
-                              modelId: item.id,
-                              policyMode: item.cbPolicyMode,
-                              source,
-                            })}
-                          >
-                            <SlidersHorizontal className="size-3.5 stroke-1" />
-                            {t("sources.circuitSettings")}
-                          </DropdownMenuItem>
                           {source.status === "active" ? (
                             <DropdownMenuItem onSelect={() => onInlineStatusToggle(source, item.id)}>
                               <CircleOff className="size-3.5 stroke-1" />
@@ -768,19 +695,6 @@ const ModelTableRow = React.memo(function ModelTableRow({
                               {t("sources.enableSource")}
                             </DropdownMenuItem>
                           )}
-                          {circuitBreakerEnabled ? (
-                            source.circuitOpen ? (
-                              <DropdownMenuItem onSelect={() => onInlineCircuit(source, item.id, "reset")}>
-                                <RotateCcw className="size-3.5 stroke-1" />
-                                {t("sources.resetCircuit")}
-                              </DropdownMenuItem>
-                            ) : (
-                              <DropdownMenuItem onSelect={() => onInlineCircuit(source, item.id, "open")}>
-                                <CircleOff className="size-3.5 stroke-1" />
-                                {t("sources.openCircuit")}
-                              </DropdownMenuItem>
-                            )
-                          ) : null}
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
                             variant="destructive"
@@ -817,7 +731,6 @@ export function ModelsTable({
   items,
   loading,
   batchApplying,
-  circuitBreakerEnabled,
   selectedModelIDs,
   onSelectedModelIDsChange,
   onEdit,
@@ -828,7 +741,6 @@ export function ModelsTable({
   onDelete,
   onTestModel,
   onTestSource,
-  onRefreshModels,
   onSourceAvailabilityChange,
   onSourceDeleteChange,
 }: ModelsTableProps) {
@@ -839,20 +751,14 @@ export function ModelsTable({
   const [collapsingRows, setCollapsingRows] = React.useState<Set<number>>(new Set());
   const [deleteSourceTarget, setDeleteSourceTarget] = React.useState<InlineSourceDeleteTarget | null>(null);
   const stableDeleteSourceTarget = useDialogSnapshot(deleteSourceTarget);
-  const [circuitTarget, setCircuitTarget] = React.useState<InlineSourceCircuitTarget | null>(null);
   const {
     inlineSources,
     deleteSourcePending,
-    circuitPending,
     ensureInlineSources,
-    handleInlineCircuit,
     handleInlineStatusToggle,
-    saveCircuitSettings,
     deleteInlineSource,
   } = useAdminModelsInlineSources({
     items,
-    circuitBreakerEnabled,
-    onRefreshModels,
     onSourceAvailabilityChange,
     onSourceDeleteChange,
   });
@@ -978,15 +884,6 @@ export function ModelsTable({
     [clearCollapseTimer, clearOpenFrame, ensureInlineSources, expandedRows],
   );
 
-  const handleInlineCircuitSettingsSave = React.useCallback(async (payload: ModelSourceCircuitPayload) => {
-    if (!circuitTarget) {
-      return;
-    }
-    if (await saveCircuitSettings(circuitTarget, payload)) {
-      setCircuitTarget(null);
-    }
-  }, [circuitTarget, saveCircuitSettings]);
-
   const handleInlineSourceDelete = React.useCallback(async () => {
     if (!deleteSourceTarget) {
       return;
@@ -1041,7 +938,6 @@ export function ModelsTable({
               <ModelTableRow
                 key={item.id}
                 item={item}
-                circuitBreakerEnabled={circuitBreakerEnabled}
                 selected={selectedModelIDs.has(item.id)}
                 expanded={expandedRows.has(item.id) || collapsingRows.has(item.id)}
                 opening={openingRows.has(item.id)}
@@ -1058,8 +954,6 @@ export function ModelsTable({
                 onTestModel={onTestModel}
                 onTestSource={onTestSource}
                 onInlineStatusToggle={handleInlineStatusToggle}
-                onInlineCircuit={handleInlineCircuit}
-                onInlineCircuitSettings={setCircuitTarget}
                 onInlineSourceDeleteRequest={setDeleteSourceTarget}
               />
             ))
@@ -1101,13 +995,6 @@ export function ModelsTable({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-    <ModelSourceCircuitDialog
-      source={circuitTarget?.source ?? null}
-      policyMode={circuitTarget?.policyMode}
-      pending={circuitPending}
-      onClose={() => setCircuitTarget(null)}
-      onSave={handleInlineCircuitSettingsSave}
-    />
     </>
   );
 }

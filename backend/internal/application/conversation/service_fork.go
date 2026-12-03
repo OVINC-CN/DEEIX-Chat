@@ -67,7 +67,6 @@ func (s *Service) ForkConversationFromMessage(ctx context.Context, userID uint, 
 
 	target := &model.Conversation{
 		UserID:                userID,
-		ProjectID:             conversation.ProjectID,
 		PublicID:              normalizePublicID(uuid.NewString()),
 		Title:                 conversation.Title,
 		LabelsJSON:            conversation.LabelsJSON,
@@ -77,8 +76,6 @@ func (s *Service) ForkConversationFromMessage(ctx context.Context, userID uint, 
 		SessionKey:            uuid.NewString(),
 		MessageCount:          len(path),
 		Status:                "active",
-		ContextPolicy:         buildContextPolicyJSON(s.cfg.Snapshot()),
-		LastCompactedAt:       nil,
 		LastResponseID:        "",
 	}
 	messages := make([]repository.ForkConversationMessage, 0, len(path))
@@ -116,9 +113,6 @@ func (s *Service) ForkConversationFromMessage(ctx context.Context, userID uint, 
 		}
 		return nil, err
 	}
-	target.ProjectPublicID = conversation.ProjectPublicID
-	target.ProjectName = conversation.ProjectName
-	target.ProjectSystemPrompt = conversation.ProjectSystemPrompt
 	return target, nil
 }
 

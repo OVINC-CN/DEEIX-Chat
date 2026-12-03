@@ -7,7 +7,6 @@
     "dev": "turbo run dev",
     "dev:api": "turbo run dev --filter=@deeix/api",
     "dev:web": "turbo run dev --filter=@deeix/web",
-    "dev:desktop": "turbo run dev --filter=@deeix/desktop",
     "build": "turbo run build",
     "check": "turbo run check",
     "test": "turbo run test",

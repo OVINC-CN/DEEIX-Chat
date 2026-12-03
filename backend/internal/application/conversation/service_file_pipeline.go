@@ -30,7 +30,6 @@ func (s *Service) StartBackgroundWorkers(ctx context.Context) {
 	if s.processingSvc != nil {
 		s.processingSvc.StartBackgroundWorkers(ctx)
 	}
-	s.startInMemoryCacheCleanupWorker(ctx)
 	s.startContextArtifactCleanupWorker(ctx)
 }
 
@@ -88,8 +87,6 @@ func (s *Service) GetChatFilePolicy(ctx context.Context, userID uint) (*ChatFile
 		FullContextMaxBytes:    cfg.FileFullContextMaxBytes,
 		FullContextMaxTokens:   cfg.FileFullContextMaxTokens,
 		FullContextPDFMaxPages: cfg.FileFullContextPDFMaxPages,
-		RAGAvailable:           capability.RAGAvailable,
-		RAGAvailabilityReason:  capability.RAGAvailabilityReason,
 		CapabilityMode:         capability.CapabilityMode,
 		FileMode:               fileMode,
 	}, nil

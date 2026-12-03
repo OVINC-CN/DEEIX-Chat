@@ -4,10 +4,6 @@ import {
   listAdminLLMRemoteModels,
   syncAdminLLMUpstreamModels,
 } from "@/features/admin/api";
-import {
-  listPermissionGroups,
-  type PermissionGroup,
-} from "@/features/admin/api/permission-groups";
 import type {
   ImportAdminLLMUpstreamModelsData,
   ImportAdminLLMUpstreamModelsRequest,
@@ -15,13 +11,11 @@ import type {
   SyncAdminLLMUpstreamModelsData,
 } from "@/features/admin/api/llm-types";
 import { resolveAccessToken } from "@/shared/auth/resolve-access-token";
-import { useCapabilities } from "@/shared/capabilities";
 
 type ApplyUpstreamModelSyncInput = {
   allowEmpty: boolean;
   expectedSnapshot: string;
   items: ImportAdminLLMUpstreamModelsRequest["items"];
-  permissionGroupIDs?: number[];
 };
 
 export type ApplyUpstreamModelSyncResult = {
@@ -56,13 +50,9 @@ function throwIfAborted(signal: AbortSignal) {
 }
 
 export function useAdminUpstreamsModelSync(open: boolean, upstreamID: number | null) {
-  const { flags: capabilities } = useCapabilities();
   const [catalog, setCatalog] = React.useState<ListAdminLLMRemoteModelsData | null>(null);
   const [catalogLoading, setCatalogLoading] = React.useState(false);
   const [catalogError, setCatalogError] = React.useState<unknown>(null);
-  const [permissionGroups, setPermissionGroups] = React.useState<PermissionGroup[]>([]);
-  const [permissionGroupsLoading, setPermissionGroupsLoading] = React.useState(false);
-  const [permissionGroupsError, setPermissionGroupsError] = React.useState<unknown>(null);
   const catalogRequestRef = React.useRef<{ controller: AbortController; version: number } | null>(null);
   const catalogRequestVersionRef = React.useRef(0);
   const applyControllerRef = React.useRef<AbortController | null>(null);
@@ -119,37 +109,6 @@ export function useAdminUpstreamsModelSync(open: boolean, upstreamID: number | n
     };
   }, [cancelCatalogRequest, open, reloadCatalog, upstreamID]);
 
-  React.useEffect(() => {
-    if (!open) {
-      setPermissionGroups([]);
-      setPermissionGroupsError(null);
-      setPermissionGroupsLoading(false);
-      return;
-    }
-    const controller = new AbortController();
-    setPermissionGroups([]);
-    setPermissionGroupsError(null);
-    setPermissionGroupsLoading(true);
-    void (async () => {
-      try {
-        const token = await resolveAccessToken();
-        throwIfAborted(controller.signal);
-        const groups = capabilities.multiUser ? await listPermissionGroups(token, controller.signal) : [];
-        if (!controller.signal.aborted) {
-          setPermissionGroups(groups);
-        }
-      } catch (error) {
-        if (!controller.signal.aborted && !isUpstreamModelSyncAbort(error)) {
-          setPermissionGroupsError(error);
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setPermissionGroupsLoading(false);
-        }
-      }
-    })();
-    return () => controller.abort();
-  }, [capabilities.multiUser, open]);
 
   const applySync = React.useCallback(async (input: ApplyUpstreamModelSyncInput): Promise<ApplyUpstreamModelSyncResult> => {
     if (!upstreamID) {
@@ -175,7 +134,6 @@ export function useAdminUpstreamsModelSync(open: boolean, upstreamID: number | n
       try {
         const bindings = await importAdminLLMUpstreamModels(token, upstreamID, {
           items,
-          permissionGroupIDs: input.permissionGroupIDs,
         }, controller.signal);
         throwIfAborted(controller.signal);
         return { catalog: catalogResult, bindings };
@@ -194,9 +152,6 @@ export function useAdminUpstreamsModelSync(open: boolean, upstreamID: number | n
     catalog,
     catalogError,
     catalogLoading,
-    permissionGroups,
-    permissionGroupsError,
-    permissionGroupsLoading,
     reloadCatalog,
     applySync,
   };

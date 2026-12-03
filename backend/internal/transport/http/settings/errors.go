@@ -6,7 +6,6 @@ import "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/apperr"
 // 错误码与文案是前端依赖的 API 契约，改动需同步 apps/web/i18n/messages/*/errors.json。
 var (
 	errDoclingRuntimeServiceUnavailable   = apperr.New("runtime.docling_unavailable", "docling runtime service unavailable")
-	errEmbeddingServiceNotAvailable       = apperr.New("embedding.service_unavailable", "embedding service is not available")
 	errInvalidNamespace                   = apperr.New("settings.invalid_namespace", "invalid namespace")
 	errMineruRuntimeServiceUnavailable    = apperr.New("runtime.mineru_unavailable", "mineru runtime service unavailable")
 	errRapidocrRuntimeServiceUnavailable  = apperr.New("runtime.rapidocr_unavailable", "rapidocr runtime service unavailable")

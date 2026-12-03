@@ -28,7 +28,6 @@ import {
   StatisticsTrendChart,
   StatisticsUserRankingChart,
 } from "./statistics-charts";
-import { AdminModerationStatisticsSection } from "./statistics-moderation";
 import { FeatureGate } from "@/shared/capabilities";
 
 const ALL_MODELS_VALUE = "__all_models__";
@@ -200,7 +199,6 @@ export function AdminStatisticsPage() {
                   <FeatureGate feature="multiUser">
                     <AdminStatisticsSubjectFilter
                       value={statistics.subject}
-                      permissionGroups={statistics.permissionGroups}
                       disabled={statistics.referenceLoading || initialLoading}
                       label={t("filters.subject")}
                       triggerClassName={cn(statistics.subject.type !== "all" && "bg-accent/50")}
@@ -396,11 +394,6 @@ export function AdminStatisticsPage() {
         </div>
       </section>
 
-      <FeatureGate feature="contentModeration">
-        <Separator className="mx-1 my-10" />
-
-        <AdminModerationStatisticsSection />
-      </FeatureGate>
     </div>
   );
 }

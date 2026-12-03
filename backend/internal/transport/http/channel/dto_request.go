@@ -16,11 +16,6 @@ type CreateUpstreamRequest struct {
 	ConnectTimeoutMS     int    `json:"connectTimeoutMS,omitempty"`
 	ReadTimeoutMS        int    `json:"readTimeoutMS,omitempty"`
 	StreamIdleTimeoutMS  int    `json:"streamIdleTimeoutMS,omitempty"`
-	CbFailureThreshold   int    `json:"cbFailureThreshold,omitempty"`
-	CbModelThreshold     int    `json:"cbModelThreshold,omitempty"`
-	CbThresholdLogic     string `json:"cbThresholdLogic,omitempty" binding:"omitempty,oneof=or and"`
-	CbDurationMin        int    `json:"cbDurationMin,omitempty"`
-	CbWindowMin          int    `json:"cbWindowMin,omitempty"`
 	HeadersJSON          string `json:"headersJSON,omitempty" binding:"max=10000"`
 }
 
@@ -37,48 +32,35 @@ type UpdateUpstreamRequest struct {
 	ConnectTimeoutMS     *int     `json:"connectTimeoutMS,omitempty"`
 	ReadTimeoutMS        *int     `json:"readTimeoutMS,omitempty"`
 	StreamIdleTimeoutMS  *int     `json:"streamIdleTimeoutMS,omitempty"`
-	CbFailureThreshold   *int     `json:"cbFailureThreshold,omitempty"`
-	CbModelThreshold     *int     `json:"cbModelThreshold,omitempty"`
-	CbThresholdLogic     *string  `json:"cbThresholdLogic,omitempty" binding:"omitempty,oneof=or and"`
-	CbDurationMin        *int     `json:"cbDurationMin,omitempty"`
-	CbWindowMin          *int     `json:"cbWindowMin,omitempty"`
 	HeadersJSON          *string  `json:"headersJSON,omitempty" binding:"omitempty,max=10000"`
 }
 
 // CreateModelRequest 创建模型请求。
 type CreateModelRequest struct {
-	PlatformModelName  string `json:"platformModelName" binding:"required,min=2,max=128"`
-	Vendor             string `json:"vendor,omitempty" binding:"omitempty,max=64"`
-	DisplayGroupID     uint   `json:"displayGroupID,omitempty"`
-	KindsJSON          string `json:"kindsJSON,omitempty" binding:"omitempty,max=1000"`
-	Icon               string `json:"icon,omitempty" binding:"max=2048"`
-	CapabilitiesJSON   string `json:"capabilitiesJSON,omitempty" binding:"max=10000"`
-	SystemPrompt       string `json:"systemPrompt,omitempty" binding:"max=20000"`
-	AccessScope        string `json:"accessScope,omitempty" binding:"omitempty,oneof=public internal"`
-	Status             string `json:"status,omitempty" binding:"omitempty,oneof=active inactive"`
-	Description        string `json:"description,omitempty" binding:"max=10000"`
-	CbPolicyMode       string `json:"cbPolicyMode,omitempty" binding:"omitempty,oneof=default enforced"`
-	CbFailureThreshold int    `json:"cbFailureThreshold,omitempty" binding:"gte=0"`
-	CbDurationMin      int    `json:"cbDurationMin,omitempty" binding:"gte=0"`
-	CbWindowMin        int    `json:"cbWindowMin,omitempty" binding:"gte=0"`
+	PlatformModelName string `json:"platformModelName" binding:"required,min=2,max=128"`
+	Vendor            string `json:"vendor,omitempty" binding:"omitempty,max=64"`
+	DisplayGroupID    uint   `json:"displayGroupID,omitempty"`
+	KindsJSON         string `json:"kindsJSON,omitempty" binding:"omitempty,max=1000"`
+	Icon              string `json:"icon,omitempty" binding:"max=2048"`
+	CapabilitiesJSON  string `json:"capabilitiesJSON,omitempty" binding:"max=10000"`
+	SystemPrompt      string `json:"systemPrompt,omitempty" binding:"max=20000"`
+	AccessScope       string `json:"accessScope,omitempty" binding:"omitempty,oneof=public internal"`
+	Status            string `json:"status,omitempty" binding:"omitempty,oneof=active inactive"`
+	Description       string `json:"description,omitempty" binding:"max=10000"`
 }
 
 // UpdateModelRequest 更新模型请求。
 type UpdateModelRequest struct {
-	PlatformModelName  *string `json:"platformModelName,omitempty" binding:"omitempty,min=2,max=128"`
-	Vendor             *string `json:"vendor,omitempty" binding:"omitempty,max=64"`
-	DisplayGroupID     *uint   `json:"displayGroupID,omitempty"`
-	KindsJSON          *string `json:"kindsJSON,omitempty" binding:"omitempty,max=1000"`
-	Icon               *string `json:"icon,omitempty" binding:"omitempty,max=2048"`
-	CapabilitiesJSON   *string `json:"capabilitiesJSON,omitempty" binding:"omitempty,max=10000"`
-	SystemPrompt       *string `json:"systemPrompt,omitempty" binding:"omitempty,max=20000"`
-	AccessScope        *string `json:"accessScope,omitempty" binding:"omitempty,oneof=public internal"`
-	Status             *string `json:"status,omitempty" binding:"omitempty,oneof=active inactive"`
-	Description        *string `json:"description,omitempty" binding:"omitempty,max=10000"`
-	CbPolicyMode       *string `json:"cbPolicyMode,omitempty" binding:"omitempty,oneof=default enforced"`
-	CbFailureThreshold *int    `json:"cbFailureThreshold,omitempty" binding:"omitempty,gte=0"`
-	CbDurationMin      *int    `json:"cbDurationMin,omitempty" binding:"omitempty,gte=0"`
-	CbWindowMin        *int    `json:"cbWindowMin,omitempty" binding:"omitempty,gte=0"`
+	PlatformModelName *string `json:"platformModelName,omitempty" binding:"omitempty,min=2,max=128"`
+	Vendor            *string `json:"vendor,omitempty" binding:"omitempty,max=64"`
+	DisplayGroupID    *uint   `json:"displayGroupID,omitempty"`
+	KindsJSON         *string `json:"kindsJSON,omitempty" binding:"omitempty,max=1000"`
+	Icon              *string `json:"icon,omitempty" binding:"omitempty,max=2048"`
+	CapabilitiesJSON  *string `json:"capabilitiesJSON,omitempty" binding:"omitempty,max=10000"`
+	SystemPrompt      *string `json:"systemPrompt,omitempty" binding:"omitempty,max=20000"`
+	AccessScope       *string `json:"accessScope,omitempty" binding:"omitempty,oneof=public internal"`
+	Status            *string `json:"status,omitempty" binding:"omitempty,oneof=active inactive"`
+	Description       *string `json:"description,omitempty" binding:"omitempty,max=10000"`
 }
 
 // SetModelProtocolsRequest 原子替换平台模型全部来源的协议集合。
@@ -134,46 +116,36 @@ type UpsertUpstreamModelRequest struct {
 	Protocols *[]string `json:"protocols" binding:"required,max=2,unique,dive,min=1,max=64"`
 	KindsJSON string    `json:"kindsJSON,omitempty" binding:"omitempty,max=1000"`
 	// 路由配置字段省略时保留已有协议各自的配置；新增协议使用服务端默认值或现有绑定模板。
-	Status             *string `json:"status,omitempty" binding:"omitempty,oneof=active inactive"`
-	Priority           *int    `json:"priority,omitempty" binding:"omitempty,gt=0"`
-	Weight             *int    `json:"weight,omitempty" binding:"omitempty,gt=0"`
-	Source             *string `json:"source,omitempty" binding:"omitempty,max=64"`
-	CbFailureThreshold *int    `json:"cbFailureThreshold,omitempty" binding:"omitempty,gte=0"`
-	CbDurationMin      *int    `json:"cbDurationMin,omitempty" binding:"omitempty,gte=0"`
-	CbWindowMin        *int    `json:"cbWindowMin,omitempty" binding:"omitempty,gte=0"`
-	HeadersJSON        *string `json:"headersJSON,omitempty" binding:"omitempty,max=10000"`
+	Status      *string `json:"status,omitempty" binding:"omitempty,oneof=active inactive"`
+	Priority    *int    `json:"priority,omitempty" binding:"omitempty,gt=0"`
+	Weight      *int    `json:"weight,omitempty" binding:"omitempty,gt=0"`
+	Source      *string `json:"source,omitempty" binding:"omitempty,max=64"`
+	HeadersJSON *string `json:"headersJSON,omitempty" binding:"omitempty,max=10000"`
 }
 
 // UpdateModelUpstreamSourceRequest 更新模型上游来源请求。
 //
 // 任意字段省略则不变更。
 type UpdateModelUpstreamSourceRequest struct {
-	Protocol           *string `json:"protocol,omitempty" binding:"omitempty,max=64"`
-	Status             *string `json:"status,omitempty" binding:"omitempty,oneof=active inactive"`
-	Priority           *int    `json:"priority,omitempty"`
-	Weight             *int    `json:"weight,omitempty"`
-	CbFailureThreshold *int    `json:"cbFailureThreshold,omitempty" binding:"omitempty,gte=0"`
-	CbDurationMin      *int    `json:"cbDurationMin,omitempty" binding:"omitempty,gte=0"`
-	CbWindowMin        *int    `json:"cbWindowMin,omitempty" binding:"omitempty,gte=0"`
+	Protocol *string `json:"protocol,omitempty" binding:"omitempty,max=64"`
+	Status   *string `json:"status,omitempty" binding:"omitempty,oneof=active inactive"`
+	Priority *int    `json:"priority,omitempty"`
+	Weight   *int    `json:"weight,omitempty"`
 }
 
 // BindModelUpstreamSourceRequest 模型侧新增上游来源绑定请求。
 type BindModelUpstreamSourceRequest struct {
-	UpstreamID         uint   `json:"upstreamID" binding:"required,gt=0"`
-	UpstreamModelID    uint   `json:"upstreamModelID" binding:"required,gt=0"`
-	Protocol           string `json:"protocol,omitempty" binding:"omitempty,max=64"`
-	Status             string `json:"status,omitempty" binding:"omitempty,oneof=active inactive"`
-	Priority           int    `json:"priority,omitempty"`
-	Weight             int    `json:"weight,omitempty"`
-	CbFailureThreshold int    `json:"cbFailureThreshold,omitempty" binding:"gte=0"`
-	CbDurationMin      int    `json:"cbDurationMin,omitempty" binding:"gte=0"`
-	CbWindowMin        int    `json:"cbWindowMin,omitempty" binding:"gte=0"`
+	UpstreamID      uint   `json:"upstreamID" binding:"required,gt=0"`
+	UpstreamModelID uint   `json:"upstreamModelID" binding:"required,gt=0"`
+	Protocol        string `json:"protocol,omitempty" binding:"omitempty,max=64"`
+	Status          string `json:"status,omitempty" binding:"omitempty,oneof=active inactive"`
+	Priority        int    `json:"priority,omitempty"`
+	Weight          int    `json:"weight,omitempty"`
 }
 
 // ImportUpstreamModelsRequest 批量导入上游模型请求。
 type ImportUpstreamModelsRequest struct {
-	Items              []ImportUpstreamModelItemRequest `json:"items" binding:"required,min=1,dive"`
-	PermissionGroupIDs []uint                           `json:"permissionGroupIDs,omitempty"`
+	Items []ImportUpstreamModelItemRequest `json:"items" binding:"required,min=1,dive"`
 }
 
 // ImportUpstreamModelItemRequest 单个导入项请求。

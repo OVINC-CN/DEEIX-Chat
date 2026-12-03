@@ -1,111 +1,22 @@
 "use client";
 
-import { Clock, Layers, Pencil } from "lucide-react";
+import { Clock, Layers, } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
 
-import { Button } from "@/components/ui/button";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import {
-  Table,
-  TableBody,
   TableCell,
-  TableEmptyRow,
-  TableHead,
-  TableHeader,
-  TableLoadingRow,
-  TableRow,
 } from "@/components/ui/table";
-import type { AdminBillingPlanDTO, AdminModelPricingDTO } from "@/features/admin/api/billing-types";
+import type { AdminModelPricingDTO } from "@/features/admin/api/billing-types";
 import { cn } from "@/lib/utils";
 import { WEEKDAY_ORDER, formatRateMultiplier, parseSchedulePricing } from "@/entities/billing";
 import {
-  formatAmountCents,
   parseTieredPricingJSON,
-  formatCreditUSD,
   formatUSD,
   normalizePricingMode,
 } from "@/features/admin/model/billing-settings";
 
-export function PeriodBillingTable({
-  plans,
-  loading,
-  onEdit,
-}: {
-  plans: AdminBillingPlanDTO[];
-  loading: boolean;
-  onEdit: (plan: AdminBillingPlanDTO) => void;
-}) {
-  const t = useTranslations("adminBilling");
-  const initialLoading = loading && plans.length === 0;
-  const showPlans = plans.length > 0;
-
-  return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>{t("plans.tablePlan")}</TableHead>
-          <TableHead>{t("plans.tableDescription")}</TableHead>
-          <TableHead>{t("plans.tablePrice")}</TableHead>
-          <TableHead>{t("plans.tableCredit")}</TableHead>
-          <TableHead stickyEnd className="w-[56px]" />
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {initialLoading ? <TableLoadingRow colSpan={5} /> : null}
-        {!loading && plans.length === 0 ? <TableEmptyRow colSpan={5}>{t("plans.empty")}</TableEmptyRow> : null}
-        {showPlans
-          ? plans.map((plan) => {
-              const defaultPrice = plan.prices.find((item) => item.isDefault) || plan.prices[0];
-              return (
-                <TableRow key={plan.id}>
-                  <TableCell className="py-1.5">
-                    <span className="font-medium text-foreground">{plan.name}</span>
-                  </TableCell>
-                  <TableCell className="max-w-[280px] py-1.5 text-muted-foreground">
-                    <span className="block truncate" title={plan.description || "-"}>
-                      {plan.description || "-"}
-                    </span>
-                  </TableCell>
-                  <TableCell className="py-1.5">
-                    {defaultPrice ? (
-                      <span>
-                        {formatAmountCents(defaultPrice.amountCents, defaultPrice.currency)} / {t(`plans.intervals.${defaultPrice.billingInterval}`)}
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground">-</span>
-                    )}
-                  </TableCell>
-                  <TableCell className="py-1.5">
-                    <span>
-                      {formatCreditUSD(plan.periodCreditUSD)}
-                      <span className="ml-1 text-xs text-muted-foreground">{t("plans.perPeriod")}</span>
-                    </span>
-                  </TableCell>
-                  <TableCell stickyEnd className="w-[56px] py-1.5 text-right">
-                    <div className="flex h-7 items-center justify-end">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-xs"
-                        className="h-7 w-7 text-muted-foreground shadow-none"
-                        onClick={() => onEdit(plan)}
-                        aria-label={t("actions.editPlan")}
-                      >
-                        <Pencil className="size-3.5 stroke-1" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              );
-            })
-          : null}
-      </TableBody>
-    </Table>
-  );
-}
-
-// Prices per million tokens; zero is dimmed so it does not compete with real figures.
 function PriceValue({ value, suffix }: { value: number; suffix?: string }) {
   const zero = !Number.isFinite(value) || value <= 0;
   return (

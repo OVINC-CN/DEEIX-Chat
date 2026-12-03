@@ -137,21 +137,6 @@ func estimatePromptTokens(messages []llm.Message) int64 {
 	return tokens
 }
 
-func buildContextPolicyJSON(cfg config.Config) string {
-	policy := map[string]any{
-		"max_turns":                      cfg.ContextMaxTurns,
-		"compact_enabled":                cfg.ContextCompactEnabled,
-		"context_window_fallback_tokens": cfg.ContextWindowFallbackTokens,
-		"compact_trigger_percent":        cfg.ContextCompactTriggerPercent,
-		"compact_preserve_recent_turns":  cfg.ContextCompactPreserve,
-	}
-	raw, err := json.Marshal(policy)
-	if err != nil {
-		return "{}"
-	}
-	return string(raw)
-}
-
 func inferProvider(platformModelName string) string {
 	code := strings.ToLower(strings.TrimSpace(platformModelName))
 	switch {
@@ -518,20 +503,6 @@ func NormalizeAttachmentKind(kind string, mimeType string) string {
 	return normalizeAttachmentKind(kind, mimeType)
 }
 
-func normalizeToolType(raw string) string {
-	value := strings.ToLower(strings.TrimSpace(raw))
-	switch value {
-	case "function", "function_call", "tool_call":
-		return "function"
-	case "mcp", "mcp_call":
-		return "mcp"
-	case "":
-		return "function"
-	default:
-		return value
-	}
-}
-
 func inferAttachmentKind(mimeType string) string {
 	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(mimeType)), "image/") {
 		return "image"
@@ -621,7 +592,6 @@ type userContextInput struct {
 	Files []AttachmentInput
 	// UnretrievedFiles 是本轮检索过但没有提供任何内容的用户附件，只随本轮发送。
 	UnretrievedFiles    []unretrievedAttachment
-	ImageAnalyses       []imageAttachmentAnalysis
 	RAGChunks           []domainconversation.RAGChunk
 	RAGNotice           string
 	HistoricalArtifacts []domainconversation.ContextArtifact
@@ -629,8 +599,6 @@ type userContextInput struct {
 	Snapshot            *snapshotContext
 	Memory              []domainmemory.UserMemory
 	RecallChunks        []domainconversation.MessageChunk
-	// UIStates 是用户在此前回复的交互式组件里当前设定的状态，只随本轮发送。
-	UIStates []uiStateContextBlock
 }
 
 type snapshotContext struct {
@@ -816,7 +784,6 @@ func injectUserContext(
 	storeProvider appstorage.Provider,
 ) []llm.Message {
 	if len(input.Attachments) == 0 &&
-		len(input.ImageAnalyses) == 0 &&
 		len(input.RAGChunks) == 0 &&
 		strings.TrimSpace(input.RAGNotice) == "" &&
 		len(input.HistoricalArtifacts) == 0 &&
@@ -824,8 +791,7 @@ func injectUserContext(
 		len(input.Memory) == 0 &&
 		len(input.RecallChunks) == 0 &&
 		len(input.Files) == 0 &&
-		len(input.UnretrievedFiles) == 0 &&
-		len(input.UIStates) == 0 {
+		len(input.UnretrievedFiles) == 0 {
 		return messages
 	}
 
@@ -960,7 +926,6 @@ type userContextXML struct {
 	rag       []string
 	ragNotice string
 	recall    []string
-	uiStates  []string
 }
 
 func (x userContextXML) empty() bool {
@@ -972,8 +937,7 @@ func (x userContextXML) empty() bool {
 		len(x.evidence) == 0 &&
 		len(x.rag) == 0 &&
 		strings.TrimSpace(x.ragNotice) == "" &&
-		len(x.recall) == 0 &&
-		len(x.uiStates) == 0
+		len(x.recall) == 0
 }
 
 func buildUserContextXML(input userContextInput) userContextXML {
@@ -982,30 +946,11 @@ func buildUserContextXML(input userContextInput) userContextXML {
 		memory:    formatMemoryContext(input.Memory),
 		files:     formatFallbackFileContext(input.Files),
 		fileMeta:  formatUnretrievedAttachmentContext(input.UnretrievedFiles),
-		images:    formatImageAnalysisContext(input.ImageAnalyses),
 		evidence:  formatHistoricalEvidenceContext(input.HistoricalArtifacts),
 		rag:       formatRAGFileContext(input.RAGChunks),
 		ragNotice: strings.TrimSpace(input.RAGNotice),
 		recall:    formatRecallContext(input.RecallChunks),
-		uiStates:  formatUIStateContext(input.UIStates),
 	}
-}
-
-func formatImageAnalysisContext(analyses []imageAttachmentAnalysis) []string {
-	if len(analyses) == 0 {
-		return nil
-	}
-	items := make([]string, 0, len(analyses))
-	for _, analysis := range analyses {
-		content := strings.TrimSpace(analysis.Content)
-		if content == "" {
-			continue
-		}
-		name := textutil.FirstNonEmpty(analysis.FileName, analysis.FileID, "unknown")
-		toolName := textutil.FirstNonEmpty(analysis.ToolName, "MCP")
-		items = append(items, `<img name="`+xmlEscapeAttr(name)+`" via="`+xmlEscapeAttr(toolName)+`">`+xmlEscapeText(content)+`</img>`)
-	}
-	return items
 }
 
 func formatSnapshotContext(snapshot *snapshotContext) string {
@@ -1165,13 +1110,7 @@ func buildUserContextPrompt(userRequest string, contextXML userContextXML) strin
 		builder.WriteString("\n</recall>")
 	}
 	// 组件状态放在最后：它描述的是用户此刻的界面，离问题最近。
-	if len(contextXML.uiStates) > 0 {
-		builder.WriteString("\n<ui_state>\n<notice>")
-		builder.WriteString(uiStateContextNotice)
-		builder.WriteString("</notice>\n")
-		builder.WriteString(strings.Join(contextXML.uiStates, "\n"))
-		builder.WriteString("\n</ui_state>")
-	}
+
 	builder.WriteString("\n</ctx>")
 
 	request := strings.TrimSpace(userRequest)
@@ -1199,139 +1138,4 @@ func xmlEscapeAttr(value string) string {
 
 func xmlEscapeText(value string) string {
 	return xmlTextReplacer.Replace(value)
-}
-
-// filterMemoriesByScope 按 scope 过滤记忆列表。
-func filterMemoriesByScope(memories []domainmemory.UserMemory, scopes ...string) []domainmemory.UserMemory {
-	scopeSet := make(map[string]struct{}, len(scopes))
-	for _, s := range scopes {
-		scopeSet[s] = struct{}{}
-	}
-	result := make([]domainmemory.UserMemory, 0, len(memories))
-	for _, m := range memories {
-		if _, ok := scopeSet[m.Scope]; ok {
-			result = append(result, m)
-		}
-	}
-	return result
-}
-
-// selectRelevantMemories 从记忆列表中按关键词相关性选出最多 topK 条。
-// 无向量服务时使用关键词匹配作为后备策略：key 或 value 命中查询词即认为相关。
-func selectRelevantMemories(memories []domainmemory.UserMemory, query string, topK int) []domainmemory.UserMemory {
-	if len(memories) == 0 || topK <= 0 {
-		return nil
-	}
-	if len(memories) <= topK {
-		return memories
-	}
-
-	// 查询词命中的记忆优先注入上下文，降低无关长期记忆对回答的干扰。
-	queryLower := strings.ToLower(strings.TrimSpace(query))
-	words := strings.Fields(queryLower)
-
-	type scored struct {
-		m     domainmemory.UserMemory
-		score int
-	}
-	items := make([]scored, 0, len(memories))
-	for _, m := range memories {
-		if queryLower == "" || len(words) == 0 {
-			items = append(items, scored{m, 0})
-			continue
-		}
-		combined := strings.ToLower(m.MemoryKey + " " + m.Value)
-		score := 0
-		for _, w := range words {
-			if len(w) >= 2 && strings.Contains(combined, w) {
-				score++
-			}
-		}
-		items = append(items, scored{m, score})
-	}
-
-	// 按分数降序，保持同分时原始顺序（stable）
-	for i := 1; i < len(items); i++ {
-		for j := i; j > 0 && items[j].score > items[j-1].score; j-- {
-			items[j], items[j-1] = items[j-1], items[j]
-		}
-	}
-
-	result := make([]domainmemory.UserMemory, 0, topK)
-	for i := 0; i < topK && i < len(items); i++ {
-		result = append(result, items[i].m)
-	}
-	return result
-}
-
-// selectRelevantUserMemories 优先使用记忆向量检索；不可用或超时后回退到关键词筛选。
-func (s *Service) selectRelevantUserMemories(ctx context.Context, userID uint, query string, memories []domainmemory.UserMemory, topK int) []domainmemory.UserMemory {
-	fallback := selectRelevantMemories(memories, query, topK)
-	if s == nil || s.embeddingSvc == nil || s.memoryRecorder == nil || strings.TrimSpace(query) == "" {
-		return fallback
-	}
-	cfg := s.cfg.Snapshot()
-	if !cfg.EmbeddingEnabled {
-		return fallback
-	}
-	searchCtx, cancel := context.WithTimeout(ctx, semanticRecallDeadline)
-	defer cancel()
-	embeddings, embeddingSignature, err := s.embeddingSvc.EmbedQueriesWithSignature(searchCtx, []string{query})
-	if err != nil || len(embeddings) == 0 {
-		return fallback
-	}
-	matches, err := s.memoryRecorder.SearchUserMemoriesByEmbedding(searchCtx, userID, embeddings[0], embeddingSignature, topK, 0.7)
-	if err != nil || len(matches) == 0 {
-		return fallback
-	}
-
-	allowed := make(map[string]domainmemory.UserMemory, len(memories))
-	for _, memory := range memories {
-		key := strings.TrimSpace(memory.MemoryKey)
-		if key == "" {
-			continue
-		}
-		allowed[key] = memory
-	}
-	result := make([]domainmemory.UserMemory, 0, topK)
-	seen := make(map[string]struct{}, topK)
-	for _, memory := range matches {
-		key := strings.TrimSpace(memory.MemoryKey)
-		item, ok := allowed[key]
-		if !ok {
-			continue
-		}
-		if _, exists := seen[key]; exists {
-			continue
-		}
-		result = append(result, item)
-		seen[key] = struct{}{}
-		if len(result) >= topK {
-			break
-		}
-	}
-	if len(result) == 0 {
-		return fallback
-	}
-	return result
-}
-
-// buildPreferencePrompt 将 scope=preference 的记忆格式化为行为指令型 system 提示。
-func buildPreferencePrompt(memories []domainmemory.UserMemory, maxTokens int) string {
-	if len(memories) == 0 {
-		return ""
-	}
-	var sb strings.Builder
-	sb.WriteString("# prefs\n")
-	tokenCount := tokenestimate.Estimate(sb.String())
-	for _, m := range memories {
-		line := "- " + strings.TrimSpace(m.MemoryKey) + ": " + strings.TrimSpace(m.Value) + "\n"
-		lineTokens := tokenestimate.Estimate(line)
-		if int(tokenCount)+int(lineTokens) > maxTokens {
-			break
-		}
-		sb.WriteString(line)
-		tokenCount += lineTokens
-	}
-	return strings.TrimRight(sb.String(), "\n")
 }

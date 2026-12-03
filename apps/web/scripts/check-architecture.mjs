@@ -20,10 +20,7 @@ const FEATURE_DOMAINS = {
   announcements: "announcement",
   auth: "auth",
   chat: "chat",
-  desktop: "desktop",
   files: "file",
-  "knowledge-bases": "knowledge-base",
-  library: "library",
   recent: "recent",
   settings: "settings",
   share: "share",
@@ -32,45 +29,12 @@ const FEATURE_DOMAINS = {
 
 // Admin hooks are `use-admin-<section>-<purpose>.ts`. These serve several sections
 // (or the admin shell itself) and so carry no section segment.
-const ADMIN_CROSS_SECTION_HOOKS = new Set(["use-admin-circuit-breaker", "use-admin-provider-bridge-notice"]);
+const ADMIN_CROSS_SECTION_HOOKS = new Set(["use-admin-provider-bridge-notice"]);
 
 const ADMIN_ROUTE_DIR = "app/(app)/(project)/admin";
 const ADMIN_SECTIONS_DIR = "features/admin/components/sections";
 
 const rules = [
-  {
-    // Only the platform layer may talk to the Tauri shell. Everything else goes
-    // through its typed bindings, so the webview's native surface stays auditable.
-    name: "Tauri APIs only under shared/platform/",
-    match: (file) => file.imports.some((specifier) => specifier.startsWith("@tauri-apps/")),
-    allow: (file) => file.path.startsWith("shared/platform/"),
-  },
-  {
-    // The refresh token is write-once from JS. Any read path is a regression of
-    // the desktop credential model (docs/ARCHITECTURE.md §5).
-    name: "no refresh-token read command",
-    match: (file) => /invoke\(\s*["']read_refresh_token["']/.test(file.code),
-    allow: () => false,
-  },
-  {
-    // Server address is pinned in the shell; the web app must not keep its own copy.
-    name: "no localStorage-backed server address",
-    match: (file) => /localStorage\.(get|set)Item\(\s*["'][^"']*api-base-url/.test(file.code),
-    allow: () => false,
-  },
-  {
-    // What the UI offers is decided by the server's capability flags, never by
-    // the platform the client runs on (docs/ARCHITECTURE.md §4). The
-    // admin and settings surfaces are pure feature surfaces, so a platform check
-    // there can only be doing visibility work.
-    name: "feature visibility comes from capabilities, not the platform",
-    match: (file) =>
-      /\bisDesktopApp\(\)/.test(file.code) &&
-      (file.path.startsWith("features/admin/") ||
-        file.path.startsWith("features/settings/") ||
-        file.resolvedImports.includes("shared/capabilities")),
-    allow: () => false,
-  },
   {
     // Every admin section page must be registered in ADMIN_SECTIONS: that table
     // drives both the sidebar and the route guard, so an unregistered section
@@ -118,7 +82,7 @@ const rules = [
   },
   {
     // Files inside a section directory carry the section name as prefix
-    // (`tools/tools-mcp-order-sheet.tsx`), except the section entry
+    // (`models/models-dialog.tsx`), except the section entry
     // `<domain>-<section>.tsx` (`admin-users.tsx`, `settings-account.tsx`).
     // Components shared by several sections live in components/shared/.
     name: "section file prefix",
@@ -332,7 +296,7 @@ function entityCycles() {
   return [...unique.values()].map((cycle) => `entity import cycle ${cycle}`);
 }
 
-// "knowledge-base" -> "KnowledgeBase".
+// "display-group" -> "DisplayGroup".
 function pascalCase(kebab) {
   return kebab
     .split("-")

@@ -5,16 +5,11 @@ import type {
   ActiveConversationRunEvent,
   ActiveConversationRunSnapshot,
   ConversationRunStatusDTO,
-  BatchSetConversationProjectRequest,
-  BatchSetConversationProjectResult,
   ContextArtifactDTO,
   ConversationDefaultModelCandidateDTO,
   ConversationDTO,
   ConversationExportDTO,
   ConversationPreviewMessageDTO,
-  ConversationProjectDTO,
-  ConversationProjectFilter,
-  ConversationProjectStatusFilter,
   ConversationRunDTO,
   ConversationSearchPageDTO,
   ConversationShareDTO,
@@ -22,7 +17,6 @@ import type {
   ConversationStarredFilter,
   ConversationStatusFilter,
   ConversationToolCallDetailDTO,
-  CreateConversationProjectRequest,
   CreateConversationRequest,
   CreateConversationShareRequest,
   DeleteConversationData,
@@ -32,29 +26,24 @@ import type {
   MessageDeleteDTO,
   MessageDTO,
   MessageFeedbackResult,
-  MessageUIStateResult,
   MessageProcessTraceDTO,
   PromptTraceBlockDTO,
   PromptTraceDTO,
   PromptTraceSourceDTO,
   PublicSharedConversationDTO,
   RenameConversationRequest,
-  ReorderConversationProjectsRequest,
   RevokeConversationSharesRequest,
   RevokeConversationSharesResult,
   SendMessageRequest,
   SendMessageResult,
   SetConversationArchiveRequest,
-  SetConversationProjectRequest,
   SetConversationStarRequest,
   SetMessageFeedbackRequest,
-  SetMessageUIStateRequest,
   StreamMessageEvent,
   TemporaryChatMessageRequest,
   TraceBlockDTO,
   TraceEventDTO,
   UpdateConversationLabelsRequest,
-  UpdateConversationProjectRequest,
   UpdateMessageRequest,
 } from "@/shared/api/conversation-types";
 import { ApiError, apiRequest, pathParam } from "@/shared/api/http-client";
@@ -184,9 +173,6 @@ const STREAM_MESSAGE_EVENT_TYPES = [
   "media_status",
   "media_image_delta",
   "completed",
-  "moderation_checking",
-  "moderation_blocked",
-  "compact_done",
   "error",
 ] as const satisfies readonly StreamMessageEvent["type"][];
 
@@ -333,15 +319,6 @@ function handleStreamEvent(event: ParsedStreamEvent, options: ConversationStream
     return null;
   }
 
-  if (event.type === "compact_done") {
-    options.onCompactDone?.({
-      method: event.method,
-      freed_tokens: event.freed_tokens,
-      kept_turns: event.kept_turns,
-      summary_preview: event.summary_preview,
-    });
-    return null;
-  }
 
   if (event.type === "process_update") {
     options.onProcessUpdate?.(event);
@@ -377,17 +354,7 @@ function handleStreamEvent(event: ParsedStreamEvent, options: ConversationStream
     return null;
   }
 
-  if (event.type === "moderation_checking") {
-    options.onModerationChecking?.(event);
-    return null;
-  }
 
-  if (event.type === "moderation_blocked") {
-    options.onTerminal?.(event);
-    options.onModerationBlocked?.(event);
-    // Terminal event for blocked rounds; synthetic result is optional.
-    return null;
-  }
 
   if (event.type === "completed") {
     options.onTerminal?.(event);
@@ -417,7 +384,6 @@ type ListConversationsOptions = {
   status?: ConversationStatusFilter;
   starred?: ConversationStarredFilter;
   share?: ConversationShareFilter;
-  project?: ConversationProjectFilter;
   query?: string;
 };
 
@@ -426,15 +392,6 @@ type SearchConversationsOptions = {
   pageSize?: number;
   query?: string;
   signal?: AbortSignal;
-};
-
-type ListConversationProjectsOptions = {
-  status?: ConversationProjectStatusFilter;
-};
-
-type DeleteConversationProjectOptions = {
-  deleteConversations?: boolean;
-  deleteFiles?: boolean;
 };
 
 type DeleteConversationOptions = {
@@ -456,7 +413,6 @@ export async function listConversations(
   const status = options.status?.trim() || "active";
   const starred = options.starred?.trim() || "all";
   const share = options.share?.trim() || "all";
-  const project = options.project?.trim() || "all";
   const query = options.query?.trim() || "";
   const params = new URLSearchParams({
     page: String(page),
@@ -464,7 +420,6 @@ export async function listConversations(
     status,
     starred,
     share,
-    project,
   });
   if (query) {
     params.set("q", query);
@@ -526,120 +481,6 @@ export async function getConversationDefaultModelCandidate(
     "/api/v1/conversations/default-model-candidate",
     {
       accessToken,
-    },
-    true,
-  );
-}
-
-export async function listConversationProjects(
-  accessToken: string,
-  options: ListConversationProjectsOptions = {},
-): Promise<ConversationProjectDTO[]> {
-  const status = options.status?.trim() || "active";
-  return authedRequest<ConversationProjectDTO[]>(
-    `/api/v1/conversation-projects?status=${encodeURIComponent(status)}`,
-    {
-      accessToken,
-    },
-    true,
-  );
-}
-
-export async function createConversationProject(
-  accessToken: string,
-  payload: CreateConversationProjectRequest,
-): Promise<ConversationProjectDTO> {
-  return authedRequest<ConversationProjectDTO>(
-    "/api/v1/conversation-projects",
-    {
-      method: "POST",
-      accessToken,
-      body: payload,
-    },
-    true,
-  );
-}
-
-export async function updateConversationProject(
-  accessToken: string,
-  projectPublicID: string,
-  payload: UpdateConversationProjectRequest,
-): Promise<ConversationProjectDTO> {
-  return authedRequest<ConversationProjectDTO>(
-    `/api/v1/conversation-projects/${pathParam(projectPublicID)}`,
-    {
-      method: "PATCH",
-      accessToken,
-      body: payload,
-    },
-    true,
-  );
-}
-
-export async function deleteConversationProject(
-  accessToken: string,
-  projectPublicID: string,
-  options: DeleteConversationProjectOptions = {},
-): Promise<DeleteConversationData> {
-  const params = new URLSearchParams();
-  if (options.deleteConversations) {
-    params.set("delete_conversations", "true");
-  }
-  if (options.deleteFiles) {
-    params.set("delete_files", "true");
-  }
-  const query = params.toString();
-  return authedRequest<DeleteConversationData>(
-    `/api/v1/conversation-projects/${pathParam(projectPublicID)}${query ? `?${query}` : ""}`,
-    {
-      method: "DELETE",
-      accessToken,
-    },
-    true,
-  );
-}
-
-export async function reorderConversationProjects(
-  accessToken: string,
-  payload: ReorderConversationProjectsRequest,
-): Promise<ConversationProjectDTO[]> {
-  return authedRequest<ConversationProjectDTO[]>(
-    "/api/v1/conversation-projects/reorder",
-    {
-      method: "POST",
-      accessToken,
-      body: payload,
-    },
-    true,
-  );
-}
-
-export async function setConversationProject(
-  accessToken: string,
-  conversationPublicID: string,
-  payload: SetConversationProjectRequest,
-): Promise<ConversationDTO> {
-  return authedRequest<ConversationDTO>(
-    `/api/v1/conversations/${pathParam(conversationPublicID)}/project`,
-    {
-      method: "PATCH",
-      accessToken,
-      body: payload,
-    },
-    true,
-  );
-}
-
-export async function batchSetConversationProject(
-  accessToken: string,
-  payload: BatchSetConversationProjectRequest,
-): Promise<BatchSetConversationProjectResult> {
-  return authedRequest<BatchSetConversationProjectResult>(
-    "/api/v1/conversations/project",
-    {
-      method: "POST",
-      accessToken,
-      body: payload,
     },
     true,
   );
@@ -1162,19 +1003,8 @@ export async function resumeMessageGenerationStream(
     return null;
   }
 
-  const { completed, moderationBlocked } = await readConversationStream(response, options);
-  if (moderationBlocked) {
-    throw new ApiError(
-      "content blocked by moderation",
-      response.status,
-      {
-        eventID: moderationBlocked.eventID,
-        direction: moderationBlocked.direction,
-        categories: moderationBlocked.categories,
-      },
-      "content_moderation.blocked",
-    );
-  }
+  const completed = await readConversationStream(response, options);
+
   return completed;
 }
 
@@ -1242,31 +1072,7 @@ export async function deleteConversationMessage(
 
 // Saves the interactive component state of one assistant message. Blocks in the
 // map replace their stored state, `null` clears one, absent blocks are untouched.
-export async function setMessageUIState(
-  accessToken: string,
-  conversationPublicID: string,
-  messagePublicID: string,
-  payload: SetMessageUIStateRequest,
-  { keepalive = false }: { keepalive?: boolean } = {},
-): Promise<MessageUIStateResult> {
-  return authedRequest<MessageUIStateResult>(
-    `/api/v1/conversations/${pathParam(conversationPublicID)}/messages/${pathParam(messagePublicID)}/ui-state`,
-    {
-      method: "PUT",
-      accessToken,
-      body: payload,
-      keepalive,
-    },
-    true,
-  );
-}
 
-export type CompactDoneEvent = {
-  method: string;
-  freed_tokens: number;
-  kept_turns: number;
-  summary_preview: string;
-};
 
 export type ConversationStreamOptions = {
   signal?: AbortSignal;
@@ -1278,39 +1084,27 @@ export type ConversationStreamOptions = {
   onRagSearch?: (message: string) => void;
   onMediaStatus?: (event: Extract<StreamMessageEvent, { type: "media_status" }>) => void;
   onMediaImageDelta?: (event: Extract<StreamMessageEvent, { type: "media_image_delta" }>) => void;
-  onCompactDone?: (event: CompactDoneEvent) => void;
   onProcessUpdate?: (event: Extract<StreamMessageEvent, { type: "process_update" }>) => void;
   onUpstreamThinkDelta?: (event: Extract<StreamMessageEvent, { type: "upstream_think_delta" }>) => void;
   onUsage?: (event: Extract<StreamMessageEvent, { type: "usage" }>) => void;
   onInterrupted?: (event: Extract<StreamMessageEvent, { type: "error" }>) => void;
-  onTerminal?: (event: Extract<StreamMessageEvent, { type: "completed" | "error" | "moderation_blocked" }>) => void;
-  onModerationChecking?: (event: Extract<StreamMessageEvent, { type: "moderation_checking" }>) => void;
-  onModerationBlocked?: (event: Extract<StreamMessageEvent, { type: "moderation_blocked" }>) => void;
-};
-
-type StreamReadResult = {
-  completed: SendMessageResult | null;
-  moderationBlocked: Extract<StreamMessageEvent, { type: "moderation_blocked" }> | null;
+  onTerminal?: (event: Extract<StreamMessageEvent, { type: "completed" | "error" }>) => void;
 };
 
 async function readConversationStream(
   response: Response,
   options: ConversationStreamOptions,
-): Promise<StreamReadResult> {
+): Promise<SendMessageResult | null> {
   if (!response.body) {
-    return { completed: null, moderationBlocked: null };
+    return null;
   }
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
   let completed: SendMessageResult | null = null;
-  let moderationBlocked: Extract<StreamMessageEvent, { type: "moderation_blocked" }> | null = null;
 
   const consumeEvent = (event: ParsedStreamEvent) => {
-    if (event.type === "moderation_blocked") {
-      moderationBlocked = event;
-    }
     const nextCompleted = handleStreamEvent(event, options, response.status);
     if (nextCompleted) {
       completed = nextCompleted;
@@ -1348,7 +1142,7 @@ async function readConversationStream(
     consumeEvent(normalizeStreamEvent(JSON.parse(tail)));
   }
 
-  return { completed, moderationBlocked };
+  return completed;
 }
 
 async function postMessageStream<TPayload>(
@@ -1387,19 +1181,8 @@ async function postMessageStreamRequest(
     throw new ApiError("stream body is empty", response.status);
   }
 
-  const { completed, moderationBlocked } = await readConversationStream(response, options);
-  if (moderationBlocked) {
-    throw new ApiError(
-      "content blocked by moderation",
-      response.status,
-      {
-        eventID: moderationBlocked.eventID,
-        direction: moderationBlocked.direction,
-        categories: moderationBlocked.categories,
-      },
-      "content_moderation.blocked",
-    );
-  }
+  const completed = await readConversationStream(response, options);
+
   if (completed) {
     return completed;
   }

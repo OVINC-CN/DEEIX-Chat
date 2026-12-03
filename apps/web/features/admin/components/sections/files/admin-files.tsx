@@ -5,10 +5,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { useAdminFilesEmbeddingStatus } from "@/features/admin/hooks/use-admin-files-embedding-status";
 import { useAdminFilesSettings } from "@/features/admin/hooks/use-admin-files-settings";
 import {
-  EMBEDDING_MODES,
   EXTRACT_ENGINE_POLICIES,
   isServiceDirty,
   mergeAllowedMIMETypes,
@@ -35,7 +33,6 @@ import {
   SettingsFieldEditor,
   type SettingsFieldServiceRuntime,
 } from "../../shared/settings-runtime-panel";
-import { FilesEmbeddingStatusPanel } from "./files-embedding-status";
 
 function resolveMinerUFileTypeOptionMeta(value: string, label: string, settingsMap: Record<string, string>) {
   const meta = resolveMinerUFileTypeFormats(value, settingsMap["extract.mineru_source"] ?? "").join("/");
@@ -71,15 +68,6 @@ export function AdminFilesPage() {
   const t = useTranslations("adminFiles");
   const tActions = useTranslations("common.actions");
   const {
-    embeddingStatus,
-    embeddingStatusLoading,
-    reindexing,
-    loadEmbeddingStatus,
-    refreshEmbeddingStatus,
-    clearEmbeddingStatus,
-    handleReindex,
-  } = useAdminFilesEmbeddingStatus();
-  const {
     loading,
     saving,
     settingsMap,
@@ -91,7 +79,7 @@ export function AdminFilesPage() {
     handleFieldChange,
     handleSaveAllowedMIMETypes,
     handleSaveGroup,
-  } = useAdminFilesSettings({ loadEmbeddingStatus, clearEmbeddingStatus });
+  } = useAdminFilesSettings();
 
   const resolveServiceRuntime = React.useCallback(
     (name: ServiceName): SettingsFieldServiceRuntime => {
@@ -147,7 +135,6 @@ export function AdminFilesPage() {
     );
   }, [handleSaveAllowedMIMETypes, loading, saving, settingsMap, t]);
 
-  const embeddingEnabled = settingsMap["file.embedding_enabled"] === EMBEDDING_MODES.ON;
 
   return (
     <SettingsPage>
@@ -240,16 +227,6 @@ export function AdminFilesPage() {
                   </AnimatePresence>
                 </SettingsFieldList>
 
-                {group.key === "embedding" && embeddingEnabled && (
-                  <FilesEmbeddingStatusPanel
-                    status={embeddingStatus}
-                    loading={embeddingStatusLoading}
-                    reindexing={reindexing}
-                    disabled={loading || saving}
-                    onReindex={(includeEmpty) => void handleReindex(includeEmpty)}
-                    onStatusRefresh={() => void refreshEmbeddingStatus()}
-                  />
-                )}
               </SettingsSection>
             )}
             {index < SETTINGS_GROUPS.length - 1 ? <SettingsSectionSeparator /> : null}

@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleHelp, Download, Save } from "lucide-react";
+import { CircleHelp, Save } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -16,8 +16,6 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ConversationPromptPresetsSection } from "@/features/admin/components/sections/conversation/conversation-prompt-presets";
-import { useAdminConversationExport } from "@/features/admin/hooks/use-admin-conversation-export";
 import { useAdminConversationSettings } from "@/features/admin/hooks/use-admin-conversation-settings";
 import {
   buildConversationSettingsFields,
@@ -32,7 +30,6 @@ import {
   SettingsFieldInset,
   SettingsFieldItem,
   SettingsFieldList,
-  SettingsFieldRow,
   SettingsPage,
   SettingsSection,
   SettingsSectionSeparator,
@@ -112,6 +109,8 @@ function ModelOptionPolicyPreview({
   );
 }
 
+const PREVIEW_ROW_LIMIT = 5;
+
 function PreviewPathGroup({
   title,
   rows,
@@ -121,6 +120,10 @@ function PreviewPathGroup({
   rows: ModelOptionPreviewRow[];
   emptyText: string;
 }) {
+  const t = useTranslations("adminConversation.preview");
+  const [expanded, setExpanded] = React.useState(false);
+  const listID = React.useId();
+  const visibleRows = expanded ? rows : rows.slice(0, PREVIEW_ROW_LIMIT);
   return (
     <div className="space-y-2 rounded-md bg-muted/30 p-2.5">
       <div className="flex items-center justify-between">
@@ -130,8 +133,8 @@ function PreviewPathGroup({
       {rows.length === 0 ? (
         <p className="text-xs text-muted-foreground">{emptyText}</p>
       ) : (
-        <div className="space-y-1.5">
-          {rows.map((row) => (
+        <div id={listID} className="space-y-1.5">
+          {visibleRows.map((row) => (
             <div key={`${row.scope}-${row.path}-${row.reason}`} className="grid gap-0.5">
               <div className="flex min-w-0 items-center gap-2">
                 <code className="min-w-0 flex-1 truncate text-xs text-foreground">{row.path}</code>
@@ -141,6 +144,19 @@ function PreviewPathGroup({
             </div>
           ))}
         </div>
+      )}
+      {rows.length > PREVIEW_ROW_LIMIT && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-6 px-2 text-xs font-normal text-muted-foreground"
+          aria-controls={listID}
+          aria-expanded={expanded}
+          onClick={() => setExpanded((current) => !current)}
+        >
+          {expanded ? t("collapse") : t("expand", { count: rows.length - PREVIEW_ROW_LIMIT })}
+        </Button>
       )}
     </div>
   );
@@ -222,7 +238,6 @@ function ModelOptionPolicyGuideButton({ t }: { t: (key: string) => string }) {
     ],
     "openai_image_generations": [
       "background",
-      "moderation",
       "n",
       "output_compression",
       "output_format",
@@ -374,7 +389,6 @@ export function AdminConversationPage() {
     dirtyFieldIDs,
     handleSave,
   } = useAdminConversationSettings(conversationSettingsFields);
-  const { exporting, handleExportConversations } = useAdminConversationExport();
 
   const visibleConversationSettingsFields = React.useMemo(
     () => resolveVisibleConversationFields(conversationSettingsFields, settingsMap),
@@ -382,10 +396,6 @@ export function AdminConversationPage() {
   );
   const conversationFields = React.useMemo(
     () => visibleConversationSettingsFields.filter((field) => field.section === "conversation"),
-    [visibleConversationSettingsFields],
-  );
-  const contextManagementFields = React.useMemo(
-    () => visibleConversationSettingsFields.filter((field) => field.section === "contextManagement"),
     [visibleConversationSettingsFields],
   );
   const modelOptionFields = React.useMemo(
@@ -425,7 +435,6 @@ export function AdminConversationPage() {
     [commonT, handleSave, hasDirtyField, loading, saving],
   );
   const modelOptionActions = renderSaveAction(modelOptionFields);
-  const contextManagementActions = renderSaveAction(contextManagementFields);
   const conversationActions = renderSaveAction(conversationFields);
 
   function renderField(
@@ -462,7 +471,7 @@ export function AdminConversationPage() {
         modelOptions={defaultModelOptions}
         onChange={(value) => setSettingsMap((prev) => ({ ...prev, [id]: value }))}
       />
-    ) : id === "chat.conversation_task_model" || id === "chat.compact_task_model" ? (
+    ) : id === "chat.conversation_task_model" ? (
       <TaskModelField
         id={id}
         label={field.label}
@@ -504,17 +513,8 @@ export function AdminConversationPage() {
 
       <SettingsSectionSeparator />
 
-      <SettingsSection title={t("sections.contextManagement")} actions={contextManagementActions}>
-        <SettingsFieldList>
-          {contextManagementFields.map((field, index) => renderField(field, index, { inset: Boolean(field.subgroupKey) }))}
-        </SettingsFieldList>
-      </SettingsSection>
 
-      <SettingsSectionSeparator />
 
-      <ConversationPromptPresetsSection />
-
-      <SettingsSectionSeparator />
 
       <SettingsSection title={t("sections.optionPassthrough")} actions={modelOptionActions}>
         <SettingsFieldList>
@@ -524,29 +524,6 @@ export function AdminConversationPage() {
               animateLayout: false,
             })
             : null}
-        </SettingsFieldList>
-      </SettingsSection>
-
-      <SettingsSectionSeparator />
-
-      <SettingsSection title={t("sections.dataExport")}>
-        <SettingsFieldList>
-          <SettingsFieldItem>
-            <SettingsFieldRow
-              title={t("dataExport.title")}
-              description={t("dataExport.description")}
-            >
-              <Button
-                variant="default"
-                size="sm"
-                disabled={exporting}
-                onClick={handleExportConversations}
-              >
-                <Download className="size-3.5" />
-                {t("dataExport.exportButton")}
-              </Button>
-            </SettingsFieldRow>
-          </SettingsFieldItem>
         </SettingsFieldList>
       </SettingsSection>
     </SettingsPage>

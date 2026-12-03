@@ -35,12 +35,6 @@ const (
 	// defaultHTTPShutdownTimeoutSeconds 是优雅关停排空 in-flight 请求的默认窗口。
 	// 容器编排下应小于 terminationGracePeriodSeconds，为强断兜底与资源释放留余量。
 	defaultHTTPShutdownTimeoutSeconds = 10
-	// DefaultDesktopDownloadURL 是桌面端下载页的默认地址。
-	DefaultDesktopDownloadURL = "https://deeix.com/download"
-	// DefaultPersonalProvidersMaxPerUser 是每个用户可添加的个人模型服务默认上限。
-	DefaultPersonalProvidersMaxPerUser = 10
-	// MaxPersonalProvidersMaxPerUser 是管理员可配置的上限。
-	MaxPersonalProvidersMaxPerUser = 50
 	// DefaultFileFullContextMaxBytes 是全文注入的默认提取文本大小上限（2 MiB）。
 	DefaultFileFullContextMaxBytes int64 = 2 * 1024 * 1024
 
@@ -49,23 +43,13 @@ const (
 	// MinContextWindowFallbackTokens 与 MaxContextWindowFallbackTokens 限制管理员可配置的安全范围。
 	MinContextWindowFallbackTokens = 16_384
 	MaxContextWindowFallbackTokens = 16_000_000
-	// DefaultContextCompactTriggerPercent 在有效输入预算的 80% 处主动压缩。
-	DefaultContextCompactTriggerPercent = 80
-	MinContextCompactTriggerPercent     = 10
-	MaxContextCompactTriggerPercent     = 95
 )
 
-// defaultCORSAllowOrigin 末尾两项是 Tauri 桌面端 webview 的 Origin（macOS/Linux 用 tauri://，Windows 用 http://tauri.localhost）。
-const defaultCORSAllowOrigin = "http://127.0.0.1:8080,http://localhost:8080,tauri://localhost,http://tauri.localhost"
+const defaultCORSAllowOrigin = "http://127.0.0.1:8080,http://localhost:8080"
 
 const (
 	// DefaultTurnstileSiteverifyURL 是 Cloudflare Turnstile 默认校验端点。
 	DefaultTurnstileSiteverifyURL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
-
-	// DefaultMCPMaxSelectedToolsPerMessage 是单次消息可选择 MCP 工具数量的默认值。
-	DefaultMCPMaxSelectedToolsPerMessage = 32
-	// MaxMCPSelectedToolsPerMessage 是运行时配置允许的安全上限，防止一次请求暴露过多工具 schema。
-	MaxMCPSelectedToolsPerMessage = 128
 
 	// EmbeddingDimensionsPolicySend 在 Embedding 请求中携带 dimensions 参数。
 	EmbeddingDimensionsPolicySend = "send"
@@ -111,7 +95,6 @@ func DefaultModelOptionAllowedPathsJSON() string {
   ],
   "openai_image_generations": [
     "background",
-    "moderation",
     "n",
     "output_compression",
     "output_format",
@@ -278,9 +261,8 @@ type yamlConfig struct {
 		ShutdownTimeoutSeconds   int    `yaml:"shutdown_timeout_seconds"`
 	} `yaml:"server"`
 	Security struct {
-		JWTSecret            string `yaml:"jwt_secret"`
-		MCPUserContextSecret string `yaml:"mcp_user_context_secret"`
-		DataEncryptionKey    string `yaml:"data_encryption_key"`
+		JWTSecret         string `yaml:"jwt_secret"`
+		DataEncryptionKey string `yaml:"data_encryption_key"`
 		// DataEncryptionKeysPrevious 是轮换前的旧主密钥，只用于解密存量数据。
 		DataEncryptionKeysPrevious []string `yaml:"data_encryption_keys_previous"`
 		SSRFProtectionEnabled      *bool    `yaml:"ssrf_protection_enabled"`
@@ -289,24 +271,14 @@ type yamlConfig struct {
 		TurnstileSiteverifyURL     string   `yaml:"turnstile_siteverify_url"`
 	} `yaml:"security"`
 	Database struct {
-		Driver   string `yaml:"driver"`
-		Postgres struct {
+		Driver string `yaml:"driver"`
+		MySQL  struct {
 			DSN                string `yaml:"dsn"`
 			MaxOpenConns       int    `yaml:"max_open_conns"`
 			MaxIdleConns       int    `yaml:"max_idle_conns"`
 			ConnMaxLifetimeMin int    `yaml:"conn_max_lifetime_minutes"`
 			ConnMaxIdleTimeMin int    `yaml:"conn_max_idle_time_minutes"`
-		} `yaml:"postgres"`
-		SQLite struct {
-			Path          string `yaml:"path"`
-			DSN           string `yaml:"dsn"`
-			MaxOpenConns  int    `yaml:"max_open_conns"`
-			BusyTimeoutMS int    `yaml:"busy_timeout_ms"`
-			CacheSizeKB   int    `yaml:"cache_size_kb"`
-			MmapSizeBytes int64  `yaml:"mmap_size_bytes"`
-			Synchronous   string `yaml:"synchronous"`
-			TempStore     string `yaml:"temp_store"`
-		} `yaml:"sqlite"`
+		} `yaml:"mysql"`
 		Redis struct {
 			Addr                  string `yaml:"addr"`
 			Username              string `yaml:"username"`
@@ -360,19 +332,14 @@ type yamlConfig struct {
 // 静态字段由 YAML/ENV 加载；动态字段由 settings.RuntimeSettings.ApplyTo 从数据库覆盖。
 type Config struct {
 	// ── 静态配置（YAML/ENV） ──
-	AppName          string
-	Env              string
-	BrandTitle       string
-	BrandShortName   string
-	BrandDescription string
-	BrandLogoURL     string
-	BrandFaviconURL  string
-	HTTPPort         string
-	// HTTPListenAddr 非空时优先于 HTTPPort，形如 "127.0.0.1:0"（本地模式）。
-	HTTPListenAddr string
-	// LocalMode 表示作为桌面 sidecar 运行；LocalDataDir 是其数据目录。
-	LocalMode                    bool
-	LocalDataDir                 string
+	AppName                      string
+	Env                          string
+	BrandTitle                   string
+	BrandShortName               string
+	BrandDescription             string
+	BrandLogoURL                 string
+	BrandFaviconURL              string
+	HTTPPort                     string
 	CORSAllowOrigin              string
 	TrustedProxies               string
 	PublicAPIBaseURL             string
@@ -384,26 +351,17 @@ type Config struct {
 	HTTPMaxHeaderBytes           int
 	HTTPShutdownTimeoutSeconds   int
 	JWTSecret                    string
-	MCPUserContextSecret         string
 	DataEncryptionKey            string
 	DataEncryptionKeysPrevious   []string // 轮换前的旧主密钥，只用于解密
 	SSRFProtectionEnabled        bool
 	SSRFAllowedHosts             string
 	SSRFAllowedCIDRs             string
 	DatabaseDriver               string
-	PostgresDSN                  string
-	PostgresMaxOpenConns         int
-	PostgresMaxIdleConns         int
-	PostgresConnMaxLifetimeMin   int
-	PostgresConnMaxIdleTimeMin   int
-	SQLitePath                   string
-	SQLiteDSN                    string
-	SQLiteMaxOpenConns           int
-	SQLiteBusyTimeoutMS          int
-	SQLiteCacheSizeKB            int
-	SQLiteMmapSizeBytes          int64
-	SQLiteSynchronous            string
-	SQLiteTempStore              string
+	MySQLDSN                     string
+	MySQLMaxOpenConns            int
+	MySQLMaxIdleConns            int
+	MySQLConnMaxLifetimeMin      int
+	MySQLConnMaxIdleTimeMin      int
 	CacheDriver                  string
 	RedisAddr                    string
 	RedisUsername                string
@@ -465,38 +423,24 @@ type Config struct {
 	TurnstileSiteKey             string
 	TurnstileSecretKey           string
 	// 对话配置
-	MaxContextMessages           int
-	ContextMaxTurns              int
-	ContextCompactEnabled        bool
-	UIComponentsEnabled          bool // 是否向模型注入交互式组件目录
-	ContextWindowFallbackTokens  int
-	ContextCompactTriggerPercent int
-	ContextCompactPreserve       int
-	ConversationDefaultModel     string
-	ConversationTaskModel        string
-	ConversationTitlePrompt      string
-	ConversationLabelsPrompt     string
-	DefaultSystemPrompt          string
-	SkillsPrompt                 string
-	ModelOptionPolicyMode        string
-	ModelOptionAllowedPaths      string
-	ModelOptionDeniedPaths       string
+	MaxContextMessages          int
+	ContextWindowFallbackTokens int
+	ConversationDefaultModel    string
+	ConversationTaskModel       string
+	ConversationTitlePrompt     string
+	ConversationLabelsPrompt    string
+	DefaultSystemPrompt         string
+	ModelOptionPolicyMode       string
+	ModelOptionAllowedPaths     string
+	ModelOptionDeniedPaths      string
 	// 知识库配置
 	KnowledgeBaseEnabled bool
-	// 用户自带 Key（个人模型服务）配置
-	PersonalProvidersEnabled      bool   // 是否允许用户添加自己的模型服务
-	PersonalProvidersMaxPerUser   int    // 每个用户最多可添加的服务数
-	PersonalProvidersBlockedHosts string // 禁止接入的域名（逗号或换行分隔；精确匹配，*.example.com 匹配子域名）
-	// 桌面端下载入口配置
-	DesktopDownloadEnabled bool   // 是否在网页端用户菜单展示「下载桌面端」入口
-	DesktopDownloadURL     string // 桌面端下载页地址
 	// 存储配置
 	UserStorageQuotaBytes int64
 	MaxUploadFileBytes    int64
 	MaxMessageFiles       int
 	// 文件处理配置
 	ImageMaxDimension                 int    // 图片缩放最大边长（像素），0 = 不缩放
-	FileFullContextLimitEnabled       bool   // 是否启用全文注入阈值限制
 	FileFullContextMaxBytes           int64  // 文本文件全文注入阈值（字节），超出不注入
 	FileFullContextMaxTokens          int    // 文本文件全文注入阈值（token）
 	FileImageMaxBytes                 int64  // 图片单文件上限（字节）
@@ -564,23 +508,15 @@ type Config struct {
 	RAGTopK                           int    // RAG 检索返回片段数
 	RAGModel                          string // embedding 使用的模型名
 	// chat（补充）
-	RAGEnabled                      bool    // 全局开关：是否允许 RAG 功能
-	RAGMinSimilarity                float64 // RAG 最低相似度阈值
-	RAGTokenBudget                  int     // RAG 注入 token 预算
-	RAGFetchMultiplier              int     // 检索阶段额外抓取倍数，用于过滤后留足候选
-	RAGWaitReadyMS                  int     // 发送时等待 embedding 就绪的最长时间
-	RAGQueryHistoryTurns            int     // 构建 RAG 查询时带入的最近用户轮次
-	RAGRetrievalCacheTTL            int     // RAG 检索缓存 TTL(秒)
-	RAGHybridEnabled                bool    // 是否启用混合检索（BM25+向量）
-	ContextCompactHighlightsPerRole int     // 压缩摘要每个角色保留的亮点条数
-	ContextCompactSnippetChars      int     // 压缩摘要单条片段最大字符数
+	RAGEnabled           bool    // 全局开关：是否允许 RAG 功能
+	RAGMinSimilarity     float64 // RAG 最低相似度阈值
+	RAGTokenBudget       int     // RAG 注入 token 预算
+	RAGFetchMultiplier   int     // 检索阶段额外抓取倍数，用于过滤后留足候选
+	RAGWaitReadyMS       int     // 发送时等待 embedding 就绪的最长时间
+	RAGQueryHistoryTurns int     // 构建 RAG 查询时带入的最近用户轮次
+	RAGRetrievalCacheTTL int     // RAG 检索缓存 TTL(秒)
+	RAGHybridEnabled     bool    // 是否启用混合检索（BM25+向量）
 	// 上下文压缩增强选项
-	CompactLLMEnabled   bool // 是否启用 LLM 语义压缩（4级回退的 Level 2/3）
-	CompactTaskModel    string
-	CompactAsyncEnabled bool   // 是否将压缩移出响应关键路径（异步执行）
-	CompactMaxFailures  int    // LLM 压缩熔断阈值：连续失败次数上限
-	CompactSystemPrompt string // 全量摘要提示词（空串用内置默认值）；支持占位符 {{FROM_TURN}}、{{TO_TURN}}
-	CompactLightPrompt  string // 轻量摘要提示词（空串用内置默认值）；支持占位符 {{FROM_TURN}}、{{TO_TURN}}
 	// Token 预算感知上下文截断
 	ContextTokenBudgetEnabled bool // 是否按 Token 预算截断上下文（替代消息数截断）
 	// 消息历史 Embedding（语义上下文召回）
@@ -589,15 +525,7 @@ type Config struct {
 	ProcessTraceEnabled          bool // 是否启用消息处理轨迹
 	ProcessTracePersistInflight  bool // 是否在流式阶段持久化轨迹
 	ContextArtifactRetentionDays int  // 上下文证据保留天数，<=0 表示不自动过期
-	// MCP 配置
-	MCPEnable                     bool
-	MCPToolTimeoutSeconds         int
-	MCPToolRetryCount             int
-	MCPMaxConcurrentCalls         int
-	MCPMaxSelectedToolsPerMessage int
-	MCPMaxLLMCallsPerRun          int
-	MCPMaxToolCallsPerRun         int
-	MCPToolPrompt                 string
+	MaxLLMCallsPerRun            int
 }
 
 // defaultYAMLPaths 固定读取仓库根目录的 config.yaml。
@@ -632,26 +560,17 @@ func Load() Config {
 		HTTPMaxHeaderBytes:           envOrInt("HTTP_MAX_HEADER_BYTES", yc.Server.MaxHeaderBytes, defaultHTTPMaxHeaderBytes),
 		HTTPShutdownTimeoutSeconds:   envOrInt("HTTP_SHUTDOWN_TIMEOUT_SECONDS", yc.Server.ShutdownTimeoutSeconds, defaultHTTPShutdownTimeoutSeconds),
 		JWTSecret:                    envOr("JWT_SECRET", yc.Security.JWTSecret, defaultJWTSecret),
-		MCPUserContextSecret:         envOr("MCP_USER_CONTEXT_SECRET", yc.Security.MCPUserContextSecret, ""),
 		DataEncryptionKey:            envOr("DATA_ENCRYPTION_KEY", yc.Security.DataEncryptionKey, defaultDataEncryptionKey),
 		DataEncryptionKeysPrevious:   envOrList("DATA_ENCRYPTION_KEYS_PREVIOUS", yc.Security.DataEncryptionKeysPrevious),
 		SSRFProtectionEnabled:        envOrBoolPtr("SSRF_PROTECTION_ENABLED", yc.Security.SSRFProtectionEnabled, false),
 		SSRFAllowedHosts:             envOr("SSRF_ALLOWED_HOSTS", yc.Security.SSRFAllowedHosts, ""),
 		SSRFAllowedCIDRs:             envOr("SSRF_ALLOWED_CIDRS", yc.Security.SSRFAllowedCIDRs, ""),
-		DatabaseDriver:               normalizeDatabaseDriver(envOr("DATABASE_DRIVER", yc.Database.Driver, "postgres")),
-		PostgresDSN:                  normalizePostgresDSN(envOr("POSTGRES_DSN", yc.Database.Postgres.DSN, "host=127.0.0.1 user=deeix_chat password=deeix_chat_dev_2026 dbname=deeix_chat port=5432 sslmode=disable TimeZone=Asia/Shanghai")),
-		PostgresMaxOpenConns:         envOrInt("POSTGRES_MAX_OPEN_CONNS", yc.Database.Postgres.MaxOpenConns, 30),
-		PostgresMaxIdleConns:         envOrInt("POSTGRES_MAX_IDLE_CONNS", yc.Database.Postgres.MaxIdleConns, 10),
-		PostgresConnMaxLifetimeMin:   envOrInt("POSTGRES_CONN_MAX_LIFETIME_MINUTES", yc.Database.Postgres.ConnMaxLifetimeMin, 60),
-		PostgresConnMaxIdleTimeMin:   envOrInt("POSTGRES_CONN_MAX_IDLE_TIME_MINUTES", yc.Database.Postgres.ConnMaxIdleTimeMin, 10),
-		SQLitePath:                   envOrPath("SQLITE_PATH", yc.Database.SQLite.Path, "./data/deeix.db", yc.sourceDir),
-		SQLiteDSN:                    envOr("SQLITE_DSN", yc.Database.SQLite.DSN, ""),
-		SQLiteMaxOpenConns:           envOrInt("SQLITE_MAX_OPEN_CONNS", yc.Database.SQLite.MaxOpenConns, 1),
-		SQLiteBusyTimeoutMS:          envOrInt("SQLITE_BUSY_TIMEOUT_MS", yc.Database.SQLite.BusyTimeoutMS, 5000),
-		SQLiteCacheSizeKB:            envOrInt("SQLITE_CACHE_SIZE_KB", yc.Database.SQLite.CacheSizeKB, 20480),
-		SQLiteMmapSizeBytes:          envOrInt64("SQLITE_MMAP_SIZE_BYTES", yc.Database.SQLite.MmapSizeBytes, 268435456),
-		SQLiteSynchronous:            normalizeSQLiteSynchronous(envOr("SQLITE_SYNCHRONOUS", yc.Database.SQLite.Synchronous, "NORMAL")),
-		SQLiteTempStore:              normalizeSQLiteTempStore(envOr("SQLITE_TEMP_STORE", yc.Database.SQLite.TempStore, "MEMORY")),
+		DatabaseDriver:               normalizeDatabaseDriver(envOr("DATABASE_DRIVER", yc.Database.Driver, "mysql")),
+		MySQLDSN:                     envOr("MYSQL_DSN", yc.Database.MySQL.DSN, "deeix_chat:deeix_chat_dev_2026@tcp(127.0.0.1:3306)/deeix_chat?charset=utf8mb4&parseTime=true"),
+		MySQLMaxOpenConns:            envOrInt("MYSQL_MAX_OPEN_CONNS", yc.Database.MySQL.MaxOpenConns, 30),
+		MySQLMaxIdleConns:            envOrInt("MYSQL_MAX_IDLE_CONNS", yc.Database.MySQL.MaxIdleConns, 10),
+		MySQLConnMaxLifetimeMin:      envOrInt("MYSQL_CONN_MAX_LIFETIME_MINUTES", yc.Database.MySQL.ConnMaxLifetimeMin, 60),
+		MySQLConnMaxIdleTimeMin:      envOrInt("MYSQL_CONN_MAX_IDLE_TIME_MINUTES", yc.Database.MySQL.ConnMaxIdleTimeMin, 10),
 		CacheDriver:                  normalizeCacheDriver(envOr("CACHE_DRIVER", yc.Cache.Driver, "redis")),
 		RedisAddr:                    envOr("REDIS_ADDR", yc.Database.Redis.Addr, "127.0.0.1:6379"),
 		RedisUsername:                envOr("REDIS_USERNAME", yc.Database.Redis.Username, ""),
@@ -712,30 +631,20 @@ func Load() Config {
 		TurnstileSiteKey:                  "",
 		TurnstileSecretKey:                "",
 		MaxContextMessages:                20,
-		ContextMaxTurns:                   48,
-		ContextCompactEnabled:             false,
-		UIComponentsEnabled:               true,
 		ContextWindowFallbackTokens:       DefaultContextWindowFallbackTokens,
-		ContextCompactTriggerPercent:      DefaultContextCompactTriggerPercent,
-		ContextCompactPreserve:            8,
 		ConversationDefaultModel:          "",
 		ConversationTaskModel:             "follow",
 		ConversationTitlePrompt:           "",
 		ConversationLabelsPrompt:          "",
 		DefaultSystemPrompt:               "",
-		SkillsPrompt:                      "",
 		ModelOptionPolicyMode:             "allowlist",
 		ModelOptionAllowedPaths:           DefaultModelOptionAllowedPathsJSON(),
 		ModelOptionDeniedPaths:            DefaultModelOptionDeniedPathsJSON(),
-		KnowledgeBaseEnabled:              true,
-		PersonalProvidersMaxPerUser:       DefaultPersonalProvidersMaxPerUser,
-		DesktopDownloadEnabled:            true,
-		DesktopDownloadURL:                DefaultDesktopDownloadURL,
+		KnowledgeBaseEnabled:              false,
 		UserStorageQuotaBytes:             104857600,
 		MaxUploadFileBytes:                20971520,
 		MaxMessageFiles:                   10,
 		ImageMaxDimension:                 1024,
-		FileFullContextLimitEnabled:       true,
 		FileFullContextMaxBytes:           DefaultFileFullContextMaxBytes,
 		FileFullContextMaxTokens:          65536,
 		FileImageMaxBytes:                 0,
@@ -808,26 +717,13 @@ func Load() Config {
 		RAGWaitReadyMS:                    3000,
 		RAGQueryHistoryTurns:              0,
 		RAGRetrievalCacheTTL:              120,
-		ContextCompactHighlightsPerRole:   6,
-		ContextCompactSnippetChars:        140,
-		CompactLLMEnabled:                 true,
-		CompactTaskModel:                  "follow",
-		CompactAsyncEnabled:               true,
-		CompactMaxFailures:                3,
 		ContextTokenBudgetEnabled:         true,
 		MessageEmbeddingEnabled:           false, // 默认关闭，需要 embedding 服务就绪后开启
 		SemanticContextEnabled:            false,
 		ProcessTraceEnabled:               true,
 		ProcessTracePersistInflight:       true,
 		ContextArtifactRetentionDays:      90,
-		MCPEnable:                         false,
-		MCPToolTimeoutSeconds:             10,
-		MCPToolRetryCount:                 0,
-		MCPMaxConcurrentCalls:             8,
-		MCPMaxSelectedToolsPerMessage:     DefaultMCPMaxSelectedToolsPerMessage,
-		MCPMaxLLMCallsPerRun:              5,
-		MCPMaxToolCallsPerRun:             8,
-		MCPToolPrompt:                     "",
+		MaxLLMCallsPerRun:                 5,
 	}
 }
 
@@ -878,11 +774,7 @@ func (c Config) Validate() error {
 	if strings.TrimSpace(c.CORSAllowOrigin) == "" || strings.TrimSpace(c.CORSAllowOrigin) == "*" {
 		return errors.New("invalid production config: CORS_ALLOW_ORIGIN must be explicitly set (wildcard * is not allowed)")
 	}
-	if c.LocalMode {
-		// 本地 sidecar 只在回环地址上服务，公共 URL 在监听后由实际端口填入；
-		// 其余生产级校验（密钥强度、CORS 白名单）对本地模式同样生效。
-		return nil
-	}
+
 	if err := validatePublicURL(c.PublicAPIBaseURL, "PUBLIC_API_BASE_URL"); err != nil {
 		return err
 	}
@@ -894,23 +786,10 @@ func (c Config) Validate() error {
 }
 
 func (c Config) validateDatabase() error {
-	switch normalizeDatabaseDriver(c.DatabaseDriver) {
-	case "postgres":
-		return nil
-	case "sqlite":
-		if strings.TrimSpace(c.SQLiteDSN) == "" && strings.TrimSpace(c.SQLitePath) == "" {
-			return errors.New("invalid database config: SQLITE_PATH or SQLITE_DSN must be set when DATABASE_DRIVER=sqlite")
-		}
-		if normalizeSQLiteSynchronous(c.SQLiteSynchronous) == "" {
-			return fmt.Errorf("invalid database config: unsupported SQLITE_SYNCHRONOUS %q", c.SQLiteSynchronous)
-		}
-		if normalizeSQLiteTempStore(c.SQLiteTempStore) == "" {
-			return fmt.Errorf("invalid database config: unsupported SQLITE_TEMP_STORE %q", c.SQLiteTempStore)
-		}
-		return nil
-	default:
-		return fmt.Errorf("invalid database config: unsupported DATABASE_DRIVER %q", c.DatabaseDriver)
+	if normalizeDatabaseDriver(c.DatabaseDriver) != "mysql" {
+		return fmt.Errorf("unsupported DATABASE_DRIVER %q", c.DatabaseDriver)
 	}
+	return nil
 }
 
 func (c Config) validateCache() error {
@@ -1038,69 +917,10 @@ func (c Config) IsProduction() bool {
 }
 
 func normalizeDatabaseDriver(value string) string {
-	switch strings.ToLower(strings.TrimSpace(value)) {
-	case "", "postgres", "postgresql", "pg":
-		return "postgres"
-	case "sqlite", "sqlite3":
-		return "sqlite"
-	default:
-		return strings.ToLower(strings.TrimSpace(value))
+	if strings.TrimSpace(value) == "" {
+		return "mysql"
 	}
-}
-
-func normalizePostgresDSN(value string) string {
-	trimmed := strings.TrimSpace(value)
-	if trimmed == "" {
-		return trimmed
-	}
-	if strings.Contains(trimmed, "://") {
-		parsed, err := url.Parse(trimmed)
-		if err != nil || parsed == nil || parsed.RawQuery == "" {
-			return trimmed
-		}
-		parts := strings.Split(parsed.RawQuery, "&")
-		changed := false
-		for index, part := range parts {
-			key, rawValue, ok := strings.Cut(part, "=")
-			if !ok {
-				continue
-			}
-			decodedKey, keyErr := url.QueryUnescape(key)
-			if keyErr != nil || !strings.EqualFold(decodedKey, "timezone") || !strings.Contains(rawValue, "%") {
-				continue
-			}
-			decodedValue, valueErr := url.QueryUnescape(rawValue)
-			if valueErr != nil || strings.TrimSpace(decodedValue) == "" || decodedValue == rawValue {
-				continue
-			}
-			parts[index] = key + "=" + decodedValue
-			changed = true
-		}
-		if !changed {
-			return trimmed
-		}
-		parsed.RawQuery = strings.Join(parts, "&")
-		return parsed.String()
-	}
-
-	parts := strings.Fields(trimmed)
-	changed := false
-	for index, part := range parts {
-		key, rawValue, ok := strings.Cut(part, "=")
-		if !ok || !strings.EqualFold(key, "timezone") || !strings.Contains(rawValue, "%") {
-			continue
-		}
-		decodedValue, err := url.QueryUnescape(rawValue)
-		if err != nil || strings.TrimSpace(decodedValue) == "" || decodedValue == rawValue {
-			continue
-		}
-		parts[index] = key + "=" + decodedValue
-		changed = true
-	}
-	if !changed {
-		return trimmed
-	}
-	return strings.Join(parts, " ")
+	return strings.ToLower(strings.TrimSpace(value))
 }
 
 func normalizeCacheDriver(value string) string {
@@ -1120,28 +940,6 @@ func normalizeOTelExporterOTLPProtocol(value string) string {
 		return "http"
 	default:
 		return "grpc"
-	}
-}
-
-func normalizeSQLiteSynchronous(value string) string {
-	switch strings.ToUpper(strings.TrimSpace(value)) {
-	case "", "NORMAL":
-		return "NORMAL"
-	case "OFF", "FULL", "EXTRA":
-		return strings.ToUpper(strings.TrimSpace(value))
-	default:
-		return ""
-	}
-}
-
-func normalizeSQLiteTempStore(value string) string {
-	switch strings.ToUpper(strings.TrimSpace(value)) {
-	case "", "MEMORY":
-		return "MEMORY"
-	case "DEFAULT", "FILE":
-		return strings.ToUpper(strings.TrimSpace(value))
-	default:
-		return ""
 	}
 }
 
@@ -1226,7 +1024,7 @@ func (c Config) TrustedProxyList() []string {
 }
 
 // TrustedOutboundPolicy 返回部署级集成和可信私网重定向使用的全局 SSRF 白名单策略。
-// 管理员保存的模型、MCP、Embedding 和身份源 endpoint 由对应适配器按精确 origin 局部授权；
+// 管理员保存的模型 和身份源 endpoint 由对应适配器按精确 origin 局部授权；
 // 只有跨 origin 的私网重定向目标需要显式进入全局白名单。
 // 非法白名单在 Config.Validate 阶段阻止启动；此处保守回退为无白名单严格策略。
 func (c Config) TrustedOutboundPolicy() sharedsecurity.OutboundPolicy {

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownUp, Check, DatabaseZap, Funnel, PanelLeftClose, PanelLeftOpen, Plus, Search, SquareDashed, SquareDashedMousePointer, Trash2 } from "lucide-react";
+import { ArrowDownUp, Check, Funnel, PanelLeftClose, PanelLeftOpen, Plus, Search, SquareDashed, SquareDashedMousePointer, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -25,10 +25,8 @@ type SidebarHeaderProps = {
   sortKey: FileSortKey;
   uploading: boolean;
   selectedCount: number;
-  vectorizableSelectedCount: number;
   selectAllDisabled: boolean;
   bulkDeleteDisabled: boolean;
-  vectorizing: boolean;
   onToggleCollapsed: () => void;
   onToggleSearch: () => void;
   onQueryChange: (value: string) => void;
@@ -37,7 +35,6 @@ type SidebarHeaderProps = {
   onSelectLoaded: () => void;
   onClearSelection: () => void;
   onBulkDeleteRequest: () => void;
-  onVectorizeSelected: () => void;
   onUpload: () => void;
 };
 
@@ -49,10 +46,8 @@ export function SidebarHeader({
   sortKey,
   uploading,
   selectedCount,
-  vectorizableSelectedCount,
   selectAllDisabled,
   bulkDeleteDisabled,
-  vectorizing,
   showCollapseButton = true,
   onToggleCollapsed,
   onToggleSearch,
@@ -62,7 +57,6 @@ export function SidebarHeader({
   onSelectLoaded,
   onClearSelection,
   onBulkDeleteRequest,
-  onVectorizeSelected,
   onUpload,
 }: SidebarHeaderProps) {
   const tCommon = useTranslations("common.actions");
@@ -242,19 +236,7 @@ export function SidebarHeader({
               </DropdownMenu>
             </>
           ) : (
-            <>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-7 shrink-0 gap-0.5 px-1 text-xs text-muted-foreground shadow-none hover:bg-muted hover:text-foreground"
-                onClick={onVectorizeSelected}
-                disabled={vectorizing || vectorizableSelectedCount === 0}
-              >
-                <DatabaseZap className="size-3 stroke-1" />
-                {t("actions.vectorize")}
-              </Button>
-              <Button
+            <Button
                 type="button"
                 variant="ghost"
                 size="sm"
@@ -265,7 +247,6 @@ export function SidebarHeader({
                 <Trash2 className="size-3 stroke-1" />
                 {t("actions.delete")}
               </Button>
-            </>
           )}
         </div>
       </div>

@@ -16,7 +16,6 @@ export {
   resolveModelOptionIconUrl,
   resolveModelOptionLabel,
 } from "@/entities/model/lib/model-option-display";
-export { findModelProviderPreset, resolveModelProviderIcon } from "@/entities/model/lib/model-provider-presets";
 export {
   HARD_DENIED_MODEL_OPTION_PATHS,
   MODEL_OPTION_POLICY_PROTOCOLS,
@@ -33,8 +32,6 @@ export {
 export { resolveModelPresentationGroup } from "@/entities/model/lib/model-presentation";
 export {
   isReasoningEffortLevel,
-  type ModelReasoningCapability,
-  parseModelReasoningCapability,
   type ReasoningEffortLevel,
 } from "@/entities/model/lib/model-reasoning";
 export {
@@ -43,9 +40,8 @@ export {
   resolveNativeToolIcon,
 } from "@/entities/model/lib/model-control-icons";
 export {
-  MAX_PINNED_MODEL_CONTROLS,
   MODEL_CONTROL_REASONING_AUTO,
-  MODEL_CONTROL_REASONING_ID,
+  isEditableModelControl,
   MODEL_CONTROL_TOGGLE_OFF,
   MODEL_CONTROL_TOGGLE_ON,
   type ModelControl,

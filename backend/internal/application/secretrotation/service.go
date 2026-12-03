@@ -4,11 +4,11 @@ package secretrotation
 
 import (
 	"context"
-	"errors"
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
-	domainpersonalprovider "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/personalprovider"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/pkg/secretbox"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/repository"
 	"go.uber.org/zap"
@@ -24,16 +24,14 @@ const (
 var secretFields = []repository.SecretField{
 	repository.SecretFieldUpstreamAPIKeys,
 	repository.SecretFieldPersonalProviderAPIKey,
-	repository.SecretFieldMCPAuthToken,
 	repository.SecretFieldIdentityProviderSecret,
 	repository.SecretFieldTOTPSecret,
-	repository.SecretFieldModerationText,
 }
 
 // secretBindings 给出密文绑定到记录的字段的绑定上下文；这些字段必须用同一上下文重新加密。
 var secretBindings = map[repository.SecretField]func(item repository.StoredSecret) string{
 	repository.SecretFieldPersonalProviderAPIKey: func(item repository.StoredSecret) string {
-		return domainpersonalprovider.APIKeyBinding(item.OwnerUserID, item.PublicID)
+		return "personal_provider.api_key:" + strconv.FormatUint(uint64(item.OwnerUserID), 10) + ":" + strings.TrimSpace(item.PublicID)
 	},
 }
 
@@ -127,28 +125,12 @@ func (s *Service) Run(ctx context.Context) {
 	if !record(repository.SecretFieldSystemSetting, s.rotateSettings(ctx)) {
 		return
 	}
-	redemption, withoutPlaintext := s.rotateRedemptionCodes(ctx)
-	if !record(repository.SecretFieldRedemptionCodePlaintext, redemption) {
-		return
-	}
-	imagesExpireAt, err := s.repo.LatestIsolatedImageExpiry(ctx, s.now())
-	if err != nil {
-		abortedFields = append(abortedFields, string(repository.SecretFieldModerationIsolatedImages))
-		s.logger.Error("data_encryption_key_rotation_field_aborted", zap.String("field", string(repository.SecretFieldModerationIsolatedImages)), zap.Error(err))
-	}
-
 	var reasons []string
 	if total.failed > 0 {
 		reasons = append(reasons, fmt.Sprintf("%d record(s) could not be decrypted with any configured key and were left unchanged; see data_encryption_key_rotation_record_failed.", total.failed))
 	}
 	if len(abortedFields) > 0 {
 		reasons = append(reasons, "Some fields stopped on a database error and will be retried at the next startup; see data_encryption_key_rotation_field_aborted.")
-	}
-	if withoutPlaintext > 0 {
-		reasons = append(reasons, fmt.Sprintf("%d redemption code(s) were created before code plaintext was stored and cannot be re-indexed; they can no longer be redeemed once the previous key is removed. Disable or replace them first.", withoutPlaintext))
-	}
-	if imagesExpireAt != nil {
-		reasons = append(reasons, fmt.Sprintf("Isolated content moderation images are not re-encrypted and expire on their own; the last one expires at %s. Keep the previous key until then.", imagesExpireAt.UTC().Format(time.RFC3339)))
 	}
 
 	fields := []zap.Field{
@@ -284,75 +266,4 @@ func (s *Service) rotateSettings(ctx context.Context) fieldResult {
 		}
 	}
 	return result
-}
-
-// rotateRedemptionCodes 重新加密兑换码原文，并用当前主密钥重算查找索引；两者一起写回。
-// 第二个返回值是未保存原文、无法重算索引的早期兑换码数量。
-func (s *Service) rotateRedemptionCodes(ctx context.Context) (fieldResult, int) {
-	var result fieldResult
-	withoutPlaintext := 0
-	var afterID uint
-	for {
-		if err := ctx.Err(); err != nil {
-			result.aborted = err
-			return result, withoutPlaintext
-		}
-		page, err := s.repo.ListRedemptionCodes(ctx, afterID, batchSize)
-		if err != nil {
-			result.aborted = err
-			return result, withoutPlaintext
-		}
-		for _, item := range page {
-			afterID = item.ID
-			if item.CodeEncrypted == "" {
-				withoutPlaintext++
-				continue
-			}
-			if err := s.rotateRedemptionCode(ctx, item, &result); err != nil {
-				result.aborted = err
-				return result, withoutPlaintext
-			}
-		}
-		if len(page) < batchSize {
-			return result, withoutPlaintext
-		}
-	}
-}
-
-// rotateRedemptionCode 的错误语义同 rotateValue：只有数据库错误会返回 error。
-func (s *Service) rotateRedemptionCode(ctx context.Context, item repository.StoredRedemptionCode, result *fieldResult) error {
-	const field = repository.SecretFieldRedemptionCodePlaintext
-	result.scanned++
-	plaintext, current, err := s.keyring.Open(item.CodeEncrypted)
-	if err == nil && len(plaintext) == 0 {
-		err = errors.New("redemption code plaintext is empty")
-	}
-	if err != nil {
-		result.failed++
-		s.logRecordFailed(field, item.ID, result.failed, err)
-		return nil
-	}
-	nextHash := s.keyring.LookupHashes(string(plaintext))[0]
-	if current && item.CodeHash == nextHash {
-		result.current++
-		return nil
-	}
-	nextEncrypted := item.CodeEncrypted
-	if !current {
-		if nextEncrypted, _, err = s.keyring.Reencrypt(item.CodeEncrypted); err != nil {
-			result.failed++
-			s.logRecordFailed(field, item.ID, result.failed, err)
-			return nil
-		}
-	}
-	replaced, err := s.repo.ReplaceRedemptionCode(ctx, item.ID, item, nextHash, nextEncrypted)
-	if err != nil {
-		return err
-	}
-	if replaced {
-		result.reencrypted++
-	} else {
-		result.concurrent++
-	}
-	return nil
 }

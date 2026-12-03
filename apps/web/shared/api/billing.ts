@@ -5,22 +5,12 @@ import type {
   BillingConfigData,
   BillingOverviewData,
   BillingUsageDailyDTO,
-  BillingPlanDTO,
   BillingUsageLedgerDTO,
   BillingUsageMonthlyDTO,
-  CheckoutData,
-  CreateCheckoutRequest,
-  RedeemBillingCodeData,
-  RedeemBillingCodeRequest,
-  SubscribeData,
 } from "@/shared/api/billing-types";
 
 export async function getBillingConfig(accessToken: string): Promise<BillingConfigData> {
   return authedRequest<BillingConfigData>("/api/v1/billing/config", { accessToken }, true);
-}
-
-export async function listBillingPlans(accessToken: string): Promise<BillingPlanDTO[]> {
-  return authedRequest<BillingPlanDTO[]>("/api/v1/billing/plans", { accessToken }, true);
 }
 
 export async function getBillingAccount(accessToken: string): Promise<BillingAccountData> {
@@ -75,30 +65,6 @@ export async function listBillingDailyUsage(
   return authedRequest<BillingUsageDailyDTO[]>(
     `/api/v1/billing/usage/daily${query ? `?${query}` : ""}`,
     { accessToken },
-    true,
-  );
-}
-
-export async function createBillingCheckout(accessToken: string, payload: CreateCheckoutRequest): Promise<CheckoutData> {
-  return authedRequest<CheckoutData>(
-    "/api/v1/billing/payments/checkout",
-    { method: "POST", accessToken, body: payload },
-    true,
-  );
-}
-
-export async function redeemBillingCode(accessToken: string, payload: RedeemBillingCodeRequest): Promise<RedeemBillingCodeData> {
-  return authedRequest<RedeemBillingCodeData>(
-    "/api/v1/billing/redemptions",
-    { method: "POST", accessToken, body: payload },
-    true,
-  );
-}
-
-export async function subscribeBillingPlan(accessToken: string, priceID: number): Promise<SubscribeData> {
-  return authedRequest<SubscribeData>(
-    "/api/v1/billing/subscriptions",
-    { method: "POST", accessToken, body: { priceID: priceID, cycles: 1 } },
     true,
   );
 }

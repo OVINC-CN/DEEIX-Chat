@@ -152,7 +152,7 @@ const PARAMETER_ICONS: Array<[readonly string[], LucideIcon]> = [
   [["background"], PaintBucket],
   [["outputformat", "outputcompression"], FileImage],
   [["partialimages"], Images],
-  [["moderation", "safetysettings"], Shield],
+  [["safetysettings"], Shield],
   [["duration"], Timer],
   [["style"], Palette],
   [["responsemodalities"], Shapes],
@@ -206,6 +206,5 @@ export function resolveNativeToolIcon(toolType: string): LucideIcon {
   if (type.includes("maps")) return MapPin;
   if (type.includes("computer")) return Monitor;
   if (type.includes("advisor")) return Lightbulb;
-  if (type.includes("mcp")) return Plug;
   return Wrench;
 }

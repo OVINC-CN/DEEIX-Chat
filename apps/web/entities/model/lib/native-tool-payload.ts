@@ -73,10 +73,6 @@ function nativeToolDefinitionFromConfig(
     description: config.description || matched?.description || type || key,
     payload: Object.keys(config.payload).length > 0 ? config.payload : (matched?.payload ?? {}),
     defaultEnabled: config.defaultEnabled,
-    billable: matched?.billable ?? false,
-    billingUnit: matched?.billingUnit ?? "",
-    priceNanousd: matched?.priceNanousd ?? 0,
-    priceLabel: matched?.priceLabel ?? "",
     riskLevel: matched?.riskLevel ?? "",
     usageAliases: matched?.usageAliases ?? [],
   };

@@ -141,11 +141,7 @@ export function useChatMediaAttachmentActions({
             processingErrorCode: file.processingErrorCode,
             processingErrorMessage: file.processingErrorMessage,
             extractStatus: file.extractStatus,
-            embedStatus: file.embedStatus,
-            ragReady: false,
-            ragReason: "",
             ocrUsed: false,
-            ragOptOut: file.ragOptOut,
           },
         ];
       });

@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { LogoCarousel, type LogoCarouselLogo } from "@/components/ui/logo-carousel";
 import { Onboarding } from "@/components/ui/onboarding";
 import { SpinnerLabel } from "@/components/ui/spinner";
+import { lobehubIconLabel, lobehubIconURL } from "@/entities/model";
 import { useAuthInitialSecurity } from "@/features/auth/hooks/use-auth-initial-security";
 import {
   DISPLAY_NAME_MAX_LENGTH,
@@ -21,7 +22,6 @@ import { TimeZoneSelect } from "@/shared/components/time-zone-select";
 
 const ADMIN_ONBOARDING_TIPS = [
   "adminTips.upstreams",
-  "adminTips.mcp",
   "adminTips.files",
   "adminTips.context",
   "adminTips.trace",
@@ -37,15 +37,6 @@ const USER_ONBOARDING_TIPS = [
   "userTips.conversation",
   "userTips.twoFactor",
 ];
-
-function titleFromIconSlug(slug: string): string {
-  return slug
-    .replace(/-(brand|brand-color|color|text|text-cn)$/u, "")
-    .split("-")
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
-}
 
 const ONBOARDING_LOGO_ITEMS: LogoCarouselLogo[] = [
   "openai",
@@ -84,8 +75,8 @@ const ONBOARDING_LOGO_ITEMS: LogoCarouselLogo[] = [
   "elevenlabs",
 ].map((slug, index) => ({
   id: `${slug}-${index}`,
-  name: titleFromIconSlug(slug),
-  src: `/vendor/lobehub-icons/${slug}.svg`,
+  name: lobehubIconLabel(slug),
+  src: lobehubIconURL(slug),
 }));
 
 function OnboardingFeatureCarousel({

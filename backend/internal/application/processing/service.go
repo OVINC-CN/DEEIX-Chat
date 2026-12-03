@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	appembedding "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/embedding"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/extraction"
 	domainconversation "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/config"
@@ -20,12 +19,10 @@ import (
 
 const (
 	// DefaultExtractorVersion 是当前文件处理流水线版本标识。
-	DefaultExtractorVersion  = "file-pipeline-v1"
-	fileProcessingMaxRetries = 3
-	defaultProcessingPreview = 280
-	defaultExtractTimeout    = 60 * time.Second
-	// fixedEmbeddingTimeout 与 embedding 服务的单次执行上限一致，停滞巡检依赖该上限。
-	fixedEmbeddingTimeout         = appembedding.JobTimeout
+	DefaultExtractorVersion       = "file-pipeline-v1"
+	fileProcessingMaxRetries      = 3
+	defaultProcessingPreview      = 280
+	defaultExtractTimeout         = 60 * time.Second
 	failurePersistTimeout         = 5 * time.Second
 	processingQueueFailureMessage = "文件处理失败，请稍后重试。"
 	fileProcessingLeaseRenew      = 15 * time.Second
@@ -38,28 +35,26 @@ const (
 
 // FileProcessingStatusDTO 文件处理状态响应数据。
 type FileProcessingStatusDTO struct {
-	FileID              string
-	DetectedMIME        string
-	FileCategory        string
-	ProcessingStatus    string
-	ProcessingReady     bool
-	ExtractStatus       string
-	EmbedStatus         string
-	PreviewText         string
-	OCRUsed             bool
-	RAGReady            bool
-	RAGReason           string
-	ErrorCode           string
-	ErrorMessage        string
-	ExtractChars        int
-	ExtractPages        int
-	ChunkCount          int
-	EmbedError          string
-	CanVectorize        bool
-	VectorizationReason string
-	StartedAt           *time.Time
-	CompletedAt         *time.Time
-	UpdatedAt           time.Time
+	FileID           string
+	DetectedMIME     string
+	FileCategory     string
+	ProcessingStatus string
+	ProcessingReady  bool
+	ExtractStatus    string
+	EmbedStatus      string
+	PreviewText      string
+	OCRUsed          bool
+	RAGReady         bool
+	RAGReason        string
+	ErrorCode        string
+	ErrorMessage     string
+	ExtractChars     int
+	ExtractPages     int
+	ChunkCount       int
+	EmbedError       string
+	StartedAt        *time.Time
+	CompletedAt      *time.Time
+	UpdatedAt        time.Time
 }
 
 // ReadyFileResult 表示等待文件处理完成后的可消费结果。
@@ -79,7 +74,6 @@ type Service struct {
 	repo             repository.FileProcessingStatusRepository
 	cache            repository.FileProcessingQueueRepository
 	extractSvc       *extraction.Service
-	embeddingSvc     *appembedding.Service
 	logger           *zap.Logger
 	extractorVersion string
 	// fallbackSlots 是无队列缓存降级模式下的并发信号量，防止处理 goroutine 无界增长。
@@ -92,7 +86,6 @@ type Dependencies struct {
 	Repository       repository.FileProcessingStatusRepository
 	Cache            repository.FileProcessingQueueRepository
 	ExtractService   *extraction.Service
-	EmbeddingService *appembedding.Service
 	Logger           *zap.Logger
 	ExtractorVersion string
 }
@@ -104,7 +97,6 @@ func NewServiceWithRuntime(deps Dependencies) *Service {
 		repo:             deps.Repository,
 		cache:            deps.Cache,
 		extractSvc:       deps.ExtractService,
-		embeddingSvc:     deps.EmbeddingService,
 		logger:           deps.Logger,
 		extractorVersion: strings.TrimSpace(deps.ExtractorVersion),
 		fallbackSlots:    make(chan struct{}, fallbackProcessingConcurrency),
@@ -121,188 +113,6 @@ func (s *Service) StartBackgroundWorkers(ctx context.Context) {
 		s.logger.Warn("create_file_processing_group_failed", zap.Error(err))
 	}
 	go s.runFileProcessingWorker(ctx, consumerName)
-	if s.embeddingSvc != nil {
-		for workerIndex := range appembedding.WorkerConcurrency {
-			go s.runFileEmbeddingWorker(ctx, fmt.Sprintf("%s-embedding-%d", consumerName, workerIndex))
-		}
-	}
-}
-
-// SubmitFileEmbeddings 将显式向量化任务提交到独立的可恢复队列。
-// 自动向量化开关仅控制上传后的自动触发，不影响此显式操作。
-func (s *Service) SubmitFileEmbeddings(
-	ctx context.Context,
-	userID uint,
-	fileIDs []string,
-) (appembedding.TargetedSubmissionResult, error) {
-	if s == nil || s.embeddingSvc == nil || s.cache == nil {
-		return emptyEmbeddingSubmission(), appembedding.ErrEmbeddingServiceNotConfigured
-	}
-	plan, err := s.embeddingSvc.PlanFiles(ctx, userID, fileIDs)
-	if err != nil {
-		return emptyEmbeddingSubmission(), err
-	}
-	return s.submitEmbeddingPlan(ctx, plan), nil
-}
-
-// SubmitAdminFileEmbeddings 供管理员跨用户重试指定文件的向量化任务，复用同一可恢复队列。
-func (s *Service) SubmitAdminFileEmbeddings(
-	ctx context.Context,
-	fileIDs []string,
-) (appembedding.TargetedSubmissionResult, error) {
-	if s == nil || s.embeddingSvc == nil || s.cache == nil {
-		return emptyEmbeddingSubmission(), appembedding.ErrEmbeddingServiceNotConfigured
-	}
-	plan, err := s.embeddingSvc.PlanAdminFiles(ctx, fileIDs)
-	if err != nil {
-		return emptyEmbeddingSubmission(), err
-	}
-	return s.submitEmbeddingPlan(ctx, plan), nil
-}
-
-func emptyEmbeddingSubmission() appembedding.TargetedSubmissionResult {
-	return appembedding.TargetedSubmissionResult{
-		SubmittedFileIDs: []string{},
-		Skipped:          []appembedding.TargetedFileSkip{},
-	}
-}
-
-// submitEmbeddingPlan 逐项登记并投递已规划的任务；单项失败只影响该文件。
-func (s *Service) submitEmbeddingPlan(ctx context.Context, plan appembedding.TargetedSubmissionPlan) appembedding.TargetedSubmissionResult {
-	result := emptyEmbeddingSubmission()
-	result.Skipped = append(result.Skipped, plan.Skipped...)
-	for _, job := range plan.Jobs {
-		if job.Reprocess {
-			if reason := s.submitReprocessing(ctx, job); reason != "" {
-				result.Skipped = append(result.Skipped, appembedding.TargetedFileSkip{FileID: job.FileID, Reason: reason})
-			} else {
-				result.SubmittedFileIDs = append(result.SubmittedFileIDs, job.FileID)
-			}
-			continue
-		}
-		queued, queueErr := s.embeddingSvc.QueueTargetedJob(ctx, job)
-		if queueErr != nil {
-			result.Skipped = append(result.Skipped, appembedding.TargetedFileSkip{
-				FileID: job.FileID,
-				Reason: appembedding.SkipReasonSubmitFailed,
-			})
-			if s.logger != nil {
-				s.logger.Warn("queue_embedding_state_failed", zap.Uint("user_id", job.UserID), zap.String("file_id", job.FileID), zap.Error(queueErr))
-			}
-			continue
-		}
-		if !queued {
-			result.Skipped = append(result.Skipped, appembedding.TargetedFileSkip{
-				FileID: job.FileID,
-				Reason: appembedding.SkipReasonProcessing,
-			})
-			continue
-		}
-		err := s.cache.EnqueueFileEmbedding(
-			ctx,
-			job.UserID,
-			job.FileID,
-			job.EmbeddingSignature,
-			job.EmbeddingHost,
-		)
-		if err == nil {
-			result.SubmittedFileIDs = append(result.SubmittedFileIDs, job.FileID)
-			continue
-		}
-		if releaseErr := s.embeddingSvc.FailTargetedJob(ctx, job, appembedding.ErrEmbeddingQueueUnavailable); releaseErr != nil && s.logger != nil {
-			s.logger.Warn("release_unqueued_embedding_failed", zap.Uint("user_id", job.UserID), zap.String("file_id", job.FileID), zap.Error(errors.Join(err, releaseErr)))
-		}
-		result.Skipped = append(result.Skipped, appembedding.TargetedFileSkip{
-			FileID: job.FileID,
-			Reason: appembedding.SkipReasonQueueBusy,
-		})
-	}
-	return result
-}
-
-// submitReprocessing 把没有可用文本的文件重置为待处理并投递到文件处理队列，提取结果保存后再向量化。
-// 返回非空的跳过原因表示未提交。
-func (s *Service) submitReprocessing(ctx context.Context, job appembedding.TargetedJob) string {
-	reset, err := s.embeddingSvc.ResetForReprocessing(ctx, job)
-	if err != nil {
-		if s.logger != nil {
-			s.logger.Warn("reset_file_for_reprocessing_failed", zap.Uint("user_id", job.UserID), zap.String("file_id", job.FileID), zap.Error(err))
-		}
-		return appembedding.SkipReasonSubmitFailed
-	}
-	if !reset {
-		// 另一请求已重置并投递，或文件正在提取。
-		return appembedding.SkipReasonProcessing
-	}
-	if err := s.enqueueFileProcessing(ctx, job.UserID, job.FileID, 0, ""); err != nil {
-		fileObj, loadErr := s.repo.GetActiveFileObjectByID(ctx, job.UserID, job.FileID)
-		if loadErr == nil && fileObj != nil {
-			code := "queue_unavailable"
-			if errors.Is(err, repository.ErrFileProcessingQueueFull) {
-				code = "queue_full"
-			}
-			// 投递失败时落为处理失败，文件保持可重试，不会停在 queued。
-			if failErr := s.markFileProcessingFailed(ctx, fileObj, code, HumanizeFileProcessingError(fileObj.FileCategory, code, "")); failErr != nil && s.logger != nil {
-				s.logger.Warn("mark_reprocessing_failed_after_enqueue_error", zap.String("file_id", job.FileID), zap.Error(failErr))
-			}
-		}
-		return appembedding.SkipReasonQueueBusy
-	}
-	return ""
-}
-
-// ReprocessFilesWithoutText 为全平台没有可用文本的文件（处理失败、排队停滞；includeEmpty 时含无文本文件）
-// 重新投递处理流水线，返回提交的文件数。提取结果保存后会为当前向量空间建立索引。
-func (s *Service) ReprocessFilesWithoutText(ctx context.Context, includeEmpty bool) (int, error) {
-	if s == nil || s.embeddingSvc == nil {
-		return 0, appembedding.ErrEmbeddingServiceNotConfigured
-	}
-	if available, reason := s.embeddingSvc.IndexingAvailable(ctx); !available {
-		if reason == "embedding_disabled" || reason == "embedding_model_missing" || reason == "embedding_host_missing" {
-			return 0, appembedding.ErrEmbeddingServiceNotConfigured
-		}
-		return 0, appembedding.ErrEmbeddingServiceUnavailable
-	}
-	const pageSize = 100
-	submitted := 0
-	var afterID uint
-	for {
-		jobs, nextAfterID, err := s.embeddingSvc.PlanReprocessing(ctx, afterID, pageSize, includeEmpty)
-		if err != nil {
-			// 请求时限内没扫完：已提交的文件已转入排队，不会再被扫到，管理员再次触发即可接着处理剩余文件。
-			if submitted > 0 && errors.Is(err, context.DeadlineExceeded) {
-				if s.logger != nil {
-					s.logger.Warn("reprocess_scan_truncated", zap.Int("submitted", submitted))
-				}
-				return submitted, nil
-			}
-			return submitted, err
-		}
-		for _, job := range jobs {
-			if s.submitReprocessing(ctx, job) == "" {
-				submitted++
-			}
-		}
-		if nextAfterID == afterID {
-			return submitted, nil
-		}
-		afterID = nextAfterID
-	}
-}
-
-// ResolveFileVectorizationCapabilities 批量解析文件是否允许显式向量化。
-func (s *Service) ResolveFileVectorizationCapabilities(
-	ctx context.Context,
-	files []domainconversation.FileObject,
-) map[string]appembedding.FileVectorizationCapability {
-	if s == nil || s.embeddingSvc == nil {
-		capabilities := make(map[string]appembedding.FileVectorizationCapability, len(files))
-		for i := range files {
-			capabilities[files[i].FileID] = appembedding.FileVectorizationCapability{Reason: "embedding_service_unavailable"}
-		}
-		return capabilities
-	}
-	return s.embeddingSvc.ResolveFileVectorizationCapabilities(ctx, files)
 }
 
 // InitializeUploadedFile 初始化新上传文件的处理状态。
@@ -398,23 +208,9 @@ func (s *Service) processFile(
 		); err != nil {
 			return true, err
 		}
-		// 图片不提取文本，但协议支持图片输入时仍可按原图建立索引；显式重新处理登记的请求必须在这里完成，
-		// 否则会一直停在排队中。
-		if hasEmbeddingRequest(*fileObj) {
-			embedCtx, cancel := context.WithTimeout(ctx, fixedEmbeddingTimeout)
-			defer cancel()
-			if err := s.embeddingSvc.EmbedAfterReprocessing(embedCtx, *fileObj); err != nil && s.logger != nil {
-				s.logger.Warn("embed_reprocessed_image_failed", zap.Uint("user_id", fileObj.UserID), zap.String("file_id", fileObj.FileID), zap.Error(err))
-			}
-		}
 		return true, nil
 	}
 	return true, s.processClaimedFile(ctx, fileObj, attemptID)
-}
-
-// hasEmbeddingRequest 判断文件上是否登记了显式重新处理留下的向量化请求（embed_status=queued 且带签名）。
-func hasEmbeddingRequest(fileObj domainconversation.FileObject) bool {
-	return fileObj.EmbedStatus == domainconversation.FileSubprocessStatusQueued && strings.TrimSpace(fileObj.EmbedSignature) != ""
 }
 
 func (s *Service) readyWithoutExtractionState(
@@ -445,7 +241,7 @@ func (s *Service) processClaimedFile(
 ) error {
 	cfg := s.snapshot()
 	extractTimeout := resolveProcessingExtractTimeout(cfg, fileObj.FileCategory)
-	runCtx, cancel := context.WithTimeout(ctx, extractTimeout+fixedEmbeddingTimeout)
+	runCtx, cancel := context.WithTimeout(ctx, extractTimeout)
 	defer cancel()
 
 	startedAt := time.Now()
@@ -475,92 +271,6 @@ func (s *Service) processClaimedFile(
 	}
 	now := time.Now()
 	preview := textutil.CompactSnippet(extractResult.Text, defaultProcessingPreview)
-	ragAvailable, ragReason := s.embeddingSvc.Available(runCtx)
-	indexingAvailable, _ := s.embeddingSvc.IndexingAvailable(runCtx)
-	resultRAGReady := false
-	resultRAGReason := "not_applicable"
-	if supportsRAG(fileObj.FileCategory) {
-		resultRAGReady = ragAvailable
-		if ragAvailable {
-			resultRAGReason = "embedding_pending"
-		} else {
-			resultRAGReason = ragReason
-		}
-	}
-	// 显式重新处理会在文件行上登记向量化请求（embed_status=queued）：即使关闭了上传后自动向量化也要完成；
-	// 向量服务不可用时也交给 EmbedAfterReprocessing，把请求落为失败而不是一直停在排队中。
-	embedRequested := hasEmbeddingRequest(*fileObj)
-	shouldEmbed := supportsRAG(fileObj.FileCategory) &&
-		(embedRequested || (indexingAvailable && s.embeddingSvc.ShouldTrigger(*fileObj)))
-	nextProcessingStatus := "ready"
-	if shouldEmbed {
-		nextProcessingStatus = "embedding"
-	}
-	if err = s.updateClaimedFileProcessingState(runCtx, attemptID, &domainconversation.FileObjectProcessing{
-		FileObjectID:       fileObj.ID,
-		UserID:             fileObj.UserID,
-		DetectedMIME:       fileObj.DetectedMIME,
-		FileCategory:       fileObj.FileCategory,
-		ProcessingStatus:   nextProcessingStatus,
-		ProcessingReady:    true,
-		ExtractStatus:      "ready",
-		ExtractEngine:      extractResult.Engine,
-		ExtractStoragePath: extractPath,
-		ExtractChars:       len([]rune(extractResult.Text)),
-		ExtractPages:       extractResult.PageCount,
-		PageCount:          extractResult.PageCount,
-		PreviewText:        preview,
-		OCRUsed:            extractResult.OCRUsed,
-		RAGReady:           resultRAGReady,
-		RAGReason:          resultRAGReason,
-		ExtractorVersion:   s.version(),
-		StartedAt:          &startedAt,
-		CompletedAt:        &now,
-		ExtractedAt:        &now,
-	}); err != nil {
-		return err
-	}
-
-	if shouldEmbed {
-		embedCtx, embedCancel := context.WithTimeout(runCtx, fixedEmbeddingTimeout)
-		var embedErr error
-		if embedRequested {
-			embedErr = s.embeddingSvc.EmbedAfterReprocessing(embedCtx, *fileObj)
-		} else {
-			embedErr = s.embeddingSvc.ProcessFile(embedCtx, *fileObj)
-		}
-		embedCancel()
-		if embedErr != nil {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			return s.updateClaimedFileProcessingState(runCtx, attemptID, &domainconversation.FileObjectProcessing{
-				FileObjectID:       fileObj.ID,
-				UserID:             fileObj.UserID,
-				DetectedMIME:       fileObj.DetectedMIME,
-				FileCategory:       fileObj.FileCategory,
-				ProcessingStatus:   "ready",
-				ProcessingReady:    true,
-				ExtractStatus:      "ready",
-				ExtractEngine:      extractResult.Engine,
-				ExtractStoragePath: extractPath,
-				ExtractChars:       len([]rune(extractResult.Text)),
-				ExtractPages:       extractResult.PageCount,
-				PageCount:          extractResult.PageCount,
-				PreviewText:        preview,
-				OCRUsed:            extractResult.OCRUsed,
-				RAGReady:           false,
-				RAGReason:          "embed_failed",
-				ErrorCode:          "embed_failed",
-				ErrorMessage:       appembedding.ErrorSummary(embedErr),
-				ExtractorVersion:   s.version(),
-				StartedAt:          &startedAt,
-				CompletedAt:        &now,
-				ExtractedAt:        &now,
-			})
-		}
-	}
-
 	if err = s.updateClaimedFileProcessingState(runCtx, attemptID, &domainconversation.FileObjectProcessing{
 		FileObjectID:       fileObj.ID,
 		UserID:             fileObj.UserID,
@@ -576,23 +286,16 @@ func (s *Service) processClaimedFile(
 		PageCount:          extractResult.PageCount,
 		PreviewText:        preview,
 		OCRUsed:            extractResult.OCRUsed,
-		RAGReady:           ragAvailable && supportsRAG(fileObj.FileCategory),
-		RAGReason: func() string {
-			if !supportsRAG(fileObj.FileCategory) {
-				return "not_applicable"
-			}
-			if ragAvailable {
-				return "ready"
-			}
-			return ragReason
-		}(),
-		ExtractorVersion: s.version(),
-		StartedAt:        &startedAt,
-		CompletedAt:      &now,
-		ExtractedAt:      &now,
+		RAGReady:           false,
+		RAGReason:          "not_applicable",
+		ExtractorVersion:   s.version(),
+		StartedAt:          &startedAt,
+		CompletedAt:        &now,
+		ExtractedAt:        &now,
 	}); err != nil {
 		return err
 	}
+
 	return nil
 }
 
@@ -609,10 +312,6 @@ func (s *Service) GetFileProcessingStatus(ctx context.Context, userID uint, file
 		return nil, ErrFileNotFound
 	}
 	result := fileProcessingStatusFromFileObject(fileObj)
-	if capability, ok := s.ResolveFileVectorizationCapabilities(ctx, []domainconversation.FileObject{*fileObj})[fileObj.FileID]; ok {
-		result.CanVectorize = capability.CanVectorize
-		result.VectorizationReason = capability.Reason
-	}
 	return &result, nil
 }
 
@@ -643,15 +342,10 @@ func (s *Service) GetFileProcessingStatuses(ctx context.Context, userID uint, fi
 	for i := range fileObjects {
 		filesByID[fileObjects[i].FileID] = &fileObjects[i]
 	}
-	capabilities := s.ResolveFileVectorizationCapabilities(ctx, fileObjects)
 	results := make([]FileProcessingStatusDTO, 0, len(fileObjects))
 	for _, fileID := range normalizedIDs {
 		if fileObj := filesByID[fileID]; fileObj != nil {
 			dto := fileProcessingStatusFromFileObject(fileObj)
-			if capability, ok := capabilities[fileID]; ok {
-				dto.CanVectorize = capability.CanVectorize
-				dto.VectorizationReason = capability.Reason
-			}
 			results = append(results, dto)
 		}
 	}
@@ -747,16 +441,6 @@ func (s *Service) runFileProcessingWorker(ctx context.Context, consumerName stri
 	)
 }
 
-func (s *Service) runFileEmbeddingWorker(ctx context.Context, consumerName string) {
-	s.runFileQueueWorker(
-		ctx,
-		consumerName,
-		s.cache.ClaimTimedOutFileEmbeddingMessages,
-		s.cache.ReadFileEmbeddingMessages,
-		s.handleEmbeddingMessage,
-	)
-}
-
 func (s *Service) runFileQueueWorker(
 	ctx context.Context,
 	consumerName string,
@@ -813,7 +497,7 @@ func (s *Service) handleProcessingMessage(ctx context.Context, consumerName stri
 		return
 	}
 	if msg.Kind == repository.FileProcessingKindEmbedding {
-		s.handleEmbeddingMessage(ctx, consumerName, msg)
+		s.settleProcessingMessage(ctx, consumerName, msg)
 		return
 	}
 
@@ -939,115 +623,6 @@ func (s *Service) handleProcessingMessage(ctx context.Context, consumerName stri
 		}
 	}
 	s.settleProcessingMessage(ctx, consumerName, msg)
-}
-
-func (s *Service) handleEmbeddingMessage(ctx context.Context, consumerName string, msg repository.FileProcessingMessage) {
-	if s.embeddingSvc == nil {
-		return
-	}
-	job := appembedding.TargetedJob{
-		FileID:             msg.FileID,
-		UserID:             msg.UserID,
-		EmbeddingSignature: msg.EmbeddingSignature,
-		EmbeddingHost:      msg.EmbeddingHost,
-		Reclaimed:          msg.Reclaimed,
-	}
-
-	processingCtx, cancelProcessing := context.WithCancel(ctx)
-	leaseCtx, stopLease := context.WithCancel(ctx)
-	leaseDone := make(chan struct{})
-	ownershipLost := make(chan struct{})
-	go s.renewProcessingMessageLease(
-		leaseCtx,
-		leaseDone,
-		ownershipLost,
-		cancelProcessing,
-		consumerName,
-		msg,
-	)
-	err := s.embeddingSvc.ProcessTargetedJob(processingCtx, job)
-	stopLease()
-	<-leaseDone
-	cancelProcessing()
-	if ctx.Err() != nil {
-		return
-	}
-	select {
-	case <-ownershipLost:
-		return
-	default:
-	}
-	owned, ownershipErr := s.cache.RenewFileProcessingMessageLease(ctx, consumerName, msg)
-	if ownershipErr != nil || !owned {
-		if ownershipErr != nil && s.logger != nil {
-			s.logger.Warn("verify_embedding_message_lease_failed",
-				zap.Uint("user_id", msg.UserID),
-				zap.String("file_id", msg.FileID),
-				zap.String("message_id", msg.ID),
-				zap.Error(ownershipErr),
-			)
-		}
-		return
-	}
-	if err == nil {
-		s.settleProcessingMessage(ctx, consumerName, msg)
-		return
-	}
-	failureMessage := appembedding.ErrorSummary(err)
-	if msg.Retry < fileProcessingMaxRetries {
-		if retryStateErr := s.embeddingSvc.RequeueTargetedJob(ctx, job, err); retryStateErr != nil {
-			if s.logger != nil {
-				s.logger.Warn("mark_requeued_embedding_failed",
-					zap.Uint("user_id", msg.UserID),
-					zap.String("file_id", msg.FileID),
-					zap.Int("retry", msg.Retry+1),
-					zap.Error(retryStateErr),
-				)
-			}
-			return
-		}
-		settled, requeueErr := s.cache.RequeueFileProcessingMessage(
-			ctx,
-			consumerName,
-			msg,
-			msg.Retry+1,
-			failureMessage,
-		)
-		if requeueErr != nil || !settled {
-			if s.logger != nil {
-				s.logger.Warn("requeue_embedding_message_failed",
-					zap.Uint("user_id", msg.UserID),
-					zap.String("file_id", msg.FileID),
-					zap.Int("retry", msg.Retry),
-					zap.Error(requeueErr),
-				)
-			}
-			return
-		}
-	} else {
-		if failErr := s.embeddingSvc.FailTargetedJob(ctx, job, err); failErr != nil {
-			if s.logger != nil {
-				s.logger.Warn("finalize_queued_embedding_failed",
-					zap.Uint("user_id", msg.UserID),
-					zap.String("file_id", msg.FileID),
-					zap.Int("retry", msg.Retry),
-					zap.Error(failErr),
-				)
-			}
-			return
-		}
-		if !s.deadLetterProcessingMessage(ctx, consumerName, msg) {
-			return
-		}
-	}
-	if s.logger != nil {
-		s.logger.Warn("process_queued_embedding_failed",
-			zap.Uint("user_id", msg.UserID),
-			zap.String("file_id", msg.FileID),
-			zap.Int("retry", msg.Retry),
-			zap.Error(err),
-		)
-	}
 }
 
 func (s *Service) renewProcessingMessageLease(
@@ -1562,15 +1137,6 @@ func HumanizeFileProcessingError(fileCategory string, code string, _ string) str
 }
 
 func supportsExtraction(category string) bool {
-	switch category {
-	case "pdf", "word", "presentation", "excel", "text", "image":
-		return true
-	default:
-		return false
-	}
-}
-
-func supportsRAG(category string) bool {
 	switch category {
 	case "pdf", "word", "presentation", "excel", "text", "image":
 		return true

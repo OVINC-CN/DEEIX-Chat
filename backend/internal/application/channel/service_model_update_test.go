@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	domainchannel "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/channel"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/cache/memory"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/config"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/ports/llm"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/repository"
@@ -196,282 +195,6 @@ func TestUpdateModelPreservesManualContextWindowWhenIdentityChanges(t *testing.T
 	}
 }
 
-func TestUpdateModelUpstreamSourceUpdatesRouteCircuitSettings(t *testing.T) {
-	repo := &modelUpdateRepo{
-		model: domainchannel.PlatformModel{
-			ID:                1,
-			PlatformModelName: "gpt-5.1",
-			Vendor:            "openai",
-			KindsJSON:         `["chat"]`,
-			Icon:              "openai",
-			AccessScope:       "public",
-			Status:            "active",
-		},
-		source: repository.ChannelModelSourceRow{
-			PlatformModelRoute: domainchannel.PlatformModelRoute{
-				ID:              9,
-				PlatformModelID: 1,
-				UpstreamModelID: 7,
-				Protocol:        "openai_responses",
-				Status:          "active",
-				Priority:        1,
-				Weight:          1,
-			},
-			UpstreamID:             3,
-			UpstreamName:           "OpenAI",
-			BaseURL:                "https://api.openai.com/v1",
-			BindingCode:            "upm_7",
-			UpstreamModelName:      "gpt-5.1",
-			UpstreamModelKindsJSON: `["chat"]`,
-			UpstreamModelStatus:    "active",
-		},
-	}
-	service := newTestService(config.Config{}, repo, repo, nil, nil)
-
-	threshold := 4
-	duration := 15
-	window := 5
-	view, err := service.UpdateModelUpstreamSource(context.Background(), 1, 9, UpdateModelUpstreamSourceInput{
-		CbFailureThreshold: &threshold,
-		CbDurationMin:      &duration,
-		CbWindowMin:        &window,
-	})
-	if err != nil {
-		t.Fatalf("UpdateModelUpstreamSource() error = %v", err)
-	}
-	if repo.lastRouteUpdate.CbFailureThreshold == nil || *repo.lastRouteUpdate.CbFailureThreshold != threshold {
-		t.Fatalf("expected threshold update %d, got %#v", threshold, repo.lastRouteUpdate.CbFailureThreshold)
-	}
-	if repo.lastRouteUpdate.CbDurationMin == nil || *repo.lastRouteUpdate.CbDurationMin != duration {
-		t.Fatalf("expected duration update %d, got %#v", duration, repo.lastRouteUpdate.CbDurationMin)
-	}
-	if repo.lastRouteUpdate.CbWindowMin == nil || *repo.lastRouteUpdate.CbWindowMin != window {
-		t.Fatalf("expected window update %d, got %#v", window, repo.lastRouteUpdate.CbWindowMin)
-	}
-	if view.CbFailureThreshold != threshold || view.CbDurationMin != duration || view.CbWindowMin != window {
-		t.Fatalf("expected returned source circuit settings, got %#v", view)
-	}
-}
-
-func TestParseCircuitBreakerDefaultsValidatesAndAppliesDefaults(t *testing.T) {
-	for _, value := range []string{
-		`{"enabled":false,"model_failure_threshold":5}`,
-		`{"model_failure_threshold":5}`,
-	} {
-		if _, err := parseCircuitBreakerDefaults(value); err != nil {
-			t.Fatalf("parseCircuitBreakerDefaults(%q) error = %v", value, err)
-		}
-	}
-	for _, value := range []string{
-		`[]`,
-		`null`,
-		`{"enabled":null}`,
-		`{"enabled":"false"}`,
-		`{"model_failure_threshold":"5"}`,
-		`{"model_failure_threshold":-1}`,
-		`{"upstream_window_min":-1}`,
-		`{"upstream_threshold_logic":"xor"}`,
-	} {
-		if _, err := parseCircuitBreakerDefaults(value); !errors.Is(err, ErrInvalidJSONConfig) {
-			t.Fatalf("parseCircuitBreakerDefaults(%q) error = %v, want ErrInvalidJSONConfig", value, err)
-		}
-	}
-	parsed, err := parseCircuitBreakerDefaults(`{"enabled":true,"model_failure_threshold":9}`)
-	if err != nil || !parsed.Enabled || parsed.ModelFailureThreshold != 9 || parsed.ModelDurationMin != 15 {
-		t.Fatalf("unexpected parsed defaults: %#v, error=%v", parsed, err)
-	}
-}
-
-func TestUpdateCircuitBreakerDefaultsClearsExistingStates(t *testing.T) {
-	cache := memory.NewChannelCache(memory.New())
-	if err := cache.OpenUpstreamCircuit(t.Context(), 1); err != nil {
-		t.Fatalf("OpenUpstreamCircuit() error = %v", err)
-	}
-	repo := &modelUpdateRepo{llmSetting: domainchannel.LLMSetting{
-		Key:   "circuit_breaker.defaults",
-		Value: `{"enabled":true}`,
-	}}
-	service := newTestService(config.Config{}, repo, repo, cache, nil)
-
-	if _, err := service.UpdateLLMSetting(t.Context(), "circuit_breaker.defaults", `{"enabled":false}`); err != nil {
-		t.Fatalf("UpdateLLMSetting() error = %v", err)
-	}
-	if open, _ := cache.QueryUpstreamCircuitStatus(t.Context(), 1); open {
-		t.Fatal("expected setting update to clear existing circuit state")
-	}
-}
-
-func TestUpdateCircuitBreakerDefaultsDoesNotClearEnabledStateBeforeFailedWrite(t *testing.T) {
-	cache := memory.NewChannelCache(memory.New())
-	if err := cache.OpenUpstreamCircuit(t.Context(), 1); err != nil {
-		t.Fatalf("OpenUpstreamCircuit() error = %v", err)
-	}
-	writeErr := errors.New("write failed")
-	repo := &modelUpdateRepo{
-		llmSetting: domainchannel.LLMSetting{
-			Key:   "circuit_breaker.defaults",
-			Value: `{"enabled":true,"model_failure_threshold":5}`,
-		},
-		upsertLLMSettingErr: writeErr,
-	}
-	service := newTestService(config.Config{}, repo, repo, cache, nil)
-
-	if _, err := service.UpdateLLMSetting(t.Context(), "circuit_breaker.defaults", `{"enabled":true,"model_failure_threshold":7}`); !errors.Is(err, writeErr) {
-		t.Fatalf("UpdateLLMSetting() error = %v, want %v", err, writeErr)
-	}
-	if open, _ := cache.QueryUpstreamCircuitStatus(t.Context(), 1); !open {
-		t.Fatal("expected failed enabled-to-enabled update to preserve existing circuit state")
-	}
-}
-
-func TestUpdateCircuitBreakerDefaultsClearsStateBeforeEnabling(t *testing.T) {
-	cache := memory.NewChannelCache(memory.New())
-	if err := cache.OpenUpstreamCircuit(t.Context(), 1); err != nil {
-		t.Fatalf("OpenUpstreamCircuit() error = %v", err)
-	}
-	repo := &modelUpdateRepo{llmSetting: domainchannel.LLMSetting{
-		Key:   "circuit_breaker.defaults",
-		Value: `{"enabled":false}`,
-	}}
-	service := newTestService(config.Config{}, repo, repo, cache, nil)
-
-	if _, err := service.UpdateLLMSetting(t.Context(), "circuit_breaker.defaults", `{"enabled":true}`); err != nil {
-		t.Fatalf("UpdateLLMSetting() error = %v", err)
-	}
-	if open, _ := cache.QueryUpstreamCircuitStatus(t.Context(), 1); open {
-		t.Fatal("expected enabling to start from a clean circuit state")
-	}
-	if !service.loadBreakerDefaults(t.Context()).Enabled {
-		t.Fatal("expected successful update to enable the local breaker cache immediately")
-	}
-}
-
-func TestOpenCircuitRejectsWhenBreakerDisabled(t *testing.T) {
-	repo := &modelUpdateRepo{
-		breakerDefaults: domainchannel.BreakerDefaults{Enabled: false},
-		upstream:        domainchannel.Upstream{ID: 1},
-		upstreamModelRoute: repository.ChannelUpstreamModelListRow{
-			UpstreamModel: domainchannel.UpstreamModel{ID: 1, UpstreamID: 1, BindingCode: "upm_1"},
-			RouteID:       1,
-		},
-	}
-	service := newTestService(config.Config{}, repo, repo, memory.NewChannelCache(memory.New()), nil)
-
-	if err := service.OpenUpstreamCircuit(t.Context(), 1); !errors.Is(err, ErrCircuitBreakerDisabled) {
-		t.Fatalf("OpenUpstreamCircuit() error = %v, want ErrCircuitBreakerDisabled", err)
-	}
-	if err := service.OpenUpstreamModelCircuit(t.Context(), 1, 1); !errors.Is(err, ErrCircuitBreakerDisabled) {
-		t.Fatalf("OpenUpstreamModelCircuit() error = %v, want ErrCircuitBreakerDisabled", err)
-	}
-}
-
-func TestOpenCircuitValidatesTargetBeforeGlobalState(t *testing.T) {
-	repo := &modelUpdateRepo{breakerDefaults: domainchannel.BreakerDefaults{Enabled: false}}
-	service := newTestService(config.Config{}, repo, repo, memory.NewChannelCache(memory.New()), nil)
-
-	if err := service.OpenUpstreamCircuit(t.Context(), 1); !errors.Is(err, ErrUpstreamNotFound) {
-		t.Fatalf("OpenUpstreamCircuit() error = %v, want ErrUpstreamNotFound", err)
-	}
-	if err := service.OpenUpstreamModelCircuit(t.Context(), 1, 1); !errors.Is(err, ErrUpstreamModelNotFound) {
-		t.Fatalf("OpenUpstreamModelCircuit() error = %v, want ErrUpstreamModelNotFound", err)
-	}
-}
-
-func TestListModelsNormalizesCircuitOpenSourceCount(t *testing.T) {
-	ctx := context.Background()
-	cache := memory.NewChannelCache(memory.New())
-	if err := cache.OpenModelCircuit(ctx, 10, bindingCircuitKey("upm_a")); err != nil {
-		t.Fatalf("OpenModelCircuit() error = %v", err)
-	}
-	repo := &modelUpdateRepo{
-		breakerDefaults: domainchannel.BreakerDefaults{Enabled: true},
-		modelRows: []repository.ChannelModelListRow{
-			{
-				PlatformModel: domainchannel.PlatformModel{
-					ID:                1,
-					PlatformModelName: "gpt-test",
-					Status:            "active",
-				},
-				SourceCount:       2,
-				ActiveSourceCount: 2,
-			},
-		},
-		sources: []repository.ChannelModelSourceRow{
-			{PlatformModelRoute: domainchannel.PlatformModelRoute{ID: 1, Status: "active"}, UpstreamID: 10, BindingCode: "upm_a", UpstreamStatus: "active", UpstreamModelStatus: "active"},
-			{PlatformModelRoute: domainchannel.PlatformModelRoute{ID: 2, Status: "active"}, UpstreamID: 11, BindingCode: "upm_b", UpstreamStatus: "active", UpstreamModelStatus: "active"},
-		},
-	}
-	service := newTestService(config.Config{}, repo, repo, cache, nil)
-
-	items, _, err := service.ListModels(ctx, 1, 20, ListModelsInput{})
-	if err != nil {
-		t.Fatalf("ListModels() error = %v", err)
-	}
-	if len(items) != 1 {
-		t.Fatalf("expected one model, got %d", len(items))
-	}
-	if items[0].ActiveSourceCount != 1 {
-		t.Fatalf("expected one active source after circuit normalization, got %d", items[0].ActiveSourceCount)
-	}
-}
-
-func TestListModelsSkipsCircuitSourceQueriesWhenBreakerDisabled(t *testing.T) {
-	repo := &modelUpdateRepo{
-		breakerDefaults: domainchannel.BreakerDefaults{Enabled: false},
-		modelRows: []repository.ChannelModelListRow{{
-			PlatformModel: domainchannel.PlatformModel{ID: 1, PlatformModelName: "gpt-test", Status: "active"},
-			SourceCount:   2, ActiveSourceCount: 2,
-		}},
-	}
-	service := newTestService(config.Config{}, repo, repo, memory.NewChannelCache(memory.New()), nil)
-
-	items, _, err := service.ListModels(t.Context(), 1, 20, ListModelsInput{})
-	if err != nil {
-		t.Fatalf("ListModels() error = %v", err)
-	}
-	if len(items) != 1 || items[0].ActiveSourceCount != 2 {
-		t.Fatalf("unexpected models: %#v", items)
-	}
-	if repo.sourceListCalls != 0 {
-		t.Fatalf("source list calls = %d, want 0", repo.sourceListCalls)
-	}
-}
-
-func TestListUpstreamsNormalizesCircuitOpenModelCount(t *testing.T) {
-	ctx := context.Background()
-	cache := memory.NewChannelCache(memory.New())
-	if err := cache.OpenModelCircuit(ctx, 1, bindingCircuitKey("upm_a")); err != nil {
-		t.Fatalf("OpenModelCircuit() error = %v", err)
-	}
-	repo := &modelUpdateRepo{
-		breakerDefaults: domainchannel.BreakerDefaults{Enabled: true},
-		upstreamRows: []repository.ChannelUpstreamListRow{
-			{
-				Upstream: domainchannel.Upstream{
-					ID:     1,
-					Name:   "openrouter",
-					Status: "active",
-				},
-				ModelsCount:       2,
-				ActiveModelsCount: 2,
-			},
-		},
-		activeBindingCodes: []string{"upm_a", "upm_b"},
-	}
-	service := newTestService(config.Config{}, repo, repo, cache, nil)
-
-	items, _, err := service.ListUpstreams(ctx, 1, 20, ListUpstreamsInput{})
-	if err != nil {
-		t.Fatalf("ListUpstreams() error = %v", err)
-	}
-	if len(items) != 1 {
-		t.Fatalf("expected one upstream, got %d", len(items))
-	}
-	if items[0].ActiveModelsCount != 1 {
-		t.Fatalf("expected one active upstream model after circuit normalization, got %d", items[0].ActiveModelsCount)
-	}
-}
-
 func TestSetModelsDisplayGroupNormalizesIDsAndMapsRepositoryErrors(t *testing.T) {
 	repo := &modelUpdateRepo{}
 	service := newTestService(config.Config{}, repo, repo, nil, nil)
@@ -520,9 +243,6 @@ func TestSetModelProtocolsReplacesEveryBindingInOneTransaction(t *testing.T) {
 	retainedRoute.Priority = 7
 	retainedRoute.Weight = 11
 	retainedRoute.Source = "manual"
-	retainedRoute.CbFailureThreshold = 13
-	retainedRoute.CbDurationMin = 17
-	retainedRoute.CbWindowMin = 19
 	retainedRoute.HeadersJSON = `{"X-Route":"generation"}`
 	repo := &modelUpdateRepo{
 		model: domainchannel.PlatformModel{
@@ -571,9 +291,6 @@ func TestSetModelProtocolsReplacesEveryBindingInOneTransaction(t *testing.T) {
 		preserved.Priority != retainedRoute.Priority ||
 		preserved.Weight != retainedRoute.Weight ||
 		preserved.Source != retainedRoute.Source ||
-		preserved.CbFailureThreshold != retainedRoute.CbFailureThreshold ||
-		preserved.CbDurationMin != retainedRoute.CbDurationMin ||
-		preserved.CbWindowMin != retainedRoute.CbWindowMin ||
 		preserved.HeadersJSON != retainedRoute.HeadersJSON {
 		t.Fatalf("expected retained protocol configuration to be preserved, got %#v", preserved)
 	}
@@ -870,7 +587,6 @@ type modelUpdateRepo struct {
 	upstreamModelRoute       repository.ChannelUpstreamModelListRow
 	modelRows                []repository.ChannelModelListRow
 	upstreamRows             []repository.ChannelUpstreamListRow
-	activeBindingCodes       []string
 	source                   repository.ChannelModelSourceRow
 	sources                  []repository.ChannelModelSourceRow
 	sourceListCalls          int
@@ -883,7 +599,6 @@ type modelUpdateRepo struct {
 	transactionCommitted     bool
 	routeReplacements        []repository.ReplaceChannelPlatformRoutesInput
 	replaceErrAt             int
-	breakerDefaults          domainchannel.BreakerDefaults
 	llmSetting               domainchannel.LLMSetting
 	upsertLLMSettingErr      error
 	upstreamModels           map[string]domainchannel.UpstreamModel
@@ -961,15 +676,6 @@ func (r *modelUpdateRepo) UpdateModel(_ context.Context, _ uint, input repositor
 	}
 	if input.Description != nil {
 		r.model.Description = *input.Description
-	}
-	if input.CbFailureThreshold != nil {
-		r.model.CbFailureThreshold = *input.CbFailureThreshold
-	}
-	if input.CbDurationMin != nil {
-		r.model.CbDurationMin = *input.CbDurationMin
-	}
-	if input.CbWindowMin != nil {
-		r.model.CbWindowMin = *input.CbWindowMin
 	}
 	return nil
 }
@@ -1156,15 +862,6 @@ func (r *modelUpdateRepo) UpdatePlatformModelRouteByID(_ context.Context, _ uint
 	if input.Weight != nil {
 		r.source.Weight = *input.Weight
 	}
-	if input.CbFailureThreshold != nil {
-		r.source.CbFailureThreshold = *input.CbFailureThreshold
-	}
-	if input.CbDurationMin != nil {
-		r.source.CbDurationMin = *input.CbDurationMin
-	}
-	if input.CbWindowMin != nil {
-		r.source.CbWindowMin = *input.CbWindowMin
-	}
 	return nil
 }
 
@@ -1185,10 +882,6 @@ func (r *modelUpdateRepo) ListActiveRoutesByModel(context.Context, string) ([]re
 	return nil, nil
 }
 
-func (r *modelUpdateRepo) ListActiveRouteBindingCodesForUpstream(context.Context, uint) ([]string, error) {
-	return r.activeBindingCodes, nil
-}
-
 func (r *modelUpdateRepo) GetLLMSetting(_ context.Context, key string) (*domainchannel.LLMSetting, error) {
 	if r.llmSetting.Key != key {
 		return nil, repository.ErrNotFound
@@ -1206,20 +899,7 @@ func (r *modelUpdateRepo) UpsertLLMSetting(_ context.Context, item *domainchanne
 		return r.upsertLLMSettingErr
 	}
 	r.llmSetting = *item
-	if item.Key == "circuit_breaker.defaults" {
-		if parsed, err := parseCircuitBreakerDefaults(item.Value); err == nil {
-			r.breakerDefaults = parsed
-		}
-	}
 	return nil
-}
-
-func (r *modelUpdateRepo) GetBreakerErrorClassification(context.Context) (domainchannel.BreakerErrorClassification, error) {
-	return domainchannel.BreakerErrorClassification{}, nil
-}
-
-func (r *modelUpdateRepo) GetBreakerDefaults(context.Context) (domainchannel.BreakerDefaults, error) {
-	return r.breakerDefaults, nil
 }
 
 func (r *modelUpdateRepo) GetRateLimitDefaults(context.Context) (domainchannel.RateLimitDefaults, error) {

@@ -11,7 +11,6 @@ const (
 	LogCleanupTypeUsage        = "usage"
 	LogCleanupTypeOrders       = "orders"
 	LogCleanupTypeConversation = "conversation"
-	LogCleanupTypeModeration   = "moderation"
 	LogCleanupTypeErrors       = "errors"
 )
 

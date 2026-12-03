@@ -89,22 +89,6 @@ func TestGenerationStreamTextSnapshotLifecycle(t *testing.T) {
 	if err != nil || len(events) != 2 {
 		t.Fatalf("expected bounded event window, events=%+v err=%v", events, err)
 	}
-	if reset, err := cache.ResetGenerationStreamEvents(ctx, lease); err != nil || !reset {
-		t.Fatalf("reset=%v err=%v, want true nil", reset, err)
-	}
-	if snapshot, ok, err = cache.GetGenerationStreamTextSnapshot(ctx, lease.RunID); err != nil || ok {
-		t.Fatalf("snapshot survived reset: snapshot=%+v ok=%v err=%v", snapshot, ok, err)
-	}
-	if _, accepted, err := cache.AppendGenerationStreamEvent(ctx, lease, repository.GenerationStreamAppend{
-		PayloadJSON: `{"type":"delta"}`,
-		TextDelta:   "安全内容",
-	}, 2, time.Minute); err != nil || !accepted {
-		t.Fatalf("append after reset accepted=%v err=%v", accepted, err)
-	}
-	snapshot, ok, err = cache.GetGenerationStreamTextSnapshot(ctx, lease.RunID)
-	if err != nil || !ok || snapshot.Content != "安全内容" || snapshot.Seq != 4 {
-		t.Fatalf("unexpected snapshot after reset: snapshot=%+v ok=%v err=%v", snapshot, ok, err)
-	}
 }
 
 func TestGenerationStreamUpstreamThinkSnapshotLifecycle(t *testing.T) {
@@ -165,9 +149,6 @@ func TestGenerationStreamRejectsReuseUntilOwnershipExpires(t *testing.T) {
 
 	if _, accepted, err := cache.AppendGenerationStreamEvent(ctx, first, repository.GenerationStreamAppend{PayloadJSON: `{"type":"delta"}`}, 8, time.Minute); err != nil || accepted {
 		t.Fatalf("stale append accepted=%v err=%v, want false nil", accepted, err)
-	}
-	if reset, err := cache.ResetGenerationStreamEvents(ctx, first); err != nil || reset {
-		t.Fatalf("stale reset=%v err=%v, want false nil", reset, err)
 	}
 	if renewed, err := cache.RenewGenerationStreamLease(ctx, first, time.Minute, time.Minute); err != nil || renewed {
 		t.Fatalf("stale renew=%v err=%v, want false nil", renewed, err)

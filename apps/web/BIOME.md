@@ -39,7 +39,7 @@ Files excluded from linting (`files.includes` in `biome.jsonc`): `node_modules`,
 | `a11y/noStaticElementInteractions` | The remaining handlers on static elements are hover/pointer affordances (animated icon wrappers in `components/ui` and `components/animate-ui`, hover previews on chat rails, drag/zoom surfaces in media previews and UI blocks, row hover tracking) whose keyboard-operable control is a nested or sibling button. Adding roles to the wrappers would announce duplicate controls. |
 | `a11y/useSemanticElements` | The flagged roles are deliberate: `role="group"` on flex/grid containers where `<fieldset>` brings UA border, padding and `min-width` quirks; `role="button"`/`role="checkbox"` on composite rows that contain their own nested buttons, which a native `<button>` or `<input>` cannot contain; `role="region"` on scrollable tables. |
 | `performance/noImgElement` (`next` domain) | The app renders administrator-configured provider icons, arbitrary Markdown/tool images, and local previews whose URLs cannot be declared in a fixed Next image domain list; static export also sets `images.unoptimized`. |
-| `suspicious/noArrayIndexKey` (`react` domain) | Known debt (about 80 sites): skeleton placeholders, parsed Markdown/UI-block segments and positional table cells that have no stable identity. Re-enable and fix per area when those lists gain stable keys; do not add new index keys for data with an ID. |
+| `suspicious/noArrayIndexKey` (`react` domain) | Known debt (about 80 sites): skeleton placeholders, parsed Markdown segments and positional table cells that have no stable identity. Re-enable and fix per area when those lists gain stable keys; do not add new index keys for data with an ID. |
 | `complexity/noUselessSwitchCase` | Sort/filter switches list the default value as an explicit `case` right before `default` so every accepted value is visible at the switch; the rule would delete that documentation. |
 
 ## Not enabled (outside the recommended preset)
@@ -82,7 +82,6 @@ Vendored registry code (`components/ui`, `components/animate-ui`, `components/re
 | `components/ui/sidebar.tsx` | `suspicious/noDocumentCookie` | shadcn sidebar state cookie; same Cookie Store API constraint. |
 | `features/auth/components/shared/turnstile-widget.tsx`, `components/ui/live-waveform.tsx`, `types/tauri-globals.d.ts` | `style/useConsistentTypeDefinitions` | Augmenting the global `Window` requires `interface` declaration merging. |
 | `shared/components/theme-bootstrap-script.tsx` | `security/noDangerouslySetInnerHtml` | Build-time constant inline `<script>` that must run before paint; no user input. |
-| `shared/components/markdown/ui-blocks/function-plot.tsx` | `security/noDangerouslySetInnerHtml` | KaTeX markup rendered from a parsed expression AST. |
 
 ## Exception policy
 

@@ -152,7 +152,7 @@ func TestEstimateUsageNanousdFollowsPricingMode(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			service := NewService(&billingRepositoryStub{mode: "usage", pricing: tc.pricing})
 
-			got, err := service.EstimateUsageNanousd(context.Background(), 1, tc.input)
+			got, err := service.EstimateUsageNanousd(context.Background(), tc.input)
 			if err != nil {
 				t.Fatalf("EstimateUsageNanousd() error = %v", err)
 			}
@@ -168,7 +168,7 @@ func TestEnsureUsageAuthorizationBudgetSkipsWhenReservationAlreadyCovers(t *test
 	service := NewService(repo)
 	authorization := &domainbilling.UsageAuthorization{
 		Mode:        "usage",
-		Reservation: &domainbilling.UsageBalanceReservation{UserID: 1, RefNo: "run_1", Mode: "usage", BalanceNanousd: 300, PeriodCreditNanousd: 200},
+		Reservation: &domainbilling.UsageBalanceReservation{UserID: 1, RefNo: "run_1", Mode: "usage", BalanceNanousd: 500},
 	}
 
 	if err := service.EnsureUsageAuthorizationBudget(context.Background(), authorization, 500); err != nil {

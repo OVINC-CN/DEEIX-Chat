@@ -11,7 +11,6 @@ import (
 	"time"
 
 	domainconversation "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
-	domainmemory "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/memory"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/pkg/textutil"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/pkg/traceid"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/repository"
@@ -26,32 +25,12 @@ const (
 	historicalArtifactDefaultMaxToken = 1200
 )
 
-type promptContextArtifactInput struct {
-	ConversationID uint
-	UserID         uint
-	MessageID      uint
-	RunID          string
-	Query          string
-	RAGChunks      []domainconversation.RAGChunk
-	RAGFallbacks   []ragFallbackEvidence
-	RecallChunks   []domainconversation.MessageChunk
-	Memories       []domainmemory.UserMemory
-}
-
 type toolContextArtifactInput struct {
 	ConversationID uint
 	UserID         uint
 	MessageID      uint
 	RunID          string
 	Rows           []domainconversation.ToolCall
-}
-
-type snapshotContextArtifactInput struct {
-	ConversationID uint
-	UserID         uint
-	MessageID      uint
-	RunID          string
-	Snapshot       *domainconversation.ContextSnapshot
 }
 
 type historicalContextArtifactInput struct {
@@ -81,12 +60,6 @@ type historicalScoredArtifact struct {
 	index int
 }
 
-type ragFallbackEvidence struct {
-	Attachment AttachmentInput
-	Reason     string
-	Error      string
-}
-
 // GetContextArtifact 查询当前用户可访问的上下文证据详情。
 func (s *Service) GetContextArtifact(ctx context.Context, userID uint, artifactID uint) (*domainconversation.ContextArtifact, error) {
 	if artifactID == 0 {
@@ -102,27 +75,6 @@ func (s *Service) GetContextArtifact(ctx context.Context, userID uint, artifactI
 	return item, nil
 }
 
-// persistPromptContextArtifacts 保存本轮被 PromptPlan 消费的证据，并返回已回填主键的证据列表。
-func (s *Service) persistPromptContextArtifacts(ctx context.Context, input promptContextArtifactInput) []domainconversation.ContextArtifact {
-	items := buildPromptContextArtifacts(input)
-	if len(items) == 0 {
-		return nil
-	}
-	s.applyContextArtifactRetention(items)
-	if err := s.repo.CreateContextArtifacts(ctx, items); err != nil {
-		if s.logger != nil {
-			s.logger.Warn("context_artifact_persist_failed",
-				zap.String("trace_id", traceid.FromContext(ctx)),
-				zap.Uint("conversation_id", input.ConversationID),
-				zap.Uint("message_id", input.MessageID),
-				zap.Error(err),
-			)
-		}
-		return nil
-	}
-	return items
-}
-
 // persistToolContextArtifacts 保存工具执行结果证据，供后续轮次按 evidence 召回。
 func (s *Service) persistToolContextArtifacts(ctx context.Context, input toolContextArtifactInput) {
 	items := buildToolContextArtifacts(input)
@@ -132,24 +84,6 @@ func (s *Service) persistToolContextArtifacts(ctx context.Context, input toolCon
 	s.applyContextArtifactRetention(items)
 	if err := s.repo.CreateContextArtifacts(ctx, items); err != nil && s.logger != nil {
 		s.logger.Warn("tool_context_artifact_persist_failed",
-			zap.String("trace_id", traceid.FromContext(ctx)),
-			zap.Uint("conversation_id", input.ConversationID),
-			zap.Uint("message_id", input.MessageID),
-			zap.Error(err),
-		)
-	}
-}
-
-// persistSnapshotContextArtifact 保存压缩摘要证据，供未来 PromptPlan 解释和召回。
-func (s *Service) persistSnapshotContextArtifact(ctx context.Context, input snapshotContextArtifactInput) {
-	item := buildSnapshotContextArtifact(input)
-	if item == nil {
-		return
-	}
-	items := []domainconversation.ContextArtifact{*item}
-	s.applyContextArtifactRetention(items)
-	if err := s.repo.CreateContextArtifacts(ctx, items); err != nil && s.logger != nil {
-		s.logger.Warn("snapshot_context_artifact_persist_failed",
 			zap.String("trace_id", traceid.FromContext(ctx)),
 			zap.Uint("conversation_id", input.ConversationID),
 			zap.Uint("message_id", input.MessageID),
@@ -214,129 +148,6 @@ func (s *Service) recallHistoricalContextArtifacts(ctx context.Context, input hi
 	})
 }
 
-// buildPromptContextArtifacts 将 RAG、全文回退和语义召回统一转换为上下文证据。
-func buildPromptContextArtifacts(input promptContextArtifactInput) []domainconversation.ContextArtifact {
-	items := make([]domainconversation.ContextArtifact, 0, len(input.RAGChunks)+len(input.RAGFallbacks)+len(input.RecallChunks)+len(input.Memories))
-	for _, chunk := range input.RAGChunks {
-		content := strings.TrimSpace(chunk.Content)
-		if content == "" {
-			continue
-		}
-		sourceID := fileRAGChunkSourceID(chunk)
-		items = append(items, domainconversation.ContextArtifact{
-			ConversationID: input.ConversationID,
-			MessageID:      input.MessageID,
-			UserID:         input.UserID,
-			RunID:          input.RunID,
-			Kind:           domainconversation.ContextArtifactFileRAGChunk,
-			SourceType:     "file_chunk",
-			SourceID:       sourceID,
-			SourceTitle:    strings.TrimSpace(chunk.FileName),
-			Content:        contextArtifactExcerpt(content, contextArtifactExcerptChars),
-			ContentHash:    contextArtifactHash(domainconversation.ContextArtifactFileRAGChunk, sourceID, content),
-			TokenEstimate:  tokenestimate.Estimate(content),
-			Score:          float64(chunk.Score),
-			MetadataJSON: contextArtifactMetadata(map[string]any{
-				"query":       strings.TrimSpace(input.Query),
-				"file_id":     strings.TrimSpace(chunk.FileID),
-				"chunk_index": chunk.ChunkIndex,
-				"modality":    chunk.Modality,
-				"score":       chunk.Score,
-			}),
-		})
-	}
-
-	for _, fallback := range input.RAGFallbacks {
-		file := fallback.Attachment
-		content := strings.TrimSpace(file.ExtractedText)
-		if content == "" {
-			continue
-		}
-		sourceID := fallbackFileSourceID(file)
-		items = append(items, domainconversation.ContextArtifact{
-			ConversationID: input.ConversationID,
-			MessageID:      input.MessageID,
-			UserID:         input.UserID,
-			RunID:          input.RunID,
-			Kind:           domainconversation.ContextArtifactFileRAGFallback,
-			SourceType:     "file",
-			SourceID:       sourceID,
-			SourceTitle:    strings.TrimSpace(file.FileName),
-			Content:        contextArtifactExcerpt(content, contextArtifactExcerptChars),
-			ContentHash:    contextArtifactHash(domainconversation.ContextArtifactFileRAGFallback, sourceID, content),
-			TokenEstimate:  tokenestimate.Estimate(content),
-			MetadataJSON: contextArtifactMetadata(map[string]any{
-				"query":          strings.TrimSpace(input.Query),
-				"reason":         strings.TrimSpace(fallback.Reason),
-				"error":          strings.TrimSpace(fallback.Error),
-				"file_id":        strings.TrimSpace(file.FileID),
-				"file_obj_id":    file.FileObjID,
-				"sha256":         strings.TrimSpace(file.SHA256),
-				"chunk_count":    file.ChunkCount,
-				"embed_status":   strings.TrimSpace(file.EmbedStatus),
-				"extract_status": strings.TrimSpace(file.ExtractStatus),
-			}),
-		})
-	}
-
-	for _, memory := range input.Memories {
-		key := strings.TrimSpace(memory.MemoryKey)
-		content := strings.TrimSpace(memory.Value)
-		if key == "" || content == "" {
-			continue
-		}
-		scope := strings.TrimSpace(memory.Scope)
-		items = append(items, domainconversation.ContextArtifact{
-			ConversationID: input.ConversationID,
-			MessageID:      input.MessageID,
-			UserID:         input.UserID,
-			RunID:          input.RunID,
-			Kind:           domainconversation.ContextArtifactUserMemory,
-			SourceType:     "user_memory",
-			SourceID:       key,
-			SourceTitle:    textutil.FirstNonEmpty(scope, key),
-			Content:        contextArtifactExcerpt(content, contextArtifactExcerptChars),
-			ContentHash:    contextArtifactHash(domainconversation.ContextArtifactUserMemory, key, content),
-			TokenEstimate:  tokenestimate.Estimate(content),
-			Score:          1,
-			MetadataJSON: contextArtifactMetadata(map[string]any{
-				"memory_key": strings.TrimSpace(memory.MemoryKey),
-				"scope":      scope,
-				"updated_by": strings.TrimSpace(memory.UpdatedBy),
-			}),
-		})
-	}
-
-	for _, chunk := range input.RecallChunks {
-		content := strings.TrimSpace(chunk.Content)
-		if content == "" {
-			continue
-		}
-		sourceID := fmt.Sprintf("%d:%d", chunk.MessageID, chunk.ChunkIndex)
-		items = append(items, domainconversation.ContextArtifact{
-			ConversationID: input.ConversationID,
-			MessageID:      input.MessageID,
-			UserID:         input.UserID,
-			RunID:          input.RunID,
-			Kind:           domainconversation.ContextArtifactSemanticRecall,
-			SourceType:     "message_chunk",
-			SourceID:       sourceID,
-			SourceTitle:    chunk.Role,
-			Content:        contextArtifactExcerpt(content, contextArtifactExcerptChars),
-			ContentHash:    contextArtifactHash(domainconversation.ContextArtifactSemanticRecall, sourceID, content),
-			TokenEstimate:  tokenestimate.Estimate(content),
-			Score:          chunk.Similarity,
-			MetadataJSON: contextArtifactMetadata(map[string]any{
-				"source_message_id": chunk.MessageID,
-				"chunk_index":       chunk.ChunkIndex,
-				"role":              strings.TrimSpace(chunk.Role),
-				"similarity":        chunk.Similarity,
-			}),
-		})
-	}
-	return items
-}
-
 // buildToolContextArtifacts 将工具调用结果转换为可召回的上下文证据。
 func buildToolContextArtifacts(input toolContextArtifactInput) []domainconversation.ContextArtifact {
 	items := make([]domainconversation.ContextArtifact, 0, len(input.Rows))
@@ -377,47 +188,6 @@ func buildToolContextArtifacts(input toolContextArtifactInput) []domainconversat
 		})
 	}
 	return items
-}
-
-// buildSnapshotContextArtifact 将压缩快照转换为历史 evidence。
-func buildSnapshotContextArtifact(input snapshotContextArtifactInput) *domainconversation.ContextArtifact {
-	if input.Snapshot == nil || strings.TrimSpace(input.Snapshot.SummaryText) == "" {
-		return nil
-	}
-	sourceID := fmt.Sprintf("%d", input.Snapshot.ID)
-	if input.Snapshot.ID == 0 {
-		sourceID = strings.TrimSpace(input.Snapshot.RunID)
-	}
-	if sourceID == "" {
-		sourceID = strings.TrimSpace(input.RunID)
-	}
-	title := fmt.Sprintf("上下文摘要 %d-%d", input.Snapshot.FromTurn, input.Snapshot.ToTurn)
-	content := strings.TrimSpace(input.Snapshot.SummaryText)
-	tokenEstimate := input.Snapshot.SummaryTokens
-	if tokenEstimate <= 0 {
-		tokenEstimate = tokenestimate.Estimate(content)
-	}
-	return &domainconversation.ContextArtifact{
-		ConversationID: input.ConversationID,
-		MessageID:      input.MessageID,
-		UserID:         input.UserID,
-		RunID:          textutil.FirstNonEmpty(input.Snapshot.RunID, input.RunID),
-		Kind:           domainconversation.ContextArtifactSummary,
-		SourceType:     "context_snapshot",
-		SourceID:       sourceID,
-		SourceTitle:    title,
-		Content:        contextArtifactExcerpt(content, contextArtifactExcerptChars),
-		ContentHash:    contextArtifactHash(domainconversation.ContextArtifactSummary, sourceID, content),
-		TokenEstimate:  tokenEstimate,
-		Score:          1,
-		MetadataJSON: contextArtifactMetadata(map[string]any{
-			"from_turn":      input.Snapshot.FromTurn,
-			"to_turn":        input.Snapshot.ToTurn,
-			"source_tokens":  input.Snapshot.SourceTokens,
-			"summary_tokens": input.Snapshot.SummaryTokens,
-			"strategy":       strings.TrimSpace(input.Snapshot.Strategy),
-		}),
-	}
 }
 
 // selectHistoricalContextArtifacts 从近期证据中选择与当前问题相关的少量历史证据。
@@ -504,17 +274,6 @@ func contextArtifactMetadata(value map[string]any) string {
 	return string(payload)
 }
 
-func contextArtifactExcerpt(content string, maxChars int) string {
-	if maxChars <= 0 {
-		return content
-	}
-	runes := []rune(content)
-	if len(runes) <= maxChars {
-		return content
-	}
-	return string(runes[:maxChars])
-}
-
 func fileRAGChunkSourceID(chunk domainconversation.RAGChunk) string {
 	if id := strings.TrimSpace(chunk.FileID); id != "" {
 		return fmt.Sprintf("%s:%d", id, chunk.ChunkIndex)
@@ -535,38 +294,8 @@ func fallbackFileSourceID(file AttachmentInput) string {
 	return strings.TrimSpace(file.FileName)
 }
 
-func ragFallbackEvidencesFromAttachments(items []AttachmentInput, reason string, errMessage string) []ragFallbackEvidence {
-	if len(items) == 0 {
-		return nil
-	}
-	result := make([]ragFallbackEvidence, 0, len(items))
-	for _, item := range items {
-		result = append(result, ragFallbackEvidence{
-			Attachment: item,
-			Reason:     strings.TrimSpace(reason),
-			Error:      strings.TrimSpace(errMessage),
-		})
-	}
-	return result
-}
-
-func ragFallbackEvidenceAttachments(items []ragFallbackEvidence) []AttachmentInput {
-	if len(items) == 0 {
-		return nil
-	}
-	result := make([]AttachmentInput, 0, len(items))
-	for _, item := range items {
-		result = append(result, item.Attachment)
-	}
-	return result
-}
-
 func toolArtifactContent(row domainconversation.ToolCall) string {
-	if strings.EqualFold(strings.TrimSpace(row.ToolType), "mcp_attachment") {
-		if content := imageAttachmentAnalysisText(row.OutputJSON); content != "" {
-			return content
-		}
-	}
+
 	switch strings.TrimSpace(row.Status) {
 	case "error", "failed":
 		return textutil.FirstNonEmpty(row.ErrorJSON, row.OutputJSON)

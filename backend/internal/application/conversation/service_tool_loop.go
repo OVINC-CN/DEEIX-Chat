@@ -341,21 +341,3 @@ func mergeLLMUsageServiceTier(left string, right string) string {
 	}
 	return left
 }
-
-func buildFinalToolSynthesisMessages(messages []llm.Message, instruction string) []llm.Message {
-	result := make([]llm.Message, 0, len(messages)+1)
-	result = append(result, messages...)
-	result = append(result, llm.Message{
-		Role:    "system",
-		Content: strings.TrimSpace(instruction),
-	})
-	return result
-}
-
-// toolRunFinalAnswerMissing 判断工具循环在预算耗尽时是否只剩未执行的结构化工具调用。
-func toolRunFinalAnswerMissing(output *llm.GenerateOutput, toolLoopStarted bool, llmCallCount int, maxLLMCalls int, remainingToolCalls int) bool {
-	if output == nil || !toolLoopStarted {
-		return false
-	}
-	return len(output.ToolCalls) > 0 && (llmCallCount >= maxLLMCalls || remainingToolCalls <= 0)
-}

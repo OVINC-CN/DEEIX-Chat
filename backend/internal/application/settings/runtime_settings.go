@@ -11,10 +11,7 @@ import (
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/repository"
 )
 
-const (
-	defaultMCPToolTimeoutSeconds = 10
-	maxMCPToolTimeoutSeconds     = 1800
-)
+const ()
 
 // RuntimeSettings 负责把数据库中的动态配置应用到运行时配置，并维护配置缓存。
 type RuntimeSettings struct {
@@ -113,14 +110,6 @@ func (r *RuntimeSettings) normalizeConfig(cfg *config.Config) {
 	if !cfg.EmailVerificationEnabled || (!cfg.UsernameLoginEnabled && !cfg.EmailLoginEnabled) {
 		cfg.PasswordResetEnabled = false
 	}
-	if !cfg.EmbeddingEnabled || strings.TrimSpace(cfg.EmbeddingHost) == "" || strings.TrimSpace(cfg.RAGModel) == "" {
-		cfg.RAGEnabled = false
-		cfg.MessageEmbeddingEnabled = false
-		cfg.SemanticContextEnabled = false
-	}
-	if !cfg.MessageEmbeddingEnabled {
-		cfg.SemanticContextEnabled = false
-	}
 	if cfg.TokenTTLHours <= 0 {
 		cfg.TokenTTLHours = 24
 	}
@@ -141,32 +130,7 @@ func (r *RuntimeSettings) normalizeConfig(cfg *config.Config) {
 	if cfg.ContextWindowFallbackTokens < config.MinContextWindowFallbackTokens || cfg.ContextWindowFallbackTokens > config.MaxContextWindowFallbackTokens {
 		cfg.ContextWindowFallbackTokens = config.DefaultContextWindowFallbackTokens
 	}
-	if cfg.ContextCompactTriggerPercent < 0 ||
-		cfg.ContextCompactTriggerPercent > config.MaxContextCompactTriggerPercent ||
-		(cfg.ContextCompactTriggerPercent > 0 && cfg.ContextCompactTriggerPercent < config.MinContextCompactTriggerPercent) {
-		cfg.ContextCompactTriggerPercent = config.DefaultContextCompactTriggerPercent
-	}
-	if cfg.MCPMaxSelectedToolsPerMessage <= 0 {
-		cfg.MCPMaxSelectedToolsPerMessage = config.DefaultMCPMaxSelectedToolsPerMessage
-	}
-	if cfg.MCPMaxSelectedToolsPerMessage > config.MaxMCPSelectedToolsPerMessage {
-		cfg.MCPMaxSelectedToolsPerMessage = config.MaxMCPSelectedToolsPerMessage
-	}
-	if cfg.MCPToolTimeoutSeconds <= 0 {
-		cfg.MCPToolTimeoutSeconds = defaultMCPToolTimeoutSeconds
-	}
-	if cfg.MCPToolTimeoutSeconds > maxMCPToolTimeoutSeconds {
-		cfg.MCPToolTimeoutSeconds = maxMCPToolTimeoutSeconds
-	}
-	// 下载页地址异常（如绕过校验直接改库）时回退默认地址，保证用户侧拿到的地址始终可安全展示。
-	if !IsValidDesktopDownloadURL(cfg.DesktopDownloadURL) {
-		cfg.DesktopDownloadURL = config.DefaultDesktopDownloadURL
-	}
-	if !cfg.FileFullContextLimitEnabled {
-		cfg.FileFullContextMaxBytes = 0
-		cfg.FileFullContextMaxTokens = 0
-		cfg.FileFullContextPDFMaxPages = 0
-	}
+
 }
 
 func toInt(s string, fallback int) int {
@@ -175,13 +139,6 @@ func toInt(s string, fallback int) int {
 		return fallback
 	}
 	return v
-}
-
-func toOptionalInt(s string, fallback int) int {
-	if strings.TrimSpace(s) == "" {
-		return 0
-	}
-	return toInt(s, fallback)
 }
 
 func toInt64(s string, fallback int64) int64 {
@@ -201,14 +158,6 @@ func toOptionalInt64(s string, fallback int64) int64 {
 
 func toBool(s string, fallback bool) bool {
 	v, err := strconv.ParseBool(s)
-	if err != nil {
-		return fallback
-	}
-	return v
-}
-
-func toFloat(s string, fallback float64) float64 {
-	v, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
 	if err != nil {
 		return fallback
 	}

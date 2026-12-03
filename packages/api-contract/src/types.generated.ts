@@ -61,14 +61,6 @@ export interface ActiveSessionResponse {
   updatedAt: string;
 }
 
-export interface AddKnowledgeBaseFilesRequest {
-  /**
-   * @maxItems 100
-   * @minItems 1
-   */
-  fileIDs: string[];
-}
-
 export interface AdminAnnouncementListResponseDoc {
   data: {
     results: AnnouncementResponse[];
@@ -77,67 +69,12 @@ export interface AdminAnnouncementListResponseDoc {
   errorMsg: string;
 }
 
-export interface AdminDeletePersonalProvidersRequest {
-  /**
-   * @maxItems 500
-   * @minItems 1
-   */
-  ids: string[];
-}
-
 export interface AdminErrorDoc {
   data: any;
   details?: any;
   errorCode?: string;
   errorMsg: string;
   requestId?: string;
-}
-
-export interface AdminPersonalProviderPageResponseDoc {
-  data: {
-    results: AdminPersonalProviderResponse[];
-    total: number;
-  };
-  errorMsg: string;
-}
-
-export interface AdminPersonalProviderResponse {
-  baseURL: string;
-  createdAt: string;
-  host: string;
-  icon: string;
-  id: string;
-  keyHint: string;
-  lastCheckedAt: string | null;
-  lastError: string;
-  modelCount: number;
-  name: string;
-  /** OwnerAvatarURL 是所属用户头像的原始地址（可能是 file: 引用），由前端按头像规则解析。 */
-  ownerAvatarURL: string;
-  ownerDisplayName: string;
-  ownerEmail: string;
-  /** OwnerLabel 是所属用户的展示名（显示名，其次用户名）；无法解析时为空串。 */
-  ownerLabel: string;
-  ownerPublicID: string;
-  ownerUserID: number;
-  ownerUsername: string;
-  protocol: string;
-  source: "manual" | "link";
-  status: "active" | "disabled" | "suspended";
-}
-
-export interface AdminSuspendPersonalProviderHostRequest {
-  /** @maxLength 255 */
-  host: string;
-}
-
-export interface AdminSuspendPersonalProvidersRequest {
-  /**
-   * @maxItems 500
-   * @minItems 1
-   */
-  ids: string[];
-  suspended: boolean;
 }
 
 export interface AdminUserIdentityProviderSummaryResponse {
@@ -170,11 +107,6 @@ export interface AdminUserResponse {
   publicID: string;
   role: string;
   status: string;
-  subscriptionExpiresAt: string | null;
-  subscriptionPlanID: number | null;
-  subscriptionPlanName: string;
-  subscriptionStatus: string;
-  subscriptionTier: string;
   timezone: string;
   twoFactorAvailable: boolean;
   twoFactorEnabled: boolean;
@@ -342,11 +274,6 @@ export interface AuthUserResponse {
   publicID: string;
   role: string;
   status: string;
-  subscriptionExpiresAt: string | null;
-  subscriptionPlanID: number | null;
-  subscriptionPlanName: string;
-  subscriptionStatus: string;
-  subscriptionTier: string;
   timezone: string;
   twoFactorAvailable: boolean;
   twoFactorEnabled: boolean;
@@ -355,30 +282,6 @@ export interface AuthUserResponse {
   updatedAt: string;
   username: string;
   usernameChangedAt: string | null;
-}
-
-export interface BatchDeleteRedemptionCodeDataResponse {
-  failedCount: number;
-  notFoundCount: number;
-  results: BatchDeleteRedemptionCodeResultResponse[];
-  successCount: number;
-  total: number;
-}
-
-export interface BatchDeleteRedemptionCodeRequest {
-  /** @minItems 1 */
-  ids: number[];
-}
-
-export interface BatchDeleteRedemptionCodeResponseDoc {
-  data: BatchDeleteRedemptionCodeDataResponse;
-  errorMsg: string;
-}
-
-export interface BatchDeleteRedemptionCodeResultResponse {
-  error?: string;
-  id: number;
-  status: string;
 }
 
 export interface BatchDeleteRequest {
@@ -405,22 +308,6 @@ export interface BatchDeleteResultResponse {
   status: string;
 }
 
-export interface BatchSetConversationProjectRequest {
-  /** @maxItems 1000 */
-  conversationPublicIDs: string[];
-  /** @maxLength 32 */
-  projectID?: string;
-}
-
-export interface BatchSetConversationProjectResponse {
-  updated: number;
-}
-
-export interface BatchSetConversationProjectResponseDoc {
-  data: BatchSetConversationProjectResponse;
-  errorMsg: string;
-}
-
 export interface BillingAccountDataResponse {
   account: BillingAccountResponse;
 }
@@ -445,24 +332,15 @@ export interface BillingConfigDataResponse {
 
 export interface BillingConfigRequest {
   displayCurrency?: "USD" | "CNY";
-  mode: "self" | "period" | "usage";
-  nativeToolBillingEnabled?: boolean;
-  nativeToolPricing?: NativeToolPricingRequest[];
   /** @min 0 */
   prepaidAmountUSD?: number;
-  usdToCNYRate?: number;
 }
 
 export interface BillingConfigResponse {
   displayCurrency: string;
-  epayTypes: PaymentTypeResponse[];
   mode: string;
-  nativeToolBillingEnabled: boolean;
-  nativeToolPricing: NativeToolPricingResponse[];
-  paymentProviders: string[];
   prepaidAmountNanousd: number;
   prepaidAmountUSD: number;
-  usdToCNYRate: number;
 }
 
 export interface BillingConfigResponseDoc {
@@ -485,16 +363,6 @@ export interface BillingOverviewDataResponse {
 export interface BillingOverviewResponse {
   account: BillingAccountResponse | null;
   mode: string;
-  periodCreditNanousd: number;
-  periodCreditUSD: number;
-  periodEndAt: string | null;
-  periodRemainingNanousd: number;
-  periodRemainingUSD: number;
-  periodStartAt: string | null;
-  periodUsedNanousd: number;
-  periodUsedUSD: number;
-  plan: BillingPlanResponse | null;
-  subscriptionEntitlements: SubscriptionEntitlementResponse[];
   totalSpentNanousd: number;
   totalSpentUSD: number;
 }
@@ -504,46 +372,7 @@ export interface BillingOverviewResponseDoc {
   errorMsg: string;
 }
 
-export interface BillingPlanDataResponse {
-  plan: BillingPlanResponse;
-}
-
-export interface BillingPlanResponse {
-  code: string;
-  description: string;
-  featureJSON: string;
-  id: number;
-  isActive: boolean;
-  name: string;
-  periodCreditNanousd: number;
-  periodCreditUSD: number;
-  permissionGroupID: number | null;
-  prices: BillingPriceResponse[];
-  sortOrder: number;
-}
-
-export interface BillingPlanResponseDoc {
-  data: BillingPlanDataResponse;
-  errorMsg: string;
-}
-
-export interface BillingPriceResponse {
-  amountCents: number;
-  billingInterval: string;
-  code: string;
-  currency: string;
-  id: number;
-  isDefault: boolean;
-  planID: number;
-}
-
 export interface BindModelUpstreamSourceRequest {
-  /** @min 0 */
-  cbDurationMin?: number;
-  /** @min 0 */
-  cbFailureThreshold?: number;
-  /** @min 0 */
-  cbWindowMin?: number;
   priority?: number;
   /** @maxLength 64 */
   protocol?: string;
@@ -573,11 +402,9 @@ export interface Capabilities {
   announcements: boolean;
   /** BillingGating 计费规则可以拒绝请求：套餐、余额、兑换码、支付。 */
   billingGating: boolean;
-  /** ContentModeration 内容审核。 */
-  contentModeration: boolean;
   /** IdentityProviders 第三方登录与身份绑定。 */
   identityProviders: boolean;
-  /** MultiUser 存在多个账号：账号管理、权限组。 */
+  /** MultiUser 存在多个账号：账号管理。 */
   multiUser: boolean;
   /** Registration 可自行注册账号。 */
   registration: boolean;
@@ -642,43 +469,11 @@ export interface ChatFilePolicyResponse {
   imageMaxBytes: number;
   maxMessageFiles: number;
   maxUploadFileBytes: number;
-  ragAvailabilityReason: string;
-  ragAvailable: boolean;
 }
 
 export interface ChatFilePolicyResponseDoc {
   data: ChatFilePolicyResponse;
   errorMsg: string;
-}
-
-export interface CheckoutDataResponse {
-  checkout: CheckoutResponse;
-}
-
-export interface CheckoutResponse {
-  baseAmountCents: number;
-  baseCurrency: string;
-  checkoutURL: string;
-  creditNanousd: number;
-  creditUSD: number;
-  expiredAt: string | null;
-  externalCheckoutID: string;
-  fxRate: string;
-  orderNo: string;
-  orderType: string;
-  payAmountCents: number;
-  payCurrency: string;
-  provider: string;
-  status: string;
-}
-
-export interface CheckoutResponseDoc {
-  data: CheckoutDataResponse;
-  errorMsg: string;
-}
-
-export interface CircuitResetResponse {
-  reset: boolean;
 }
 
 export interface CleanupLogsRequest {
@@ -695,172 +490,6 @@ export interface CleanupLogsResponse {
 export interface CleanupLogsResponseDoc {
   data: CleanupLogsResponse;
   errorMsg: string;
-}
-
-export interface ContentModerationCategoryCatalogResponse {
-  image: string[];
-  text: string[];
-}
-
-export interface ContentModerationConfigDataResponse {
-  categories: ContentModerationCategoryCatalogResponse;
-  config: ContentModerationServiceConfigResponse;
-}
-
-export interface ContentModerationConfigResponseDoc {
-  data: ContentModerationConfigDataResponse;
-  errorMsg: string;
-}
-
-export interface ContentModerationConfigUpdateDataResponse {
-  config: ContentModerationServiceConfigResponse;
-}
-
-export interface ContentModerationConfigUpdateResponseDoc {
-  data: ContentModerationConfigUpdateDataResponse;
-  errorMsg: string;
-}
-
-export interface ContentModerationDailyStatResponse {
-  category: string;
-  checkCount: number;
-  contentItems: number;
-  direction: string;
-  failureCount: number;
-  hitCount: number;
-  latencyCount: number;
-  latencySumMS: number;
-  modality: string;
-  result: string;
-  statDate: string;
-}
-
-export interface ContentModerationEventDetailResponse {
-  categoryScores: Record<string, number>;
-  decryptedText?: string;
-  event: ContentModerationEventResponse;
-  images: ContentModerationIsolatedImageResponse[];
-  imagesAvailable: boolean;
-  textAvailable: boolean;
-}
-
-export interface ContentModerationEventDetailResponseDoc {
-  data: ContentModerationEventDetailResponse;
-  errorMsg: string;
-}
-
-export interface ContentModerationEventListDataResponse {
-  items: ContentModerationEventResponse[];
-  page: number;
-  pageSize: number;
-  total: number;
-}
-
-export interface ContentModerationEventListResponseDoc {
-  data: ContentModerationEventListDataResponse;
-  errorMsg: string;
-}
-
-export interface ContentModerationEventResponse {
-  categories: string[];
-  contentSummary: string;
-  conversationID: number;
-  createdAt: string;
-  direction: string;
-  errorCode: string;
-  errorMessage: string;
-  latencyMS: number;
-  messagePublicID: string;
-  modality: string;
-  model: string;
-  policyVersion: number;
-  publicID: string;
-  result: string;
-  runID: string;
-  userID: number;
-  userLabel?: string;
-  username?: string;
-}
-
-export interface ContentModerationIsolatedImageResponse {
-  sha256: string;
-  index: number;
-  mimeType: string;
-  sizeBytes: number;
-  sourceFileID?: string;
-}
-
-export interface ContentModerationPolicyRequest {
-  inputImageCategories: string[];
-  inputTextCategories: string[];
-  outputImageCategories: string[];
-  outputTextCategories: string[];
-}
-
-export interface ContentModerationPolicyResponse {
-  inputImageCategories: string[];
-  inputTextCategories: string[];
-  outputImageCategories: string[];
-  outputTextCategories: string[];
-  version: number;
-}
-
-export interface ContentModerationProbeResponse {
-  image: ContentModerationProbeResultResponse;
-  text: ContentModerationProbeResultResponse;
-}
-
-export interface ContentModerationProbeResponseDoc {
-  data: ContentModerationProbeResponse;
-  errorMsg: string;
-}
-
-export interface ContentModerationProbeResultResponse {
-  error?: string;
-  latencyMS: number;
-  model?: string;
-  valid: boolean;
-}
-
-export interface ContentModerationServiceConfigResponse {
-  apiKeyMasked?: string;
-  baseUrl: string;
-  enabled: boolean;
-  hasAPIKey: boolean;
-  maxConcurrency: number;
-  model: string;
-  policy: ContentModerationPolicyResponse;
-  queueCapacity: number;
-  timeoutSeconds: number;
-}
-
-export interface ContentModerationStatsDataResponse {
-  items: ContentModerationDailyStatResponse[];
-}
-
-export interface ContentModerationStatsResponseDoc {
-  data: ContentModerationStatsDataResponse;
-  errorMsg: string;
-}
-
-export interface ContentModerationUpdateConfigRequest {
-  apiKey?: string;
-  baseUrl?: string;
-  clearAPIKey?: boolean;
-  enabled?: boolean;
-  maxConcurrency?: number;
-  model?: string;
-  policy?: ContentModerationPolicyRequest;
-  queueCapacity?: number;
-  timeoutSeconds?: number;
-}
-
-export interface ContentmoderationErrorDoc {
-  data: any;
-  details?: any;
-  errorCode?: string;
-  errorMsg: string;
-  requestId?: string;
 }
 
 export interface ContextArtifactResponse {
@@ -1022,46 +651,14 @@ export interface ConversationPreviewMessageResponse {
   role: "user" | "assistant";
 }
 
-export interface ConversationProjectListResponseDoc {
-  data: ConversationProjectResponse[];
-  errorMsg: string;
-}
-
-export interface ConversationProjectResponse {
-  color: string;
-  createdAt: string;
-  defaultKnowledgeBaseIDs: string[];
-  defaultMCPToolIDs: number[];
-  defaultModel: string;
-  defaultSkillIDs: number[];
-  description: string;
-  icon: string;
-  mcpDefaultMode: string;
-  name: string;
-  publicID: string;
-  sortOrder: number;
-  status: string;
-  systemPrompt: string;
-  updatedAt: string;
-}
-
-export interface ConversationProjectResponseDoc {
-  data: ConversationProjectResponse;
-  errorMsg: string;
-}
-
 export interface ConversationResponse {
-  contextPolicyJSON: string;
   createdAt: string;
   isStarred: boolean;
   labelsJSON: string;
-  lastCompactedAt: string | null;
   lastResponseID: string;
   lastShareAccessedAt: string | null;
   messageCount: number;
   model: string;
-  projectID: string;
-  projectName: string;
   provider: string;
   publicID: string;
   sessionKey: string;
@@ -1102,8 +699,6 @@ export interface ConversationSearchResultResponse {
   isStarred: boolean;
   labelsJSON: string;
   messageCount: number;
-  projectID: string;
-  projectName: string;
   publicID: string;
   status: string;
   title: string;
@@ -1169,53 +764,9 @@ export interface CreateAnnouncementRequest {
   type?: "critical" | "warning" | "info" | "normal" | "general";
 }
 
-export interface CreateCheckoutRequest {
-  /** @min 0 */
-  amountMinorUnits?: number;
-  /** @maxLength 512 */
-  cancelURL?: string;
-  /**
-   * @min 1
-   * @max 120
-   */
-  cycles?: number;
-  /** @maxLength 32 */
-  epayType?: string;
-  orderType?: "subscription" | "topup";
-  paymentProvider?: "stripe" | "epay";
-  /** @min 1 */
-  priceID?: number;
-  /** @maxLength 512 */
-  successURL?: string;
-}
-
-export interface CreateConversationProjectRequest {
-  /** @maxLength 32 */
-  color?: string;
-  /** @maxItems 8 */
-  defaultKnowledgeBaseIDs: string[];
-  /** @maxItems 128 */
-  defaultMCPToolIDs?: number[];
-  /** @maxLength 128 */
-  defaultModel?: string;
-  /** @maxItems 128 */
-  defaultSkillIDs?: number[];
-  /** @maxLength 255 */
-  description?: string;
-  /** @maxLength 32 */
-  icon?: string;
-  mcpDefaultMode?: "inherit" | "custom";
-  /** @maxLength 80 */
-  name: string;
-  /** @maxLength 12000 */
-  systemPrompt?: string;
-}
-
 export interface CreateConversationRequest {
   /** @maxLength 128 */
   model?: string;
-  /** @maxLength 32 */
-  projectID?: string;
   /** @maxLength 255 */
   title?: string;
 }
@@ -1238,13 +789,6 @@ export interface CreateModelRequest {
   accessScope?: "public" | "internal";
   /** @maxLength 10000 */
   capabilitiesJSON?: string;
-  /** @min 0 */
-  cbDurationMin?: number;
-  /** @min 0 */
-  cbFailureThreshold?: number;
-  cbPolicyMode?: "default" | "enforced";
-  /** @min 0 */
-  cbWindowMin?: number;
   /** @maxLength 10000 */
   description?: string;
   displayGroupID?: number;
@@ -1278,79 +822,6 @@ export interface CreateModelVendorRequest {
   name: string;
 }
 
-export interface CreatePermissionGroupRequest {
-  /** @maxLength 512 */
-  description?: string;
-  /** @maxLength 128 */
-  name: string;
-  /**
-   * @min 0
-   * @max 10000
-   */
-  rateMultiplierPercent?: number;
-}
-
-export interface CreatePersonalProviderRequest {
-  /** @maxLength 512 */
-  apiKey: string;
-  /** @maxLength 512 */
-  baseURL: string;
-  /**
-   * Icon 是内置图标 slug；省略表示按服务地址自动匹配。
-   * @maxLength 64
-   */
-  icon?: string;
-  /** @maxItems 200 */
-  models: PersonalProviderModelRequest[];
-  /** @maxLength 64 */
-  name?: string;
-  /** @maxLength 64 */
-  protocol: string;
-  /** Source 为 link 表示来自一键导入链接，需要管理员开启链接导入。 */
-  source?: "manual" | "link";
-}
-
-export interface CreateRedemptionCodeRequest {
-  /**
-   * @minLength 3
-   * @maxLength 64
-   */
-  code?: string;
-  /** @min 0 */
-  creditUSD?: number;
-  /** @maxLength 255 */
-  description?: string;
-  /**
-   * @min 0
-   * @max 3660
-   */
-  durationDays?: number;
-  expiresAt?: string | null;
-  /** @min 1 */
-  maxRedemptions?: number;
-  mode: "usage" | "period";
-  /**
-   * @min 1
-   * @max 100
-   */
-  perUserLimit?: number;
-  /** @min 1 */
-  planID?: number;
-  /**
-   * @min 1
-   * @max 100
-   */
-  quantity?: number;
-}
-
-export interface CreateServerRequest {
-  authToken?: string;
-  baseURL: string;
-  headersJSON?: string;
-  name: string;
-  status?: string;
-}
-
 export interface CreateUpstreamRequest {
   /**
    * @minLength 2
@@ -1359,11 +830,6 @@ export interface CreateUpstreamRequest {
   apiKeys: string;
   /** @maxLength 512 */
   baseURL: string;
-  cbDurationMin?: number;
-  cbFailureThreshold?: number;
-  cbModelThreshold?: number;
-  cbThresholdLogic?: "or" | "and";
-  cbWindowMin?: number;
   compatible?:
     | "openai"
     | "anthropic"
@@ -1410,9 +876,6 @@ export interface CreateUserRequest {
   password: string;
   /** @maxLength 32 */
   phone?: string;
-  subscriptionExpiresAt?: string;
-  /** @maxLength 32 */
-  subscriptionTier?: string;
   /** @maxLength 64 */
   timezone?: string;
   /**
@@ -1453,25 +916,6 @@ export interface DeleteFileResponse {
 
 export interface DeleteFileResponseDoc {
   data: DeleteFileResponse;
-  errorMsg: string;
-}
-
-export interface DeletePermissionGroupResponse {
-  deleted: boolean;
-  summary: PermissionGroupDeleteSummaryResponse;
-}
-
-export interface DeletePermissionGroupResponseDoc {
-  data: DeletePermissionGroupResponse;
-  errorMsg: string;
-}
-
-export interface DeleteServerResponse {
-  deleted: boolean;
-}
-
-export interface DeleteServerResponseDoc {
-  data: DeleteServerResponse;
   errorMsg: string;
 }
 
@@ -1562,91 +1006,6 @@ export interface EmailVerificationStartResponseDoc {
   errorMsg: string;
 }
 
-export interface EmbeddingIndexStatusResponse {
-  /** ActiveCount 是 PendingCount 中仍在正常排队或执行的任务数。 */
-  activeCount: number;
-  /** EmptyCount 是提取完成但无文本的文件数；这些文件不参与自动重建。 */
-  emptyCount: number;
-  failedCount: number;
-  modelSignature: string;
-  needsReindex: boolean;
-  /** PendingCount 是尚未索引的可向量化文件与排队、执行中的任务之和。 */
-  pendingCount: number;
-  readyCount: number;
-  /** ReindexRunning 表示补建任务仍在后台执行；多实例部署时只反映处理本次请求的实例。 */
-  reindexRunning: boolean;
-  staleCount: number;
-  /** StalledCount 是 PendingCount 中排队或执行超过停滞阈值、可以重新提交的任务数。 */
-  stalledCount: number;
-  /** UnsupportedCount 是当前配置下类型无法向量化的文件数，不计入待处理。 */
-  unsupportedCount: number;
-}
-
-export interface EmbeddingIndexStatusResponseDoc {
-  data: EmbeddingIndexStatusResponse;
-  errorMsg: string;
-}
-
-export interface EmbeddingReindexResponse {
-  message: string;
-  submitted: number;
-}
-
-export interface EmbeddingReindexResponseDoc {
-  data: EmbeddingReindexResponse;
-  errorMsg: string;
-}
-
-export interface EmbeddingTaskListResponseDoc {
-  data: {
-    results: EmbeddingTaskResponse[];
-    total: number;
-  };
-  errorMsg: string;
-}
-
-export interface EmbeddingTaskResponse {
-  /** EmbedError 是失败原因：处理流水线失败时取处理错误，否则取向量化错误。 */
-  embedError: string;
-  /** EmbedStatus 取值 none、queued、processing、failed、stale、empty。 */
-  embedStatus: string;
-  fileID: string;
-  fileName: string;
-  mimeType: string;
-  retryBlockedReason: string;
-  /** Retryable 为 false 时 RetryBlockedReason 说明原因，取值与向量化提交的 skipped.reason 一致。 */
-  retryable: boolean;
-  sizeBytes: number;
-  /** Stalled 表示排队或执行超过停滞阈值，重试会重新投递任务。 */
-  stalled: boolean;
-  updatedAt: string;
-  userID: number;
-  userLabel: string;
-}
-
-export interface EmbeddingTaskRetryRequest {
-  /**
-   * @maxItems 100
-   * @minItems 1
-   */
-  fileIDs: string[];
-}
-
-export interface EmbeddingTaskRetryResponse {
-  skipped: EmbeddingTaskSkipResponse[];
-  submittedFileIDs: string[];
-}
-
-export interface EmbeddingTaskRetryResponseDoc {
-  data: EmbeddingTaskRetryResponse;
-  errorMsg: string;
-}
-
-export interface EmbeddingTaskSkipResponse {
-  fileID: string;
-  reason: string;
-}
-
 export interface Envelope {
   data: any;
   details?: any;
@@ -1685,31 +1044,11 @@ export interface ErrorLogResponse {
 }
 
 export interface FeaturePolicyResponse {
-  /** DesktopDownloadEnabled 为 true 时网页端用户菜单展示「下载桌面端」入口；桌面端内由前端自行隐藏。 */
-  desktopDownloadEnabled: boolean;
-  /** DesktopDownloadURL 为桌面端下载页地址；入口关闭时为空串。 */
-  desktopDownloadURL: string;
-  knowledgeBaseEnabled: boolean;
   processTraceEnabled: boolean;
 }
 
 export interface FeaturePolicyResponseDoc {
   data: FeaturePolicyResponse;
-  errorMsg: string;
-}
-
-export interface FileEmbeddingSkipResponse {
-  fileID: string;
-  reason: string;
-}
-
-export interface FileEmbeddingSubmissionResponse {
-  skipped: FileEmbeddingSkipResponse[];
-  submittedFileIDs: string[];
-}
-
-export interface FileEmbeddingSubmissionResponseDoc {
-  data: FileEmbeddingSubmissionResponse;
   errorMsg: string;
 }
 
@@ -1740,12 +1079,8 @@ export interface FileListResponseDoc {
 
 export interface FileObjectResponse {
   sha256: string;
-  canVectorize: boolean;
-  chunkCount: number;
   createdAt: string;
   detectedMIME: string;
-  embedError: string;
-  embedStatus: string;
   expiresAt: string | null;
   extractStatus: string;
   fileCategory: string;
@@ -1758,20 +1093,14 @@ export interface FileObjectResponse {
   processingReady: boolean;
   processingStatus: string;
   purpose: string;
-  ragOptOut: boolean;
   sizeBytes: number;
   status: string;
   updatedAt: string;
-  vectorizationReason: string;
 }
 
 export interface FileProcessingStatusResponse {
-  canVectorize: boolean;
-  chunkCount: number;
   completedAt: string | null;
   detectedMIME: string;
-  embedError: string;
-  embedStatus: string;
   errorCode: string;
   errorMessage: string;
   extractChars: number;
@@ -1783,11 +1112,8 @@ export interface FileProcessingStatusResponse {
   previewText: string;
   processingReady: boolean;
   processingStatus: string;
-  ragReady: boolean;
-  ragReason: string;
   startedAt: string | null;
   updatedAt: string;
-  vectorizationReason: string;
 }
 
 export interface FileProcessingStatusResponseDoc {
@@ -1820,38 +1146,6 @@ export interface GetFileProcessingStatusesRequest {
    * @minItems 1
    */
   fileIDs: string[];
-}
-
-export interface GetKnowledgeBaseFileProcessingSnapshotRequest {
-  /** @maxItems 100 */
-  fileIDs: string[];
-}
-
-export interface GetKnowledgeBaseFileProcessingStatusesRequest {
-  /**
-   * @maxItems 100
-   * @minItems 1
-   */
-  fileIDs: string[];
-}
-
-export interface GroupModelsResponse {
-  modelIDs: number[];
-  rules: PermissionGroupModelRuleResponse[];
-}
-
-export interface GroupModelsResponseDoc {
-  data: GroupModelsResponse;
-  errorMsg: string;
-}
-
-export interface GroupUsersResponse {
-  userIDs: number[];
-}
-
-export interface GroupUsersResponseDoc {
-  data: GroupUsersResponse;
-  errorMsg: string;
 }
 
 export interface IdentityProviderDeleteResponse {
@@ -1973,7 +1267,6 @@ export interface ImportUpstreamModelResultResponse {
 export interface ImportUpstreamModelsRequest {
   /** @minItems 1 */
   items: ImportUpstreamModelItemRequest[];
-  permissionGroupIDs?: number[];
 }
 
 export interface ImportUpstreamModelsResponse {
@@ -1989,140 +1282,6 @@ export interface ImportUpstreamModelsResponse {
 export interface ImportUpstreamModelsResponseDoc {
   data: ImportUpstreamModelsResponse;
   errorMsg: string;
-}
-
-export interface KnowledgeBaseDataResponse {
-  knowledgeBase: KnowledgeBaseResponse;
-}
-
-export interface KnowledgeBaseDeleteDataResponse {
-  deleted: boolean;
-  deletedFileCount?: number;
-}
-
-export interface KnowledgeBaseDeleteResponseDoc {
-  data: KnowledgeBaseDeleteDataResponse;
-  errorMsg: string;
-}
-
-export interface KnowledgeBaseFileDataResponse {
-  file: KnowledgeBaseFileResponse;
-}
-
-export interface KnowledgeBaseFileEmbeddingSkipResponse {
-  fileID: string;
-  reason: string;
-}
-
-export interface KnowledgeBaseFileEmbeddingSubmissionResponse {
-  skipped: KnowledgeBaseFileEmbeddingSkipResponse[];
-  submittedFileIDs: string[];
-}
-
-export interface KnowledgeBaseFileEmbeddingSubmissionResponseDoc {
-  data: KnowledgeBaseFileEmbeddingSubmissionResponse;
-  errorMsg: string;
-}
-
-export interface KnowledgeBaseFileMutationDataResponse {
-  updated: boolean;
-}
-
-export interface KnowledgeBaseFileMutationResponseDoc {
-  data: KnowledgeBaseFileMutationDataResponse;
-  errorMsg: string;
-}
-
-export interface KnowledgeBaseFilePageResponseDoc {
-  data: {
-    results: KnowledgeBaseFileResponse[];
-    total: number;
-  };
-  errorMsg: string;
-}
-
-export interface KnowledgeBaseFileProcessingSnapshotResponse {
-  knowledgeBase: KnowledgeBaseResponse;
-  statuses: KnowledgeBaseFileProcessingStatusResponse[];
-}
-
-export interface KnowledgeBaseFileProcessingStatusResponse {
-  canVectorize: boolean;
-  chunkCount: number;
-  detectedMIME: string;
-  embedError: string;
-  embedStatus: string;
-  extractStatus: string;
-  fileCategory: string;
-  fileID: string;
-  processing: boolean;
-  processingReady: boolean;
-  processingStatus: string;
-  ragOptOut: boolean;
-  updatedAt: string;
-  vectorizationReason: string;
-}
-
-export interface KnowledgeBaseFileResponse {
-  canVectorize: boolean;
-  chunkCount: number;
-  createdAt: string;
-  detectedMIME: string;
-  embedError: string;
-  embedStatus: string;
-  extractStatus: string;
-  fileCategory: string;
-  fileID: string;
-  fileName: string;
-  mimeType: string;
-  processing: boolean;
-  processingReady: boolean;
-  processingStatus: string;
-  ragOptOut: boolean;
-  sizeBytes: number;
-  updatedAt: string;
-  vectorizationReason: string;
-}
-
-export interface KnowledgeBaseFileResponseDoc {
-  data: KnowledgeBaseFileDataResponse;
-  errorMsg: string;
-}
-
-export interface KnowledgeBasePageResponseDoc {
-  data: {
-    results: KnowledgeBaseResponse[];
-    total: number;
-  };
-  errorMsg: string;
-}
-
-export interface KnowledgeBaseResponse {
-  createdAt: string;
-  description: string;
-  enabled: boolean;
-  fileCount: number;
-  name: string;
-  processingFileCount: number;
-  publicID: string;
-  readyFileCount: number;
-  revision: number;
-  scope: "builtin" | "user";
-  sortOrder: number;
-  updatedAt: string;
-}
-
-export interface KnowledgeBaseResponseDoc {
-  data: KnowledgeBaseDataResponse;
-  errorMsg: string;
-}
-
-export interface KnowledgebaseErrorDoc {
-  errorMsg: string;
-}
-
-export interface LocalGrantExchangeRequest {
-  grant: string;
 }
 
 export interface LoginOptionsResponse {
@@ -2160,7 +1319,7 @@ export interface LoginResponse {
   expiresAt: string;
   refreshExpiresAt: string;
   /**
-   * RefreshToken 仅在原生客户端（X-Client-Platform: desktop|mobile）请求时填充，
+   * RefreshToken 仅在原生客户端（X-Client-Platform: mobile）请求时填充，
    * 由客户端存入系统 keychain / SecureStore；浏览器响应中始终为空。
    */
   refreshToken?: string;
@@ -2182,10 +1341,6 @@ export interface LogoutResponse {
 
 export interface LogoutResponseDoc {
   data: LogoutResponse;
-  errorMsg: string;
-}
-
-export interface McpErrorDoc {
   errorMsg: string;
 }
 
@@ -2248,14 +1403,6 @@ export interface MediaVideoRequest {
   sourceMessagePublicID?: string;
 }
 
-export interface MemoryErrorDoc {
-  data: any;
-  details?: any;
-  errorCode?: string;
-  errorMsg: string;
-  requestId?: string;
-}
-
 export interface MessageBillingCostResponse {
   billedCurrency: string;
   billedNanousd: number;
@@ -2302,13 +1449,6 @@ export interface MessageListResponseDoc {
     total: number;
   };
   errorMsg: string;
-}
-
-export interface MessageModerationResponse {
-  categories?: string[];
-  direction?: string;
-  eventID?: string;
-  state?: string;
 }
 
 export interface MessageProcessTraceResponse {
@@ -2375,7 +1515,6 @@ export interface MessageResponse {
   latencyMS: number;
   modelIcon: string;
   modelVendor: string;
-  moderation?: MessageModerationResponse;
   myFeedback: string;
   outputTokens: number;
   parentMessageID: number | null;
@@ -2402,8 +1541,6 @@ export interface MessageResponse {
   thumbsDownCount: number;
   thumbsUpCount: number;
   tokenUsage: number;
-  /** UIState 是交互式组件块已保存的状态快照，键为块 id、值为该块的差量状态；没有状态时省略。 */
-  uiState?: object;
   updatedAt: string;
   upstreamModelName: string;
   userID: number;
@@ -2443,33 +1580,6 @@ export interface MessageTraceEventResponse {
   summary: string;
   title: string;
   updatedAt: string;
-}
-
-export interface MessageUIStateInputRequest {
-  /** @maxLength 128 */
-  blockID: string;
-  /**
-   * MessagePublicID 是组件所在 assistant 消息的 public_id。
-   * @maxLength 64
-   */
-  messagePublicID: string;
-  state?: object;
-  /**
-   * Title 是组件标题，帮助模型对应到具体组件；超过 40 个字符的部分被截断。
-   * @maxLength 200
-   */
-  title?: string;
-}
-
-export interface MessageUIStateResponse {
-  messageID: number;
-  messagePublicID: string;
-  uiState: object;
-}
-
-export interface MessageUIStateResponseDoc {
-  data: MessageUIStateResponse;
-  errorMsg: string;
 }
 
 export interface ModelCatalogReasoningResponse {
@@ -2616,18 +1726,6 @@ export interface ModelListResponseDoc {
   errorMsg: string;
 }
 
-export interface ModelPermissionGroupsResponse {
-  effectiveGroupIDs: number[];
-  manualGroupIDs: number[];
-  matchedGroupIDs: number[];
-  unassigned: boolean;
-}
-
-export interface ModelPermissionGroupsResponseDoc {
-  data: ModelPermissionGroupsResponse;
-  errorMsg: string;
-}
-
 export interface ModelPricingDataResponse {
   modelPricing: ModelPricingResponse;
 }
@@ -2751,10 +1849,6 @@ export interface ModelResponse {
   accessScope: string;
   activeSourceCount: number;
   capabilitiesJSON: string;
-  cbDurationMin: number;
-  cbFailureThreshold: number;
-  cbPolicyMode: string;
-  cbWindowMin: number;
   contextWindow: number;
   createdAt: string;
   description: string;
@@ -2792,12 +1886,6 @@ export interface ModelUpstreamSourceListResponseDoc {
 export interface ModelUpstreamSourceResponse {
   baseURL: string;
   bindingCode: string;
-  cbDurationMin: number;
-  cbFailureThreshold: number;
-  cbWindowMin: number;
-  circuitOpen: boolean;
-  circuitScope: string;
-  circuitUntil: string;
   createdAt: string;
   headersJSON: string;
   id: number;
@@ -2863,26 +1951,6 @@ export interface ModelVendorResponse {
   name: string;
   sortOrder: number;
   updatedAt: string;
-}
-
-export interface NativeToolPricingRequest {
-  billable?: boolean;
-  priceLabel?: string;
-  priceNanousd?: number;
-  toolKey?: string;
-  unit?: string;
-}
-
-export interface NativeToolPricingResponse {
-  billable: boolean;
-  description: string;
-  label: string;
-  priceLabel: string;
-  priceNanousd: number;
-  provider: string;
-  toolKey: string;
-  type: string;
-  unit: string;
 }
 
 export interface OpenRouterOfficialPricingDataResponse {
@@ -2993,15 +2061,6 @@ export interface PatchItem {
   value?: string;
 }
 
-export interface PatchKnowledgeBaseRequest {
-  /** @maxLength 255 */
-  description?: string;
-  enabled?: boolean;
-  /** @maxLength 80 */
-  name?: string;
-  sortOrder?: number;
-}
-
 export interface PatchMeRequest {
   /** @maxLength 2048 */
   appearancePreferences?: string;
@@ -3023,69 +2082,6 @@ export interface PatchMeRequest {
 export interface PatchMeResponseDoc {
   data: MeResponse;
   errorMsg: string;
-}
-
-export interface PatchMyKnowledgeBaseRequest {
-  /** @maxLength 255 */
-  description?: string;
-  /** @maxLength 80 */
-  name?: string;
-}
-
-export interface PatchPromptPresetRequest {
-  /** @maxLength 10000 */
-  content?: string;
-  /** @maxLength 256 */
-  description?: string;
-  enabled?: boolean;
-  sortOrder?: number;
-  /** @maxLength 64 */
-  title?: string;
-  /** @maxLength 64 */
-  trigger?: string;
-}
-
-export interface PatchRedemptionCodeRequestDoc {
-  /** @maxLength 255 */
-  description?: string;
-  expiresAt?: string | null;
-  maxRedemptions?: number | null;
-  /**
-   * @min 1
-   * @max 100
-   */
-  perUserLimit?: number;
-  status?: "active" | "inactive";
-}
-
-export interface PatchSkillRequest {
-  /** @maxLength 256 */
-  description?: string;
-  enabled?: boolean;
-  /** @maxLength 10000 */
-  markdown?: string;
-  sortOrder?: number;
-  /** @maxLength 64 */
-  title?: string;
-  /** @maxLength 64 */
-  trigger?: string;
-}
-
-export interface PatchUIComponentRequest {
-  /** @maxLength 256 */
-  description?: string;
-  enabled?: boolean;
-  /** @maxLength 64 */
-  name?: string;
-  /** @maxLength 16384 */
-  propsSchema?: string;
-  /** @maxLength 1024 */
-  propsSummary?: string;
-  /** @maxLength 262144 */
-  rendererSource?: string;
-  sortOrder?: number;
-  /** @min 1 */
-  version?: number;
 }
 
 export interface PatchUserRequest {
@@ -3110,9 +2106,6 @@ export interface PatchUserRequest {
   role?: string;
   /** @maxLength 32 */
   status?: string;
-  subscriptionExpiresAt?: string;
-  /** @maxLength 32 */
-  subscriptionTier?: string;
   /** @maxLength 64 */
   timezone?: string;
 }
@@ -3123,273 +2116,6 @@ export interface PatchUsernameRequest {
    * @maxLength 16
    */
   username: string;
-}
-
-export interface PaymentOrderListResponseDoc {
-  data: {
-    results: PaymentOrderResponse[];
-    total: number;
-  };
-  errorMsg: string;
-}
-
-export interface PaymentOrderResponse {
-  baseAmountCents: number;
-  baseCurrency: string;
-  billingInterval: string;
-  createdAt: string;
-  creditNanousd: number;
-  creditUSD: number;
-  cycles: number;
-  expiredAt: string | null;
-  externalCheckoutID: string;
-  externalPaymentID: string;
-  fxRate: string;
-  id: number;
-  orderNo: string;
-  orderType: string;
-  paidAt: string | null;
-  payAmountCents: number;
-  payCurrency: string;
-  planID: number;
-  priceID: number;
-  provider: string;
-  snapshotJSON: string;
-  status: string;
-  updatedAt: string;
-  userDisplayName: string;
-  userID: number;
-  userLabel: string;
-  username: string;
-}
-
-export interface PaymentTypeResponse {
-  name: string;
-  type: string;
-}
-
-export interface PermissionGroupDataResponse {
-  group: PermissionGroupResponse;
-}
-
-export interface PermissionGroupDataResponseDoc {
-  data: PermissionGroupDataResponse;
-  errorMsg: string;
-}
-
-export interface PermissionGroupDeleteSummaryResponse {
-  manualModelCount: number;
-  manualUserCount: number;
-  planCount: number;
-  ruleCount: number;
-}
-
-export interface PermissionGroupListResponse {
-  results: PermissionGroupResponse[];
-}
-
-export interface PermissionGroupListResponseDoc {
-  data: PermissionGroupListResponse;
-  errorMsg: string;
-}
-
-export interface PermissionGroupModelRuleRequest {
-  /** @maxLength 32 */
-  type: string;
-  /** @maxLength 128 */
-  value?: string;
-}
-
-export interface PermissionGroupModelRuleResponse {
-  type: string;
-  value: string;
-}
-
-export interface PermissionGroupResponse {
-  createdAt: string;
-  description: string;
-  id: number;
-  isDefault: boolean;
-  manualModelCount: number;
-  manualUserCount: number;
-  modelCount: number;
-  name: string;
-  rateMultiplierPercent: number;
-  ruleModelCount: number;
-  subscriptionUserCount: number;
-  updatedAt: string;
-  userCount: number;
-}
-
-export interface PersonalProviderAccessResponse {
-  /** Enabled 为 false 表示管理员未开启，或当前用户不在允许的权限组内。 */
-  enabled: boolean;
-  /** MaxPerUser 是每个用户最多可添加的服务数。 */
-  maxPerUser: number;
-  /** ModelProtocols 是单个模型可选的调用协议，包含图片与视频协议。 */
-  modelProtocols: string[];
-  /** Protocols 是服务可选的接口协议（用于拉取模型目录，也是对话模型的默认协议）。 */
-  protocols: string[];
-}
-
-export interface PersonalProviderAccessResponseDoc {
-  data: PersonalProviderAccessResponse;
-  errorMsg: string;
-}
-
-export interface PersonalProviderAffectedResponse {
-  affected: number;
-}
-
-export interface PersonalProviderAffectedResponseDoc {
-  data: PersonalProviderAffectedResponse;
-  errorMsg: string;
-}
-
-export interface PersonalProviderAvailableModelResponse {
-  name: string;
-  suggestedProtocols: string[];
-}
-
-export interface PersonalProviderDataResponse {
-  provider: PersonalProviderResponse;
-}
-
-export interface PersonalProviderDeleteResponse {
-  deleted: boolean;
-}
-
-export interface PersonalProviderDeleteResponseDoc {
-  data: PersonalProviderDeleteResponse;
-  errorMsg: string;
-}
-
-export interface PersonalProviderListResponse {
-  providers: PersonalProviderResponse[];
-}
-
-export interface PersonalProviderListResponseDoc {
-  data: PersonalProviderListResponse;
-  errorMsg: string;
-}
-
-export interface PersonalProviderModelRequest {
-  /** @maxLength 200 */
-  name: string;
-  /** @maxItems 2 */
-  protocols?: string[];
-}
-
-export interface PersonalProviderModelResponse {
-  name: string;
-  /** Protocols 是单个协议，或同一媒体模型配套的一组协议（如图片生成 + 图片编辑）。 */
-  protocols: string[];
-}
-
-export interface PersonalProviderModelsResponse {
-  models: PersonalProviderAvailableModelResponse[];
-}
-
-export interface PersonalProviderModelsResponseDoc {
-  data: PersonalProviderModelsResponse;
-  errorMsg: string;
-}
-
-export interface PersonalProviderProbeRequest {
-  /** @maxLength 512 */
-  apiKey: string;
-  /** @maxLength 512 */
-  baseURL: string;
-  /** @maxLength 64 */
-  protocol: string;
-}
-
-export interface PersonalProviderResponse {
-  baseURL: string;
-  createdAt: string;
-  host: string;
-  /** Icon 是内置图标 slug；空串表示按服务地址自动匹配。 */
-  icon: string;
-  id: string;
-  keyHint: string;
-  lastCheckedAt: string | null;
-  /** LastError 是最近一次检测失败的错误码；为空表示最近一次检测成功。 */
-  lastError: string;
-  models: PersonalProviderModelResponse[];
-  name: string;
-  protocol: string;
-  source: "manual" | "link";
-  /** Status: active 可用；disabled 用户已停用；suspended 被管理员停用，用户不能自行启用。 */
-  status: "active" | "disabled" | "suspended";
-  updatedAt: string;
-}
-
-export interface PersonalProviderResponseDoc {
-  data: PersonalProviderDataResponse;
-  errorMsg: string;
-}
-
-export interface PersonalproviderErrorDoc {
-  errorMsg: string;
-}
-
-export interface PlanListResponseDoc {
-  data: BillingPlanResponse[];
-  errorMsg: string;
-}
-
-export interface PlatformFileDeleteDataResponse {
-  deleted: boolean;
-}
-
-export interface PlatformFileDeleteResponseDoc {
-  data: PlatformFileDeleteDataResponse;
-  errorMsg: string;
-}
-
-export interface PromptPresetDataResponse {
-  promptPreset: PromptPresetResponse;
-}
-
-export interface PromptPresetDeleteDataResponse {
-  deleted: boolean;
-}
-
-export interface PromptPresetDeleteResponseDoc {
-  data: PromptPresetDeleteDataResponse;
-  errorMsg: string;
-}
-
-export interface PromptPresetErrorDoc {
-  errorMsg: string;
-}
-
-export interface PromptPresetPageResponseDoc {
-  data: {
-    results: PromptPresetResponse[];
-    total: number;
-  };
-  errorMsg: string;
-}
-
-export interface PromptPresetResponse {
-  content: string;
-  createdAt: string;
-  createdByUserID: number;
-  description: string;
-  enabled: boolean;
-  id: number;
-  scope: string;
-  sortOrder: number;
-  title: string;
-  trigger: string;
-  updatedAt: string;
-  updatedByUserID: number;
-}
-
-export interface PromptPresetResponseDoc {
-  data: PromptPresetDataResponse;
-  errorMsg: string;
 }
 
 export interface ProviderAuthBridgeExchangeRequest {
@@ -3563,17 +2289,9 @@ export interface PublicModelResponse {
   platformModelName: string;
   pricing: PublicModelPricingResponse | null;
   protocolsJSON: string;
-  /** ProviderHost 为个人模型所属服务的主机名；平台模型为空串。 */
-  providerHost: string;
-  /** ProviderIcon 为个人模型所属服务的内置图标 slug；空串表示由前端按 ProviderHost 自动匹配。 */
-  providerIcon: string;
-  /** ProviderName 为个人模型所属服务的名称；平台模型为空串。 */
-  providerName: string;
   /** Reasoning 是后端归一化的推理强度能力（显式声明或由旧版参数控件推断）；无能力时为 null。 */
   reasoning: PublicModelReasoningResponse | null;
   sortOrder: number;
-  /** Source 区分平台模型与用户自带 Key 的模型；personal 模型不扣平台余额、只对本人可见。 */
-  source: "platform" | "personal";
   vendor: string;
   vendorIcon: string;
   vendorName: string;
@@ -3595,8 +2313,6 @@ export interface PublicSharedConversationResponse {
   model: string;
   shareID: string;
   title: string;
-  /** UIComponentsEnabled 为 false 时，分享页不渲染 deeix-ui 组件块。 */
-  uiComponentsEnabled: boolean;
 }
 
 export interface PublicSharedConversationResponseDoc {
@@ -3644,133 +2360,6 @@ export interface PublicSharedMessageResponse {
   upstreamModelName: string;
 }
 
-export interface RedeemCodeRequest {
-  /**
-   * @minLength 3
-   * @maxLength 64
-   */
-  code: string;
-}
-
-export interface RedemptionApplyDataResponse {
-  account?: BillingAccountResponse;
-  overview: BillingOverviewResponse;
-  redemption: RedemptionResponse;
-  subscription?: SubscriptionResponse;
-}
-
-export interface RedemptionApplyResponseDoc {
-  data: RedemptionApplyDataResponse;
-  errorMsg: string;
-}
-
-export interface RedemptionCodeCreateDataResponse {
-  results: RedemptionCodeResponse[];
-}
-
-export interface RedemptionCodeCreateResponseDoc {
-  data: RedemptionCodeCreateDataResponse;
-  errorMsg: string;
-}
-
-export interface RedemptionCodeDataResponse {
-  code: RedemptionCodeResponse;
-}
-
-export interface RedemptionCodeDeleteDataResponse {
-  deleted: boolean;
-}
-
-export interface RedemptionCodeDeleteResponseDoc {
-  data: RedemptionCodeDeleteDataResponse;
-  errorMsg: string;
-}
-
-export interface RedemptionCodeListDataResponse {
-  results: RedemptionCodeResponse[];
-  total: number;
-}
-
-export interface RedemptionCodeListResponseDoc {
-  data: RedemptionCodeListDataResponse;
-  errorMsg: string;
-}
-
-export interface RedemptionCodeResponse {
-  code?: string;
-  codeHint: string;
-  createdAt: string;
-  createdByUserID: number;
-  creditNanousd: number;
-  creditUSD: number;
-  description: string;
-  durationDays: number;
-  expiresAt: string | null;
-  id: number;
-  maxRedemptions: number | null;
-  mode: string;
-  perUserLimit: number;
-  planID: number;
-  redeemedCount: number;
-  remainingRedemptions: number | null;
-  rewardType: string;
-  status: string;
-  updatedAt: string;
-}
-
-export interface RedemptionCodeResponseDoc {
-  data: RedemptionCodeDataResponse;
-  errorMsg: string;
-}
-
-export interface RedemptionRecordListResponseDoc {
-  data: {
-    results: RedemptionRecordResponse[];
-    total: number;
-  };
-  errorMsg: string;
-}
-
-export interface RedemptionRecordResponse {
-  balanceAfterNanousd: number | null;
-  /** BalanceBeforeNanousd / BalanceAfterNanousd 来自余额流水；订阅类兑换无流水时为 null。 */
-  balanceBeforeNanousd: number | null;
-  codeDescription: string;
-  codeHint: string;
-  codeID: number;
-  codeStatus: string;
-  createdAt: string;
-  creditNanousd: number;
-  creditUSD: number;
-  durationDays: number;
-  id: number;
-  mode: string;
-  planID: number;
-  planName: string;
-  refNo: string;
-  rewardType: string;
-  snapshotJSON: string;
-  subscriptionID: number;
-  userDisplayName: string;
-  userID: number;
-  userLabel: string;
-  username: string;
-}
-
-export interface RedemptionResponse {
-  balanceTransactionID: number;
-  codeID: number;
-  createdAt: string;
-  creditNanousd: number;
-  creditUSD: number;
-  id: number;
-  mode: string;
-  planID: number;
-  rewardType: string;
-  subscriptionID: number;
-  userID: number;
-}
-
 export interface RefreshTokenResponseDoc {
   data: LoginResponse;
   errorMsg: string;
@@ -3781,11 +2370,6 @@ export interface RenameConversationRequest {
   title: string;
 }
 
-export interface ReorderConversationProjectsRequest {
-  /** @maxItems 200 */
-  projectIDs: string[];
-}
-
 export interface ReorderIdentityProvidersRequest {
   providerIDs: string[];
 }
@@ -3793,20 +2377,6 @@ export interface ReorderIdentityProvidersRequest {
 export interface ReorderModelsRequest {
   /** @minItems 1 */
   modelIDs: number[];
-}
-
-export interface ReorderServerOrderItem {
-  serverID: number;
-  toolIDs: number[];
-}
-
-export interface ReorderServersRequest {
-  servers: ReorderServerOrderItem[];
-}
-
-export interface ResetUpstreamCircuitResponseDoc {
-  data: CircuitResetResponse;
-  errorMsg: string;
 }
 
 export interface ResetUserPasswordRequest {
@@ -3939,38 +2509,14 @@ export interface SendMessageRequest {
   /** @maxItems 20 */
   fileIDs?: string[];
   htmlVisualPrompt?: boolean;
-  /** @maxItems 8 */
-  knowledgeBaseIDs: string[];
   /** @maxLength 128 */
   model?: string;
   /** Options 为高级参数 JSON：仅管理员生效；普通用户只保留原生工具选择（tools）。 */
   options?: Record<string, any>;
   /** @maxLength 32 */
   parentMessagePublicID?: string;
-  /** @maxItems 128 */
-  selectedToolIDs?: number[];
-  /** @maxItems 128 */
-  skillIDs?: number[];
   /** @maxLength 32 */
   sourceMessagePublicID?: string;
-  /**
-   * UIBlockVersion 是客户端能渲染的 deeix-ui 块格式版本：缺省或 1 只用静态组件，2 允许可交互块（state、computed、原语）。
-   * @min 1
-   * @max 2
-   */
-  uiBlockVersion?: number;
-  /**
-   * UIComponentIDs 是本次会话勾选的交互式组件；后端据此注入组件目录提示词，不可见的 ID 被忽略。
-   * @maxItems 32
-   */
-  uiComponentIDs?: number[];
-  /**
-   * UIStates 是用户在当前分支的交互式组件里设定的状态（只含与初始值不同的键），作为本轮上下文发给模型，不落库。
-   * 条数与字段长度超过这里声明的上限时按请求体不合法拒绝；除此之外，不在当前分支上的消息、
-   * 状态内容不合法或超出注入预算的条目只是被忽略，不会让发送失败。
-   * @maxItems 32
-   */
-  uiStates?: MessageUIStateInputRequest[];
 }
 
 export interface SendMessageResponse {
@@ -3984,90 +2530,16 @@ export interface SendMessageResponseDoc {
   errorMsg: string;
 }
 
-export interface ServerDataResponse {
-  server: ServerResponse;
-}
-
-export interface ServerDataResponseDoc {
-  data: ServerDataResponse;
-  errorMsg: string;
-}
-
-export interface ServerListResponse {
-  results: ServerResponse[];
-}
-
-export interface ServerListResponseDoc {
-  data: ServerListResponse;
-  errorMsg: string;
-}
-
-export interface ServerResponse {
-  activeToolCount: number;
-  baseURL: string;
-  createdAt: string;
-  headersJSON: string;
-  id: number;
-  lastError: string;
-  lastSyncedAt: string | null;
-  name: string;
-  requiresToolMetadataSyncConfirmation: boolean;
-  sortOrder: number;
-  status: string;
-  toolCount: number;
-  updatedAt: string;
-}
-
-export interface ServerToolOrderListResponse {
-  results: ServerToolOrderResponse[];
-}
-
-export interface ServerToolOrderListResponseDoc {
-  data: ServerToolOrderListResponse;
-  errorMsg: string;
-}
-
-export interface ServerToolOrderResponse {
-  server: ServerResponse;
-  tools: ToolResponse[];
-}
-
 export interface SetConversationArchiveRequest {
   archived: boolean;
-}
-
-export interface SetConversationProjectRequest {
-  /** @maxLength 32 */
-  projectID?: string;
 }
 
 export interface SetConversationStarRequest {
   starred: boolean;
 }
 
-export interface SetGroupModelsRequest {
-  modelIDs?: number[];
-  rules?: PermissionGroupModelRuleRequest[];
-}
-
-export interface SetGroupUsersRequest {
-  userIDs?: number[];
-}
-
 export interface SetMessageFeedbackRequest {
   feedback?: "up" | "down";
-}
-
-export interface SetMessageUIStateRequest {
-  /**
-   * Blocks 以组件块 id 为键、该块的状态对象为值（只含与初始值不同的键）。
-   * 出现的块整块替换；值为 null 或空对象表示清除该块；没出现的块保持不变。
-   */
-  blocks: object;
-}
-
-export interface SetModelPermissionGroupsRequest {
-  groupIDs?: number[];
 }
 
 export interface SetModelProtocolsRequest {
@@ -4103,71 +2575,6 @@ export interface SettingsPatchSettingsRequest {
   items: PatchItem[];
 }
 
-export interface SkillDataResponse {
-  skill: SkillResponse;
-}
-
-export interface SkillDeleteDataResponse {
-  deleted: boolean;
-}
-
-export interface SkillDeleteResponseDoc {
-  data: SkillDeleteDataResponse;
-  errorMsg: string;
-}
-
-export interface SkillErrorDoc {
-  errorMsg: string;
-}
-
-export interface SkillPageResponseDoc {
-  data: {
-    results: SkillResponse[];
-    total: number;
-  };
-  errorMsg: string;
-}
-
-export interface SkillResponse {
-  createdAt: string;
-  createdByUserID: number;
-  description: string;
-  enabled: boolean;
-  id: number;
-  markdown: string;
-  scope: string;
-  sortOrder: number;
-  title: string;
-  trigger: string;
-  updatedAt: string;
-  updatedByUserID: number;
-}
-
-export interface SkillResponseDoc {
-  data: SkillDataResponse;
-  errorMsg: string;
-}
-
-export interface SkillSummaryPageResponseDoc {
-  data: {
-    results: SkillSummaryResponse[];
-    total: number;
-  };
-  errorMsg: string;
-}
-
-export interface SkillSummaryResponse {
-  createdAt: string;
-  description: string;
-  enabled: boolean;
-  id: number;
-  scope: string;
-  sortOrder: number;
-  title: string;
-  trigger: string;
-  updatedAt: string;
-}
-
 export interface StorageQuotaResponse {
   createdAt: string;
   id: number;
@@ -4175,69 +2582,6 @@ export interface StorageQuotaResponse {
   reservedBytes: number;
   updatedAt: string;
   usedBytes: number;
-  userID: number;
-}
-
-export interface SubmitFileEmbeddingsRequest {
-  /**
-   * @maxItems 100
-   * @minItems 1
-   */
-  fileIDs: string[];
-}
-
-export interface SubmitPlatformFileEmbeddingsRequest {
-  /**
-   * @maxItems 100
-   * @minItems 1
-   */
-  fileIDs: string[];
-}
-
-export interface SubscribeRequest {
-  /**
-   * @min 1
-   * @max 120
-   */
-  cycles?: number;
-  /** @min 1 */
-  priceID: number;
-}
-
-export interface SubscribeResponseDoc {
-  data: SubscriptionDataResponse;
-  errorMsg: string;
-}
-
-export interface SubscriptionDataResponse {
-  subscription: SubscriptionResponse;
-}
-
-export interface SubscriptionEntitlementResponse {
-  autoRenew: boolean;
-  cancelAtPeriodEnd: boolean;
-  currentPeriodEndAt: string | null;
-  currentPeriodStartAt: string;
-  id: number;
-  isCurrent: boolean;
-  plan: BillingPlanResponse;
-  planID: number;
-  priceID: number;
-  startAt: string;
-  status: string;
-  userID: number;
-}
-
-export interface SubscriptionResponse {
-  autoRenew: boolean;
-  cancelAtPeriodEnd: boolean;
-  currentPeriodEndAt: string | null;
-  currentPeriodStartAt: string;
-  id: number;
-  planID: number;
-  priceID: number;
-  startAt: string;
-  status: string;
   userID: number;
 }
 
@@ -4284,8 +2628,6 @@ export interface TemporaryChatMessageRequest {
   clientRunID: string;
   controls?: Record<string, any>;
   htmlVisualPrompt?: boolean;
-  /** @maxItems 8 */
-  knowledgeBaseIDs?: string[];
   /**
    * @maxItems 100
    * @minItems 1
@@ -4294,74 +2636,8 @@ export interface TemporaryChatMessageRequest {
   /** @maxLength 128 */
   model: string;
   options?: Record<string, any>;
-  /** @maxItems 128 */
-  selectedToolIDs?: number[];
   /** @maxLength 64 */
   sessionID: string;
-  /** @maxItems 128 */
-  skillIDs?: number[];
-  /**
-   * UIBlockVersion 语义同 SendMessageRequest.uiBlockVersion。
-   * @min 1
-   * @max 2
-   */
-  uiBlockVersion?: number;
-  /**
-   * UIComponentIDs 是本次会话勾选的交互式组件。
-   * @maxItems 32
-   */
-  uiComponentIDs?: number[];
-  /**
-   * UIStates 是用户在本次临时对话的交互式组件里设定的状态；语义同 SendMessageRequest.uiStates。
-   * @maxItems 32
-   */
-  uiStates?: TemporaryChatUIStateRequest[];
-}
-
-export interface TemporaryChatUIStateRequest {
-  /** @maxLength 128 */
-  blockID: string;
-  /**
-   * @min 0
-   * @max 99
-   */
-  messageIndex: number;
-  state?: object;
-  /** @maxLength 200 */
-  title?: string;
-}
-
-export interface ToolListResponse {
-  results: ToolResponse[];
-}
-
-export interface ToolListResponseDoc {
-  data: ToolListResponse;
-  errorMsg: string;
-}
-
-export interface ToolResponse {
-  attachmentArgument: string;
-  attachmentEncoding: "" | "base64" | "data_url";
-  attachmentInputMode: "none" | "image";
-  attachmentPromptArgument: string;
-  createdAt: string;
-  description: string;
-  displayName: string;
-  id: number;
-  inputSchemaJSON: string;
-  name: string;
-  priceNanousd: number;
-  serverID: number;
-  serverName: string;
-  sortOrder: number;
-  status: string;
-  updatedAt: string;
-}
-
-export interface ToolResponseDoc {
-  data: ToolResponse;
-  errorMsg: string;
 }
 
 export interface TwoFactorCodeRequest {
@@ -4446,54 +2722,6 @@ export interface TwoFactorVerifyRequest {
   verificationMethod?: "two_factor" | "email";
 }
 
-export interface UIComponentDataResponse {
-  component: UIComponentResponse;
-}
-
-export interface UIComponentDeleteDataResponse {
-  deleted: boolean;
-}
-
-export interface UIComponentDeleteResponseDoc {
-  data: UIComponentDeleteDataResponse;
-  errorMsg: string;
-}
-
-export interface UIComponentPageResponseDoc {
-  data: {
-    results: UIComponentResponse[];
-    total: number;
-  };
-  errorMsg: string;
-}
-
-export interface UIComponentResponse {
-  createdAt: string;
-  createdByUserID: number;
-  description: string;
-  enabled: boolean;
-  id: number;
-  name: string;
-  propsSchema: string;
-  propsSummary: string;
-  rendererKind: string;
-  rendererSource: string;
-  scope: string;
-  sortOrder: number;
-  updatedAt: string;
-  updatedByUserID: number;
-  version: number;
-}
-
-export interface UIComponentResponseDoc {
-  data: UIComponentDataResponse;
-  errorMsg: string;
-}
-
-export interface UicomponentErrorDoc {
-  errorMsg: string;
-}
-
 export interface UpdateBillingAccountBalanceRequest {
   /** @min 0 */
   balanceUSD: number;
@@ -4501,50 +2729,9 @@ export interface UpdateBillingAccountBalanceRequest {
   description?: string;
 }
 
-export interface UpdateBillingPlanRequest {
-  /** @min 0 */
-  amountUSD: number;
-  billingInterval: "month" | "year" | "lifetime";
-  /** @maxLength 16 */
-  currency?: string;
-  /** @maxLength 255 */
-  description: string;
-  /**
-   * @minLength 1
-   * @maxLength 64
-   */
-  name: string;
-  /** @min 0 */
-  periodCreditUSD: number;
-  permissionGroupID?: number | null;
-}
-
 export interface UpdateConversationLabelsRequest {
   /** @maxItems 6 */
   labels: string[];
-}
-
-export interface UpdateConversationProjectRequest {
-  /** @maxLength 32 */
-  color?: string;
-  /** @maxItems 8 */
-  defaultKnowledgeBaseIDs: string[];
-  /** @maxItems 128 */
-  defaultMCPToolIDs?: number[];
-  /** @maxLength 128 */
-  defaultModel?: string;
-  /** @maxItems 128 */
-  defaultSkillIDs?: number[];
-  /** @maxLength 255 */
-  description?: string;
-  /** @maxLength 32 */
-  icon?: string;
-  mcpDefaultMode?: "inherit" | "custom";
-  /** @maxLength 80 */
-  name?: string;
-  status?: "active" | "archived";
-  /** @maxLength 12000 */
-  systemPrompt?: string;
 }
 
 export interface UpdateCurrentSessionLocationRequest {
@@ -4566,7 +2753,6 @@ export interface UpdateCurrentSessionLocationResponseDoc {
 
 export interface UpdateFileRequest {
   fileName?: string;
-  ragOptOut?: boolean;
 }
 
 export interface UpdateMessageRequest {
@@ -4586,13 +2772,6 @@ export interface UpdateModelRequest {
   accessScope?: "public" | "internal";
   /** @maxLength 10000 */
   capabilitiesJSON?: string;
-  /** @min 0 */
-  cbDurationMin?: number;
-  /** @min 0 */
-  cbFailureThreshold?: number;
-  cbPolicyMode?: "default" | "enforced";
-  /** @min 0 */
-  cbWindowMin?: number;
   /** @maxLength 10000 */
   description?: string;
   displayGroupID?: number;
@@ -4618,12 +2797,6 @@ export interface UpdateModelResponseDoc {
 }
 
 export interface UpdateModelUpstreamSourceRequest {
-  /** @min 0 */
-  cbDurationMin?: number;
-  /** @min 0 */
-  cbFailureThreshold?: number;
-  /** @min 0 */
-  cbWindowMin?: number;
   priority?: number;
   /** @maxLength 64 */
   protocol?: string;
@@ -4643,53 +2816,6 @@ export interface UpdateModelVendorRequest {
   name?: string;
 }
 
-export interface UpdatePermissionGroupRequest {
-  /** @maxLength 512 */
-  description?: string;
-  /** @maxLength 128 */
-  name: string;
-  /**
-   * @min 0
-   * @max 10000
-   */
-  rateMultiplierPercent?: number;
-}
-
-export interface UpdatePersonalProviderRequest {
-  /** @maxLength 512 */
-  apiKey?: string;
-  enabled?: boolean;
-  /**
-   * Icon 为空串表示恢复按服务地址自动匹配。
-   * @maxLength 64
-   */
-  icon?: string;
-  /** @maxItems 200 */
-  models?: PersonalProviderModelRequest[];
-  /** @maxLength 64 */
-  name?: string;
-}
-
-export interface UpdateServerToolsStatusRequest {
-  status: string;
-  toolIDs: number[];
-}
-
-export interface UpdateToolRequest {
-  attachmentArgument?: string;
-  attachmentEncoding?: "base64" | "data_url";
-  attachmentInputMode?: "none" | "image";
-  attachmentPromptArgument?: string;
-  description?: string;
-  displayName?: string;
-  /**
-   * PriceNanousd 单次调用价格（nano USD），0 表示不单独计费。
-   * @min 0
-   */
-  priceNanousd?: number;
-  status?: string;
-}
-
 export interface UpdateUpstreamRequest {
   /**
    * @minLength 2
@@ -4703,11 +2829,6 @@ export interface UpdateUpstreamRequest {
   apiKeys?: string;
   /** @maxLength 512 */
   baseURL?: string;
-  cbDurationMin?: number;
-  cbFailureThreshold?: number;
-  cbModelThreshold?: number;
-  cbThresholdLogic?: "or" | "and";
-  cbWindowMin?: number;
   compatible?:
     | "openai"
     | "anthropic"
@@ -4794,10 +2915,6 @@ export interface UpsertIdentityProviderRequest {
   userinfoURL?: string;
 }
 
-export interface UpsertMemoryResponse {
-  saved: boolean;
-}
-
 export interface UpsertModelPricingRequest {
   /** @min 0 */
   cacheReadUSDPerMTokens: number;
@@ -4828,12 +2945,6 @@ export interface UpsertModelPricingRequest {
 }
 
 export interface UpsertUpstreamModelRequest {
-  /** @min 0 */
-  cbDurationMin?: number;
-  /** @min 0 */
-  cbFailureThreshold?: number;
-  /** @min 0 */
-  cbWindowMin?: number;
   /** @maxLength 10000 */
   headersJSON?: string;
   /** @maxLength 1000 */
@@ -4872,19 +2983,6 @@ export interface UpsertUpstreamModelResponseDoc {
   errorMsg: string;
 }
 
-export interface UpsertUserMemoryRequest {
-  /** @maxLength 128 */
-  memoryKey: string;
-  scope: "profile" | "preference" | "custom";
-  /** @maxLength 10000 */
-  value: string;
-}
-
-export interface UpsertUserMemoryResponseDoc {
-  data: UpsertMemoryResponse;
-  errorMsg: string;
-}
-
 export interface UpstreamAPIKeyResponse {
   id: string;
   index: number;
@@ -4919,11 +3017,6 @@ export interface UpstreamModelListResponseDoc {
 
 export interface UpstreamModelResponse {
   bindingCode: string;
-  cbDurationMin: number;
-  cbFailureThreshold: number;
-  cbWindowMin: number;
-  circuitOpen: boolean;
-  circuitUntil: string;
   createdAt: string;
   headersJSON: string;
   id: number;
@@ -4992,13 +3085,6 @@ export interface UpstreamResponse {
   apiKeyItems: UpstreamAPIKeyResponse[];
   apiKeysMasked: string;
   baseURL: string;
-  cbDurationMin: number;
-  cbFailureThreshold: number;
-  cbModelThreshold: number;
-  cbThresholdLogic: string;
-  cbWindowMin: number;
-  circuitOpen: boolean;
-  circuitUntil: string;
   compatible: string;
   connectTimeoutMS: number;
   createdAt: string;
@@ -5321,22 +3407,6 @@ export interface UserListResponseDoc {
   errorMsg: string;
 }
 
-export interface UserMemoryListResponseDoc {
-  data: UserMemoryResponse[];
-  errorMsg: string;
-}
-
-export interface UserMemoryResponse {
-  createdAt: string;
-  id: number;
-  memoryKey: string;
-  scope: string;
-  updatedAt: string;
-  updatedBy: string;
-  userID: number;
-  value: string;
-}
-
 export interface UserSettingsPatchSettingsRequest {
   settings: Record<string, string>;
 }
@@ -5348,65 +3418,6 @@ export interface UserSettingsResponse {
 export interface UserSettingsResponseDoc {
   data: UserSettingsResponse;
   errorMsg: string;
-}
-
-export interface WriteKnowledgeBaseRequest {
-  /** @maxLength 255 */
-  description?: string;
-  enabled?: boolean;
-  /** @maxLength 80 */
-  name: string;
-  sortOrder?: number;
-}
-
-export interface WriteMyKnowledgeBaseRequest {
-  /** @maxLength 255 */
-  description?: string;
-  /** @maxLength 80 */
-  name: string;
-}
-
-export interface WritePromptPresetRequest {
-  /** @maxLength 10000 */
-  content: string;
-  /** @maxLength 256 */
-  description?: string;
-  enabled?: boolean;
-  sortOrder?: number;
-  /** @maxLength 64 */
-  title: string;
-  /** @maxLength 64 */
-  trigger: string;
-}
-
-export interface WriteSkillRequest {
-  /** @maxLength 256 */
-  description?: string;
-  enabled?: boolean;
-  /** @maxLength 10000 */
-  markdown: string;
-  sortOrder?: number;
-  /** @maxLength 64 */
-  title: string;
-  /** @maxLength 64 */
-  trigger: string;
-}
-
-export interface WriteUIComponentRequest {
-  /** @maxLength 256 */
-  description: string;
-  enabled?: boolean;
-  /** @maxLength 64 */
-  name: string;
-  /** @maxLength 16384 */
-  propsSchema?: string;
-  /** @maxLength 1024 */
-  propsSummary: string;
-  /** @maxLength 262144 */
-  rendererSource: string;
-  sortOrder?: number;
-  /** @min 1 */
-  version?: number;
 }
 
 export namespace Admin {
@@ -5637,7 +3648,7 @@ export namespace Admin {
   }
 
   /**
-   * @description 查询当前全局计费模式
+   * @description 查询按量计费预留金额和显示币种
    * @tags admin-billing
    * @name BillingConfigList
    * @summary 管理员查询计费配置
@@ -5653,7 +3664,7 @@ export namespace Admin {
   }
 
   /**
-   * @description 更新当前全局计费模式
+   * @description 更新按量计费预留金额和显示币种
    * @tags admin-billing
    * @name BillingConfigPartialUpdate
    * @summary 管理员更新计费配置
@@ -5727,143 +3738,6 @@ export namespace Admin {
   }
 
   /**
-   * @description 更新周期套餐基础配置与默认价格
-   * @tags admin-billing
-   * @name BillingPlansPartialUpdate
-   * @summary 管理员更新周期套餐
-   * @request PATCH:/admin/billing/plans/{id}
-   * @secure
-   */
-  export namespace BillingPlansPartialUpdate {
-    export type RequestParams = {
-      /** 套餐ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = UpdateBillingPlanRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = BillingPlanResponseDoc;
-  }
-
-  /**
-   * @description 分页查询计费兑换码配置
-   * @tags admin-billing
-   * @name BillingRedemptionCodesList
-   * @summary 管理员查询兑换码
-   * @request GET:/admin/billing/redemption-codes
-   * @secure
-   */
-  export namespace BillingRedemptionCodesList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 可兑换性：available/expired/exhausted */
-      availability?: string;
-      /** 计费模式：usage/period */
-      mode?: string;
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 搜索关键词 */
-      q?: string;
-      /** 状态：active/inactive */
-      status?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = RedemptionCodeListResponseDoc;
-  }
-
-  /**
-   * @description 创建手动兑换码或随机兑换码，明文只在创建响应中返回
-   * @tags admin-billing
-   * @name BillingRedemptionCodesCreate
-   * @summary 管理员创建兑换码
-   * @request POST:/admin/billing/redemption-codes
-   * @secure
-   */
-  export namespace BillingRedemptionCodesCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = CreateRedemptionCodeRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = RedemptionCodeCreateResponseDoc;
-  }
-
-  /**
-   * @description 批量软删除兑换码，历史兑换记录保留，删除后不可再兑换
-   * @tags admin-billing
-   * @name BillingRedemptionCodesBatchDeleteCreate
-   * @summary 管理员批量删除兑换码
-   * @request POST:/admin/billing/redemption-codes/batch-delete
-   * @secure
-   */
-  export namespace BillingRedemptionCodesBatchDeleteCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = BatchDeleteRedemptionCodeRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = BatchDeleteRedemptionCodeResponseDoc;
-  }
-
-  /**
-   * @description 软删除兑换码，历史兑换记录保留，删除后不可再兑换
-   * @tags admin-billing
-   * @name BillingRedemptionCodesDelete
-   * @summary 管理员删除兑换码
-   * @request DELETE:/admin/billing/redemption-codes/{id}
-   * @secure
-   */
-  export namespace BillingRedemptionCodesDelete {
-    export type RequestParams = {
-      /** 兑换码ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = RedemptionCodeDeleteResponseDoc;
-  }
-
-  /**
-   * @description 更新兑换码状态、次数限制、过期时间和说明，不允许修改奖励本身
-   * @tags admin-billing
-   * @name BillingRedemptionCodesPartialUpdate
-   * @summary 管理员更新兑换码
-   * @request PATCH:/admin/billing/redemption-codes/{id}
-   * @secure
-   */
-  export namespace BillingRedemptionCodesPartialUpdate {
-    export type RequestParams = {
-      /** 兑换码ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = PatchRedemptionCodeRequestDoc;
-    export type RequestHeaders = {};
-    export type ResponseBody = RedemptionCodeResponseDoc;
-  }
-
-  /**
-   * @description 解密单个兑换码明文用于复制；列表接口不会返回明文
-   * @tags admin-billing
-   * @name BillingRedemptionCodesCodeList
-   * @summary 管理员按需复制兑换码明文
-   * @request GET:/admin/billing/redemption-codes/{id}/code
-   * @secure
-   */
-  export namespace BillingRedemptionCodesCodeList {
-    export type RequestParams = {
-      /** 兑换码ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = RedemptionCodeResponseDoc;
-  }
-
-  /**
    * @description 管理员分页查看全量模型调用与计费用量账本
    * @tags admin
    * @name CallLogsList
@@ -5899,155 +3773,7 @@ export namespace Admin {
   }
 
   /**
-   * @description 返回当前内容审核配置与可选审核类别目录
-   * @tags admin-content-moderation
-   * @name ContentModerationConfigList
-   * @summary 查询内容审核配置
-   * @request GET:/admin/content-moderation/config
-   * @secure
-   */
-  export namespace ContentModerationConfigList {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = ContentModerationConfigResponseDoc;
-  }
-
-  /**
-   * @description 保存内容审核服务、策略与队列配置；启用时必须提供审核服务配置与策略
-   * @tags admin-content-moderation
-   * @name ContentModerationConfigUpdate
-   * @summary 更新内容审核配置
-   * @request PUT:/admin/content-moderation/config
-   * @secure
-   */
-  export namespace ContentModerationConfigUpdate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = ContentModerationUpdateConfigRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = ContentModerationConfigUpdateResponseDoc;
-  }
-
-  /**
-   * @description 按结果、方向、模态、类别、用户、运行与时间范围筛选审核事件，按事件 ID 倒序返回
-   * @tags admin-content-moderation
-   * @name ContentModerationEventsList
-   * @summary 分页查询内容审核事件
-   * @request GET:/admin/content-moderation/events
-   * @secure
-   */
-  export namespace ContentModerationEventsList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 类别筛选 */
-      category?: string;
-      /** 方向筛选（input/output） */
-      direction?: string;
-      /** 起始时间（RFC3339） */
-      from?: string;
-      /** 模态筛选（text/image） */
-      modality?: string;
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 按事件、用户、运行、模型、结果或摘要精确搜索 */
-      query?: string;
-      /** 审核结果筛选（hit/failed_open/passed） */
-      result?: string;
-      /** 运行 ID */
-      run_id?: string;
-      /** 结束时间（RFC3339） */
-      to?: string;
-      /** 用户 ID */
-      user_id?: number;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = ContentModerationEventListResponseDoc;
-  }
-
-  /**
-   * @description 返回单个审核事件；文本仍在保留期内时一并返回解密后的文本，并记录审计日志
-   * @tags admin-content-moderation
-   * @name ContentModerationEventsDetail
-   * @summary 查询内容审核事件详情
-   * @request GET:/admin/content-moderation/events/{eventID}
-   * @secure
-   */
-  export namespace ContentModerationEventsDetail {
-    export type RequestParams = {
-      /** 审核事件 ID */
-      eventId: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = ContentModerationEventDetailResponseDoc;
-  }
-
-  /**
-   * @description 返回审核事件中按序号指定的隔离图片原始内容，并记录审计日志
-   * @tags admin-content-moderation
-   * @name ContentModerationEventsImagesDetail
-   * @summary 读取审核事件的隔离图片
-   * @request GET:/admin/content-moderation/events/{eventID}/images/{index}
-   * @secure
-   */
-  export namespace ContentModerationEventsImagesDetail {
-    export type RequestParams = {
-      /** 审核事件 ID */
-      eventId: string;
-      /** 图片序号（从 0 开始） */
-      index: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = Blob;
-  }
-
-  /**
-   * @description 使用当前配置向审核服务发送探测请求，验证连通性以及文本与图片审核能力
-   * @tags admin-content-moderation
-   * @name ContentModerationProbeCreate
-   * @summary 探测内容审核服务
-   * @request POST:/admin/content-moderation/probe
-   * @secure
-   */
-  export namespace ContentModerationProbeCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = ContentModerationProbeResponseDoc;
-  }
-
-  /**
-   * @description 按天汇总指定时间范围内的内容审核结果
-   * @tags admin-content-moderation
-   * @name ContentModerationStatsList
-   * @summary 查询内容审核每日统计
-   * @request GET:/admin/content-moderation/stats
-   * @secure
-   */
-  export namespace ContentModerationStatsList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 起始时间（RFC3339） */
-      from?: string;
-      /** 结束时间（RFC3339） */
-      to?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = ContentModerationStatsResponseDoc;
-  }
-
-  /**
-   * @description 管理员分页查看对话运行轨迹、工具、MCP 与处理事件
+   * @description 管理员分页查看对话运行轨迹、工具与处理事件
    * @tags admin
    * @name ConversationEventsList
    * @summary 管理员查询对话事件
@@ -6105,22 +3831,6 @@ export namespace Admin {
   }
 
   /**
-   * @description 流式导出全量会话及消息为 NDJSON 文件，最后一行为 export_manifest 元数据
-   * @tags admin
-   * @name ConversationsExportList
-   * @summary 管理员导出全量对话数据
-   * @request GET:/admin/conversations/export
-   * @secure
-   */
-  export namespace ConversationsExportList {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = string;
-  }
-
-  /**
    * @description 分页查看失败请求（5xx 与以错误结束的流式请求）的原始原因；按错误 ID（request_id）精确检索
    * @tags admin
    * @name ErrorLogsList
@@ -6155,367 +3865,6 @@ export namespace Admin {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = ErrorLogListResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesList
-   * @summary 查询内置知识库
-   * @request GET:/admin/knowledge-bases
-   * @secure
-   */
-  export namespace KnowledgeBasesList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 可用状态 */
-      enabled?: boolean;
-      /** 知识库ID */
-      id?: string[];
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 搜索关键词 */
-      q?: string;
-      /** 排序方式(default/name/created/updated/files) */
-      sort?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBasePageResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesCreate
-   * @summary 创建内置知识库
-   * @request POST:/admin/knowledge-bases
-   * @secure
-   */
-  export namespace KnowledgeBasesCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = WriteKnowledgeBaseRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseResponseDoc;
-  }
-
-  /**
-   * @description 分页返回供内置知识库复用的全部平台资料
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesFilesList
-   * @summary 查询平台资料
-   * @request GET:/admin/knowledge-bases/files
-   * @secure
-   */
-  export namespace KnowledgeBasesFilesList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 文件名搜索关键词 */
-      q?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFilePageResponseDoc;
-  }
-
-  /**
-   * @description 上传平台级资料，不占用管理员个人存储额度
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesFilesCreate
-   * @summary 上传内置知识库资料
-   * @request POST:/admin/knowledge-bases/files
-   * @secure
-   */
-  export namespace KnowledgeBasesFilesCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = {
-      /**
-       * 文件
-       * @format binary
-       */
-      file: File;
-    };
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFileResponseDoc;
-  }
-
-  /**
-   * @description 为管理员选中的平台资料提交向量化任务，最多100个；重复提交会幂等跳过
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesFilesEmbeddingsCreate
-   * @summary 批量提交平台资料向量化
-   * @request POST:/admin/knowledge-bases/files/embeddings
-   * @secure
-   */
-  export namespace KnowledgeBasesFilesEmbeddingsCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = SubmitPlatformFileEmbeddingsRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFileEmbeddingSubmissionResponseDoc;
-  }
-
-  /**
-   * @description 仅允许删除未被任何知识库、会话或账户资料引用的平台资料
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesFilesDelete
-   * @summary 删除平台资料
-   * @request DELETE:/admin/knowledge-bases/files/{file_id}
-   * @secure
-   */
-  export namespace KnowledgeBasesFilesDelete {
-    export type RequestParams = {
-      /** 文件ID */
-      fileId: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = PlatformFileDeleteResponseDoc;
-  }
-
-  /**
-   * @description 仅允许管理员读取平台资料池中的文件
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesFilesContentList
-   * @summary 获取平台资料内容
-   * @request GET:/admin/knowledge-bases/files/{file_id}/content
-   * @secure
-   */
-  export namespace KnowledgeBasesFilesContentList {
-    export type RequestParams = {
-      /** 文件ID */
-      fileId: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = Blob;
-  }
-
-  /**
-   * No description
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesDetail
-   * @summary 查询内置知识库详情
-   * @request GET:/admin/knowledge-bases/{id}
-   * @secure
-   */
-  export namespace KnowledgeBasesDetail {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesDelete
-   * @summary 删除内置知识库
-   * @request DELETE:/admin/knowledge-bases/{id}
-   * @secure
-   */
-  export namespace KnowledgeBasesDelete {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {
-      /** 是否同步删除不再被其他资源引用的知识库文件 */
-      delete_files?: boolean;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseDeleteResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesPartialUpdate
-   * @summary 更新内置知识库
-   * @request PATCH:/admin/knowledge-bases/{id}
-   * @secure
-   */
-  export namespace KnowledgeBasesPartialUpdate {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = PatchKnowledgeBaseRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseResponseDoc;
-  }
-
-  /**
-   * @description 分页返回尚未关联到指定内置知识库的平台资料
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesAvailableFilesList
-   * @summary 查询可加入内置知识库的文件
-   * @request GET:/admin/knowledge-bases/{id}/available-files
-   * @secure
-   */
-  export namespace KnowledgeBasesAvailableFilesList {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 文件名搜索关键词 */
-      q?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFilePageResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesFilesList2
-   * @summary 查询内置知识库文件
-   * @request GET:/admin/knowledge-bases/{id}/files
-   * @originalName knowledgeBasesFilesList
-   * @duplicate
-   * @secure
-   */
-  export namespace KnowledgeBasesFilesList2 {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFilePageResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesFilesCreate2
-   * @summary 将平台资料加入内置知识库
-   * @request POST:/admin/knowledge-bases/{id}/files
-   * @originalName knowledgeBasesFilesCreate
-   * @duplicate
-   * @secure
-   */
-  export namespace KnowledgeBasesFilesCreate2 {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = AddKnowledgeBaseFilesRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFileMutationResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesFilesProcessingSnapshotCreate
-   * @summary 查询内置知识库处理快照
-   * @request POST:/admin/knowledge-bases/{id}/files/processing/snapshot
-   * @secure
-   */
-  export namespace KnowledgeBasesFilesProcessingSnapshotCreate {
-    export type RequestParams = {
-      /** 知识库公开ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = GetKnowledgeBaseFileProcessingSnapshotRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFileProcessingSnapshotResponse;
-  }
-
-  /**
-   * No description
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesFilesProcessingStatusesCreate
-   * @summary 批量查询内置知识库文件处理状态
-   * @request POST:/admin/knowledge-bases/{id}/files/processing/statuses
-   * @secure
-   */
-  export namespace KnowledgeBasesFilesProcessingStatusesCreate {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = GetKnowledgeBaseFileProcessingStatusesRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFileProcessingStatusResponse[];
-  }
-
-  /**
-   * No description
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesFilesDelete2
-   * @summary 将文件移出内置知识库
-   * @request DELETE:/admin/knowledge-bases/{id}/files/{file_id}
-   * @originalName knowledgeBasesFilesDelete
-   * @duplicate
-   * @secure
-   */
-  export namespace KnowledgeBasesFilesDelete2 {
-    export type RequestParams = {
-      /** 文件ID */
-      fileId: string;
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFileMutationResponseDoc;
-  }
-
-  /**
-   * @description 仅允许读取仍与指定内置知识库关联的文件
-   * @tags admin-knowledge-bases
-   * @name KnowledgeBasesFilesContentList2
-   * @summary 获取内置知识库文件内容
-   * @request GET:/admin/knowledge-bases/{id}/files/{file_id}/content
-   * @originalName knowledgeBasesFilesContentList
-   * @duplicate
-   * @secure
-   */
-  export namespace KnowledgeBasesFilesContentList2 {
-    export type RequestParams = {
-      /** 文件ID */
-      fileId: string;
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = Blob;
   }
 
   /**
@@ -7098,7 +4447,7 @@ export namespace Admin {
       q?: string;
       /** 排序：id_desc/id_asc/name_asc/updated_desc */
       sort?: string;
-      /** 状态：active/inactive/circuit */
+      /** 状态：active/inactive */
       status?: string;
     };
     export type RequestBody = never;
@@ -7174,44 +4523,6 @@ export namespace Admin {
     export type RequestBody = UpdateUpstreamRequest;
     export type RequestHeaders = {};
     export type ResponseBody = UpdateUpstreamResponseDoc;
-  }
-
-  /**
-   * @description 管理员手动开启上游熔断状态
-   * @tags llm
-   * @name LlmUpstreamsCircuitOpenCreate
-   * @summary 管理员手动触发上游熔断
-   * @request POST:/admin/llm/upstreams/{id}/circuit/open
-   * @secure
-   */
-  export namespace LlmUpstreamsCircuitOpenCreate {
-    export type RequestParams = {
-      /** 上游ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = SuccessDoc;
-  }
-
-  /**
-   * @description 管理员手动清空上游失败计数并关闭熔断状态
-   * @tags llm
-   * @name LlmUpstreamsCircuitResetCreate
-   * @summary 管理员重置上游熔断
-   * @request POST:/admin/llm/upstreams/{id}/circuit/reset
-   * @secure
-   */
-  export namespace LlmUpstreamsCircuitResetCreate {
-    export type RequestParams = {
-      /** 上游ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = ResetUpstreamCircuitResponseDoc;
   }
 
   /**
@@ -7370,48 +4681,6 @@ export namespace Admin {
   }
 
   /**
-   * @description 管理员手动开启上游模型路由绑定熔断状态
-   * @tags llm
-   * @name LlmUpstreamsModelsCircuitOpenCreate
-   * @summary 管理员手动触发上游模型路由熔断
-   * @request POST:/admin/llm/upstreams/{id}/models/{route_id}/circuit/open
-   * @secure
-   */
-  export namespace LlmUpstreamsModelsCircuitOpenCreate {
-    export type RequestParams = {
-      /** 上游ID */
-      id: number;
-      /** 路由绑定ID */
-      routeId: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = SuccessDoc;
-  }
-
-  /**
-   * @description 管理员手动清空上游模型路由绑定失败计数并关闭熔断状态
-   * @tags llm
-   * @name LlmUpstreamsModelsCircuitResetCreate
-   * @summary 管理员重置上游模型路由熔断
-   * @request POST:/admin/llm/upstreams/{id}/models/{route_id}/circuit/reset
-   * @secure
-   */
-  export namespace LlmUpstreamsModelsCircuitResetCreate {
-    export type RequestParams = {
-      /** 上游ID */
-      id: number;
-      /** 路由绑定ID */
-      routeId: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = ResetUpstreamCircuitResponseDoc;
-  }
-
-  /**
    * @description 管理员停用该路由绑定，后续路由不会选中
    * @tags llm
    * @name LlmUpstreamsModelsDisablePartialUpdate
@@ -7491,583 +4760,6 @@ export namespace Admin {
   }
 
   /**
-   * @description 管理员查看已配置的 MCP 服务及其工具统计
-   * @tags admin-mcp
-   * @name McpServersList
-   * @summary 获取 MCP 服务列表
-   * @request GET:/admin/mcp/servers
-   * @secure
-   */
-  export namespace McpServersList {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = ServerListResponseDoc;
-  }
-
-  /**
-   * @description 管理员创建一个 MCP 服务配置
-   * @tags admin-mcp
-   * @name McpServersCreate
-   * @summary 创建 MCP 服务
-   * @request POST:/admin/mcp/servers
-   * @secure
-   */
-  export namespace McpServersCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = CreateServerRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = ServerDataResponseDoc;
-  }
-
-  /**
-   * @description 管理员保存 MCP 服务及其工具的展示顺序
-   * @tags admin-mcp
-   * @name McpServersOrderPartialUpdate
-   * @summary 调整 MCP 服务及工具顺序
-   * @request PATCH:/admin/mcp/servers/order
-   * @secure
-   */
-  export namespace McpServersOrderPartialUpdate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = ReorderServersRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = ServerToolOrderListResponseDoc;
-  }
-
-  /**
-   * @description 管理员删除一个 MCP 服务及其工具
-   * @tags admin-mcp
-   * @name McpServersDelete
-   * @summary 删除 MCP 服务
-   * @request DELETE:/admin/mcp/servers/{id}
-   * @secure
-   */
-  export namespace McpServersDelete {
-    export type RequestParams = {
-      /** MCP 服务 ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = DeleteServerResponseDoc;
-  }
-
-  /**
-   * @description 管理员更新一个 MCP 服务配置
-   * @tags admin-mcp
-   * @name McpServersPartialUpdate
-   * @summary 更新 MCP 服务
-   * @request PATCH:/admin/mcp/servers/{id}
-   * @secure
-   */
-  export namespace McpServersPartialUpdate {
-    export type RequestParams = {
-      /** MCP 服务 ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = CreateServerRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = ServerDataResponseDoc;
-  }
-
-  /**
-   * @description 管理员从 MCP 服务同步工具定义
-   * @tags admin-mcp
-   * @name McpServersSyncCreate
-   * @summary 同步 MCP 工具
-   * @request POST:/admin/mcp/servers/{id}/sync
-   * @secure
-   */
-  export namespace McpServersSyncCreate {
-    export type RequestParams = {
-      /** MCP 服务 ID */
-      id: number;
-    };
-    export type RequestQuery = {
-      /** 是否用远端元数据覆盖管理员自定义的工具名称和说明 */
-      overwrite_customized_metadata?: boolean;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = ToolListResponseDoc;
-  }
-
-  /**
-   * @description 管理员查看指定 MCP 服务已同步的工具
-   * @tags admin-mcp
-   * @name McpServersToolsList
-   * @summary 获取 MCP 服务工具
-   * @request GET:/admin/mcp/servers/{id}/tools
-   * @secure
-   */
-  export namespace McpServersToolsList {
-    export type RequestParams = {
-      /** MCP 服务 ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = ToolListResponseDoc;
-  }
-
-  /**
-   * @description 管理员批量启用或停用指定 MCP 服务的工具
-   * @tags admin-mcp
-   * @name McpServersToolsStatusPartialUpdate
-   * @summary 批量更新 MCP 工具状态
-   * @request PATCH:/admin/mcp/servers/{id}/tools/status
-   * @secure
-   */
-  export namespace McpServersToolsStatusPartialUpdate {
-    export type RequestParams = {
-      /** MCP 服务 ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = UpdateServerToolsStatusRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = ToolListResponseDoc;
-  }
-
-  /**
-   * @description 管理员更新 MCP 工具的展示信息、附件处理配置或状态
-   * @tags admin-mcp
-   * @name McpToolsPartialUpdate
-   * @summary 更新 MCP 工具
-   * @request PATCH:/admin/mcp/tools/{id}
-   * @secure
-   */
-  export namespace McpToolsPartialUpdate {
-    export type RequestParams = {
-      /** MCP 工具 ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = UpdateToolRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = ToolResponseDoc;
-  }
-
-  /**
-   * @description 分页列出所有用户添加的模型服务；只有元数据与打码提示，不包含 API Key
-   * @tags personal-providers
-   * @name ModelProvidersList
-   * @summary 管理员查询用户模型服务
-   * @request GET:/admin/model-providers
-   * @secure
-   */
-  export namespace ModelProvidersList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 精确域名 */
-      host?: string;
-      /** 所属用户 ID */
-      owner_user_id?: number;
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 按名称、域名或所属用户（用户名、显示名、邮箱）搜索 */
-      q?: string;
-      /** 状态：active/disabled/suspended */
-      status?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = AdminPersonalProviderPageResponseDoc;
-  }
-
-  /**
-   * @description 删除指定服务及其加密保存的 API Key
-   * @tags personal-providers
-   * @name ModelProvidersBatchDeleteCreate
-   * @summary 管理员删除用户模型服务
-   * @request POST:/admin/model-providers/batch-delete
-   * @secure
-   */
-  export namespace ModelProvidersBatchDeleteCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = AdminDeletePersonalProvidersRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = PersonalProviderAffectedResponseDoc;
-  }
-
-  /**
-   * @description 停用后用户不能自行启用，该服务的模型立即不可用
-   * @tags personal-providers
-   * @name ModelProvidersSuspendCreate
-   * @summary 管理员停用或恢复用户模型服务
-   * @request POST:/admin/model-providers/suspend
-   * @secure
-   */
-  export namespace ModelProvidersSuspendCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = AdminSuspendPersonalProvidersRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = PersonalProviderAffectedResponseDoc;
-  }
-
-  /**
-   * @description 停用指定域名下的全部用户模型服务；如需阻止今后再添加，请同时把域名加入禁止列表
-   * @tags personal-providers
-   * @name ModelProvidersSuspendHostCreate
-   * @summary 管理员按域名停用用户模型服务
-   * @request POST:/admin/model-providers/suspend-host
-   * @secure
-   */
-  export namespace ModelProvidersSuspendHostCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = AdminSuspendPersonalProviderHostRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = PersonalProviderAffectedResponseDoc;
-  }
-
-  /**
-   * @description 返回平台模型的手动权限组与动态规则命中的有效权限组
-   * @tags admin
-   * @name ModelsPermissionGroupsList
-   * @summary 管理员列出模型权限组
-   * @request GET:/admin/models/{modelID}/permission-groups
-   * @secure
-   */
-  export namespace ModelsPermissionGroupsList {
-    export type RequestParams = {
-      /** 平台模型ID */
-      modelId: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = ModelPermissionGroupsResponseDoc;
-  }
-
-  /**
-   * @description 全量替换平台模型的手动权限组，不影响权限组动态规则
-   * @tags admin
-   * @name ModelsPermissionGroupsUpdate
-   * @summary 管理员设置模型手动权限组
-   * @request PUT:/admin/models/{modelID}/permission-groups
-   * @secure
-   */
-  export namespace ModelsPermissionGroupsUpdate {
-    export type RequestParams = {
-      /** 平台模型ID */
-      modelId: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = SetModelPermissionGroupsRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = ModelPermissionGroupsResponseDoc;
-  }
-
-  /**
-   * @description 管理员分页查看订阅和充值支付单
-   * @tags admin
-   * @name PaymentOrdersList
-   * @summary 管理员查询支付订单记录
-   * @request GET:/admin/payment-orders
-   * @secure
-   */
-  export namespace PaymentOrdersList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 创建时间起点(RFC3339) */
-      created_from?: string;
-      /** 创建时间终点(RFC3339) */
-      created_to?: string;
-      /** 订单类型(subscription/topup) */
-      order_type?: string;
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 支付渠道 */
-      provider?: string;
-      /** 搜索订单号、支付渠道、外部支付ID */
-      query?: string;
-      /** 排序方式 */
-      sort?: string;
-      /** 支付状态 */
-      status?: string;
-      /** 用户ID */
-      user_id?: number;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = PaymentOrderListResponseDoc;
-  }
-
-  /**
-   * @description 返回全部模型访问权限组，默认组优先
-   * @tags admin
-   * @name PermissionGroupsList
-   * @summary 管理员列出权限组
-   * @request GET:/admin/permission-groups
-   * @secure
-   */
-  export namespace PermissionGroupsList {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = PermissionGroupListResponseDoc;
-  }
-
-  /**
-   * @description 创建模型访问权限组并设置计费倍率
-   * @tags admin
-   * @name PermissionGroupsCreate
-   * @summary 管理员创建权限组
-   * @request POST:/admin/permission-groups
-   * @secure
-   */
-  export namespace PermissionGroupsCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = CreatePermissionGroupRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = PermissionGroupDataResponseDoc;
-  }
-
-  /**
-   * @description 删除权限组及其模型、用户关联；默认组和被套餐引用的权限组不可删除
-   * @tags admin
-   * @name PermissionGroupsDelete
-   * @summary 管理员删除权限组
-   * @request DELETE:/admin/permission-groups/{id}
-   * @secure
-   */
-  export namespace PermissionGroupsDelete {
-    export type RequestParams = {
-      /** 权限组ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = DeletePermissionGroupResponseDoc;
-  }
-
-  /**
-   * @description 更新权限组名称、说明与计费倍率
-   * @tags admin
-   * @name PermissionGroupsPartialUpdate
-   * @summary 管理员更新权限组
-   * @request PATCH:/admin/permission-groups/{id}
-   * @secure
-   */
-  export namespace PermissionGroupsPartialUpdate {
-    export type RequestParams = {
-      /** 权限组ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = UpdatePermissionGroupRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = PermissionGroupDataResponseDoc;
-  }
-
-  /**
-   * @description 返回权限组授权的平台模型 ID 集合
-   * @tags admin
-   * @name PermissionGroupsModelsList
-   * @summary 管理员列出权限组模型
-   * @request GET:/admin/permission-groups/{id}/models
-   * @secure
-   */
-  export namespace PermissionGroupsModelsList {
-    export type RequestParams = {
-      /** 权限组ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = GroupModelsResponseDoc;
-  }
-
-  /**
-   * @description 全量替换权限组授权的平台模型 ID 集合与动态访问规则
-   * @tags admin
-   * @name PermissionGroupsModelsUpdate
-   * @summary 管理员设置权限组模型
-   * @request PUT:/admin/permission-groups/{id}/models
-   * @secure
-   */
-  export namespace PermissionGroupsModelsUpdate {
-    export type RequestParams = {
-      /** 权限组ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = SetGroupModelsRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = GroupModelsResponseDoc;
-  }
-
-  /**
-   * @description 返回权限组内的用户 ID 集合
-   * @tags admin
-   * @name PermissionGroupsUsersList
-   * @summary 管理员列出权限组用户
-   * @request GET:/admin/permission-groups/{id}/users
-   * @secure
-   */
-  export namespace PermissionGroupsUsersList {
-    export type RequestParams = {
-      /** 权限组ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = GroupUsersResponseDoc;
-  }
-
-  /**
-   * @description 全量替换权限组内的用户 ID 集合
-   * @tags admin
-   * @name PermissionGroupsUsersUpdate
-   * @summary 管理员设置权限组用户
-   * @request PUT:/admin/permission-groups/{id}/users
-   * @secure
-   */
-  export namespace PermissionGroupsUsersUpdate {
-    export type RequestParams = {
-      /** 权限组ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = SetGroupUsersRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = GroupUsersResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags admin-prompt-presets
-   * @name PromptPresetsList
-   * @summary 管理员查询内置提示词
-   * @request GET:/admin/prompt-presets
-   * @secure
-   */
-  export namespace PromptPresetsList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 是否启用 */
-      enabled?: boolean;
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 搜索关键词 */
-      q?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = PromptPresetPageResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags admin-prompt-presets
-   * @name PromptPresetsCreate
-   * @summary 管理员创建内置提示词
-   * @request POST:/admin/prompt-presets
-   * @secure
-   */
-  export namespace PromptPresetsCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = WritePromptPresetRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = PromptPresetResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags admin-prompt-presets
-   * @name PromptPresetsDelete
-   * @summary 管理员删除内置提示词
-   * @request DELETE:/admin/prompt-presets/{id}
-   * @secure
-   */
-  export namespace PromptPresetsDelete {
-    export type RequestParams = {
-      /** 提示词ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = PromptPresetDeleteResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags admin-prompt-presets
-   * @name PromptPresetsPartialUpdate
-   * @summary 管理员更新内置提示词
-   * @request PATCH:/admin/prompt-presets/{id}
-   * @secure
-   */
-  export namespace PromptPresetsPartialUpdate {
-    export type RequestParams = {
-      /** 提示词ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = PatchPromptPresetRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = PromptPresetResponseDoc;
-  }
-
-  /**
-   * @description 管理员分页查看兑换码兑换明细，含奖励内容与余额变动，已删除兑换码的历史仍可查询
-   * @tags admin
-   * @name RedemptionsList
-   * @summary 管理员查询兑换记录
-   * @request GET:/admin/redemptions
-   * @secure
-   */
-  export namespace RedemptionsList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 兑换码ID */
-      code_id?: number;
-      /** 兑换时间起点(RFC3339) */
-      created_from?: string;
-      /** 兑换时间终点(RFC3339) */
-      created_to?: string;
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 搜索兑换流水号、兑换码摘要、兑换码备注 */
-      query?: string;
-      /** 奖励类型(balance/subscription) */
-      reward_type?: string;
-      /** 排序方式 */
-      sort?: string;
-      /** 用户ID */
-      user_id?: number;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = RedemptionRecordListResponseDoc;
-  }
-
-  /**
    * @description 按 namespace 分组返回全部动态配置项
    * @tags admin/settings
    * @name SettingsList
@@ -8113,104 +4805,6 @@ export namespace Admin {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = Envelope;
-  }
-
-  /**
-   * @description 为尚未索引、失效、失败及停滞的文件补建向量，已就绪的文件不会重建。已有文本的文件直接向量化；处理失败或排队停滞的文件重新提取后再向量化；include_empty=true 时无文本文件也重新提取，适用于更换 OCR 引擎后
-   * @tags admin/settings
-   * @name SettingsEmbeddingReindexCreate
-   * @summary 补建向量索引
-   * @request POST:/admin/settings/embedding/reindex
-   * @secure
-   */
-  export namespace SettingsEmbeddingReindexCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 是否同时重新提取无文本文件 */
-      include_empty?: boolean;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = EmbeddingReindexResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags admin/settings
-   * @name SettingsEmbeddingRuntimeList
-   * @summary 查询 Embedding 服务运行状态
-   * @request GET:/admin/settings/embedding/runtime
-   * @secure
-   */
-  export namespace SettingsEmbeddingRuntimeList {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = Envelope;
-  }
-
-  /**
-   * No description
-   * @tags admin/settings
-   * @name SettingsEmbeddingStatusList
-   * @summary 查询向量索引健康状态
-   * @request GET:/admin/settings/embedding/status
-   * @secure
-   */
-  export namespace SettingsEmbeddingStatusList {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = EmbeddingIndexStatusResponseDoc;
-  }
-
-  /**
-   * @description 按分组分页列出全平台文件的向量化任务，并返回每个文件当前能否重试
-   * @tags admin/settings
-   * @name SettingsEmbeddingTasksList
-   * @summary 查询全平台向量化任务
-   * @request GET:/admin/settings/embedding/tasks
-   * @secure
-   */
-  export namespace SettingsEmbeddingTasksList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 任务分组 */
-      bucket:
-        | "ready"
-        | "pending"
-        | "failed"
-        | "stale"
-        | "empty"
-        | "unsupported";
-      /** 页码 */
-      page?: number;
-      /** 每页数量 */
-      page_size?: number;
-      /** 按文件 ID 或文件名搜索 */
-      query?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = EmbeddingTaskListResponseDoc;
-  }
-
-  /**
-   * @description 管理员跨用户重试失败、待处理、失效或无文本文件的向量化任务；不可重试的文件在 skipped 中返回原因
-   * @tags admin/settings
-   * @name SettingsEmbeddingTasksRetryCreate
-   * @summary 重试指定文件的向量化任务
-   * @request POST:/admin/settings/embedding/tasks/retry
-   * @secure
-   */
-  export namespace SettingsEmbeddingTasksRetryCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = EmbeddingTaskRetryRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = EmbeddingTaskRetryResponseDoc;
   }
 
   /**
@@ -8393,167 +4987,7 @@ export namespace Admin {
   }
 
   /**
-   * No description
-   * @tags admin-skills
-   * @name SkillsList
-   * @summary 管理员查询内置技能
-   * @request GET:/admin/skills
-   * @secure
-   */
-  export namespace SkillsList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 是否启用 */
-      enabled?: boolean;
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 搜索关键词 */
-      q?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = SkillPageResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags admin-skills
-   * @name SkillsCreate
-   * @summary 管理员创建内置技能
-   * @request POST:/admin/skills
-   * @secure
-   */
-  export namespace SkillsCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = WriteSkillRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = SkillResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags admin-skills
-   * @name SkillsDelete
-   * @summary 管理员删除内置技能
-   * @request DELETE:/admin/skills/{id}
-   * @secure
-   */
-  export namespace SkillsDelete {
-    export type RequestParams = {
-      /** 技能ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = SkillDeleteResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags admin-skills
-   * @name SkillsPartialUpdate
-   * @summary 管理员更新内置技能
-   * @request PATCH:/admin/skills/{id}
-   * @secure
-   */
-  export namespace SkillsPartialUpdate {
-    export type RequestParams = {
-      /** 技能ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = PatchSkillRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = SkillResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags admin/ui-components
-   * @name UiComponentsList
-   * @summary 查询内置与平台组件
-   * @request GET:/admin/ui-components
-   * @secure
-   */
-  export namespace UiComponentsList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 是否启用 */
-      enabled?: boolean;
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 搜索关键词 */
-      q?: string;
-      /** 作用域：builtin 或 platform，留空为全部 */
-      scope?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = UIComponentPageResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags admin/ui-components
-   * @name UiComponentsCreate
-   * @summary 创建平台组件
-   * @request POST:/admin/ui-components
-   * @secure
-   */
-  export namespace UiComponentsCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = WriteUIComponentRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = UIComponentResponseDoc;
-  }
-
-  /**
-   * @description 内置组件受保护，不允许删除
-   * @tags admin/ui-components
-   * @name UiComponentsDelete
-   * @summary 删除平台组件
-   * @request DELETE:/admin/ui-components/{id}
-   * @secure
-   */
-  export namespace UiComponentsDelete {
-    export type RequestParams = {
-      /** 组件ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = UIComponentDeleteResponseDoc;
-  }
-
-  /**
-   * @description 内置组件只允许修改启用状态、描述与排序
-   * @tags admin/ui-components
-   * @name UiComponentsPartialUpdate
-   * @summary 更新内置或平台组件
-   * @request PATCH:/admin/ui-components/{id}
-   * @secure
-   */
-  export namespace UiComponentsPartialUpdate {
-    export type RequestParams = {
-      /** 组件ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = PatchUIComponentRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = UIComponentResponseDoc;
-  }
-
-  /**
-   * @description 管理员按日期、统计对象、平台模型和计费范围查看全局费用、Token、调用次数及排名；用户与权限组筛选互斥
+   * @description 管理员按日期、统计对象、平台模型和计费范围查看全局费用、Token、调用次数及排名
    * @tags admin
    * @name UsageStatisticsList
    * @summary 管理员查询全局用量统计
@@ -8569,8 +5003,6 @@ export namespace Admin {
       end_date?: string;
       /** 模型排名指标：cost/tokens/calls */
       model_rank_by?: string;
-      /** 权限组ID，与 user_id 互斥 */
-      permission_group_id?: number;
       /** 平台模型名 */
       platform_model_name?: string;
       /** 返回范围：all/models/users */
@@ -8633,8 +5065,6 @@ export namespace Admin {
       page_size?: number;
       /** 搜索用户名、昵称、邮箱或公开ID */
       q?: string;
-      /** 订阅状态过滤(active/free) */
-      subscription_status?: string;
     };
     export type RequestBody = never;
     export type RequestHeaders = {};
@@ -8658,7 +5088,7 @@ export namespace Admin {
   }
 
   /**
-   * @description 从 OpenWebUI SQLite 或 PostgreSQL 数据库读取用户，按 email 去重导入；已存在用户不会修改
+   * @description 从已导入 MySQL 的 OpenWebUI 用户表读取用户，按 email 去重导入；已存在用户不会修改
    * @tags admin
    * @name UsersImportOpenwebuiCreate
    * @summary 管理员导入 OpenWebUI 用户
@@ -8879,21 +5309,6 @@ export namespace Auth {
   }
 
   /**
-   * @description 仅在服务器以本地 sidecar 模式运行时可用；一次性授权凭证由启动握手交给桌面壳，只能使用一次
-   * @tags auth
-   * @name LocalExchangeCreate
-   * @summary 本地模式：用一次性授权凭证换取会话
-   * @request POST:/auth/local/exchange
-   */
-  export namespace LocalExchangeCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = LocalGrantExchangeRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = LoginResponseDoc;
-  }
-
-  /**
    * @description 登录后返回JWT访问令牌
    * @tags auth
    * @name LoginCreate
@@ -9018,7 +5433,7 @@ export namespace Auth {
   }
 
   /**
-   * @description 为 Web、App 或桌面公共客户端创建 PKCE 保护的 OAuth 授权事务；外部身份源仅回调当前 DEEIX 实例
+   * @description 为 Web 或移动公共客户端创建 PKCE 保护的 OAuth 授权事务；外部身份源仅回调当前 DEEIX 实例
    * @tags auth
    * @name ProvidersAuthorizeCreate
    * @summary 创建第三方登录授权桥事务
@@ -9209,100 +5624,6 @@ export namespace Billing {
   }
 
   /**
-   * @description 为当前用户创建套餐支付单，并返回支付跳转地址
-   * @tags billing
-   * @name PaymentsCheckoutCreate
-   * @summary 创建支付收银台
-   * @request POST:/billing/payments/checkout
-   * @secure
-   */
-  export namespace PaymentsCheckoutCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = CreateCheckoutRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = CheckoutResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags billing
-   * @name PaymentsEpayNotifyCreate
-   * @summary 易支付异步通知
-   * @request POST:/billing/payments/epay/notify
-   */
-  export namespace PaymentsEpayNotifyCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = string;
-  }
-
-  /**
-   * No description
-   * @tags billing
-   * @name PaymentsStripeWebhookCreate
-   * @summary Stripe 支付回调
-   * @request POST:/billing/payments/stripe/webhook
-   */
-  export namespace PaymentsStripeWebhookCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = Envelope;
-  }
-
-  /**
-   * @description 查询所有启用的订阅套餐及价格
-   * @tags billing
-   * @name PlansList
-   * @summary 获取订阅套餐
-   * @request GET:/billing/plans
-   * @secure
-   */
-  export namespace PlansList {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = PlanListResponseDoc;
-  }
-
-  /**
-   * @description 当前用户兑换余额或订阅权益
-   * @tags billing
-   * @name RedemptionsCreate
-   * @summary 兑换计费权益码
-   * @request POST:/billing/redemptions
-   * @secure
-   */
-  export namespace RedemptionsCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = RedeemCodeRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = RedemptionApplyResponseDoc;
-  }
-
-  /**
-   * @description 为当前用户创建或替换订阅
-   * @tags billing
-   * @name SubscriptionsCreate
-   * @summary 创建订阅
-   * @request POST:/billing/subscriptions
-   * @secure
-   */
-  export namespace SubscriptionsCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = SubscribeRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = SubscribeResponseDoc;
-  }
-
-  /**
    * @description 查询当前用户的每日用量与费用
    * @tags billing
    * @name UsageList
@@ -9423,102 +5744,6 @@ export namespace ContextArtifacts {
   }
 }
 
-export namespace ConversationProjects {
-  /**
-   * @description 查询当前用户的会话项目分组
-   * @tags chat
-   * @name ConversationProjectsList
-   * @summary 会话项目列表
-   * @request GET:/conversation-projects
-   * @secure
-   */
-  export namespace ConversationProjectsList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 状态筛选: active|archived|all */
-      status?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = ConversationProjectListResponseDoc;
-  }
-
-  /**
-   * @description 创建当前用户的会话项目分组
-   * @tags chat
-   * @name ConversationProjectsCreate
-   * @summary 创建会话项目
-   * @request POST:/conversation-projects
-   * @secure
-   */
-  export namespace ConversationProjectsCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = CreateConversationProjectRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = ConversationProjectResponseDoc;
-  }
-
-  /**
-   * @description 更新当前用户项目分组展示顺序
-   * @tags chat
-   * @name ReorderCreate
-   * @summary 调整会话项目顺序
-   * @request POST:/conversation-projects/reorder
-   * @secure
-   */
-  export namespace ReorderCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = ReorderConversationProjectsRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = ConversationProjectListResponseDoc;
-  }
-
-  /**
-   * @description 删除当前用户项目分组。默认仅解除其下会话归属；delete_conversations=true 时同时软删除项目内会话；delete_files=true 时同步删除不再被其他会话引用的文件。
-   * @tags chat
-   * @name ConversationProjectsDelete
-   * @summary 删除会话项目
-   * @request DELETE:/conversation-projects/{id}
-   * @secure
-   */
-  export namespace ConversationProjectsDelete {
-    export type RequestParams = {
-      /** 项目 public_id */
-      id: string;
-    };
-    export type RequestQuery = {
-      /** 是否同时删除项目内会话 */
-      delete_conversations?: boolean;
-      /** 是否同步删除不再被其他会话引用的会话文件 */
-      delete_files?: boolean;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = ConversationDeleteResponseDoc;
-  }
-
-  /**
-   * @description 更新当前用户的会话项目分组
-   * @tags chat
-   * @name ConversationProjectsPartialUpdate
-   * @summary 更新会话项目
-   * @request PATCH:/conversation-projects/{id}
-   * @secure
-   */
-  export namespace ConversationProjectsPartialUpdate {
-    export type RequestParams = {
-      /** 项目 public_id */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = UpdateConversationProjectRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = ConversationProjectResponseDoc;
-  }
-}
-
 export namespace ConversationRuns {
   /**
    * @description 按运行 ID 一次查询当前用户多个会话任务的最小状态快照
@@ -9635,9 +5860,7 @@ export namespace Conversations {
       page?: number;
       /** 每页数量（1-1000，默认 20） */
       page_size?: number;
-      /** 项目筛选: all|unassigned|项目 public_id */
-      project?: string;
-      /** 搜索关键词，匹配会话元数据、项目名称和消息正文 */
+      /** 搜索关键词，匹配会话元数据和消息正文 */
       q?: string;
       /** 分享筛选: all|shared|unshared */
       share?: string;
@@ -9697,22 +5920,6 @@ export namespace Conversations {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = string;
-  }
-
-  /**
-   * @description 批量设置当前用户会话的项目归属
-   * @tags chat
-   * @name ProjectCreate
-   * @summary 批量设置会话项目归属
-   * @request POST:/conversations/project
-   * @secure
-   */
-  export namespace ProjectCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = BatchSetConversationProjectRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = BatchSetConversationProjectResponseDoc;
   }
 
   /**
@@ -10054,46 +6261,6 @@ export namespace Conversations {
   }
 
   /**
-   * @description 按块保存 assistant 消息里交互式组件的当前状态快照（只保存与块初始值不同的键）。blocks 以块 id 为键：出现的块整块替换，值为 null 或空对象表示清除，没出现的块保持不变
-   * @tags chat
-   * @name MessagesUiStateUpdate
-   * @summary 保存消息内交互式组件的状态
-   * @request PUT:/conversations/{id}/messages/{message_id}/ui-state
-   * @secure
-   */
-  export namespace MessagesUiStateUpdate {
-    export type RequestParams = {
-      /** 会话 public_id */
-      id: string;
-      /** 消息 public_id */
-      messageId: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = SetMessageUIStateRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = MessageUIStateResponseDoc;
-  }
-
-  /**
-   * @description 设置当前用户单个会话的项目归属
-   * @tags chat
-   * @name ProjectPartialUpdate
-   * @summary 设置会话项目归属
-   * @request PATCH:/conversations/{id}/project
-   * @secure
-   */
-  export namespace ProjectPartialUpdate {
-    export type RequestParams = {
-      /** 会话 public_id */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = SetConversationProjectRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = ConversationUpdateResponseDoc;
-  }
-
-  /**
    * @description 查询会话内模型调用运行日志（tokens/时长/错误）
    * @tags chat
    * @name RunsList
@@ -10304,22 +6471,6 @@ export namespace Files {
   }
 
   /**
-   * @description 为当前用户已完成文本提取的文件提交向量化任务，最多100个；重复提交会幂等跳过
-   * @tags chat
-   * @name EmbeddingsCreate
-   * @summary 批量提交指定文件向量化
-   * @request POST:/files/embeddings
-   * @secure
-   */
-  export namespace EmbeddingsCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = SubmitFileEmbeddingsRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = FileEmbeddingSubmissionResponseDoc;
-  }
-
-  /**
    * @description 一次查询当前用户多个文件的处理状态
    * @tags chat
    * @name ProcessingStatusesCreate
@@ -10355,7 +6506,7 @@ export namespace Files {
   }
 
   /**
-   * @description 修改文件名或 RAG 检索开关，file_name 和 rag_opt_out 至少填一个
+   * @description 修改文件名
    * @tags chat
    * @name FilesPartialUpdate
    * @summary 更新文件属性
@@ -10431,289 +6582,6 @@ export namespace Files {
   }
 }
 
-export namespace KnowledgeBases {
-  /**
-   * No description
-   * @tags knowledge-bases
-   * @name KnowledgeBasesList
-   * @summary 查询当前用户可用知识库
-   * @request GET:/knowledge-bases
-   * @secure
-   */
-  export namespace KnowledgeBasesList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 知识库ID */
-      id?: string[];
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 搜索关键词 */
-      q?: string;
-      /** 排序方式(default/name/created/updated/files) */
-      sort?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBasePageResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags knowledge-bases
-   * @name MineList
-   * @summary 查询我的知识库
-   * @request GET:/knowledge-bases/mine
-   * @secure
-   */
-  export namespace MineList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 可用状态 */
-      enabled?: boolean;
-      /** 知识库ID */
-      id?: string[];
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 搜索关键词 */
-      q?: string;
-      /** 排序方式(default/name/created/updated/files) */
-      sort?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBasePageResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags knowledge-bases
-   * @name MineCreate
-   * @summary 创建个人知识库
-   * @request POST:/knowledge-bases/mine
-   * @secure
-   */
-  export namespace MineCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = WriteMyKnowledgeBaseRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags knowledge-bases
-   * @name MineDelete
-   * @summary 删除个人知识库
-   * @request DELETE:/knowledge-bases/mine/{id}
-   * @secure
-   */
-  export namespace MineDelete {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {
-      /** 是否同步删除不再被其他资源引用的知识库文件 */
-      delete_files?: boolean;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseDeleteResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags knowledge-bases
-   * @name MinePartialUpdate
-   * @summary 更新个人知识库
-   * @request PATCH:/knowledge-bases/mine/{id}
-   * @secure
-   */
-  export namespace MinePartialUpdate {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = PatchMyKnowledgeBaseRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseResponseDoc;
-  }
-
-  /**
-   * @description 分页返回当前用户尚未关联到指定个人知识库的有效文件
-   * @tags knowledge-bases
-   * @name MineAvailableFilesList
-   * @summary 查询可加入个人知识库的文件
-   * @request GET:/knowledge-bases/mine/{id}/available-files
-   * @secure
-   */
-  export namespace MineAvailableFilesList {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 文件名搜索关键词 */
-      q?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFilePageResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags knowledge-bases
-   * @name MineFilesCreate
-   * @summary 将已有文件加入个人知识库
-   * @request POST:/knowledge-bases/mine/{id}/files
-   * @secure
-   */
-  export namespace MineFilesCreate {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = AddKnowledgeBaseFilesRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFileMutationResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags knowledge-bases
-   * @name MineFilesDelete
-   * @summary 将文件移出个人知识库
-   * @request DELETE:/knowledge-bases/mine/{id}/files/{file_id}
-   * @secure
-   */
-  export namespace MineFilesDelete {
-    export type RequestParams = {
-      /** 文件ID */
-      fileId: string;
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFileMutationResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags knowledge-bases
-   * @name KnowledgeBasesDetail
-   * @summary 查询知识库详情
-   * @request GET:/knowledge-bases/{id}
-   * @secure
-   */
-  export namespace KnowledgeBasesDetail {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags knowledge-bases
-   * @name FilesList
-   * @summary 查询知识库文件
-   * @request GET:/knowledge-bases/{id}/files
-   * @secure
-   */
-  export namespace FilesList {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFilePageResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags knowledge-bases
-   * @name FilesProcessingSnapshotCreate
-   * @summary 查询当前用户可见知识库处理快照
-   * @request POST:/knowledge-bases/{id}/files/processing/snapshot
-   * @secure
-   */
-  export namespace FilesProcessingSnapshotCreate {
-    export type RequestParams = {
-      /** 知识库公开ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = GetKnowledgeBaseFileProcessingSnapshotRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFileProcessingSnapshotResponse;
-  }
-
-  /**
-   * No description
-   * @tags knowledge-bases
-   * @name FilesProcessingStatusesCreate
-   * @summary 批量查询知识库文件处理状态
-   * @request POST:/knowledge-bases/{id}/files/processing/statuses
-   * @secure
-   */
-  export namespace FilesProcessingStatusesCreate {
-    export type RequestParams = {
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = GetKnowledgeBaseFileProcessingStatusesRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = KnowledgeBaseFileProcessingStatusResponse[];
-  }
-
-  /**
-   * @description 仅允许读取当前用户可见且仍与知识库关联的文件
-   * @tags knowledge-bases
-   * @name FilesContentList
-   * @summary 获取知识库文件内容
-   * @request GET:/knowledge-bases/{id}/files/{file_id}/content
-   * @secure
-   */
-  export namespace FilesContentList {
-    export type RequestParams = {
-      /** 文件ID */
-      fileId: string;
-      /** 知识库ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = Blob;
-  }
-}
-
 export namespace Llm {
   /**
    * @description 公开读取经过后端校验的不可变模型展示图标
@@ -10731,24 +6599,6 @@ export namespace Llm {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = Blob;
-  }
-}
-
-export namespace Mcp {
-  /**
-   * @description 获取当前聊天侧可选择的 MCP 工具
-   * @tags mcp
-   * @name ToolsList
-   * @summary 获取可用 MCP 工具
-   * @request GET:/mcp/tools
-   * @secure
-   */
-  export namespace ToolsList {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = ToolListResponseDoc;
   }
 }
 
@@ -11099,127 +6949,6 @@ export namespace Me {
   }
 
   /**
-   * @description 返回当前用户添加的模型服务；响应不包含 API Key
-   * @tags personal-providers
-   * @name ModelProvidersList
-   * @summary 查询我的模型服务
-   * @request GET:/me/model-providers
-   * @secure
-   */
-  export namespace ModelProvidersList {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = PersonalProviderListResponseDoc;
-  }
-
-  /**
-   * @description 检测并保存模型服务。API Key 加密保存，之后任何接口都不会返回明文
-   * @tags personal-providers
-   * @name ModelProvidersCreate
-   * @summary 添加模型服务
-   * @request POST:/me/model-providers
-   * @secure
-   */
-  export namespace ModelProvidersCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = CreatePersonalProviderRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = PersonalProviderResponseDoc;
-  }
-
-  /**
-   * @description 返回当前用户能否添加自己的模型服务、能否通过链接导入、数量上限与可选协议
-   * @tags personal-providers
-   * @name ModelProvidersAccessList
-   * @summary 查询个人模型服务是否可用
-   * @request GET:/me/model-providers/access
-   * @secure
-   */
-  export namespace ModelProvidersAccessList {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = PersonalProviderAccessResponseDoc;
-  }
-
-  /**
-   * @description 使用地址与 API Key 拉取上游模型列表，不保存任何内容。地址必须是 HTTPS 公网地址
-   * @tags personal-providers
-   * @name ModelProvidersProbeCreate
-   * @summary 检测模型服务
-   * @request POST:/me/model-providers/probe
-   * @secure
-   */
-  export namespace ModelProvidersProbeCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = PersonalProviderProbeRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = PersonalProviderModelsResponseDoc;
-  }
-
-  /**
-   * @description 删除服务及其加密保存的 API Key。功能被关闭后仍可删除
-   * @tags personal-providers
-   * @name ModelProvidersDelete
-   * @summary 删除模型服务
-   * @request DELETE:/me/model-providers/{id}
-   * @secure
-   */
-  export namespace ModelProvidersDelete {
-    export type RequestParams = {
-      /** 服务 ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = PersonalProviderDeleteResponseDoc;
-  }
-
-  /**
-   * @description 修改名称、更换 API Key、调整启用的模型或启用/停用。更换 Key 或调整模型时会重新检测
-   * @tags personal-providers
-   * @name ModelProvidersPartialUpdate
-   * @summary 更新模型服务
-   * @request PATCH:/me/model-providers/{id}
-   * @secure
-   */
-  export namespace ModelProvidersPartialUpdate {
-    export type RequestParams = {
-      /** 服务 ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = UpdatePersonalProviderRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = PersonalProviderResponseDoc;
-  }
-
-  /**
-   * @description 使用已保存的 API Key 重新拉取上游模型列表
-   * @tags personal-providers
-   * @name ModelProvidersModelsList
-   * @summary 拉取模型服务的可用模型
-   * @request GET:/me/model-providers/{id}/models
-   * @secure
-   */
-  export namespace ModelProvidersModelsList {
-    export type RequestParams = {
-      /** 服务 ID */
-      id: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = PersonalProviderModelsResponseDoc;
-  }
-
-  /**
    * @description 标记当前用户已完成首次引导
    * @tags auth
    * @name OnboardingCompleteCreate
@@ -11249,59 +6978,6 @@ export namespace Me {
     export type RequestBody = PatchUsernameRequest;
     export type RequestHeaders = {};
     export type ResponseBody = PatchMeResponseDoc;
-  }
-}
-
-export namespace Memories {
-  /**
-   * @description 查询当前用户的长期个性化记忆
-   * @tags memory
-   * @name ProfileList
-   * @summary 查询用户个性化记忆
-   * @request GET:/memories/profile
-   * @secure
-   */
-  export namespace ProfileList {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = UserMemoryListResponseDoc;
-  }
-
-  /**
-   * @description 新增或更新当前用户的长期个性化记忆
-   * @tags memory
-   * @name ProfileUpdate
-   * @summary 更新用户个性化记忆
-   * @request PUT:/memories/profile
-   * @secure
-   */
-  export namespace ProfileUpdate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = UpsertUserMemoryRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = UpsertUserMemoryResponseDoc;
-  }
-
-  /**
-   * @description 删除当前用户的指定 key 长期记忆
-   * @tags memory
-   * @name ProfileDelete
-   * @summary 删除用户个性化记忆
-   * @request DELETE:/memories/profile/{memory_key}
-   * @secure
-   */
-  export namespace ProfileDelete {
-    export type RequestParams = {
-      /** 记忆 Key */
-      memoryKey: string;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = UpsertUserMemoryResponseDoc;
   }
 }
 
@@ -11363,110 +7039,6 @@ export namespace Models {
   }
 }
 
-export namespace PromptPresets {
-  /**
-   * @description 返回管理员内置和当前用户自定义的已启用提示词，用于 slash 选择器
-   * @tags prompt-presets
-   * @name PromptPresetsList
-   * @summary 查询当前用户可用预制提示词
-   * @request GET:/prompt-presets
-   * @secure
-   */
-  export namespace PromptPresetsList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 搜索关键词 */
-      q?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = PromptPresetPageResponseDoc;
-  }
-
-  /**
-   * @description 分页查询当前用户自定义提示词
-   * @tags prompt-presets
-   * @name MineList
-   * @summary 查询我的自定义提示词
-   * @request GET:/prompt-presets/mine
-   * @secure
-   */
-  export namespace MineList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 是否启用 */
-      enabled?: boolean;
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 搜索关键词 */
-      q?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = PromptPresetPageResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags prompt-presets
-   * @name MineCreate
-   * @summary 创建我的自定义提示词
-   * @request POST:/prompt-presets/mine
-   * @secure
-   */
-  export namespace MineCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = WritePromptPresetRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = PromptPresetResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags prompt-presets
-   * @name MineDelete
-   * @summary 删除我的自定义提示词
-   * @request DELETE:/prompt-presets/mine/{id}
-   * @secure
-   */
-  export namespace MineDelete {
-    export type RequestParams = {
-      /** 提示词ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = PromptPresetDeleteResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags prompt-presets
-   * @name MinePartialUpdate
-   * @summary 更新我的自定义提示词
-   * @request PATCH:/prompt-presets/mine/{id}
-   * @secure
-   */
-  export namespace MinePartialUpdate {
-    export type RequestParams = {
-      /** 提示词ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = PatchPromptPresetRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = PromptPresetResponseDoc;
-  }
-}
-
 export namespace Runtime {
   /**
    * @description 返回当前用户在聊天中上传与使用文件的运行时策略（大小、数量、类型与处理模式等）
@@ -11487,23 +7059,7 @@ export namespace Runtime {
 
 export namespace Settings {
   /**
-   * No description
-   * @tags settings
-   * @name ChatContextPolicyList
-   * @summary 查询聊天上下文策略
-   * @request GET:/settings/chat-context-policy
-   * @secure
-   */
-  export namespace ChatContextPolicyList {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = Envelope;
-  }
-
-  /**
-   * @description 返回管理员配置的用户侧功能开关，包括知识库、处理轨迹与网页端「下载桌面端」入口
+   * @description 返回管理员配置的用户侧功能开关，包括处理轨迹显示策略
    * @tags settings
    * @name FeaturePolicyList
    * @summary 查询用户侧功能开关策略
@@ -11526,22 +7082,6 @@ export namespace Settings {
    * @request GET:/settings/login-page
    */
   export namespace LoginPageList {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = Envelope;
-  }
-
-  /**
-   * No description
-   * @tags settings
-   * @name McpPolicyList
-   * @summary 查询 MCP 工具运行策略
-   * @request GET:/settings/mcp-policy
-   * @secure
-   */
-  export namespace McpPolicyList {
     export type RequestParams = {};
     export type RequestQuery = {};
     export type RequestBody = never;
@@ -11625,131 +7165,6 @@ export namespace SharedConversations {
   }
 }
 
-export namespace Skills {
-  /**
-   * @description 返回管理员内置和当前用户自定义的已启用技能摘要，用于会话按需选择 Skill 上下文
-   * @tags skills
-   * @name SkillsList
-   * @summary 查询当前用户可用技能
-   * @request GET:/skills
-   * @secure
-   */
-  export namespace SkillsList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 按技能 ID 筛选，可重复传递 */
-      id?: number[];
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 搜索关键词 */
-      q?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = SkillSummaryPageResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags skills
-   * @name MineList
-   * @summary 查询我的自定义技能
-   * @request GET:/skills/mine
-   * @secure
-   */
-  export namespace MineList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 是否启用 */
-      enabled?: boolean;
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 搜索关键词 */
-      q?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = SkillPageResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags skills
-   * @name MineCreate
-   * @summary 创建我的自定义技能
-   * @request POST:/skills/mine
-   * @secure
-   */
-  export namespace MineCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = WriteSkillRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = SkillResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags skills
-   * @name MineDelete
-   * @summary 删除我的自定义技能
-   * @request DELETE:/skills/mine/{id}
-   * @secure
-   */
-  export namespace MineDelete {
-    export type RequestParams = {
-      /** 技能ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = SkillDeleteResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags skills
-   * @name MinePartialUpdate
-   * @summary 更新我的自定义技能
-   * @request PATCH:/skills/mine/{id}
-   * @secure
-   */
-  export namespace MinePartialUpdate {
-    export type RequestParams = {
-      /** 技能ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = PatchSkillRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = SkillResponseDoc;
-  }
-
-  /**
-   * @description 按需返回单个可用 Skill 的完整 SKILL.md 内容，用于用户查看详情
-   * @tags skills
-   * @name SkillsDetail
-   * @summary 查询当前用户可用技能详情
-   * @request GET:/skills/{id}
-   * @secure
-   */
-  export namespace SkillsDetail {
-    export type RequestParams = {
-      /** 技能ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = SkillResponseDoc;
-  }
-}
-
 export namespace TemporaryChat {
   /**
    * @description 由浏览器提交完整上下文和可选请求级附件；服务端不创建会话、消息、运行、文件或断线续传记录
@@ -11765,110 +7180,6 @@ export namespace TemporaryChat {
     export type RequestBody = TemporaryChatMessageRequest;
     export type RequestHeaders = {};
     export type ResponseBody = string;
-  }
-}
-
-export namespace UiComponents {
-  /**
-   * @description 返回已启用的内置、平台组件与当前用户自定义组件，含渲染源，用于会话勾选与消息渲染
-   * @tags ui-components
-   * @name UiComponentsList
-   * @summary 查询当前用户可用的交互式组件
-   * @request GET:/ui-components
-   * @secure
-   */
-  export namespace UiComponentsList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 搜索关键词 */
-      q?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = UIComponentPageResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags ui-components
-   * @name MineList
-   * @summary 查询我的自定义组件
-   * @request GET:/ui-components/mine
-   * @secure
-   */
-  export namespace MineList {
-    export type RequestParams = {};
-    export type RequestQuery = {
-      /** 是否启用 */
-      enabled?: boolean;
-      /** 页码（从 1 开始，默认 1） */
-      page?: number;
-      /** 每页数量（1-1000，默认 20） */
-      page_size?: number;
-      /** 搜索关键词 */
-      q?: string;
-    };
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = UIComponentPageResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags ui-components
-   * @name MineCreate
-   * @summary 创建我的自定义组件
-   * @request POST:/ui-components/mine
-   * @secure
-   */
-  export namespace MineCreate {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = WriteUIComponentRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = UIComponentResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags ui-components
-   * @name MineDelete
-   * @summary 删除我的自定义组件
-   * @request DELETE:/ui-components/mine/{id}
-   * @secure
-   */
-  export namespace MineDelete {
-    export type RequestParams = {
-      /** 组件ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = UIComponentDeleteResponseDoc;
-  }
-
-  /**
-   * No description
-   * @tags ui-components
-   * @name MinePartialUpdate
-   * @summary 更新我的自定义组件
-   * @request PATCH:/ui-components/mine/{id}
-   * @secure
-   */
-  export namespace MinePartialUpdate {
-    export type RequestParams = {
-      /** 组件ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = PatchUIComponentRequest;
-    export type RequestHeaders = {};
-    export type ResponseBody = UIComponentResponseDoc;
   }
 }
 
@@ -11890,7 +7201,7 @@ export namespace User {
   }
 
   /**
-   * @description 批量更新个人偏好；固定设置的合法写入会规范为固定值：file_mode=full_context、input_height=standard、content_width=compact、context_compact_auto/reuse_model_options/auto_expand_thinking/auto_expand_tool_calls=false，显示信息、Markdown、自动标题与标签、推理回传=true
+   * @description 批量更新个人偏好；固定设置的合法写入会规范为固定值：input_height=standard、content_width=compact、reuse_model_options/auto_expand_thinking/auto_expand_tool_calls=false，显示信息、Markdown、自动标题与标签、推理回传=true
    * @tags user/settings
    * @name SettingsPartialUpdate
    * @summary 更新当前用户的配置

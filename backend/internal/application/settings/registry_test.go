@@ -125,16 +125,16 @@ func changedConfigFields(cfg config.Config) []string {
 }
 
 func TestSettingRegistryDerivedViews(t *testing.T) {
-	for _, namespace := range []string{"auth", "billing", "chat", "storage", "file", "extract", "mcp", "circuit", "knowledgebase", "desktop"} {
+	for _, namespace := range []string{"auth", "billing", "chat", "storage", "file", "extract"} {
 		if !IsValidNamespace(namespace) {
 			t.Fatalf("expected namespace %q to be valid", namespace)
 		}
 	}
 	if IsValidNamespace("content_moderation") {
-		t.Fatalf("content_moderation is managed by its own module and must not be a settings namespace")
+		t.Fatalf("content_moderation has been removed and must not be a settings namespace")
 	}
 
-	if !IsSensitiveSetting("auth", "smtp_password") || !IsSensitiveSetting(" file ", " embedding_key ") {
+	if !IsSensitiveSetting("auth", "smtp_password") || IsValidNamespace("knowledgebase") {
 		t.Fatalf("expected credential settings to be sensitive")
 	}
 	if IsSensitiveSetting("auth", "turnstile_site_key") || IsSensitiveSetting("billing", "stripe_publishable_key") {
@@ -169,23 +169,12 @@ func TestValidatePatchItemUsesRegistry(t *testing.T) {
 		{name: "clear sensitive", item: PatchItem{Namespace: "auth", Key: "smtp_password", Clear: true}},
 		{name: "int out of range", item: PatchItem{Namespace: "auth", Key: "token_ttl_hours", Value: "0"}, wantCode: settingCodeInvalidValue, wantRule: "integer_range"},
 		{name: "int trimmed", item: PatchItem{Namespace: "auth", Key: "token_ttl_hours", Value: " 24 "}},
-		{name: "bool garbage", item: PatchItem{Namespace: "chat", Key: "context_compact_enabled", Value: "yes"}, wantCode: settingCodeInvalidValue, wantRule: "bool"},
-		{name: "enum", item: PatchItem{Namespace: "billing", Key: "mode", Value: "free"}, wantCode: settingCodeInvalidValue, wantRule: "enum"},
-		{name: "embedding dimensions policy send", item: PatchItem{Namespace: "file", Key: "embedding_dimensions_policy", Value: config.EmbeddingDimensionsPolicySend}},
-		{name: "embedding dimensions policy omit", item: PatchItem{Namespace: "file", Key: "embedding_dimensions_policy", Value: config.EmbeddingDimensionsPolicyOmit}},
-		{name: "embedding dimensions policy invalid", item: PatchItem{Namespace: "file", Key: "embedding_dimensions_policy", Value: "auto"}, wantCode: settingCodeInvalidValue, wantRule: "enum"},
+		{name: "bool garbage", item: PatchItem{Namespace: "chat", Key: "process_trace_enabled", Value: "yes"}, wantCode: settingCodeInvalidValue, wantRule: "bool"},
+		{name: "enum", item: PatchItem{Namespace: "billing", Key: "display_currency", Value: "EUR"}, wantCode: settingCodeInvalidValue, wantRule: "enum"},
 		{name: "optional empty int64", item: PatchItem{Namespace: "file", Key: "image_max_bytes", Value: ""}},
 		{name: "optional int64 below min", item: PatchItem{Namespace: "file", Key: "image_max_bytes", Value: "0"}, wantCode: settingCodeInvalidValue, wantRule: "optional_integer_min"},
-		{name: "epay gateway", item: PatchItem{Namespace: "billing", Key: "epay_gateway_url", Value: "ftp://pay.example.com"}, wantCode: settingCodeBillingPaymentInvalid, wantRule: "epay_url"},
 		{name: "login path", item: PatchItem{Namespace: "auth", Key: "login_default_next_path", Value: "//evil"}, wantCode: settingCodeInvalidValue, wantRule: "local_path"},
-		{name: "desktop download url", item: PatchItem{Namespace: "desktop", Key: "download_url", Value: " https://example.com/download?ref=web "}},
-		{name: "desktop download url empty", item: PatchItem{Namespace: "desktop", Key: "download_url", Value: " "}, wantCode: settingCodeInvalidValue, wantRule: "required"},
-		{name: "desktop download url relative", item: PatchItem{Namespace: "desktop", Key: "download_url", Value: "/download"}, wantCode: settingCodeInvalidValue, wantRule: "download_url"},
-		{name: "desktop download url scheme", item: PatchItem{Namespace: "desktop", Key: "download_url", Value: "javascript:alert(1)"}, wantCode: settingCodeInvalidValue, wantRule: "download_url"},
-		{name: "desktop download url credentials", item: PatchItem{Namespace: "desktop", Key: "download_url", Value: "https://user:pass@example.com/download"}, wantCode: settingCodeInvalidValue, wantRule: "download_url"},
-		{name: "desktop download url too long", item: PatchItem{Namespace: "desktop", Key: "download_url", Value: "https://example.com/" + strings.Repeat("a", 200)}, wantCode: settingCodeInvalidValue, wantRule: "max_length"},
-		{name: "desktop download enabled garbage", item: PatchItem{Namespace: "desktop", Key: "download_enabled", Value: "on"}, wantCode: settingCodeInvalidValue, wantRule: "bool"},
-		{name: "unvalidated text", item: PatchItem{Namespace: "chat", Key: "compact_system_prompt", Value: strings.Repeat("x", 50000)}},
+		{name: "unvalidated text", item: PatchItem{Namespace: "chat", Key: "conversation_title_prompt", Value: strings.Repeat("x", 50000)}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -207,41 +196,5 @@ func TestValidatePatchItemUsesRegistry(t *testing.T) {
 				t.Fatalf("unexpected validation error: code=%q details=%+v", validationErr.Code(), validationErr.Details())
 			}
 		})
-	}
-}
-
-func TestIsValidDesktopDownloadURL(t *testing.T) {
-	cases := map[string]bool{
-		"https://deeix.com/download":                    true,
-		"http://intranet.example.com:8080/app":          true,
-		"":                                              false,
-		"deeix.com/download":                            false,
-		"//deeix.com/download":                          false,
-		"ftp://deeix.com/download":                      false,
-		"javascript:alert(1)":                           false,
-		"https://user@deeix.com/download":               false,
-		"https://:secret@deeix.com/download":            false,
-		"https:///download":                             false,
-		"https://deeix.com/" + strings.Repeat("a", 200): false,
-	}
-	for value, want := range cases {
-		if got := IsValidDesktopDownloadURL(value); got != want {
-			t.Fatalf("IsValidDesktopDownloadURL(%q) = %v, want %v", value, got, want)
-		}
-	}
-}
-
-// 下载页地址被绕过校验写成非法值时，运行时配置回退到默认地址。
-func TestNormalizeConfigFallsBackToDefaultDesktopDownloadURL(t *testing.T) {
-	var runtimeSettings RuntimeSettings
-	cfg := config.Config{DesktopDownloadURL: "javascript:alert(1)"}
-	runtimeSettings.normalizeConfig(&cfg)
-	if cfg.DesktopDownloadURL != config.DefaultDesktopDownloadURL {
-		t.Fatalf("expected fallback to default download url, got %q", cfg.DesktopDownloadURL)
-	}
-	cfg.DesktopDownloadURL = "https://example.com/download"
-	runtimeSettings.normalizeConfig(&cfg)
-	if cfg.DesktopDownloadURL != "https://example.com/download" {
-		t.Fatalf("valid download url must be kept, got %q", cfg.DesktopDownloadURL)
 	}
 }

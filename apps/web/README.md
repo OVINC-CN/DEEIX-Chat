@@ -20,12 +20,10 @@
 apps/web/
 ├── app/                       # App Router 路由入口、页面和布局（只做挂载）
 │   ├── globals.css            # 全局样式与设计 token
-│   ├── (app)/                 # 主应用根布局（Web 与桌面内容标签页）
+│   ├── (app)/                 # 主应用根布局
 │   │   ├── (auth)/            # 登录和 OAuth 回调
 │   │   ├── (project)/         # 需登录的工作区、设置和管理员后台
 │   │   └── share/             # 公开分享页（无鉴权）
-│   └── (shell)/               # 桌面端壳 UI 根布局
-│       └── desktop/tabs/      # 桌面端标签栏
 ├── components/                # 无业务语义的基础和视觉组件
 │   ├── ui/                    # 通用 UI primitives（shadcn）
 │   ├── animate-ui/            # 第三方动画组件与图标
@@ -33,23 +31,17 @@ apps/web/
 ├── entities/                  # 被多个 feature 复用的业务实体，每个实体只经 index.ts 对外
 │   ├── announcement/          # 公告事件（打开公告、未读状态）
 │   ├── billing/               # 计费展示与分时定价
-│   ├── conversation/          # 会话：标签、分享/导出菜单、项目子菜单、搜索、默认模型、侧栏列表
+│   ├── conversation/          # 会话：标签、分享/导出菜单、搜索、默认模型、侧栏列表
 │   ├── file/                  # 文件：预览、展示、处理状态与轮询、删除选项、文件库事件
 │   ├── identity-provider/     # 身份源图标
-│   ├── mcp/                   # MCP 工具选择规则
 │   ├── model/                 # 模型：身份与图标、选择器、选项展示与参数策略、原生工具
-│   ├── prompt-preset/         # 提示词预设约束
-│   ├── skill/                 # 技能表单模型
 │   └── user-settings/         # 用户设置存储与对话内容宽度
 ├── features/                  # 按业务域组织页面组件、hooks 和模型
 │   ├── admin/                 # 管理后台
 │   ├── announcements/         # 公告
 │   ├── auth/                  # 登录和会话流程
 │   ├── chat/                  # 对话工作区
-│   ├── desktop/               # 桌面端启动、服务器设置、更新提示、标签栏
 │   ├── files/                 # 文件管理与处理状态
-│   ├── knowledge-bases/       # 知识库
-│   ├── library/               # 指令库：技能与提示词
 │   ├── recent/                # 最近会话
 │   ├── settings/              # 用户设置
 │   ├── share/                 # 分享页
@@ -64,7 +56,6 @@ apps/web/
 │   ├── hooks/                 # 通用 hooks
 │   ├── lib/                   # 通用工具
 │   ├── model/                 # 全局纯模型
-│   ├── platform/              # 桌面端（Tauri）原生能力绑定
 │   └── pwa/                   # PWA 资源与迁移
 ├── i18n/                      # 国际化配置、en-US / zh-CN 文案、错误 key 解析
 ├── lib/                       # 根级通用工具（cn() 等）
@@ -85,7 +76,7 @@ apps/web/
 - `app/` 路由一律经 `@/features/<x>` 挂载入口组件，不深入 feature 内部路径（`pnpm check:arch` 强制）。`package.json` 声明了 `sideEffects`，未使用的 re-export 会被 tree-shake，每个路由只打包自己挂载的入口。
 - entity 内部结构与 feature 相同（`components/`、`context/`、`events/`、`hooks/`、`lib/`、`model/`、`types/`，按需创建），hook 命名为 `use-<entity>-<purpose>.ts`。每个 entity 都有 `index.ts`，且只有这一个公共入口：entity 之外（`app/`、`features/`、其他 entity）一律经 `@/entities/<x>` 引用，不设 `components` / `lib` 等子路径入口；entity 内部文件按路径互相引用，不经自身 `index.ts`。entity 之间可以相互依赖，但不得成环。
 - 懒加载的 entity 组件由 entity 自己导出已包装好的版本（如 `LazyFilePreviewDialog`）；不要写 `dynamic(() => import("@/entities/<x>"))`，那会把整个 entity 打进懒加载 chunk。
-- `shared/` 不引用 `entities/` 或 `features/`；通用组件需要业务能力时由调用方通过 props 注入（如 `AboutSettingsContent` 的 `brandIcon`）。
+- `shared/` 不引用 `entities/` 或 `features/`；通用组件需要业务能力时由调用方通过 props 注入。
 - `package.json` 声明 `"sideEffects": ["*.css", "./instrumentation-client.ts"]`：只有样式表和列出的入口文件有导入副作用，打包器因此能裁剪 `index.ts` 中未被使用的再导出，单一入口不会让路由打包整个 entity / feature。新增有顶层副作用的模块时必须列入该字段；脚本导入不得写成无绑定的 `import "..."`。
 - 文件名使用 kebab-case，除 `*.test.ts(x)`、`*.spec.ts(x)`、`*.config.ts` 外不带额外点号段。
 - `components/ui` 不引用 `features/` 或 `entities/`。
@@ -94,9 +85,9 @@ apps/web/
 
 业务域内部按职责拆分，子目录按需创建：
 
-- `components/`：页面外壳、section、表格、弹窗、图表和编辑器等业务组件。`components/` 根目录只放 feature 的顶层入口（如 `app-files.tsx`、`admin-shell.tsx`）；其余组件放在 `components/sections/`，被多个 section 复用的放在 `components/shared/`（按职责命名，不加 feature 前缀，如 `sortable-list.tsx`）。多页面 feature（`admin`、`settings`）按 `components/sections/<section>/` 组织：入口为 `<domain>-<section>.tsx`（如 `admin-users.tsx`、`settings-account.tsx`），其余文件以 `<section>-` 为前缀（如 `tools-mcp-order-sheet.tsx`）。
+- `components/`：页面外壳、section、表格、弹窗、图表和编辑器等业务组件。`components/` 根目录只放 feature 的顶层入口（如 `app-files.tsx`、`admin-shell.tsx`）；其余组件放在 `components/sections/`，被多个 section 复用的放在 `components/shared/`（按职责命名，不加 feature 前缀，如 `sortable-list.tsx`）。多页面 feature（`admin`、`settings`）按 `components/sections/<section>/` 组织：入口为 `<domain>-<section>.tsx`（如 `admin-users.tsx`、`settings-account.tsx`），其余文件以 `<section>-` 为前缀（如 `models-dialog.tsx`）。
 - `context/`：业务域内部共享的上下文状态。
-- `hooks/`：加载、筛选、提交、乐观更新、轮询和批量操作等状态编排；组件不直接调用 API 函数。文件名为 `use-<domain>-<purpose>.ts`，导出的 hook 以 `use<Domain>` 开头；`<domain>` 取 feature 目录名的单数（`files` → `file`、`knowledge-bases` → `knowledge-base`、`announcements` → `announcement`，`library` 为不可数的区域名、保持原样，`settings` 作为产品术语保留复数），`entities/<entity>` 取实体名。管理侧 hook 还需带上 section：`use-admin-<section>-<purpose>.ts`，导出 `useAdmin<Section>...`。映射表见 `scripts/check-architecture.mjs` 的 `FEATURE_DOMAINS`。
+- `hooks/`：加载、筛选、提交、乐观更新、轮询和批量操作等状态编排；组件不直接调用 API 函数。文件名为 `use-<domain>-<purpose>.ts`，导出的 hook 以 `use<Domain>` 开头；`<domain>` 取 feature 目录名的单数（`files` → `file`、`announcements` → `announcement`，`library` 为不可数的区域名、保持原样，`settings` 作为产品术语保留复数），`entities/<entity>` 取实体名。管理侧 hook 还需带上 section：`use-admin-<section>-<purpose>.ts`，导出 `useAdmin<Section>...`。映射表见 `scripts/check-architecture.mjs` 的 `FEATURE_DOMAINS`。
 - `model/`：纯业务模型、常量、映射和排序规则，不放 React 副作用和展示文案。
 - `types/`：业务域内部的 UI 状态和表单类型，不重复定义后端传输契约。
 - `utils/`：业务域内部的格式化和展示工具。
@@ -118,32 +109,23 @@ Next.js 的 route group（`(app)`、`(auth)`、`(project)`、`(shell)`）只用�
 | `/chat` | 对话工作区 |
 | `/recent` | 最近会话 |
 | `/files` | 文件管理 |
-| `/knowledge-bases` | 知识库管理 |
-| `/library` | 指令库（技能与提示词） |
 | `/share` | 公开分享内容 |
 | `/preview/image-loading` | 开发用图片生成加载态预览 |
 | `/settings/general` | 通用偏好 |
 | `/settings/chat` | 对话偏好 |
 | `/settings/subscription` | 订阅与用量 |
 | `/settings/account` | 账户与身份源 |
-| `/settings/about` | 产品信息 |
 | `/admin` | 管理后台首页 |
-| `/admin/about` | 版本信息和更新检查 |
 | `/admin/announcements` | 公告管理 |
 | `/admin/billing` | 计费与支付 |
-| `/admin/content-moderation` | 内容审核 |
-| `/admin/conversation` | 会话配置与参数策略 |
-| `/admin/files` | 文件、提取、OCR、RAG 和存储配额 |
-| `/admin/groups` | 权限组 |
-| `/admin/knowledge-bases` | 平台知识库 |
+| `/admin/conversation` | 会话配置、参数策略和文件设置 |
+| `/admin/files` | 跳转到会话页的文件设置 |
 | `/admin/login` | 管理员登录与登录策略 |
 | `/admin/logs` | 日志与审计信息 |
 | `/admin/models` | 模型、路由、能力和官方原生工具 |
 | `/admin/statistics` | 统计信息 |
-| `/admin/tools` | MCP 工具 |
 | `/admin/upstreams` | 上游渠道 |
-| `/admin/users` | 用户与账户 |
-| `/desktop/tabs` | 桌面端壳 UI：标签栏 |
+| `/admin/users` | 用户管理 |
 
 新增管理后台页面时，必须同时在 `features/admin/model/admin-sections.ts` 的 `ADMIN_SECTIONS` 中登记，且路由段、`ADMIN_SECTIONS` 的 `id` 与 `features/admin/components/sections/<section>/` 目录同名，否则 `pnpm check:arch` 会失败。
 
@@ -217,13 +199,13 @@ cp deploy/config.example.yaml config.yaml
 pnpm dev
 ```
 
-如果本机没有 PostgreSQL 和 Redis，可以启动完整本地依赖：
+如果本机没有 MySQL 和 Redis，可以启动完整本地依赖：
 
 ```bash
 cd deploy && docker compose -f docker-compose.full.yml up -d
 ```
 
-只启动前端时访问 `http://localhost:3000`。后端默认监听 `http://localhost:8080`。API 地址按“运行时覆盖（桌面端）→ `NEXT_PUBLIC_API_BASE_URL` → 页面 origin”的顺序解析；未设置构建变量且页面运行在本机回环地址的非 8080 端口时，自动指向同主机的 8080 端口。
+只启动前端时访问 `http://localhost:3000`。后端默认监听 `http://localhost:8080`。API 地址按“`NEXT_PUBLIC_API_BASE_URL` → 页面 origin”的顺序解析；未设置构建变量且页面运行在本机回环地址的非 8080 端口时，自动指向同主机的 8080 端口。
 
 从 `apps/web/` 目录工作时，等价命令是：
 
@@ -251,14 +233,14 @@ pnpm --filter @deeix/web sync:screenshot-worker
 - API 访问统一通过 `shared/api`（管理侧专属端点为 `features/admin/api`）完成；需要鉴权的请求一律走 `authedRequest` / `authedFetch`。
 - 组件不直接调用请求函数：请求、加载/提交状态和 toast 放在 hook 中（`pnpm check:arch` 强制）。
 - `unknown` 数据（API 响应、存储、事件、JSON）用 `shared/lib/type-guards.ts` 的守卫或 `instanceof` 收窄，字符串联合用 `as const` 数组 + `isOneOf`；不用 `as` 断言，库类型缺口确需断言时写 `// Type assertion: <原因>`（`pnpm check:arch` 强制，`components/animate-ui`、`components/reactbits` 豁免）。
-- 功能显隐读取服务器能力声明（`useFeature` / `FeatureGate`）或管理员开关（`useFeaturePolicy`），不按 `isDesktopApp()` 判断；Tauri API 只在 `shared/platform/` 调用。
+- 功能显隐读取服务器能力声明（`useFeature` / `FeatureGate`）或管理员开关（`useFeaturePolicy`）。
 - 保持静态导出能力，不引入依赖常驻 Next.js Server、Server Action 或服务端 API Route 的实现。
 - 除 API 定位等构建期常量外，不新增必须重新构建才能修改的品牌环境变量。
 - 不在 React render 阶段读取 `window`、`document`、`getComputedStyle` 或本地存储；使用现有 store、effect 或明确的客户端边界，保持静态导出和 hydration 一致。
-- Refresh token 在 Web 端只由后端写入 HttpOnly Cookie，桌面端存于系统 keychain；access token 只保存在前端内存中。
+- Refresh token 在 Web 端只由后端写入 HttpOnly Cookie；access token 只保存在前端内存中。
 - 用户可见文案（含 `aria-label`）走 i18n；代码注释使用英文。
 - 不在前端硬编码上游模型私有规则；模型参数以模型能力 JSON、用户配置和后端策略为准。
-- 文件、MCP 工具、官方原生工具和消息轨迹只消费后端结构化状态，不在前端复制业务状态机。
+- 文件、官方原生工具和消息轨迹只消费后端结构化状态，不在前端复制业务状态机。
 - AI 生成 HTML 只能使用项目允许的安全标签、内联样式属性和 `shared/lib/html-visual-theme.ts` 白名单变量；主题变量变更时同步后端 prompt 并运行相关检查。
 - 图标优先使用 `lucide-react`，新增复杂 UI 时复用现有 Dialog、Sheet、Table、Form、Tabs 和 Switch 组件风格。
 

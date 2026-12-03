@@ -22,7 +22,6 @@ import {
 import { useSharePublicConversation } from "@/features/share/hooks/use-share-public-conversation";
 import { cn } from "@/lib/utils";
 import { StreamdownRender } from "@/shared/components/markdown/streamdown-render";
-import { UIBlockRegistryProvider } from "@/shared/components/markdown/ui-blocks";
 import type { MessageDTO, PublicSharedMessageDTO } from "@/shared/api/conversation-types";
 import type { FileContentLoader } from "@/entities/file";
 import { CenteredEmptyState } from "@/components/ui/empty-state";
@@ -128,8 +127,6 @@ function mapPublicSharedMessage(
   shareID: string,
   labels: {
     generationInterrupted: string;
-    moderationBlocked: string;
-    moderationBlockedDescription: string;
   },
 ): ChatAreaMessage {
   const message = mapServerMessage(toReadOnlyMessageDTO(item), labels);
@@ -221,12 +218,10 @@ function PublicSharedMessage({
   );
 }
 
-const EMPTY_UI_COMPONENTS: never[] = [];
 
 export function PublicSharePage() {
   const t = useTranslations("share");
   const messageT = useTranslations("chat.messages");
-  const submitT = useTranslations("chat.submit");
   const attributionT = useTranslations("common.attribution");
   const branding = useBranding();
   const { locale } = useAppLocale();
@@ -250,11 +245,9 @@ export function PublicSharePage() {
       data.shareID,
       {
         generationInterrupted: messageT("generationInterrupted"),
-        moderationBlocked: submitT("moderationBlocked"),
-        moderationBlockedDescription: submitT("moderationBlockedDescription"),
       },
     )) ?? [],
-    [data, messageT, submitT],
+    [data, messageT],
   );
   const defaultSelectionKey = React.useMemo(
     () => `${data?.shareID ?? ""}:${data?.defaultMessagePublicIDs?.join(",") ?? ""}`,
@@ -326,10 +319,8 @@ export function PublicSharePage() {
 
   // Public pages cannot load custom components; builtin ones render unless the
   // platform switch is off, in which case blocks degrade to their raw content.
-  const shareUIComponents = data && !data.uiComponentsEnabled ? EMPTY_UI_COMPONENTS : null;
 
   return (
-    <UIBlockRegistryProvider components={shareUIComponents}>
     <div
       ref={workspaceRef}
       className={cn(
@@ -422,6 +413,5 @@ export function PublicSharePage() {
       onResizeStart={onArtifactResizeStart}
     />
     </div>
-    </UIBlockRegistryProvider>
   );
 }

@@ -32,7 +32,7 @@ func TestBuildOpenRouterImageRequestBody(t *testing.T) {
 				"only":            []any{"openai", " "},
 				"sort":            "price",
 				"allow_fallbacks": false,
-				"options":         map[string]any{"openai": map[string]any{"moderation": "low"}},
+				"options":         map[string]any{"openai": map[string]any{"background": "auto"}},
 				"unknown":         "dropped",
 			},
 			"prompt":          "override",

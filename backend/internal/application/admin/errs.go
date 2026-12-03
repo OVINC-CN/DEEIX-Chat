@@ -43,22 +43,4 @@ var (
 	ErrInvalidImportMultiplier = apperr.New("request.invalid_import_credit_multiplier", "invalid import credit multiplier")
 	// ErrOpenWebUIImportFailed 表示 OpenWebUI 导入失败。
 	ErrOpenWebUIImportFailed = apperr.NewMasked("internal.error", "internal server error", "openwebui import failed")
-	// ErrPermissionGroupRepoUnavailable 表示权限组仓储未注入。
-	ErrPermissionGroupRepoUnavailable = apperr.NewMasked("internal.error", "internal server error", "permission group repo unavailable")
-	// ErrPermissionGroupNotFound 表示权限组不存在。
-	ErrPermissionGroupNotFound = apperr.New("admin.permission_group_not_found", "permission group not found")
-	// ErrInvalidPermissionGroupName 表示权限组名称不合法。
-	ErrInvalidPermissionGroupName = apperr.New("admin.invalid_permission_group_name", "invalid permission group name")
-	// ErrDefaultPermissionGroupDeleteNotAllowed 表示默认权限组不可删除。
-	ErrDefaultPermissionGroupDeleteNotAllowed = apperr.NewMasked("admin.default_permission_group_delete_not_allowed", "default permission group cannot be deleted", "default permission group delete not allowed")
-	// ErrDefaultPermissionGroupUsersImmutable 表示默认权限组成员由系统隐式维护，不可手动配置。
-	ErrDefaultPermissionGroupUsersImmutable = apperr.New("admin.default_permission_group_users_implicit", "default permission group users are implicit")
-	// ErrInvalidPermissionGroupRateMultiplier 表示权限组计费倍率不合法。
-	ErrInvalidPermissionGroupRateMultiplier = apperr.New("admin.invalid_permission_group_rate_multiplier", "invalid permission group rate multiplier")
-	// ErrPermissionGroupReferencedByPlan 表示权限组被计费套餐引用，不可删除。
-	ErrPermissionGroupReferencedByPlan = apperr.NewMasked("admin.permission_group_referenced_by_plan", "permission group is referenced by a billing plan", "permission group is referenced by billing plan")
-	// ErrInvalidPermissionGroupModels 表示权限组绑定的平台模型集合非法。
-	ErrInvalidPermissionGroupModels = apperr.New("admin.invalid_permission_group_models", "invalid permission group models")
-	// ErrInvalidPermissionGroupUsers 表示权限组绑定的用户集合非法。
-	ErrInvalidPermissionGroupUsers = apperr.New("admin.invalid_permission_group_users", "invalid permission group users")
 )

@@ -538,9 +538,7 @@ func validateModelControlPath(path string) error {
 // 生效控件
 // ---------------------------------------------------------------------------
 
-// ResolveModelControls 汇总模型在可用协议上的生效控件，顺序为：思考强度（可被显式条目重新定位）、
-// 显式 controls、由旧版 optionControls 编译的控件。reasoning 为已解析的推理能力（可为 nil），
-// reasoningSource 为其来源；目录来源的思考强度控件带「自动」档并默认选中。
+// ResolveModelControls 按配置生成可用协议上的参数控件。目录能力本身不创建用户可见的控件。
 func ResolveModelControls(capabilitiesJSON string, protocolKeys []string, reasoning *ReasoningCapability, reasoningSource string) []ModelControl {
 	payload, _ := parseCapabilities(capabilitiesJSON)
 	explicit, err := parseExplicitModelControls(payload)
@@ -561,10 +559,12 @@ func ResolveModelControls(capabilitiesJSON string, protocolKeys []string, reason
 				}
 				control = mergeReasoningPresentation(reasoningControl, control)
 			}
-			placedReasoning = true
 		}
 		if !control.AppliesToAny(protocolKeys) {
 			continue
+		}
+		if control.Kind == ModelControlKindReasoning {
+			placedReasoning = true
 		}
 		covered[control.ID] = struct{}{}
 		if control.Path != "" {
@@ -572,11 +572,8 @@ func ResolveModelControls(capabilitiesJSON string, protocolKeys []string, reason
 		}
 		controls = append(controls, control)
 	}
-	if hasReasoning && !placedReasoning {
-		controls = append([]ModelControl{reasoningControl}, controls...)
-	}
 	reasoningPaths := map[string]struct{}{}
-	if hasReasoning || placedReasoning {
+	if placedReasoning {
 		for _, protocolKey := range protocolKeys {
 			if path := legacyReasoningControlPath(protocolKey); path != "" {
 				reasoningPaths[path] = struct{}{}
@@ -596,7 +593,42 @@ func ResolveModelControls(capabilitiesJSON string, protocolKeys []string, reason
 		covered[control.ID] = struct{}{}
 		controls = append(controls, control)
 	}
+	if hasReasoning && !placedReasoning {
+		// 配置了推理档位或原生默认强度时才展示选择器，优先使用管理员自己编写的参数控件。
+		show := reasoningSource == ReasoningSourceExplicit || reasoning.ControlPath != ""
+		if show && !hasNativeReasoningControl(controls, reasoning, protocolKeys) {
+			controls = append([]ModelControl{reasoningControl}, controls...)
+		} else if reasoningControl.Locked {
+			// 请求处理仍需执行管理员锁定的默认值。
+			reasoningControl.Hidden = true
+			controls = append([]ModelControl{reasoningControl}, controls...)
+		}
+	}
 	return controls
+}
+
+func hasNativeReasoningControl(controls []ModelControl, capability *ReasoningCapability, protocolKeys []string) bool {
+	for _, protocol := range protocolKeys {
+		path := ReasoningNativeLevelPath(capability.Format, protocol)
+		if path == "" {
+			continue
+		}
+		segments := strings.Split(path, ".")
+		for _, control := range controls {
+			if !control.AppliesToAny([]string{protocol}) {
+				continue
+			}
+			if control.ID == path || control.Path == path {
+				return true
+			}
+			for _, option := range control.Options {
+				if _, ok := readCapabilityPath(option.PatchFor(protocol), segments); ok {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 // reasoningModelControl 由推理能力生成思考强度控件。

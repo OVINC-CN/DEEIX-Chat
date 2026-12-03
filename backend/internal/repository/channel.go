@@ -7,22 +7,6 @@ import (
 	domainchannel "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/channel"
 )
 
-// CircuitFailureInput 记录熔断失败所需的全量参数（时长均以秒为单位）。
-type CircuitFailureInput struct {
-	UpstreamID               uint
-	ModelKey                 string
-	ModelWindowSec           int
-	ModelFailureThreshold    int
-	ModelDurationSec         int
-	UpstreamWindowSec        int
-	UpstreamFailureThreshold int
-	UpstreamModelThreshold   int
-	UpstreamThresholdLogic   string
-	UpstreamDurationSec      int
-	// ActiveModelKeys 用于 upstream_model_threshold 逻辑（当前上游下所有活跃路由绑定 key）。
-	ActiveModelKeys []string
-}
-
 // RateLimitBackoffParams rate limit 指数退避计算参数。
 type RateLimitBackoffParams struct {
 	UpstreamID        uint
@@ -35,53 +19,6 @@ type RateLimitBackoffParams struct {
 
 // ChannelCacheRepository 封装 channel 模块的缓存能力，屏蔽 Redis 细节。
 type ChannelCacheRepository interface {
-	// CheckUpstreamCircuitState 检查上游级熔断状态。
-	// 返回值为 "closed" / "open" / "half_open_granted" / "half_open_denied"。
-	CheckUpstreamCircuitState(ctx context.Context, upstreamID uint) (string, error)
-
-	// CheckModelCircuitState 检查模型级熔断状态。
-	// 返回值同上。
-	CheckModelCircuitState(ctx context.Context, upstreamID uint, modelKey string) (string, error)
-
-	// RecordCircuitFailure 使用 Lua 脚本原子记录失败并按阈值触发熔断。
-	RecordCircuitFailure(ctx context.Context, input CircuitFailureInput) error
-
-	// RecordFailureMetadata 记录上游最近失败时间与错误信息；写入失败不阻塞主请求。
-	RecordFailureMetadata(ctx context.Context, upstreamID uint, lastError string)
-
-	// RecordSuccessMetadata 记录上游最近成功时间。
-	RecordSuccessMetadata(ctx context.Context, upstreamID uint)
-
-	// ClearUpstreamCircuitKeys 清除 probe 成功后的上游熔断关键键（fails/open/until/probe）。
-	ClearUpstreamCircuitKeys(ctx context.Context, upstreamID uint) error
-
-	// ClearModelCircuitKeys 清除 probe 成功后的模型级熔断关键键。
-	ClearModelCircuitKeys(ctx context.Context, upstreamID uint, modelKey string) error
-
-	// ResetAllCircuitStates 清除全部上游与模型熔断状态和失败计数，不删除健康元数据或限流状态。
-	ResetAllCircuitStates(ctx context.Context) error
-
-	// ReleaseRouteProbes 释放路由上的 probe 令牌（ignore/rate_limit 时使用）。
-	// modelKey 为空则释放上游 probe，否则释放指定模型 probe。
-	ReleaseRouteProbes(ctx context.Context, upstreamID uint, modelKey string) error
-
-	// OpenUpstreamCircuit 手动打开上游熔断（24 小时）。
-	OpenUpstreamCircuit(ctx context.Context, upstreamID uint) error
-
-	// ResetUpstreamCircuit 重置上游全量熔断与计数键。
-	ResetUpstreamCircuit(ctx context.Context, upstreamID uint) error
-
-	// OpenModelCircuit 手动打开模型级熔断（24 小时）。
-	OpenModelCircuit(ctx context.Context, upstreamID uint, modelKey string) error
-
-	// ResetModelCircuit 重置模型级熔断与计数键。
-	ResetModelCircuit(ctx context.Context, upstreamID uint, modelKey string) error
-
-	// QueryUpstreamCircuitStatus 查询上游熔断展示状态（列表用）。
-	QueryUpstreamCircuitStatus(ctx context.Context, upstreamID uint) (open bool, until string)
-
-	// QueryModelCircuitStatus 查询模型级熔断展示状态（列表用）。
-	QueryModelCircuitStatus(ctx context.Context, upstreamID uint, modelKey string) (open bool, until string)
 
 	// GetRateLimitBackoff 返回指定路由当前剩余的 rate limit 退避时长。
 	GetRateLimitBackoff(ctx context.Context, upstreamID uint, routeID uint) (time.Duration, error)
@@ -99,41 +36,29 @@ type ChannelCacheRepository interface {
 
 // ChannelUpstreamRouteRow 定义路由查询结果。
 type ChannelUpstreamRouteRow struct {
-	RouteID                         uint
-	UpstreamModelID                 uint
-	UpstreamID                      uint
-	UpstreamName                    string
-	PlatformModelID                 uint
-	PlatformModelName               string
-	ModelVendor                     string
-	ModelIcon                       string
-	ModelKindsJSON                  string
-	ModelCapabilitiesJSON           string
-	ModelSystemPrompt               string
-	Protocol                        string
-	BaseURL                         string
-	APIKeysEnc                      string
-	ConnectTimeoutMS                int
-	ReadTimeoutMS                   int
-	StreamIdleTimeoutMS             int
-	HeadersJSON                     string
-	RouteHeadersJSON                string
-	BindingCode                     string
-	UpstreamModelName               string
-	Weight                          int
-	RoutePriority                   int
-	UpstreamCbFailureThreshold      int
-	UpstreamCbModelThreshold        int
-	UpstreamCbThresholdLogic        string
-	UpstreamCbDurationMin           int
-	UpstreamCbWindowMin             int
-	PlatformModelCbPolicyMode       string
-	PlatformModelCbFailureThreshold int
-	PlatformModelCbDurationMin      int
-	PlatformModelCbWindowMin        int
-	ModelCbFailureThreshold         int
-	ModelCbDurationMin              int
-	ModelCbWindowMin                int
+	RouteID               uint
+	UpstreamModelID       uint
+	UpstreamID            uint
+	UpstreamName          string
+	PlatformModelID       uint
+	PlatformModelName     string
+	ModelVendor           string
+	ModelIcon             string
+	ModelKindsJSON        string
+	ModelCapabilitiesJSON string
+	ModelSystemPrompt     string
+	Protocol              string
+	BaseURL               string
+	APIKeysEnc            string
+	ConnectTimeoutMS      int
+	ReadTimeoutMS         int
+	StreamIdleTimeoutMS   int
+	HeadersJSON           string
+	RouteHeadersJSON      string
+	BindingCode           string
+	UpstreamModelName     string
+	Weight                int
+	RoutePriority         int
 }
 
 // ChannelUpstreamListRow 定义上游列表查询结果。
@@ -214,21 +139,18 @@ type UpdateModelDisplayGroupInput struct {
 // ChannelUpstreamModelListRow 定义上游模型路由绑定列表查询结果。
 type ChannelUpstreamModelListRow struct {
 	domainchannel.UpstreamModel
-	RouteID            uint
-	PlatformModelID    uint
-	PlatformModelName  string
-	ModelVendor        string
-	ModelKindsJSON     string
-	ModelIcon          string
-	Protocol           string
-	RouteStatus        string
-	Priority           int
-	Weight             int
-	RouteSource        string
-	CbFailureThreshold int
-	CbDurationMin      int
-	CbWindowMin        int
-	HeadersJSON        string
+	RouteID           uint
+	PlatformModelID   uint
+	PlatformModelName string
+	ModelVendor       string
+	ModelKindsJSON    string
+	ModelIcon         string
+	Protocol          string
+	RouteStatus       string
+	Priority          int
+	Weight            int
+	RouteSource       string
+	HeadersJSON       string
 }
 
 // ChannelModelSourceRow 定义模型来源列表查询结果。
@@ -289,18 +211,14 @@ type UpdateChannelModelInput struct {
 	PlatformModelName *string
 	Vendor            *string
 	// DisplayGroupID 为 nil 时不更新；值为 0 时清空分组并恢复按技术厂商展示。
-	DisplayGroupID     *uint
-	KindsJSON          *string
-	Icon               *string
-	CapabilitiesJSON   *string
-	SystemPrompt       *string
-	AccessScope        *string
-	Status             *string
-	Description        *string
-	CbPolicyMode       *string
-	CbFailureThreshold *int
-	CbDurationMin      *int
-	CbWindowMin        *int
+	DisplayGroupID   *uint
+	KindsJSON        *string
+	Icon             *string
+	CapabilitiesJSON *string
+	SystemPrompt     *string
+	AccessScope      *string
+	Status           *string
+	Description      *string
 }
 
 // UpdateChannelUpstreamInput 定义上游配置更新字段。
@@ -314,27 +232,19 @@ type UpdateChannelUpstreamInput struct {
 	ConnectTimeoutMS     *int
 	ReadTimeoutMS        *int
 	StreamIdleTimeoutMS  *int
-	CbFailureThreshold   *int
-	CbModelThreshold     *int
-	CbThresholdLogic     *string
-	CbDurationMin        *int
-	CbWindowMin          *int
 	HeadersJSON          *string
 }
 
 // UpdateChannelPlatformRouteInput 定义平台模型路由绑定更新字段。
 type UpdateChannelPlatformRouteInput struct {
-	PlatformModelID    *uint
-	UpstreamModelID    *uint
-	Protocol           *string
-	Status             *string
-	Priority           *int
-	Weight             *int
-	Source             *string
-	CbFailureThreshold *int
-	CbDurationMin      *int
-	CbWindowMin        *int
-	HeadersJSON        *string
+	PlatformModelID *uint
+	UpstreamModelID *uint
+	Protocol        *string
+	Status          *string
+	Priority        *int
+	Weight          *int
+	Source          *string
+	HeadersJSON     *string
 }
 
 // ReplaceChannelPlatformRoutesInput 定义一个绑定的完整目标路由集合。
@@ -355,11 +265,6 @@ func (input UpdateChannelUpstreamInput) IsZero() bool {
 		input.ConnectTimeoutMS == nil &&
 		input.ReadTimeoutMS == nil &&
 		input.StreamIdleTimeoutMS == nil &&
-		input.CbFailureThreshold == nil &&
-		input.CbModelThreshold == nil &&
-		input.CbThresholdLogic == nil &&
-		input.CbDurationMin == nil &&
-		input.CbWindowMin == nil &&
 		input.HeadersJSON == nil
 }
 
@@ -371,9 +276,6 @@ func (input UpdateChannelPlatformRouteInput) IsZero() bool {
 		input.Priority == nil &&
 		input.Weight == nil &&
 		input.Source == nil &&
-		input.CbFailureThreshold == nil &&
-		input.CbDurationMin == nil &&
-		input.CbWindowMin == nil &&
 		input.HeadersJSON == nil
 }
 
@@ -388,11 +290,7 @@ func (input UpdateChannelModelInput) IsZero() bool {
 		input.SystemPrompt == nil &&
 		input.AccessScope == nil &&
 		input.Status == nil &&
-		input.Description == nil &&
-		input.CbPolicyMode == nil &&
-		input.CbFailureThreshold == nil &&
-		input.CbDurationMin == nil &&
-		input.CbWindowMin == nil
+		input.Description == nil
 }
 
 // ModelPresentationRepository 定义技术厂商和可选展示分组的持久化能力。
@@ -479,14 +377,9 @@ type ChannelRepository interface {
 	ListModelUpstreamSources(ctx context.Context, platformModelName string, offset int, limit int) ([]ChannelModelSourceRow, int64, error)
 	ListModelUpstreamSourcesForUpdate(ctx context.Context, platformModelName string) ([]ChannelModelSourceRow, error)
 	ListActiveRoutesByModel(ctx context.Context, platformModelName string) ([]ChannelUpstreamRouteRow, error)
-	ListActiveRouteBindingCodesForUpstream(ctx context.Context, upstreamID uint) ([]string, error)
 	GetLLMSetting(ctx context.Context, key string) (*domainchannel.LLMSetting, error)
 	ListLLMSettings(ctx context.Context) ([]domainchannel.LLMSetting, error)
 	UpsertLLMSetting(ctx context.Context, item *domainchannel.LLMSetting) error
-	// GetBreakerErrorClassification 从全局配置读取并返回熔断错误分类（含默认值）。
-	GetBreakerErrorClassification(ctx context.Context) (domainchannel.BreakerErrorClassification, error)
-	// GetBreakerDefaults 从全局配置读取并返回熔断器默认参数（含默认值）。
-	GetBreakerDefaults(ctx context.Context) (domainchannel.BreakerDefaults, error)
 	// GetRateLimitDefaults 从全局配置读取并返回限流退避默认参数（含默认值）。
 	GetRateLimitDefaults(ctx context.Context) (domainchannel.RateLimitDefaults, error)
 	DeleteUpstreamCascade(ctx context.Context, upstreamID uint) error

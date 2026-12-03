@@ -9,7 +9,7 @@
 //   - models-dev：models.dev 模型目录（推理能力与输入模态）；
 //   - openrouter-pricing：OpenRouter 官方模型定价。
 //
-// 镜像与桌面端构建会以 -keep-on-error 调用：拉取或校验失败时保留仓库中已提交的快照并以 0 退出，
+// 镜像构建会以 -keep-on-error 调用：拉取或校验失败时保留仓库中已提交的快照并以 0 退出，
 // 构建不因外部服务不可达而失败。快照写入前会校验条目数，避免把截断或异常的数据打进版本。
 package main
 

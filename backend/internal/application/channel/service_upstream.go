@@ -33,12 +33,6 @@ type ListUpstreamsInput struct {
 // ListUpstreams 分页查询上游列表。
 func (s *Service) ListUpstreams(ctx context.Context, page int, pageSize int, input ListUpstreamsInput) ([]UpstreamView, int64, error) {
 	offset, limit := pagination.Offset(page, pageSize)
-	if strings.TrimSpace(input.Status) == "circuit" {
-		if s.cache == nil || !s.loadBreakerDefaults(ctx).Enabled {
-			return []UpstreamView{}, 0, nil
-		}
-		return s.listCircuitOpenUpstreams(ctx, offset, limit, input)
-	}
 	items, total, err := s.repo.ListUpstreams(ctx, repository.ListChannelUpstreamsInput{
 		Offset:     offset,
 		Limit:      limit,
@@ -50,90 +44,19 @@ func (s *Service) ListUpstreams(ctx context.Context, page int, pageSize int, inp
 	if err != nil {
 		return nil, 0, err
 	}
-	views, err := s.toUpstreamViews(ctx, items)
-	if err != nil {
-		return nil, 0, err
-	}
+	views := s.toUpstreamViews(items)
 	return views, total, nil
 }
 
-func (s *Service) listCircuitOpenUpstreams(ctx context.Context, offset int, limit int, input ListUpstreamsInput) ([]UpstreamView, int64, error) {
-	items, _, err := s.repo.ListUpstreams(ctx, repository.ListChannelUpstreamsInput{
-		Offset:     0,
-		Limit:      5000,
-		Query:      input.Query,
-		Compatible: input.Compatible,
-		Sort:       input.Sort,
-	})
-	if err != nil {
-		return nil, 0, err
-	}
-	views, err := s.toUpstreamViews(ctx, items)
-	if err != nil {
-		return nil, 0, err
-	}
-	filtered := make([]UpstreamView, 0, len(views))
-	for _, item := range views {
-		if item.CircuitOpen {
-			filtered = append(filtered, item)
-		}
-	}
-	total := int64(len(filtered))
-	if offset >= len(filtered) {
-		return []UpstreamView{}, total, nil
-	}
-	end := offset + limit
-	if end > len(filtered) {
-		end = len(filtered)
-	}
-	return filtered[offset:end], total, nil
-}
-
-func (s *Service) toUpstreamViews(ctx context.Context, items []repository.ChannelUpstreamListRow) ([]UpstreamView, error) {
-	breakerEnabled := s.cache != nil && s.loadBreakerDefaults(ctx).Enabled
+func (s *Service) toUpstreamViews(items []repository.ChannelUpstreamListRow) []UpstreamView {
 	views := make([]UpstreamView, 0, len(items))
 	for _, item := range items {
 		v := toUpstreamView(item)
 		v.APIKeysMasked = s.maskAPIKeysEnc(item.APIKeysEnc)
 		v.APIKeyItems = s.maskAPIKeyViewsEnc(item.APIKeysEnc)
-		if breakerEnabled && s.cache != nil {
-			v.CircuitOpen, v.CircuitUntil = s.cache.QueryUpstreamCircuitStatus(ctx, item.ID)
-		}
-		if err := s.normalizeUpstreamAvailability(ctx, &v, breakerEnabled); err != nil {
-			return nil, err
-		}
 		views = append(views, v)
 	}
-	return views, nil
-}
-
-func (s *Service) normalizeUpstreamAvailability(ctx context.Context, view *UpstreamView, breakerEnabled bool) error {
-	if view == nil {
-		return nil
-	}
-	if view.Status != "active" || view.CircuitOpen {
-		view.ActiveModelsCount = 0
-		return nil
-	}
-	if !breakerEnabled || s.cache == nil || view.ModelsCount <= 0 || view.ActiveModelsCount <= 0 {
-		return nil
-	}
-	activeBindingCodes, err := s.repo.ListActiveRouteBindingCodesForUpstream(ctx, view.ID)
-	if err != nil {
-		return err
-	}
-	active := make(map[string]struct{}, view.ActiveModelsCount)
-	for _, bindingCode := range activeBindingCodes {
-		key := bindingCircuitKey(bindingCode)
-		if key == "" {
-			continue
-		}
-		if open, _ := s.cache.QueryModelCircuitStatus(ctx, view.ID, key); !open {
-			active[bindingCode] = struct{}{}
-		}
-	}
-	view.ActiveModelsCount = int64(len(active))
-	return nil
+	return views
 }
 
 // CreateUpstream 创建上游。
@@ -178,11 +101,6 @@ func (s *Service) CreateUpstream(ctx context.Context, input CreateUpstreamInput)
 		ConnectTimeoutMS:     normalizeTimeout(input.ConnectTimeoutMS, 10000),
 		ReadTimeoutMS:        normalizeTimeout(input.ReadTimeoutMS, 120000),
 		StreamIdleTimeoutMS:  normalizeTimeout(input.StreamIdleTimeoutMS, 60000),
-		CbFailureThreshold:   input.CbFailureThreshold,
-		CbModelThreshold:     input.CbModelThreshold,
-		CbThresholdLogic:     normalizeCbLogic(input.CbThresholdLogic),
-		CbDurationMin:        input.CbDurationMin,
-		CbWindowMin:          input.CbWindowMin,
 		HeadersJSON:          strings.TrimSpace(input.HeadersJSON),
 	}
 	if err := s.repo.CreateUpstream(ctx, item); err != nil {
@@ -273,22 +191,6 @@ func (s *Service) UpdateUpstream(ctx context.Context, upstreamID uint, input Upd
 		streamIdleTimeoutMS := normalizeTimeout(*input.StreamIdleTimeoutMS, 60000)
 		updateInput.StreamIdleTimeoutMS = &streamIdleTimeoutMS
 	}
-	if input.CbFailureThreshold != nil {
-		updateInput.CbFailureThreshold = input.CbFailureThreshold
-	}
-	if input.CbModelThreshold != nil {
-		updateInput.CbModelThreshold = input.CbModelThreshold
-	}
-	if input.CbThresholdLogic != nil {
-		cbThresholdLogic := normalizeCbLogic(*input.CbThresholdLogic)
-		updateInput.CbThresholdLogic = &cbThresholdLogic
-	}
-	if input.CbDurationMin != nil {
-		updateInput.CbDurationMin = input.CbDurationMin
-	}
-	if input.CbWindowMin != nil {
-		updateInput.CbWindowMin = input.CbWindowMin
-	}
 	if input.HeadersJSON != nil {
 		if err := validateOptionalJSON(strings.TrimSpace(*input.HeadersJSON)); err != nil {
 			return nil, ErrInvalidHeadersConfig
@@ -322,10 +224,7 @@ func (s *Service) getUpstreamView(ctx context.Context, upstreamID uint) (Upstrea
 	if err != nil {
 		return UpstreamView{}, err
 	}
-	views, err := s.toUpstreamViews(ctx, []repository.ChannelUpstreamListRow{*row})
-	if err != nil {
-		return UpstreamView{}, err
-	}
+	views := s.toUpstreamViews([]repository.ChannelUpstreamListRow{*row})
 	return views[0], nil
 }
 
@@ -382,32 +281,6 @@ func (s *Service) validateUpstreamBaseURL(raw string) error {
 		return ErrInvalidUpstreamBaseURL
 	}
 	return nil
-}
-
-// ---------------------------------------------------------------------------
-// 上游熔断管理
-// ---------------------------------------------------------------------------
-
-// OpenUpstreamCircuit 手动打开上游熔断。
-func (s *Service) OpenUpstreamCircuit(ctx context.Context, upstreamID uint) error {
-	if _, err := s.repo.GetUpstreamByID(ctx, upstreamID); err != nil {
-		return err
-	}
-	if s.cache == nil || !s.loadBreakerDefaults(ctx).Enabled {
-		return ErrCircuitBreakerDisabled
-	}
-	return s.cache.OpenUpstreamCircuit(ctx, upstreamID)
-}
-
-// ResetUpstreamCircuit 重置上游熔断与失败计数。
-func (s *Service) ResetUpstreamCircuit(ctx context.Context, upstreamID uint) error {
-	if _, err := s.repo.GetUpstreamByID(ctx, upstreamID); err != nil {
-		return err
-	}
-	if s.cache == nil {
-		return nil
-	}
-	return s.cache.ResetUpstreamCircuit(ctx, upstreamID)
 }
 
 // ---------------------------------------------------------------------------

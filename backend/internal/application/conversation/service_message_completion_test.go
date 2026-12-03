@@ -106,7 +106,7 @@ func TestCanceledGenerationEstimatesVisibleReasoningUsage(t *testing.T) {
 	accumulator.recordCallReasoningText(reasoningText)
 	input := interruptedInputFromAccumulator(accumulator, "", reasoningText)
 	if !shouldPersistInterruptedMessageGeneration(input) {
-		t.Fatal("reasoning-only visible output must be retained for moderation")
+		t.Fatal("reasoning-only visible output must be retained after interruption")
 	}
 
 	metrics := resolveInterruptedMessageGenerationMetrics(input)
@@ -226,13 +226,5 @@ func TestInterruptedGenerationRetainsReasoningContent(t *testing.T) {
 
 	if assistant.ReasoningContent != "中断前已产出的思考内容" {
 		t.Fatalf("expected trimmed reasoning to be retained, got %q", assistant.ReasoningContent)
-	}
-}
-
-func TestModerationOutputTextIncludesVisibleReasoningWithoutDuplicates(t *testing.T) {
-	got := moderationOutputText("assistant answer", "visible reasoning", "visible reasoning")
-	want := "assistant answer\n\nvisible reasoning"
-	if got != want {
-		t.Fatalf("moderation output=%q, want %q", got, want)
 	}
 }

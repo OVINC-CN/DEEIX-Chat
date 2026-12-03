@@ -45,55 +45,33 @@ type ListConversationsInput struct {
 	StatusFilter  string
 	StarredFilter string
 	ShareFilter   string
-	ProjectFilter string
 	SearchQuery   string
 }
 
 // CreateConversation 创建用户新会话。
-func (s *Service) CreateConversation(ctx context.Context, userID uint, title string, modelName string, projectPublicID string) (*model.Conversation, error) {
+func (s *Service) CreateConversation(ctx context.Context, userID uint, title string, modelName string) (*model.Conversation, error) {
 	normalizedTitle := strings.TrimSpace(title)
 	if normalizedTitle == "" {
 		normalizedTitle = "新对话"
 	}
 
 	normalizedModel := strings.TrimSpace(modelName)
-	var projectID *uint
-	var project *model.ConversationProject
-	if normalizedProjectID := strings.TrimSpace(projectPublicID); normalizedProjectID != "" {
-		resolvedProject, err := s.repo.GetConversationProjectByPublicID(ctx, userID, normalizedProjectID)
-		if err != nil {
-			if errors.Is(err, repository.ErrNotFound) {
-				return nil, ErrConversationProjectNotFound
-			}
-			return nil, err
-		}
-		project = resolvedProject
-		projectID = &project.ID
-	}
-
 	item := &model.Conversation{
-		UserID:          userID,
-		ProjectID:       projectID,
-		PublicID:        normalizePublicID(uuid.NewString()),
-		Title:           normalizedTitle,
-		LabelsJSON:      "[]",
-		Model:           normalizedModel,
-		Provider:        inferProvider(normalizedModel),
-		SessionKey:      uuid.NewString(),
-		MessageCount:    0,
-		Status:          "active",
-		ContextPolicy:   buildContextPolicyJSON(s.cfg.Snapshot()),
-		LastCompactedAt: nil,
-		LastResponseID:  "",
+		UserID:         userID,
+		PublicID:       normalizePublicID(uuid.NewString()),
+		Title:          normalizedTitle,
+		LabelsJSON:     "[]",
+		Model:          normalizedModel,
+		Provider:       inferProvider(normalizedModel),
+		SessionKey:     uuid.NewString(),
+		MessageCount:   0,
+		Status:         "active",
+		LastResponseID: "",
 	}
 	if err := s.repo.CreateConversation(ctx, item); err != nil {
 		return nil, err
 	}
-	if project != nil {
-		item.ProjectPublicID = project.PublicID
-		item.ProjectName = project.Name
-		item.ProjectSystemPrompt = project.SystemPrompt
-	}
+
 	return item, nil
 }
 
@@ -107,7 +85,6 @@ func (s *Service) ListConversations(ctx context.Context, input ListConversations
 		StatusFilter:  input.StatusFilter,
 		StarredFilter: input.StarredFilter,
 		ShareFilter:   input.ShareFilter,
-		ProjectFilter: normalizeConversationProjectFilter(input.ProjectFilter),
 		SearchQuery:   input.SearchQuery,
 	})
 }
@@ -162,9 +139,7 @@ func (s *Service) ListMessages(ctx context.Context, userID uint, conversationID 
 	if err = s.hydrateMessageProcessTraces(ctx, items); err != nil {
 		return nil, 0, err
 	}
-	if err = s.hydrateMessageUIStates(ctx, userID, items); err != nil {
-		return nil, 0, err
-	}
+
 	return items, total, nil
 }
 
@@ -188,9 +163,7 @@ func (s *Service) ListMessagesBeforeID(ctx context.Context, userID uint, convers
 	if err = s.hydrateMessageProcessTraces(ctx, items); err != nil {
 		return nil, 0, err
 	}
-	if err = s.hydrateMessageUIStates(ctx, userID, items); err != nil {
-		return nil, 0, err
-	}
+
 	return items, total, nil
 }
 
@@ -209,9 +182,6 @@ func (s *Service) ExportConversation(ctx context.Context, userID uint, publicID 
 		return nil, err
 	}
 	if err = s.hydrateMessageProcessTraces(ctx, items); err != nil {
-		return nil, err
-	}
-	if err = s.hydrateMessageUIStates(ctx, userID, items); err != nil {
 		return nil, err
 	}
 
@@ -233,11 +203,6 @@ func (s *Service) ExportConversation(ctx context.Context, userID uint, publicID 
 	}, nil
 }
 
-// ListAllConversationsAfterID 按主键游标分页列出会话（管理员导出用）。
-func (s *Service) ListAllConversationsAfterID(ctx context.Context, afterID uint, limit int) ([]model.Conversation, error) {
-	return s.repo.ListAllConversationsAfterID(ctx, afterID, limit)
-}
-
 // ListUserConversationsAfterID 按主键游标分页列出指定用户的会话。
 func (s *Service) ListUserConversationsAfterID(ctx context.Context, userID uint, afterID uint, limit int) ([]model.Conversation, error) {
 	return s.repo.ListUserConversationsAfterID(ctx, userID, afterID, limit)
@@ -248,11 +213,6 @@ func (s *Service) ExportUserConversationData(ctx context.Context, userID uint, c
 	if conversation.UserID != userID {
 		return nil, ErrConversationNotFound
 	}
-	return s.ExportConversationData(ctx, conversation)
-}
-
-// ExportConversationData 导出单会话完整数据，不做用户归属校验（管理员用）。
-func (s *Service) ExportConversationData(ctx context.Context, conversation *model.Conversation) (*ConversationExportResult, error) {
 	items, err := s.repo.ListAllMessages(ctx, conversation.ID)
 	if err != nil {
 		return nil, err
@@ -305,9 +265,7 @@ func (s *Service) ListRecentMessages(ctx context.Context, userID uint, conversat
 	if err = s.hydrateMessageProcessTraces(ctx, items); err != nil {
 		return nil, 0, err
 	}
-	if err = s.hydrateMessageUIStates(ctx, userID, items); err != nil {
-		return nil, 0, err
-	}
+
 	return items, total, nil
 }
 
@@ -436,9 +394,7 @@ func (s *Service) UpdateMessageContent(
 	if err = s.hydrateMessageProcessTraces(ctx, items); err != nil {
 		return nil, err
 	}
-	if err = s.hydrateMessageUIStates(ctx, userID, items); err != nil {
-		return nil, err
-	}
+
 	updated = &items[0]
 	return updated, nil
 }

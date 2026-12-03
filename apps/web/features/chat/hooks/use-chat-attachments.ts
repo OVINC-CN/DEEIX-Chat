@@ -91,9 +91,6 @@ export function useChatAttachments({
           item.processingErrorCode === status.errorCode &&
           item.processingErrorMessage === status.errorMessage &&
           item.extractStatus === status.extractStatus &&
-          item.embedStatus === status.embedStatus &&
-          item.ragReady === status.ragReady &&
-          item.ragReason === status.ragReason &&
           item.ocrUsed === status.ocrUsed
         ) {
           next.push(item);
@@ -109,9 +106,6 @@ export function useChatAttachments({
           processingErrorCode: status.errorCode,
           processingErrorMessage: status.errorMessage,
           extractStatus: status.extractStatus,
-          embedStatus: status.embedStatus,
-          ragReady: status.ragReady,
-          ragReason: status.ragReason,
           ocrUsed: status.ocrUsed,
         });
       }
@@ -258,9 +252,6 @@ export function useChatAttachments({
             processingStatus: "ready",
             processingReady: true,
             extractStatus: "none",
-            embedStatus: "none",
-            ragReady: false,
-            ragOptOut: false,
             localFile: file,
           };
         });
@@ -324,11 +315,7 @@ export function useChatAttachments({
               processingErrorCode: result.value.file.processingErrorCode,
               processingErrorMessage: result.value.file.processingErrorMessage,
               extractStatus: result.value.file.extractStatus,
-              embedStatus: result.value.file.embedStatus,
-              ragReady: false,
-              ragReason: "",
               ocrUsed: false,
-              ragOptOut: result.value.file.ragOptOut,
             },
           ];
         });
@@ -447,8 +434,6 @@ export function useChatAttachments({
     uploadingAttachments,
     maxFilesPerMessage,
     fileMode: "full_context" as const,
-    ragAvailable: chatFilePolicy?.ragAvailable ?? null,
-    ragAvailabilityReason: chatFilePolicy?.ragAvailabilityReason ?? "",
     releaseAttachments,
     transferAttachments,
     onRemoveAttachment,

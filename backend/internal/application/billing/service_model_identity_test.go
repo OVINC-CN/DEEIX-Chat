@@ -8,7 +8,6 @@ import (
 	"time"
 
 	domainbilling "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/billing"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/pkg/textutil"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/repository"
 )
 
@@ -144,118 +143,24 @@ func TestAuthorizeUsageRejectsLegacyDurationPricingForNonVideoModel(t *testing.T
 	}
 }
 
-func TestUpdatePlanRejectsUnknownPermissionGroup(t *testing.T) {
-	repo := &billingRepositoryStub{
-		plans: []domainbilling.Plan{{ID: 1, Code: "pro", Name: "Pro"}},
-	}
-	service := NewService(repo)
-	groupID := uint(99)
-	service.SetPermissionGroupLookup(permissionGroupLookupStub{})
-
-	_, err := service.UpdatePlan(context.Background(), 1, PlanUpdateInput{
-		Name:              "Pro",
-		PermissionGroupID: &groupID,
-	})
-	if !errors.Is(err, ErrInvalidPermissionGroup) {
-		t.Fatalf("expected invalid permission group error, got %v", err)
-	}
-}
-
-func TestUpdatePlanDefaultsPermissionGroup(t *testing.T) {
-	defaultGroupID := uint(7)
-	repo := &billingRepositoryStub{
-		plans: []domainbilling.Plan{{ID: 1, Code: "pro", Name: "Pro"}},
-	}
-	service := NewService(repo)
-	service.SetPermissionGroupLookup(permissionGroupLookupStub{
-		validIDs:   map[uint]struct{}{defaultGroupID: {}},
-		defaultIDs: []uint{defaultGroupID},
-	})
-
-	view, err := service.UpdatePlan(context.Background(), 1, PlanUpdateInput{
-		Name: "Pro",
-	})
-	if err != nil {
-		t.Fatalf("UpdatePlan() error = %v", err)
-	}
-	if view.PermissionGroupID == nil || *view.PermissionGroupID != defaultGroupID {
-		t.Fatalf("PermissionGroupID = %v, want %d", view.PermissionGroupID, defaultGroupID)
-	}
-	if repo.updatedPlan == nil || repo.updatedPlan.PermissionGroupID == nil || *repo.updatedPlan.PermissionGroupID != defaultGroupID {
-		t.Fatalf("updated plan PermissionGroupID = %v, want %d", repo.updatedPlan, defaultGroupID)
-	}
-}
-
-func TestUpdatePlanRejectsMissingDefaultPermissionGroup(t *testing.T) {
-	repo := &billingRepositoryStub{
-		plans: []domainbilling.Plan{{ID: 1, Code: "pro", Name: "Pro"}},
-	}
-	service := NewService(repo)
-	service.SetPermissionGroupLookup(permissionGroupLookupStub{})
-
-	_, err := service.UpdatePlan(context.Background(), 1, PlanUpdateInput{
-		Name: "Pro",
-	})
-	if !errors.Is(err, ErrInvalidPermissionGroup) {
-		t.Fatalf("expected invalid permission group error, got %v", err)
-	}
-}
-
-type permissionGroupLookupStub struct {
-	validIDs   map[uint]struct{}
-	defaultIDs []uint
-}
-
-func (s permissionGroupLookupStub) PermissionGroupExists(_ context.Context, id uint) (bool, error) {
-	_, ok := s.validIDs[id]
-	return ok, nil
-}
-
-func (s permissionGroupLookupStub) ListDefaultGroupIDs(context.Context) ([]uint, error) {
-	return s.defaultIDs, nil
-}
-
 type billingRepositoryStub struct {
 	mode                       string
 	pricing                    *domainbilling.ModelPricing
 	listPricing                []domainbilling.ModelPricing
-	plans                      []domainbilling.Plan
-	prices                     []domainbilling.Price
-	subscriptions              []domainbilling.Subscription
 	prepaidNanousd             int64
 	nativeToolBillingEnabled   bool
-	nativeToolPricingJSON      string
 	requestedPlatformModelName string
-	replacedSubscription       *domainbilling.Subscription
 	reservationRequest         *domainbilling.UsageBalanceReservationRequest
 	reservationErr             error
 	raisedReservationRefNo     string
 	raisedReservationNanousd   int64
 	raiseReservationErr        error
-	periodUsageSettled         bool
 	usageSettled               bool
 	usageAdded                 bool
-	periodStartAt              time.Time
-	periodEndAt                time.Time
-	periodCreditNanousd        int64
-	updatedPlan                *domainbilling.Plan
-	updatedPrice               *domainbilling.Price
-}
-
-func (r *billingRepositoryStub) GetBillingMode(context.Context) (string, error) {
-	return r.mode, nil
 }
 
 func (r *billingRepositoryStub) GetBillingPrepaidAmountNanousd(context.Context) (int64, error) {
 	return r.prepaidNanousd, nil
-}
-
-func (r *billingRepositoryStub) GetNativeToolBillingEnabled(context.Context) (bool, error) {
-	return r.nativeToolBillingEnabled, nil
-}
-
-func (r *billingRepositoryStub) GetNativeToolPricingJSON(context.Context) (string, error) {
-	return r.nativeToolPricingJSON, nil
 }
 
 func (r *billingRepositoryStub) GetModelPricing(_ context.Context, platformModelName string) (*domainbilling.ModelPricing, error) {
@@ -266,101 +171,12 @@ func (r *billingRepositoryStub) GetModelPricing(_ context.Context, platformModel
 	return r.pricing, nil
 }
 
-func (r *billingRepositoryStub) ListActivePlans(context.Context) ([]domainbilling.Plan, error) {
-	panic("not used")
-}
-func (r *billingRepositoryStub) ListActivePricesByPlanIDs(context.Context, []uint) ([]domainbilling.Price, error) {
-	panic("not used")
-}
-func (r *billingRepositoryStub) GetPriceByID(_ context.Context, id uint) (*domainbilling.Price, error) {
-	for _, item := range r.prices {
-		if item.ID == id {
-			return &item, nil
-		}
-	}
-	return nil, repository.ErrNotFound
-}
-func (r *billingRepositoryStub) GetPlanByID(_ context.Context, id uint) (*domainbilling.Plan, error) {
-	for _, item := range r.plans {
-		if item.ID == id {
-			return &item, nil
-		}
-	}
-	return nil, repository.ErrNotFound
-}
-func (r *billingRepositoryStub) ListPlansByIDs(_ context.Context, planIDs []uint) ([]domainbilling.Plan, error) {
-	if len(planIDs) == 0 {
-		return []domainbilling.Plan{}, nil
-	}
-	allowed := make(map[uint]struct{}, len(planIDs))
-	for _, id := range planIDs {
-		allowed[id] = struct{}{}
-	}
-	results := make([]domainbilling.Plan, 0, len(planIDs))
-	for _, item := range r.plans {
-		if _, ok := allowed[item.ID]; ok {
-			results = append(results, item)
-		}
-	}
-	return results, nil
-}
-func (r *billingRepositoryStub) GetActivePlanByCode(context.Context, string) (*domainbilling.Plan, error) {
-	panic("not used")
-}
-func (r *billingRepositoryStub) UpdatePlanWithDefaultPrice(_ context.Context, plan *domainbilling.Plan, price *domainbilling.Price) error {
-	r.updatedPlan = plan
-	r.updatedPrice = price
-	return nil
-}
-func (r *billingRepositoryStub) ListSubscriptionEntitlementsByUserIDs(_ context.Context, userIDs []uint, now time.Time) ([]domainbilling.Subscription, error) {
-	allowed := make(map[uint]struct{}, len(userIDs))
-	for _, id := range userIDs {
-		allowed[id] = struct{}{}
-	}
-	results := make([]domainbilling.Subscription, 0, len(r.subscriptions))
-	for _, item := range r.subscriptions {
-		if _, ok := allowed[item.UserID]; !ok {
-			continue
-		}
-		if item.CurrentPeriodEndAt != nil && !item.CurrentPeriodEndAt.After(now) {
-			continue
-		}
-		results = append(results, item)
-	}
-	return results, nil
-}
-func (r *billingRepositoryStub) ReplaceSubscription(_ context.Context, item *domainbilling.Subscription) error {
-	r.replacedSubscription = item
-	return nil
-}
-func (r *billingRepositoryStub) CreatePaymentOrder(_ context.Context, item *domainbilling.PaymentOrder) (*domainbilling.PaymentOrder, error) {
-	if item.ID == 0 {
-		item.ID = 1
-	}
-	return item, nil
-}
-func (r *billingRepositoryStub) UpdatePaymentOrderCheckout(context.Context, string, string, string) error {
-	panic("not used")
-}
-func (r *billingRepositoryStub) GetPaymentOrderByOrderNo(context.Context, string) (*domainbilling.PaymentOrder, error) {
-	panic("not used")
-}
-func (r *billingRepositoryStub) MarkPaymentOrderPaidAndGrantSubscription(context.Context, string, string, time.Time, *domainbilling.Subscription) (*domainbilling.PaymentOrder, bool, error) {
-	panic("not used")
-}
 func (r *billingRepositoryStub) AddUsage(context.Context, *domainbilling.UsageLedger) error {
 	r.usageAdded = true
 	return nil
 }
 func (r *billingRepositoryStub) AddUsageAndSettleBalance(context.Context, *domainbilling.UsageLedger, *domainbilling.UsageBalanceReservation) error {
 	r.usageSettled = true
-	return nil
-}
-func (r *billingRepositoryStub) AddPeriodUsageAndSettleOverage(_ context.Context, _ *domainbilling.UsageLedger, periodStart time.Time, periodEnd time.Time, periodCreditNanousd int64, _ *domainbilling.UsageBalanceReservation) error {
-	r.periodUsageSettled = true
-	r.periodStartAt = periodStart
-	r.periodEndAt = periodEnd
-	r.periodCreditNanousd = periodCreditNanousd
 	return nil
 }
 func (r *billingRepositoryStub) ReserveUsageBalance(_ context.Context, input domainbilling.UsageBalanceReservationRequest) (*domainbilling.UsageBalanceReservation, error) {
@@ -397,30 +213,6 @@ func (r *billingRepositoryStub) ListBillingAccountsByUserIDs(context.Context, []
 func (r *billingRepositoryStub) SetBillingAccountBalance(context.Context, uint, int64, string, string) (*domainbilling.BillingAccount, error) {
 	panic("not used")
 }
-func (r *billingRepositoryStub) MarkPaymentOrderPaidAndCreditBalance(context.Context, string, string, time.Time) (*domainbilling.PaymentOrder, bool, error) {
-	panic("not used")
-}
-func (r *billingRepositoryStub) ListRedemptionCodes(context.Context, repository.RedemptionCodeListFilter, int, int) ([]domainbilling.RedemptionCode, int64, error) {
-	panic("not used")
-}
-func (r *billingRepositoryStub) ListRedemptions(context.Context, repository.RedemptionListFilter, int, int) ([]repository.RedemptionRecord, int64, error) {
-	panic("not used")
-}
-func (r *billingRepositoryStub) GetRedemptionCodeByID(context.Context, uint) (*domainbilling.RedemptionCode, error) {
-	panic("not used")
-}
-func (r *billingRepositoryStub) CreateRedemptionCode(context.Context, *domainbilling.RedemptionCode) (*domainbilling.RedemptionCode, error) {
-	panic("not used")
-}
-func (r *billingRepositoryStub) PatchRedemptionCode(context.Context, uint, repository.RedemptionCodePatch) (*domainbilling.RedemptionCode, error) {
-	panic("not used")
-}
-func (r *billingRepositoryStub) DeleteRedemptionCode(context.Context, uint) error {
-	panic("not used")
-}
-func (r *billingRepositoryStub) RedeemCode(context.Context, repository.RedemptionApplyInput) (*repository.RedemptionApplyResult, error) {
-	panic("not used")
-}
 func (r *billingRepositoryStub) ListModelPricing(context.Context, string, int, int) ([]domainbilling.ModelPricing, int64, error) {
 	return r.listPricing, int64(len(r.listPricing)), nil
 }
@@ -431,9 +223,6 @@ func (r *billingRepositoryStub) ListUsageByUser(context.Context, uint, repositor
 	panic("not used")
 }
 func (r *billingRepositoryStub) ListUsageLogs(context.Context, repository.UsageLogListFilter, int, int) ([]domainbilling.UsageLedger, int64, error) {
-	panic("not used")
-}
-func (r *billingRepositoryStub) ListPaymentOrders(context.Context, repository.PaymentOrderListFilter, int, int) ([]domainbilling.PaymentOrder, int64, error) {
 	panic("not used")
 }
 func (r *billingRepositoryStub) GetUserCreatedAt(context.Context, uint) (time.Time, error) {
@@ -450,101 +239,6 @@ func (r *billingRepositoryStub) SumBillableNanousd(context.Context, uint, time.T
 }
 func (r *billingRepositoryStub) SumTotalBilledNanousd(context.Context, uint) (int64, error) {
 	return 0, nil
-}
-
-func TestRecordUsageWithAuthorizationUsesBillingAtForPeriod(t *testing.T) {
-	billingAt := time.Date(2026, 6, 30, 23, 59, 58, 0, time.UTC)
-	usageDate := time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC)
-	endAt := billingAt.Add(24 * time.Hour)
-	repo := &billingRepositoryStub{
-		mode: "period",
-		plans: []domainbilling.Plan{{
-			ID:                  2,
-			Code:                "pro",
-			PeriodCreditNanousd: 1000,
-			IsActive:            true,
-		}},
-		subscriptions: []domainbilling.Subscription{{
-			ID:                   10,
-			UserID:               1,
-			PlanID:               2,
-			Status:               "active",
-			CurrentPeriodStartAt: billingAt.Add(-24 * time.Hour),
-			CurrentPeriodEndAt:   &endAt,
-		}},
-	}
-	service := NewService(repo)
-
-	err := service.RecordUsageWithAuthorization(context.Background(), &domainbilling.UsageLedger{
-		UserID:              1,
-		PlatformModelName:   "gpt-test",
-		BillingAt:           billingAt,
-		UsageDate:           usageDate,
-		BilledCurrency:      "USD",
-		BilledNanousd:       100,
-		PricingSnapshotJSON: `{}`,
-	}, nil)
-	if err != nil {
-		t.Fatalf("RecordUsageWithAuthorization() error = %v", err)
-	}
-	if !repo.periodUsageSettled {
-		t.Fatalf("period usage was not settled")
-	}
-	if got, want := repo.periodStartAt.Format("2006-01-02"), "2026-06-01"; got != want {
-		t.Fatalf("period start = %s, want %s", got, want)
-	}
-	if repo.periodCreditNanousd != 1000 {
-		t.Fatalf("period credit = %d, want 1000", repo.periodCreditNanousd)
-	}
-}
-
-func TestUsageAuthorizationKeepsSelfModeAfterAdminModeChange(t *testing.T) {
-	repo := &billingRepositoryStub{
-		mode: "self",
-		pricing: &domainbilling.ModelPricing{
-			PlatformModelName:       "gpt-test",
-			Currency:                "USD",
-			InputNanousdPerMTokens:  1_000_000_000,
-			OutputNanousdPerMTokens: 1_000_000_000,
-		},
-	}
-	service := NewService(repo)
-	authorization, err := service.AuthorizeUsage(context.Background(), 1, "gpt-test", "run_self_snapshot")
-	if err != nil {
-		t.Fatalf("AuthorizeUsage() error = %v", err)
-	}
-	if authorization == nil || authorization.Mode != "self" || authorization.Reservation != nil {
-		t.Fatalf("authorization = %+v, want self mode without reservation", authorization)
-	}
-	if authorization.RefNo != "run_self_snapshot" {
-		t.Fatalf("authorization ref no = %q, want the run id even without a reservation", authorization.RefNo)
-	}
-
-	repo.mode = "usage"
-	ledger, err := service.BuildUsageLedger(context.Background(), UsagePricingInput{
-		Authorization:     authorization,
-		UserID:            1,
-		PlatformModelName: "gpt-test",
-		InputTokens:       100,
-		OutputTokens:      100,
-		BillingAt:         time.Now(),
-	})
-	if err != nil {
-		t.Fatalf("BuildUsageLedger() error = %v", err)
-	}
-	if ledger.BilledNanousd != 0 {
-		t.Fatalf("ledger billed nanousd = %d, want 0 from self-mode snapshot", ledger.BilledNanousd)
-	}
-	// 无预留的账本靠运行级幂等键识别重试，必须从授权带到账本。
-	if ledger.RefNo != "run_self_snapshot" {
-		t.Fatalf("ledger ref no = %q, want authorization ref no", ledger.RefNo)
-	}
-	if err = service.RecordUsageWithAuthorization(context.Background(), ledger, authorization); err != nil {
-		t.Fatalf("RecordUsageWithAuthorization() error = %v", err)
-	}
-	if !repo.usageAdded || repo.usageSettled || repo.periodUsageSettled {
-		t.Fatalf("usage persistence state = %+v", repo)
-	}
 }
 
 func TestAuthorizeUsageMapsConcurrentReservationLimit(t *testing.T) {
@@ -629,7 +323,6 @@ func TestBuildUsageLedgerSnapshotsModelIdentity(t *testing.T) {
 		InputTokens:       1_000_000,
 		OutputTokens:      1_000_000,
 		UsageSource:       "estimated",
-		BilledReason:      BilledReasonModerationBlockedUpstreamUsage,
 		RawUsageJSON:      `{"input_tokens":1000000,"output_tokens":1000000,"vendor_extra":"kept"}`,
 		ServerSideToolUsage: map[string]int64{
 			"web_search": 2,
@@ -666,9 +359,7 @@ func TestBuildUsageLedgerSnapshotsModelIdentity(t *testing.T) {
 	if snapshot["usage_source"] != "estimated" {
 		t.Fatalf("expected usage source snapshot, got %#v", snapshot["usage_source"])
 	}
-	if snapshot["billed_reason"] != BilledReasonModerationBlockedUpstreamUsage {
-		t.Fatalf("expected billed reason snapshot, got %#v", snapshot["billed_reason"])
-	}
+
 	if snapshot["routed_binding_code"] != "upm_gpt55_20260514" || snapshot["upstream_model_name"] != "gpt-5.5-upstream" {
 		t.Fatalf("expected routed binding/upstream snapshot, got routed=%#v upstream_model=%#v", snapshot["routed_binding_code"], snapshot["upstream_model_name"])
 	}
@@ -708,7 +399,7 @@ func TestBuildUsageLedgerSnapshotsModelIdentity(t *testing.T) {
 	}
 }
 
-func TestBuildUsageLedgerBillsNativeToolDefaultsWhenEnabled(t *testing.T) {
+func TestBuildUsageLedgerDoesNotChargeForNativeTools(t *testing.T) {
 	repo := &billingRepositoryStub{
 		mode:                     "usage",
 		nativeToolBillingEnabled: true,
@@ -737,7 +428,7 @@ func TestBuildUsageLedgerBillsNativeToolDefaultsWhenEnabled(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build usage ledger: %v", err)
 	}
-	if ledger.BilledNanousd != 35_000_000 {
+	if ledger.BilledNanousd != 0 {
 		t.Fatalf("expected native tool billing total, got %d", ledger.BilledNanousd)
 	}
 
@@ -745,93 +436,12 @@ func TestBuildUsageLedgerBillsNativeToolDefaultsWhenEnabled(t *testing.T) {
 	if err := json.Unmarshal([]byte(ledger.PricingSnapshotJSON), &snapshot); err != nil {
 		t.Fatalf("unmarshal pricing snapshot: %v", err)
 	}
-	if snapshot["native_tool_billing_enabled"] != true || snapshot["native_tool_billed_nanousd"] != float64(35_000_000) {
+	if snapshot["native_tool_billing_enabled"] != nil || snapshot["native_tool_billed_nanousd"] != nil {
 		t.Fatalf("expected native tool billing snapshot, got %#v", snapshot)
 	}
 	serviceItems, ok := snapshot["service_items"].([]any)
-	if !ok || len(serviceItems) != 6 {
-		t.Fatalf("expected six native tool service items, got %#v", snapshot["service_items"])
-	}
-}
-
-func TestBuildUsageLedgerUsesNativeToolPricingOverrides(t *testing.T) {
-	repo := &billingRepositoryStub{
-		mode:                     "usage",
-		nativeToolBillingEnabled: true,
-		nativeToolPricingJSON:    `{"xai.web_search":{"priceNanousd":123000000,"unit":"call","priceLabel":"","billable":true}}`,
-		pricing: &domainbilling.ModelPricing{
-			PlatformModelName: "grok-4.3",
-			Currency:          "USD",
-			PricingMode:       domainbilling.PricingModeToken,
-		},
-	}
-	service := NewService(repo)
-
-	ledger, err := service.BuildUsageLedger(context.Background(), UsagePricingInput{
-		UserID:            1,
-		PlatformModelName: "grok-4.3",
-		ProviderProtocol:  "xai_responses",
-		ServerSideToolUsage: map[string]int64{
-			"web_search": 2,
-		},
-	})
-	if err != nil {
-		t.Fatalf("build usage ledger: %v", err)
-	}
-	if ledger.BilledNanousd != 246_000_000 {
-		t.Fatalf("expected native tool override billing total, got %d", ledger.BilledNanousd)
-	}
-
-	var snapshot map[string]any
-	if err := json.Unmarshal([]byte(ledger.PricingSnapshotJSON), &snapshot); err != nil {
-		t.Fatalf("unmarshal pricing snapshot: %v", err)
-	}
-	if snapshot["native_tool_pricing_source"] != "admin_configured" {
-		t.Fatalf("expected admin native tool pricing source, got %#v", snapshot["native_tool_pricing_source"])
-	}
-}
-
-func TestBuildUsageLedgerBillsOpenAIWebSearchPreviewByModelFamily(t *testing.T) {
-	cases := []struct {
-		name              string
-		platformModelName string
-		upstreamModelName string
-		wantNanousd       int64
-	}{
-		{name: "gpt-5 model", platformModelName: "gpt-5.4", wantNanousd: 25_000_000},
-		{name: "gpt-4o model", platformModelName: "gpt-4o-mini", upstreamModelName: "gpt-4o-mini-search-preview", wantNanousd: 25_000_000},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			modelName := textutil.FirstNonEmpty(tc.platformModelName, tc.upstreamModelName)
-			repo := &billingRepositoryStub{
-				mode:                     "usage",
-				nativeToolBillingEnabled: true,
-				pricing: &domainbilling.ModelPricing{
-					PlatformModelName: modelName,
-					Currency:          "USD",
-					PricingMode:       domainbilling.PricingModeToken,
-				},
-			}
-			service := NewService(repo)
-
-			ledger, err := service.BuildUsageLedger(context.Background(), UsagePricingInput{
-				UserID:            1,
-				PlatformModelName: tc.platformModelName,
-				UpstreamModelName: tc.upstreamModelName,
-				ProviderProtocol:  "openai_responses",
-				ServerSideToolUsage: map[string]int64{
-					"web_search_preview": 1,
-				},
-			})
-			if err != nil {
-				t.Fatalf("build usage ledger: %v", err)
-			}
-			if ledger.BilledNanousd != tc.wantNanousd {
-				t.Fatalf("expected %d billed nanousd, got %d", tc.wantNanousd, ledger.BilledNanousd)
-			}
-		})
+	if ok && len(serviceItems) != 0 {
+		t.Fatalf("unexpected native tool service items, got %#v", snapshot["service_items"])
 	}
 }
 

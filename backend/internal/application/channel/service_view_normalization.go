@@ -8,7 +8,6 @@ import (
 	"unicode"
 
 	domainchannel "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/channel"
-	domainpersonalprovider "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/personalprovider"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/ports/llm"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/repository"
 	"github.com/google/uuid"
@@ -19,6 +18,10 @@ import (
 // ---------------------------------------------------------------------------
 
 func toUpstreamView(item repository.ChannelUpstreamListRow) UpstreamView {
+	activeCount := item.ActiveModelsCount
+	if item.Status != "active" {
+		activeCount = 0
+	}
 	return UpstreamView{
 		ID:                   item.ID,
 		Name:                 item.Name,
@@ -29,14 +32,9 @@ func toUpstreamView(item repository.ChannelUpstreamListRow) UpstreamView {
 		ConnectTimeoutMS:     item.ConnectTimeoutMS,
 		ReadTimeoutMS:        item.ReadTimeoutMS,
 		StreamIdleTimeoutMS:  item.StreamIdleTimeoutMS,
-		CbFailureThreshold:   item.CbFailureThreshold,
-		CbModelThreshold:     item.CbModelThreshold,
-		CbThresholdLogic:     item.CbThresholdLogic,
-		CbDurationMin:        item.CbDurationMin,
-		CbWindowMin:          item.CbWindowMin,
 		HeadersJSON:          item.HeadersJSON,
 		ModelsCount:          item.ModelsCount,
-		ActiveModelsCount:    item.ActiveModelsCount,
+		ActiveModelsCount:    activeCount,
 		CreatedAt:            item.CreatedAt.Format(time.RFC3339),
 		UpdatedAt:            item.UpdatedAt.Format(time.RFC3339),
 	}
@@ -74,34 +72,34 @@ func (s *Service) toModelView(item repository.ChannelModelListRow) ModelView {
 		fallbackContextWindow = s.cfg.Snapshot().ContextWindowFallbackTokens
 	}
 	resolvedCaps := domainchannel.ResolveModelCapsFromCapabilitiesWithFallback(item.PlatformModelName, item.CapabilitiesJSON, fallbackContextWindow)
+	activeCount := item.ActiveSourceCount
+	if item.Status != "active" {
+		activeCount = 0
+	}
 	return ModelView{
-		ID:                 item.ID,
-		PlatformModelName:  item.PlatformModelName,
-		Vendor:             item.Vendor,
-		VendorName:         item.VendorName,
-		VendorIcon:         item.VendorIcon,
-		DisplayGroupID:     item.DisplayGroupID,
-		DisplayGroupName:   item.DisplayGroupName,
-		DisplayGroupIcon:   item.DisplayGroupIcon,
-		KindsJSON:          item.KindsJSON,
-		Icon:               item.Icon,
-		CapabilitiesJSON:   item.CapabilitiesJSON,
-		ContextWindow:      resolvedCaps.ContextWindow,
-		SystemPrompt:       item.SystemPrompt,
-		AccessScope:        normalizeModelAccessScopeValue(item.AccessScope),
-		Status:             item.Status,
-		Description:        item.Description,
-		CbPolicyMode:       normalizeModelCircuitPolicyMode(item.CbPolicyMode),
-		CbFailureThreshold: item.CbFailureThreshold,
-		CbDurationMin:      item.CbDurationMin,
-		CbWindowMin:        item.CbWindowMin,
-		SortOrder:          item.SortOrder,
-		SourceCount:        item.SourceCount,
-		ActiveSourceCount:  item.ActiveSourceCount,
-		ProtocolsJSON:      item.ProtocolsJSON,
-		UpstreamNamesJSON:  item.UpstreamNamesJSON,
-		CreatedAt:          item.CreatedAt.Format(time.RFC3339),
-		UpdatedAt:          item.UpdatedAt.Format(time.RFC3339),
+		ID:                item.ID,
+		PlatformModelName: item.PlatformModelName,
+		Vendor:            item.Vendor,
+		VendorName:        item.VendorName,
+		VendorIcon:        item.VendorIcon,
+		DisplayGroupID:    item.DisplayGroupID,
+		DisplayGroupName:  item.DisplayGroupName,
+		DisplayGroupIcon:  item.DisplayGroupIcon,
+		KindsJSON:         item.KindsJSON,
+		Icon:              item.Icon,
+		CapabilitiesJSON:  item.CapabilitiesJSON,
+		ContextWindow:     resolvedCaps.ContextWindow,
+		SystemPrompt:      item.SystemPrompt,
+		AccessScope:       normalizeModelAccessScopeValue(item.AccessScope),
+		Status:            item.Status,
+		Description:       item.Description,
+		SortOrder:         item.SortOrder,
+		SourceCount:       item.SourceCount,
+		ActiveSourceCount: activeCount,
+		ProtocolsJSON:     item.ProtocolsJSON,
+		UpstreamNamesJSON: item.UpstreamNamesJSON,
+		CreatedAt:         item.CreatedAt.Format(time.RFC3339),
+		UpdatedAt:         item.UpdatedAt.Format(time.RFC3339),
 	}
 }
 
@@ -127,9 +125,6 @@ func toUpstreamModelView(item repository.ChannelUpstreamModelListRow) UpstreamMo
 		Priority:               item.Priority,
 		Weight:                 item.Weight,
 		Source:                 item.RouteSource,
-		CbFailureThreshold:     item.CbFailureThreshold,
-		CbDurationMin:          item.CbDurationMin,
-		CbWindowMin:            item.CbWindowMin,
 		HeadersJSON:            item.HeadersJSON,
 		CreatedAt:              item.CreatedAt.Format(time.RFC3339),
 		UpdatedAt:              item.UpdatedAt.Format(time.RFC3339),
@@ -156,9 +151,6 @@ func toModelUpstreamSourceView(item repository.ChannelModelSourceRow) ModelUpstr
 		Priority:               item.Priority,
 		Weight:                 item.Weight,
 		Source:                 item.Source,
-		CbFailureThreshold:     item.CbFailureThreshold,
-		CbDurationMin:          item.CbDurationMin,
-		CbWindowMin:            item.CbWindowMin,
 		HeadersJSON:            item.HeadersJSON,
 		CreatedAt:              item.CreatedAt.Format(time.RFC3339),
 		UpdatedAt:              item.UpdatedAt.Format(time.RFC3339),
@@ -207,32 +199,11 @@ func normalizeWeight(value int) int {
 	return value
 }
 
-func normalizeNonNegative(value int) int {
-	if value < 0 {
-		return 0
-	}
-	return value
-}
-
 func normalizeTimeout(value int, defaultMS int) int {
 	if value <= 0 {
 		return defaultMS
 	}
 	return value
-}
-
-func normalizeCbLogic(raw string) string {
-	if strings.TrimSpace(raw) == "and" {
-		return "and"
-	}
-	return "or"
-}
-
-func normalizeModelCircuitPolicyMode(raw string) string {
-	if strings.TrimSpace(strings.ToLower(raw)) == "enforced" {
-		return "enforced"
-	}
-	return "default"
 }
 
 func normalizeSource(raw string) string {
@@ -684,8 +655,8 @@ func normalizePlatformModelName(raw string) (string, error) {
 	if strings.ContainsFunc(value, hasUnsafeModelNameRune) {
 		return "", ErrInvalidPlatformModelName
 	}
-	// personal: 是用户自带 Key 模型的命名空间；平台模型占用它会被当成个人模型路由并跳过定价。
-	if domainpersonalprovider.IsModelRef(value) {
+	// Reserve legacy personal model references so old conversations cannot silently change provider.
+	if strings.HasPrefix(value, "personal:") {
 		return "", ErrInvalidPlatformModelName
 	}
 	return value, nil

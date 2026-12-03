@@ -28,12 +28,6 @@ var (
 	ErrInvalidConversationTitle = apperr.New("conversation.invalid_title", "invalid conversation title")
 	// ErrInvalidConversationLabels 会话标签不合法。
 	ErrInvalidConversationLabels = apperr.New("request.invalid_conversation_labels", "invalid conversation labels")
-	// ErrConversationProjectNotFound 会话项目不存在或无权限。
-	ErrConversationProjectNotFound = apperr.New("conversation_project.not_found", "conversation project not found")
-	// ErrInvalidConversationProject 会话项目请求不合法。
-	ErrInvalidConversationProject = apperr.New("request.invalid_conversation_project", "invalid conversation project")
-	// ErrConversationProjectLimitExceeded 单用户会话项目数量超限。
-	ErrConversationProjectLimitExceeded = repository.ErrConversationProjectLimitExceeded
 	// ErrInvalidFileReference 文件引用无效。
 	ErrInvalidFileReference = apperr.New("file.invalid_reference", "invalid file reference")
 	// ErrInvalidFileName 文件名不合法。
@@ -65,18 +59,6 @@ var (
 	ErrKnowledgeBaseNotReady = apperr.NewMasked(MessageErrorCodeKnowledgeBaseNotReady, "selected knowledge base has no ready files", "knowledge base not ready")
 	// ErrTooManyMessageFiles 单条消息文件数超限。
 	ErrTooManyMessageFiles = apperr.NewMasked("message.too_many_files", "too many files in one message", "too many message files")
-	// ErrTooManySelectedTools 单条消息选择的 MCP 工具数超限。
-	ErrTooManySelectedTools = apperr.New("message.too_many_selected_tools", "too many selected tools")
-	// ErrMultipleImageAttachmentProcessors 单条消息不能同时选择多个图片附件处理器。
-	ErrMultipleImageAttachmentProcessors = apperr.NewMasked("message.multiple_image_processors", "select only one image attachment processor", "multiple image attachment processors selected")
-	// ErrImageAttachmentProcessingFailed 图片附件处理器调用失败。
-	ErrImageAttachmentProcessingFailed = apperr.NewMasked("mcp.image_processing_failed", "image processing tool failed", "image attachment processing failed")
-	// ErrTooManySelectedSkills 单条消息选择的 Skill 数超限。
-	ErrTooManySelectedSkills = apperr.New("message.too_many_selected_skills", "too many selected skills")
-	// ErrSkillNotFound 技能不存在或当前用户不可用。
-	ErrSkillNotFound = apperr.New("skill.not_found", "skill not found")
-	// ErrInvalidSkillUse 技能使用入参不合法。
-	ErrInvalidSkillUse = apperr.New("request.invalid_skill_use", "invalid skill use")
 	// ErrInvalidMessageBranch 消息分支参数无效。
 	ErrInvalidMessageBranch = apperr.New("message.invalid_branch", "invalid message branch")
 	// ErrInvalidMessageContent 消息内容不合法。
@@ -85,10 +67,6 @@ var (
 	ErrMessageNotFound = apperr.New("message.not_found", "message not found")
 	// ErrContextArtifactNotFound 上下文证据不存在或无权限。
 	ErrContextArtifactNotFound = apperr.New("context_artifact.not_found", "context artifact not found")
-	// ErrInvalidMessageUIState 消息组件状态快照不合法。
-	ErrInvalidMessageUIState = apperr.New("message.invalid_ui_state", "invalid message ui state")
-	// ErrMessageUIStateTargetInvalid 组件状态的目标消息不合法（非助手消息或不属于当前会话）。
-	ErrMessageUIStateTargetInvalid = apperr.NewMasked("message.ui_state_target_invalid", "message ui state target invalid", "invalid message ui state target")
 	// ErrInvalidMessageFeedback 消息反馈值不合法。
 	ErrInvalidMessageFeedback = apperr.New("message.invalid_feedback", "invalid message feedback")
 	// ErrMessageFeedbackTargetInvalid 反馈目标消息不合法。
@@ -113,7 +91,7 @@ var (
 	ErrMessageParentDeleted    = apperr.New("conversation.message_parent_deleted", "parent message was deleted")
 	ErrModelRouteNotConfigured = apperr.NewMasked("llm.model_route_not_configured", "model route is not configured", "model route not configured")
 	// ErrModelAccessDenied 当前用户无权使用此模型。
-	ErrModelAccessDenied = apperr.NewMasked("llm.model_access_denied", "you do not have access to this model", "model access denied by group policy")
+	ErrModelAccessDenied = apperr.NewMasked("llm.model_access_denied", "you do not have access to this model", "model access denied by access scope")
 	// ErrUpstreamRequestFailed 上游请求失败。对外错误码与文案取决于上游错误特征，由 transport 按 MessageErrorCode /
 	// messageErrorSummary 逐次判定，因此不在这里声明。
 	ErrUpstreamRequestFailed = errors.New("upstream request failed")

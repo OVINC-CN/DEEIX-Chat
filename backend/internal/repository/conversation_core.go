@@ -69,14 +69,7 @@ type ConversationListInput struct {
 	StatusFilter  string
 	StarredFilter string
 	ShareFilter   string
-	ProjectFilter string
 	SearchQuery   string
-}
-
-// DeleteConversationProjectOptions 控制删除哪些项目所属的记录。
-type DeleteConversationProjectOptions struct {
-	DeleteConversations bool
-	DeleteFiles         bool
 }
 
 // ConversationMetadataRepository 封装会话元信息与用户访问能力。
@@ -86,14 +79,6 @@ type ConversationMetadataRepository interface {
 	ListConversationsForSearch(ctx context.Context, userID uint, offset int, limit int, searchQuery string) ([]domainconversation.Conversation, error)
 	GetConversationByUser(ctx context.Context, conversationID uint, userID uint) (*domainconversation.Conversation, error)
 	GetConversationByPublicID(ctx context.Context, publicID string, userID uint) (*domainconversation.Conversation, error)
-	CreateConversationProject(ctx context.Context, item *domainconversation.ConversationProject) error
-	ListConversationProjects(ctx context.Context, userID uint, statusFilter string) ([]domainconversation.ConversationProject, error)
-	GetConversationProjectByPublicID(ctx context.Context, userID uint, publicID string) (*domainconversation.ConversationProject, error)
-	UpdateConversationProjectMetadataByPublicID(ctx context.Context, userID uint, publicID string, patch domainconversation.ConversationProjectPatch) (*domainconversation.ConversationProject, error)
-	DeleteConversationProjectByPublicID(ctx context.Context, userID uint, publicID string, options DeleteConversationProjectOptions) ([]string, error)
-	ReorderConversationProjects(ctx context.Context, userID uint, publicIDs []string) error
-	UpdateConversationProjectAssignmentByPublicID(ctx context.Context, userID uint, conversationPublicID string, projectID *uint) (*domainconversation.Conversation, error)
-	BatchUpdateConversationProjectByPublicIDs(ctx context.Context, userID uint, conversationPublicIDs []string, projectID *uint) (int64, error)
 	GetLatestConversationShareByConversation(ctx context.Context, userID uint, conversationID uint) (*domainconversation.ConversationShare, error)
 	GetActiveConversationShareByShareID(ctx context.Context, shareID string) (*domainconversation.ConversationShare, *domainconversation.Conversation, error)
 	ReplaceActiveConversationShare(ctx context.Context, item *domainconversation.ConversationShare) error
@@ -110,7 +95,6 @@ type ConversationMetadataRepository interface {
 	UpdateConversationLastResponseID(ctx context.Context, conversationID uint, responseID string) error
 	UpdateConversationStatefulResponse(ctx context.Context, conversationID uint, responseID string, promptFingerprint string) error
 	UpdateConversationModel(ctx context.Context, conversationID uint, platformModelName string, provider string) error
-	ListAllConversationsAfterID(ctx context.Context, afterID uint, limit int) ([]domainconversation.Conversation, error)
 	ListUserConversationsAfterID(ctx context.Context, userID uint, afterID uint, limit int) ([]domainconversation.Conversation, error)
 }
 
@@ -149,15 +133,6 @@ type MessageFeedbackRepository interface {
 	GetMessageFeedbackCounts(ctx context.Context, messageIDs []uint) (map[uint]map[string]int64, error)
 }
 
-// MessageUIStateRepository 封装交互式组件状态的持久化能力。
-type MessageUIStateRepository interface {
-	// UpsertMessageUIStates 按块写入状态快照；值为空串的块表示删除该块的状态。
-	// 写入后单条消息的块数超过上限时返回 ErrMessageUIStateLimitExceeded，且不落任何行。
-	UpsertMessageUIStates(ctx context.Context, userID uint, conversationID uint, messageID uint, blocks map[string]string) error
-	// GetMessageUIStateMap 批量读取消息的组件状态，按消息 ID 聚合块状态。
-	GetMessageUIStateMap(ctx context.Context, userID uint, messageIDs []uint) (map[uint]map[string]string, error)
-}
-
 // ConversationTraceRepository 封装附件、运行轨迹与工具调用能力。
 type ConversationTraceRepository interface {
 	CreateAttachments(ctx context.Context, items []domainconversation.Attachment) error
@@ -192,12 +167,6 @@ type ConversationEventLogListFilter struct {
 	Sort           string
 }
 
-// MessageEmbeddingRepository 封装消息历史向量存储与检索能力。
-type MessageEmbeddingRepository interface {
-	UpsertMessageChunks(ctx context.Context, chunks []domainconversation.MessageChunk, embeddings [][]float32) error
-	SearchMessageChunks(ctx context.Context, input MessageChunkSearchInput) ([]domainconversation.MessageChunk, error)
-}
-
 // HistoricalMessageScope 描述当前消息所在分支中可参与历史召回的祖先范围。
 // ExcludeThroughMessageID 用于快照场景：排除该边界消息及其全部祖先。
 type HistoricalMessageScope struct {
@@ -210,21 +179,4 @@ type HistoricalMessageScope struct {
 // Valid 表示分支范围包含可验证的会话和叶消息锚点。
 func (scope HistoricalMessageScope) Valid() bool {
 	return scope.ConversationID > 0 && scope.UserID > 0 && scope.LeafMessageID > 0
-}
-
-// MessageChunkSearchInput 描述当前分支内的历史消息语义检索。
-type MessageChunkSearchInput struct {
-	Scope              HistoricalMessageScope
-	QueryEmbedding     []float32
-	EmbeddingSignature string
-	TopK               int
-	MinSimilarity      float64
-}
-
-// CompactRepository 封装上下文压缩快照能力。
-type CompactRepository interface {
-	CreateContextSnapshot(ctx context.Context, item *domainconversation.ContextSnapshot) error
-	GetContextSnapshotByRunID(ctx context.Context, runID string) (*domainconversation.ContextSnapshot, error)
-	GetLatestContextSnapshot(ctx context.Context, conversationID uint) (*domainconversation.ContextSnapshot, error)
-	UpdateConversationCompactedAt(ctx context.Context, conversationID uint, compactedAt time.Time) error
 }

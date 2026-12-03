@@ -1,0 +1,120 @@
+package secretrotation
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/models"
+	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/testdata/mysqltest"
+	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/repository"
+	"gorm.io/gorm"
+)
+
+func openTestDB(t *testing.T) *gorm.DB {
+	t.Helper()
+	db, err := mysqltest.Open(t)
+	if err != nil {
+		t.Fatalf("open mysql: %v", err)
+	}
+	if err := db.AutoMigrate(
+		&models.LLMUpstream{}, &models.LLMUserProvider{}, &models.AuthIdentityProvider{},
+		&models.UserTwoFactor{}, &models.SystemSetting{},
+	); err != nil {
+		t.Fatalf("migrate mysql: %v", err)
+	}
+	return db
+}
+
+// 每个字段都映射到真实存在的表与列，并且能分页列出、按条件替换。
+func TestEverySecretFieldListsAndReplaces(t *testing.T) {
+	db := openTestDB(t)
+	repo := NewRepo(db)
+	ctx := context.Background()
+	for field, target := range secretColumns {
+		for id, value := range map[int]string{1: "v1:a", 2: "", 3: "v1:c"} {
+			columns, values := "id, "+target.column, []any{id, value}
+			// 满足各表的唯一索引。
+			switch target.table {
+			case "llm_user_providers":
+				columns += ", public_id, owner_user_id"
+				values = append(values, fmt.Sprintf("p%d", id), 40+id)
+			case "identity_providers":
+				columns += ", public_id, slug, type"
+				values = append(values, fmt.Sprintf("p%d", id), fmt.Sprintf("idp%d", id), "oidc")
+			case "identity_mfa_settings":
+				columns += ", user_id"
+				values = append(values, id)
+			case "system_settings":
+				columns += ", namespace, `key`, value_type"
+				values = append(values, "ns", fmt.Sprintf("k%d", id), "string")
+			}
+			placeholders := strings.TrimSuffix(strings.Repeat("?, ", len(values)), ", ")
+			if err := db.Exec("INSERT INTO "+target.table+" ("+columns+") VALUES ("+placeholders+")", values...).Error; err != nil {
+				t.Fatalf("%s: seed: %v", field, err)
+			}
+		}
+		page, err := repo.ListSecrets(ctx, field, 0, 1)
+		if err != nil || len(page) != 1 || page[0].ID != 1 || page[0].Value != "v1:a" {
+			t.Fatalf("%s: first page = %+v, %v", field, page, err)
+		}
+		// 绑定到记录的字段同时返回还原绑定上下文所需的列。
+		if _, bound := bindingColumns[field]; bound && (page[0].OwnerUserID != 41 || page[0].PublicID != "p1") {
+			t.Fatalf("%s: binding columns = %+v", field, page[0])
+		}
+		page, err = repo.ListSecrets(ctx, field, 1, 10)
+		if err != nil || len(page) != 1 || page[0].ID != 3 {
+			t.Fatalf("%s: empty values must be skipped, got %+v, %v", field, page, err)
+		}
+		if ok, err := repo.ReplaceSecret(ctx, field, 3, "v1:stale", "v1:new"); err != nil || ok {
+			t.Fatalf("%s: replaced a value that had changed: %v %v", field, ok, err)
+		}
+		if ok, err := repo.ReplaceSecret(ctx, field, 3, "v1:c", "v1:new"); err != nil || !ok {
+			t.Fatalf("%s: replace: %v %v", field, ok, err)
+		}
+		var value string
+		db.Table(target.table).Select(target.column).Where("id = 3").Scan(&value)
+		if value != "v1:new" {
+			t.Fatalf("%s: stored %q", field, value)
+		}
+	}
+	if _, err := repo.ListSecrets(ctx, repository.SecretField("unknown"), 0, 1); err == nil {
+		t.Fatal("expected an error for a field without a column")
+	}
+}
+
+func TestSoftDeletedRowsAreIncluded(t *testing.T) {
+	db := openTestDB(t)
+
+	if err := db.Exec("INSERT INTO identity_mfa_settings (id, user_id, totp_secret_encrypted, deleted_at) VALUES (1, 7, 'v1:t', ?)", time.Now()).Error; err != nil {
+		t.Fatal(err)
+	}
+	page, err := NewRepo(db).ListSecrets(context.Background(), repository.SecretFieldTOTPSecret, 0, 10)
+	if err != nil || len(page) != 1 {
+		t.Fatalf("soft-deleted rows still hold ciphertext and must be listed: %+v, %v", page, err)
+	}
+}
+
+func TestListSettingSecretsOnlyReturnsRequestedKeys(t *testing.T) {
+	db := openTestDB(t)
+	for _, item := range []models.SystemSetting{
+		{Namespace: "auth", Key: "smtp_password", Value: "v1:a", ValueType: "string"},
+		{Namespace: "auth", Key: "smtp_host", Value: "smtp.example.com", ValueType: "string"},
+		{Namespace: "storage", Key: "s3_secret_key", Value: "v1:b", ValueType: "string"},
+		{Namespace: "billing", Key: "epay_key", Value: "", ValueType: "string"},
+	} {
+		if err := db.Create(&item).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows, err := NewRepo(db).ListSettingSecrets(context.Background(), []repository.SettingKey{
+		{Namespace: "auth", Key: "smtp_password"},
+		{Namespace: "storage", Key: "s3_secret_key"},
+		{Namespace: "billing", Key: "epay_key"},
+	})
+	if err != nil || len(rows) != 2 || rows[0].Key != "smtp_password" || rows[1].Key != "s3_secret_key" {
+		t.Fatalf("rows = %+v, %v", rows, err)
+	}
+}

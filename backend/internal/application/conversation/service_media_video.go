@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/channel"
-	appcm "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/contentmoderation"
 	appupload "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/upload"
 	domainbilling "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/billing"
 	model "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
@@ -115,48 +114,24 @@ func (s *Service) StreamMediaVideo(ctx context.Context, input MediaVideoInput) (
 	if err = s.claimConversationRun(ctx, run); err != nil {
 		return nil, err
 	}
-	var moderationCoord *appcm.RunCoordinator
 	var userMessage *model.Message
 	var assistantMessage *model.Message
 	defer func() {
-		if retErr != nil && moderationCoord != nil {
-			if result == nil && userMessage != nil && assistantMessage != nil {
-				result = &SendMessageResult{
-					UserMessage:      *userMessage,
-					AssistantMessage: *assistantMessage,
-					Billable:         false,
-					StartedAt:        startedAt,
-				}
-			}
-			moderationCtx, cancelModeration := background.WithTimeout(ctx, moderationFinalizationTimeout)
-			s.completeModerationAfterFailure(moderationCtx, moderationCoord, result)
-			cancelModeration()
-		}
+
 		endedAt := time.Now()
 		run.EndedAt = &endedAt
 		run.TotalLatencyMS = endedAt.Sub(startedAt).Milliseconds()
 		switch {
-		case result != nil && result.IsModerationBlocked():
-			applyBlockedRunFields(run, result)
 		case retErr == nil:
 			run.Status = "success"
-			if result != nil {
-				applyModerationRunState(run, result)
-			}
 		case errors.Is(retErr, ErrMessageGenerationCanceled):
 			run.Status = "canceled"
 			run.ErrorCode = classifyRunErrorCode(retErr)
 			run.ErrorMessage = textutil.TruncateTrimmed(messageErrorSummary(retErr), 255)
-			if result != nil {
-				applyModerationRunState(run, result)
-			}
 		default:
 			run.Status = "error"
 			run.ErrorCode = classifyRunErrorCode(retErr)
 			run.ErrorMessage = textutil.TruncateTrimmed(messageErrorSummary(retErr), 255)
-			if result != nil {
-				applyModerationRunState(run, result)
-			}
 		}
 		persistCtx, cancelPersist := background.WithTimeout(ctx, 5*time.Second)
 		defer cancelPersist()
@@ -278,24 +253,6 @@ func (s *Service) StreamMediaVideo(ctx context.Context, input MediaVideoInput) (
 			traceRecorder.attachToMessage(assistantMessage)
 		}
 	}()
-	moderationFileIDs := make([]string, 0, len(resolvedAttachments))
-	if taskType != MediaVideoTaskExtension {
-		for _, item := range resolvedAttachments {
-			if fileID := strings.TrimSpace(item.FileID); fileID != "" {
-				moderationFileIDs = append(moderationFileIDs, fileID)
-			}
-		}
-	}
-	moderationCoord = s.startModerationRun(ctx, SendMessageInput{
-		UserID:             input.UserID,
-		ConversationID:     input.ConversationID,
-		RequestID:          input.RequestID,
-		Content:            strings.TrimSpace(input.Prompt),
-		FileIDs:            moderationFileIDs,
-		ClientRunID:        runID,
-		OnEvent:            input.OnEvent,
-		UsageAuthorization: input.UsageAuthorization,
-	}, runID, userMessage, assistantMessage)
 	emitMediaEvent(input.OnEvent, "queued", "video task queued", "video")
 
 	cfg := s.cfg.Snapshot()
@@ -527,16 +484,7 @@ func (s *Service) StreamMediaVideo(ctx context.Context, input MediaVideoInput) (
 		LatencyMS:           latencyMS,
 		DurationSeconds:     durationSeconds,
 	}
-	if moderationCoord != nil {
-		// Omni Moderation 不支持视频模态。提示词与可选的输入
-		// 图片参与屏障；扩展来源被有意排除。
-		s.completeModerationAfterSuccess(ctx, completeModerationAfterSuccessInput{
-			Coordinator:      moderationCoord,
-			Result:           result,
-			EmbedInput:       SendMessageInput{UserID: input.UserID, ConversationID: input.ConversationID},
-			ReuseUserMessage: reuseUserMessage,
-		})
-	}
+
 	return result, nil
 }
 

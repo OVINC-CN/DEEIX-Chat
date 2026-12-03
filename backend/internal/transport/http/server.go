@@ -21,18 +21,10 @@ import (
 	authhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/auth"
 	billinghttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/billing"
 	channelhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/channel"
-	contentmoderationhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/contentmoderation"
 	conversationhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/conversation"
-	knowledgebasehttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/knowledgebase"
-	mcphttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/mcp"
-	memoryhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/memory"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/middleware"
-	personalproviderhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/personalprovider"
-	promptpresethttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/promptpreset"
 	settingshttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/settings"
-	skillhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/skill"
 	systemhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/system"
-	uicomponenthttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/uicomponent"
 	userhttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/user"
 	usersettingshttp "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/usersettings"
 	"github.com/gin-gonic/gin"
@@ -55,25 +47,17 @@ type HealthChecker interface {
 
 // Modules 聚合可注册的业务模块。
 type Modules struct {
-	Auth              *authhttp.Module
-	AuthService       middleware.SessionValidator
-	Channel           *channelhttp.Module
-	Conversation      *conversationhttp.Module
-	MCP               *mcphttp.Module
-	Memory            *memoryhttp.Module
-	Billing           *billinghttp.Module
-	Admin             *adminhttp.Module
-	ContentModeration *contentmoderationhttp.Module
-	Announcement      *announcementhttp.Module
-	PromptPreset      *promptpresethttp.Module
-	Skill             *skillhttp.Module
-	UIComponent       *uicomponenthttp.Module
-	KnowledgeBase     *knowledgebasehttp.Module
-	Settings          *settingshttp.Module
-	User              *userhttp.Module
-	UserSettings      *usersettingshttp.Module
-	PersonalProvider  *personalproviderhttp.Module
-	StartupLog        func(*zap.Logger)
+	Auth         *authhttp.Module
+	AuthService  middleware.SessionValidator
+	Channel      *channelhttp.Module
+	Conversation *conversationhttp.Module
+	Billing      *billinghttp.Module
+	Admin        *adminhttp.Module
+	Announcement *announcementhttp.Module
+	Settings     *settingshttp.Module
+	User         *userhttp.Module
+	UserSettings *usersettingshttp.Module
+	StartupLog   func(*zap.Logger)
 	// Shutdown 是进程关停排空信号；排空期间就绪探针返回 503，引导负载均衡摘除流量。
 	Shutdown *lifecycle.Shutdown
 	// ErrorRecorder 持久化失败请求供管理员按错误 ID 检索；nil 时只写进程日志。
@@ -86,15 +70,8 @@ func (m Modules) hasAdminRoutes() bool {
 		m.Auth != nil ||
 		m.Billing != nil ||
 		m.Channel != nil ||
-		m.MCP != nil ||
 		m.Settings != nil ||
-		m.Announcement != nil ||
-		m.PromptPreset != nil ||
-		m.Skill != nil ||
-		m.UIComponent != nil ||
-		m.KnowledgeBase != nil ||
-		m.ContentModeration != nil ||
-		m.PersonalProvider != nil
+		m.Announcement != nil
 }
 
 // NewEngine 创建并注册 API 路由。
@@ -102,11 +79,6 @@ func NewEngine(cfg *config.Runtime, log *zap.Logger, modules Modules, hc HealthC
 	snapshot := cfg.Snapshot()
 	if snapshot.Env == "prod" {
 		gin.SetMode(gin.ReleaseMode)
-	}
-	if snapshot.LocalMode {
-		// stdout 是 sidecar 与父进程的握手通道，框架自身的输出一律走 stderr。
-		gin.DefaultWriter = os.Stderr
-		gin.DefaultErrorWriter = os.Stderr
 	}
 
 	engine := gin.New()
@@ -184,9 +156,7 @@ func NewEngine(cfg *config.Runtime, log *zap.Logger, modules Modules, hc HealthC
 		systemhttp.NewModule(systemhttp.NewHandler(cfg)).RegisterPublicRoutes(publicAuth)
 		if modules.Auth != nil {
 			modules.Auth.RegisterPublicRoutes(publicAuth, gate)
-			if snapshot.LocalMode {
-				modules.Auth.RegisterLocalRoutes(publicAuth)
-			}
+
 		}
 		if modules.User != nil {
 			modules.User.RegisterPublicRoutes(publicAuth)
@@ -199,9 +169,6 @@ func NewEngine(cfg *config.Runtime, log *zap.Logger, modules Modules, hc HealthC
 		}
 		if modules.Settings != nil {
 			modules.Settings.RegisterPublicRoutes(publicAuth)
-		}
-		if modules.Billing != nil {
-			modules.Billing.RegisterPublicRoutes(publicAuth, gate)
 		}
 	}
 
@@ -218,36 +185,18 @@ func NewEngine(cfg *config.Runtime, log *zap.Logger, modules Modules, hc HealthC
 	if modules.Channel != nil {
 		modules.Channel.RegisterRoutes(authRequired)
 	}
-	if modules.Memory != nil {
-		modules.Memory.RegisterRoutes(authRequired)
-	}
-	if modules.MCP != nil {
-		modules.MCP.RegisterRoutes(authRequired)
-	}
+
 	if modules.Billing != nil {
 		modules.Billing.RegisterRoutes(authRequired, gate)
 	}
 	if modules.Announcement != nil {
 		modules.Announcement.RegisterRoutes(authRequired, gate)
 	}
-	if modules.PromptPreset != nil {
-		modules.PromptPreset.RegisterRoutes(authRequired)
-	}
-	if modules.Skill != nil {
-		modules.Skill.RegisterRoutes(authRequired)
-	}
-	if modules.UIComponent != nil {
-		modules.UIComponent.RegisterRoutes(authRequired)
-	}
-	if modules.KnowledgeBase != nil {
-		modules.KnowledgeBase.RegisterRoutes(authRequired)
-	}
+
 	if modules.UserSettings != nil {
 		modules.UserSettings.RegisterRoutes(authRequired)
 	}
-	if modules.PersonalProvider != nil {
-		modules.PersonalProvider.RegisterRoutes(authRequired)
-	}
+
 	if modules.Settings != nil {
 		modules.Settings.RegisterRoutes(authRequired)
 	}
@@ -263,39 +212,21 @@ func NewEngine(cfg *config.Runtime, log *zap.Logger, modules Modules, hc HealthC
 		if modules.Admin != nil {
 			modules.Admin.RegisterRoutes(adminGroup, gate)
 		}
-		if modules.ContentModeration != nil {
-			modules.ContentModeration.RegisterRoutes(adminGroup, gate)
-		}
+
 		if modules.Billing != nil {
 			modules.Billing.RegisterAdminRoutes(adminGroup, gate)
 		}
 		if modules.Channel != nil {
 			modules.Channel.RegisterAdminRoutes(adminGroup)
 		}
-		if modules.MCP != nil {
-			modules.MCP.RegisterAdminRoutes(adminGroup)
-		}
+
 		if modules.Settings != nil {
 			modules.Settings.RegisterAdminRoutes(adminGroup)
 		}
 		if modules.Announcement != nil {
 			modules.Announcement.RegisterAdminRoutes(adminGroup, gate)
 		}
-		if modules.PromptPreset != nil {
-			modules.PromptPreset.RegisterAdminRoutes(adminGroup)
-		}
-		if modules.Skill != nil {
-			modules.Skill.RegisterAdminRoutes(adminGroup)
-		}
-		if modules.UIComponent != nil {
-			modules.UIComponent.RegisterAdminRoutes(adminGroup)
-		}
-		if modules.KnowledgeBase != nil {
-			modules.KnowledgeBase.RegisterAdminRoutes(adminGroup)
-		}
-		if modules.PersonalProvider != nil {
-			modules.PersonalProvider.RegisterAdminRoutes(adminGroup)
-		}
+
 	}
 
 	if modules.StartupLog != nil {

@@ -28,7 +28,6 @@ import { AnimatedText } from "@/components/ui/animated-text";
 import {
   ConversationLabelsDialog,
   ConversationLabelsMenuItem,
-  ConversationProjectSubmenu,
   ConversationShareExportSubmenu,
 } from "@/entities/conversation";
 import { cn } from "@/lib/utils";
@@ -42,16 +41,7 @@ type ChatLabelProps = {
   onAutoRename?: () => void | Promise<void>;
   labels?: string[];
   onUpdateLabels?: (labels: string[]) => void | Promise<void>;
-  projectMenu?: {
-    label: string;
-    unassignedLabel: string;
-    currentProjectID?: string;
-    projects: Array<{
-      publicID: string;
-      name: string;
-    }>;
-    onSelect: (projectID?: string) => void | Promise<void>;
-  };
+
   onShare?: () => void;
   shareActive?: boolean;
   onExport?: () => void | Promise<void>;
@@ -71,7 +61,6 @@ export function ChatLabel({
   onAutoRename,
   labels = [],
   onUpdateLabels,
-  projectMenu,
   onShare,
   shareActive = false,
   onExport,
@@ -199,15 +188,6 @@ export function ChatLabel({
               });
             }}
           />
-          {projectMenu ? (
-            <ConversationProjectSubmenu
-              label={projectMenu.label}
-              unassignedLabel={projectMenu.unassignedLabel}
-              currentProjectID={projectMenu.currentProjectID}
-              projects={projectMenu.projects}
-              onSelect={projectMenu.onSelect}
-            />
-          ) : null}
           <ConversationShareExportSubmenu
             label={t("shareAndExport")}
             shareLabel={shareActive ? t("manageShare") : t("share")}

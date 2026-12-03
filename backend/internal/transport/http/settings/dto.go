@@ -84,32 +84,13 @@ type NativeToolDefinitionResponse struct {
 	Description    string         `json:"description"`
 	Payload        map[string]any `json:"payload"`
 	DefaultEnabled bool           `json:"defaultEnabled"`
-	Billable       bool           `json:"billable"`
-	BillingUnit    string         `json:"billingUnit"`
-	PriceNanousd   int64          `json:"priceNanousd"`
-	PriceLabel     string         `json:"priceLabel"`
 	RiskLevel      string         `json:"riskLevel"`
 	UsageAliases   []string       `json:"usageAliases"`
 }
 
-// MCPPolicyResponse 返回聊天侧需要遵守的 MCP 工具运行策略。
-type MCPPolicyResponse struct {
-	MaxSelectedToolsPerMessage int `json:"maxSelectedToolsPerMessage"`
-}
-
-// ChatContextPolicyResponse 返回聊天侧上下文能力策略。
-type ChatContextPolicyResponse struct {
-	ContextCompactEnabled bool `json:"contextCompactEnabled"`
-}
-
 // FeaturePolicyResponse 返回用户侧功能开关策略。
 type FeaturePolicyResponse struct {
-	KnowledgeBaseEnabled bool `json:"knowledgeBaseEnabled"`
-	ProcessTraceEnabled  bool `json:"processTraceEnabled"`
-	// DesktopDownloadEnabled 为 true 时网页端用户菜单展示「下载桌面端」入口；桌面端内由前端自行隐藏。
-	DesktopDownloadEnabled bool `json:"desktopDownloadEnabled"`
-	// DesktopDownloadURL 为桌面端下载页地址；入口关闭时为空串。
-	DesktopDownloadURL string `json:"desktopDownloadURL"`
+	ProcessTraceEnabled bool `json:"processTraceEnabled"`
 }
 
 // FeaturePolicyResponseDoc 是用户侧功能开关策略的响应包裹，仅用于 Swagger。
@@ -184,10 +165,6 @@ func toNativeToolDefinitionResponses(items []nativetool.Definition) []NativeTool
 			Description:    item.Description,
 			Payload:        item.Payload,
 			DefaultEnabled: item.DefaultEnabled,
-			Billable:       item.Billable,
-			BillingUnit:    item.BillingUnit,
-			PriceNanousd:   item.PriceNanousd,
-			PriceLabel:     item.PriceLabel,
 			RiskLevel:      item.RiskLevel,
 			UsageAliases:   item.UsageAliases,
 		})

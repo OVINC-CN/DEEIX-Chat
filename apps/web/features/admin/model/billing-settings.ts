@@ -1,12 +1,10 @@
 import type {
-  AdminBillingPlanDTO,
   AdminModelPricingDTO,
   UpsertAdminModelPricingRequest,
 } from "@/features/admin/api/billing-types";
 import type { AdminLLMModelDTO } from "@/features/admin/api/llm-types";
-import type { PatchSettingItem, SettingItem } from "@/shared/api/settings-types";
 import { parseKindsJSON } from "@/entities/model";
-import { isOneOf, isRecord } from "@/shared/lib/type-guards";
+import { isRecord } from "@/shared/lib/type-guards";
 import { normalizeSchedulePeriods, parseSchedulePricing, type SchedulePeriodForm, schedulePeriodsToForm, stringifySchedulePricing } from "@/entities/billing";
 
 export type BillingModelPricingRow = {
@@ -42,15 +40,6 @@ export type PricingFormState = {
   tieredTiers: TieredPricingTierForm[];
   schedulePeriods: SchedulePeriodForm[];
   isFree: boolean;
-};
-
-export type PlanFormState = {
-  name: string;
-  description: string;
-  amount: string;
-  billingInterval: string;
-  periodCredit: string;
-  permissionGroupID: string;
 };
 
 export type ModelPricingExportEntry = {
@@ -89,34 +78,6 @@ export type ModelPricingImportMessages = {
 };
 
 export const DEFAULT_PAGE_SIZE = 25;
-export const PAYMENT_SETTING_KEYS = [
-  "payment_providers",
-  "stripe_publishable_key",
-  "stripe_secret_key",
-  "stripe_webhook_secret",
-  "epay_gateway_url",
-  "epay_types",
-  "epay_pid",
-  "epay_key",
-] as const;
-export type PaymentProvider = "stripe" | "epay";
-export type PaymentSettings = Record<(typeof PAYMENT_SETTING_KEYS)[number], string>;
-const isPaymentSettingKey = isOneOf(PAYMENT_SETTING_KEYS);
-
-export const PAYMENT_DEFAULTS: PaymentSettings = {
-  payment_providers: "disabled",
-  stripe_publishable_key: "",
-  stripe_secret_key: "",
-  stripe_webhook_secret: "",
-  epay_gateway_url: "",
-  epay_types: `[
-  {"name":"Alipay","type":"alipay"},
-  {"name":"WeChat Pay","type":"wxpay"}
-]`,
-  epay_pid: "",
-  epay_key: "",
-};
-
 const DEFAULT_TIERED_TIERS: TieredPricingTierForm[] = [
   {
     id: "default-1",
@@ -252,24 +213,6 @@ export function createFormState(row: BillingModelPricingRow): PricingFormState {
     tieredTiers: parseTieredPricingJSON(pricing?.tieredPricingJSON) ?? cloneDefaultTieredTiers(),
     schedulePeriods: schedulePeriodsToForm(parseSchedulePricing(pricing?.schedulePricingJSON)),
     isFree: pricing?.isFree ?? row.isFree,
-  };
-}
-
-export function createPlanFormState(plan: AdminBillingPlanDTO, defaultPermissionGroupID?: number): PlanFormState {
-  const defaultPrice = plan.prices.find((item) => item.isDefault) || plan.prices[0];
-  let permissionGroupID = "";
-  if (plan.permissionGroupID != null) {
-    permissionGroupID = String(plan.permissionGroupID);
-  } else if (defaultPermissionGroupID) {
-    permissionGroupID = String(defaultPermissionGroupID);
-  }
-  return {
-    name: plan.name || "",
-    description: plan.description || "",
-    amount: String((defaultPrice?.amountCents ?? 0) / 100),
-    billingInterval: defaultPrice?.billingInterval || "month",
-    periodCredit: String(plan.periodCreditUSD ?? 0),
-    permissionGroupID,
   };
 }
 
@@ -611,54 +554,4 @@ export function parseIntValue(value: string): number {
     return 0;
   }
   return parsed;
-}
-
-export function flattenPaymentSettings(items: SettingItem[]): PaymentSettings {
-  const next = { ...PAYMENT_DEFAULTS };
-  for (const item of items) {
-    if (isPaymentSettingKey(item.key)) {
-      next[item.key] = item.value;
-    }
-  }
-  return next;
-}
-
-export function paymentSettingsChanged(current: PaymentSettings, saved: PaymentSettings): boolean {
-  return PAYMENT_SETTING_KEYS.some((key) => current[key] !== saved[key]);
-}
-
-export function normalizePaymentProviders(value: string): PaymentProvider[] {
-  const providers: PaymentProvider[] = [];
-  for (const part of value.split(",")) {
-    const provider = part.trim();
-    if ((provider === "stripe" || provider === "epay") && !providers.includes(provider)) {
-      providers.push(provider);
-    }
-  }
-  return providers;
-}
-
-export function paymentProviderSetting(providers: PaymentProvider[]): string {
-  return providers.length > 0 ? providers.join(",") : "disabled";
-}
-
-export function parseEPayTypesJSON(value: string): boolean {
-  try {
-    const parsed: unknown = JSON.parse(value);
-    return (
-      Array.isArray(parsed) &&
-      parsed.length > 0 &&
-      parsed.every((item) => isRecord(item) && typeof item.name === "string" && item.name.trim() && typeof item.type === "string" && item.type.trim())
-    );
-  } catch {
-    return false;
-  }
-}
-
-export function paymentPatchItems(settings: PaymentSettings): PatchSettingItem[] {
-  return PAYMENT_SETTING_KEYS.map((key) => ({
-    namespace: "billing",
-    key,
-    value: settings[key].trim(),
-  }));
 }

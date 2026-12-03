@@ -13,8 +13,6 @@ import {
   deleteFile,
   listFiles,
   renameFile,
-  submitFileEmbeddings,
-  updateFileRagOptOut,
   uploadFile,
 } from "@/shared/api/file";
 import type {
@@ -25,7 +23,6 @@ import type {
 } from "@/shared/api/file-types";
 import { resolveAccessToken } from "@/shared/auth/resolve-access-token";
 import {
-  canManuallyVectorizeFile,
   type FileStatusPollingResult,
   isFileProcessing,
   resolveFileFilter,
@@ -66,8 +63,6 @@ type UseFilePageResult = {
   selectedFileIDs: string[];
   bulkDeleteOpen: boolean;
   bulkDeleting: boolean;
-  vectorizing: boolean;
-  vectorizingFileIDs: string[];
   hasMore: boolean;
   query: string;
   sortKey: FileSortKey;
@@ -105,10 +100,7 @@ type UseFilePageResult = {
   onBulkDeleteRequest: () => void;
   onClearBulkDelete: () => void;
   onConfirmBulkDelete: () => Promise<void>;
-  onVectorizeFile: (fileID: string) => Promise<void>;
-  onVectorizeSelected: () => Promise<void>;
   onBackToList: () => void;
-  onToggleRagOptOut: (fileID: string, current: boolean) => Promise<void>;
 };
 
 function normalizeContentTab(value: string | null): FileContentTab {
@@ -143,7 +135,6 @@ export function useFilePage(): UseFilePageResult {
   const [selectedFileIDs, setSelectedFileIDs] = React.useState<string[]>([]);
   const [bulkDeleteOpen, setBulkDeleteOpen] = React.useState(false);
   const [bulkDeleting, setBulkDeleting] = React.useState(false);
-  const [vectorizingFileIDs, setVectorizingFileIDs] = React.useState<string[]>([]);
   const [nextPage, setNextPage] = React.useState(2);
   const [hasMore, setHasMore] = React.useState(false);
   const [query, setQuery] = React.useState("");
@@ -372,11 +363,6 @@ export function useFilePage(): UseFilePageResult {
         item.processingErrorCode === status.errorCode &&
         item.processingErrorMessage === status.errorMessage &&
         item.extractStatus === status.extractStatus &&
-        item.embedStatus === status.embedStatus &&
-        item.embedError === status.embedError &&
-        item.chunkCount === status.chunkCount &&
-        item.canVectorize === status.canVectorize &&
-        item.vectorizationReason === status.vectorizationReason &&
         item.updatedAt === status.updatedAt
       )) {
         nextFiles.push(item);
@@ -392,11 +378,6 @@ export function useFilePage(): UseFilePageResult {
         processingErrorCode: status.errorCode,
         processingErrorMessage: status.errorMessage,
         extractStatus: status.extractStatus,
-        embedStatus: status.embedStatus,
-        embedError: status.embedError,
-        chunkCount: status.chunkCount,
-        canVectorize: status.canVectorize,
-        vectorizationReason: status.vectorizationReason,
         updatedAt: status.updatedAt,
       });
     }
@@ -430,7 +411,6 @@ export function useFilePage(): UseFilePageResult {
     () => files.find((item) => item.fileID === selectedFileID) ?? null,
     [files, selectedFileID],
   );
-  const vectorizing = vectorizingFileIDs.length > 0;
 
   const { preview, open, download } = useFilePreview({
     file: selectedFile,
@@ -685,77 +665,6 @@ export function useFilePage(): UseFilePageResult {
     toast.success(t("toasts.bulkDeleteSucceeded", { count: successCount }));
   }, [ensureAccessToken, loadFiles, selectedFileID, selectedFileIDs, t]);
 
-  const submitVectorization = React.useCallback(async (fileIDs: string[], clearSelection: boolean) => {
-    if (vectorizing) {
-      return;
-    }
-    const normalizedFileIDs = Array.from(new Set(fileIDs.map((fileID) => fileID.trim()).filter(Boolean)));
-    if (normalizedFileIDs.length === 0) {
-      return;
-    }
-    if (normalizedFileIDs.length > 100) {
-      toast.error(t("toasts.vectorizeLimit"));
-      return;
-    }
-
-    setVectorizingFileIDs(normalizedFileIDs);
-    try {
-      const token = await ensureAccessToken();
-      if (!token) {
-        toast.error(t("toasts.sessionExpired"), { description: t("toasts.operateAfterLogin") });
-        return;
-      }
-      const result = await submitFileEmbeddings(token, normalizedFileIDs);
-      const submittedFileIDSet = new Set(result.submittedFileIDs);
-      const failedCount = result.skipped.filter(({ reason }) => ["queue_busy", "submit_failed"].includes(reason)).length;
-      if (submittedFileIDSet.size > 0) {
-        const nextFiles = filesRef.current.map((item) => submittedFileIDSet.has(item.fileID)
-          ? {
-            ...item,
-            embedStatus: "queued",
-            embedError: "",
-            canVectorize: false,
-            vectorizationReason: "processing",
-          }
-          : item);
-        filesRef.current = nextFiles;
-        setFiles(nextFiles);
-      }
-      if (clearSelection) {
-        setSelectedFileIDs((current) => current.filter((fileID) => !submittedFileIDSet.has(fileID)));
-      }
-      if (failedCount > 0) {
-        toast.warning(t("toasts.vectorizePartial", { submitted: result.submittedFileIDs.length, failed: failedCount }));
-      } else if (result.submittedFileIDs.length === 0) {
-        toast.info(t("toasts.vectorizeNoChanges"));
-      } else {
-        toast.success(t("toasts.vectorizeSubmitted", { count: result.submittedFileIDs.length }), {
-          description: result.skipped.length > 0
-            ? t("toasts.vectorizeSkipped", { count: result.skipped.length })
-            : undefined,
-        });
-      }
-    } catch (error) {
-      toast.error(t("toasts.vectorizeFailed"), {
-        description: resolveErrorMessage(error, t("toasts.vectorizeFailed")),
-      });
-    } finally {
-      setVectorizingFileIDs([]);
-    }
-  }, [ensureAccessToken, resolveErrorMessage, t, vectorizing]);
-
-  const onVectorizeFile = React.useCallback(async (fileID: string) => {
-    await submitVectorization([fileID], false);
-  }, [submitVectorization]);
-
-  const onVectorizeSelected = React.useCallback(async () => {
-    const selectedFileIDSet = new Set(selectedFileIDs);
-    const fileIDs = filesRef.current
-      .filter((file) => selectedFileIDSet.has(file.fileID) && canManuallyVectorizeFile(file))
-      .map((file) => file.fileID);
-    await submitVectorization(fileIDs, true);
-  }, [selectedFileIDs, submitVectorization]);
-
   const onRenameCommit = React.useCallback(
     async (fileID: string, currentFileName: string) => {
       const nextFileName = renameValue.trim();
@@ -875,51 +784,6 @@ export function useFilePage(): UseFilePageResult {
     setMobileView("list");
   }, []);
 
-  const onToggleRagOptOut = React.useCallback(
-    async (fileID: string, current: boolean) => {
-      const next = !current;
-      const previousFiles = filesRef.current;
-      const previousFile = previousFiles.find((item) => item.fileID === fileID) ?? null;
-      const nextFiles = patchByID(previousFiles, fileID, (item) => item.fileID, { ragOptOut: next });
-      filesRef.current = nextFiles;
-      setFiles(nextFiles);
-
-      const token = await ensureAccessToken();
-      if (!token) {
-        if (previousFile) {
-          setFiles((items) => {
-            const restored = replaceByID(items, fileID, (item) => item.fileID, previousFile);
-            filesRef.current = restored;
-            return restored;
-          });
-        }
-        toast.error(t("toasts.sessionExpired"), { description: t("toasts.operateAfterLogin") });
-        return;
-      }
-
-      try {
-        const updated = await updateFileRagOptOut(token, fileID, next);
-        setFiles((prev) => {
-          const reconciled = replaceByID(prev, fileID, (item) => item.fileID, updated);
-          filesRef.current = reconciled;
-          return reconciled;
-        });
-        toast.success(next ? t("rag.disabledToast") : t("rag.enabledToast"));
-      } catch (error) {
-        if (previousFile) {
-          setFiles((items) => {
-            const restored = replaceByID(items, fileID, (item) => item.fileID, previousFile);
-            filesRef.current = restored;
-            return restored;
-          });
-        }
-        const description = resolveErrorMessage(error, t("toasts.settingFailed"));
-        toast.error(t("toasts.settingFailed"), { description });
-      }
-    },
-    [ensureAccessToken, resolveErrorMessage, t],
-  );
-
   return {
     fileInputRef,
     mobileView,
@@ -936,8 +800,6 @@ export function useFilePage(): UseFilePageResult {
     selectedFileIDs,
     bulkDeleteOpen,
     bulkDeleting,
-    vectorizing,
-    vectorizingFileIDs,
     hasMore,
     query,
     sortKey,
@@ -975,9 +837,6 @@ export function useFilePage(): UseFilePageResult {
     onBulkDeleteRequest,
     onClearBulkDelete,
     onConfirmBulkDelete,
-    onVectorizeFile,
-    onVectorizeSelected,
     onBackToList,
-    onToggleRagOptOut,
   };
 }

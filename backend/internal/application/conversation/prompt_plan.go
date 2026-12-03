@@ -3,12 +3,12 @@ package conversation
 import (
 	"context"
 	"fmt"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/pkg/textutil"
 	"strings"
+
+	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/pkg/textutil"
 
 	appstorage "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/objectstorage"
 	domainconversation "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
-	domainskill "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/skill"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/config"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/ports/llm"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/tokenestimate"
@@ -22,7 +22,6 @@ const (
 	PromptBlockStableContext      PromptBlockKind = "stable_context"
 	PromptBlockHistoricalEvidence PromptBlockKind = "historical_evidence"
 	PromptBlockDynamicContext     PromptBlockKind = "dynamic_context"
-	PromptBlockSkillContext       PromptBlockKind = "skill_context"
 	PromptBlockToolGuidance       PromptBlockKind = "tool_guidance"
 	PromptBlockTranscript         PromptBlockKind = "transcript"
 )
@@ -83,8 +82,6 @@ type promptPlanInput struct {
 	// TurnDocuments 记录已写入各用户轮次的文件，仅用于 trace；内容已在 BaseMessages 中。
 	TurnDocuments  turnDocumentPlacement
 	DynamicContext userContextInput
-	SkillPrompts   *skillPrompts
-	ToolRuntime    selectedToolRuntime
 	Config         config.Config
 	StoreProvider  appstorage.Provider
 }
@@ -156,41 +153,6 @@ func buildPromptPlan(ctx context.Context, input promptPlanInput) PromptPlan {
 		}
 	}
 
-	before := len(messages)
-	messages = injectSkillPrompts(messages, input.SkillPrompts)
-	if len(messages) > before && input.SkillPrompts != nil {
-		inserted := findSkillPromptMessage(messages)
-		tokenEstimate := int64(0)
-		if inserted >= 0 {
-			tokenEstimate = estimateMessageTokens(messages[inserted])
-		}
-		trace.addBlock(PromptBlockTrace{
-			Kind:          PromptBlockSkillContext,
-			Title:         "Skill 上下文",
-			TokenEstimate: tokenEstimate,
-			Cacheable:     true,
-			SourceCount:   len(input.SkillPrompts.Skills),
-			SourceRefs:    skillPromptSourceRefs(input.SkillPrompts.Skills),
-		})
-	}
-
-	before = len(messages)
-	messages = injectMCPToolGuidance(messages, input.ToolRuntime, input.Config.MCPToolPrompt)
-	if len(messages) > before {
-		inserted := findToolGuidanceMessage(messages)
-		tokenEstimate := int64(0)
-		if inserted >= 0 {
-			tokenEstimate = estimateMessageTokens(messages[inserted])
-		}
-		trace.addBlock(PromptBlockTrace{
-			Kind:          PromptBlockToolGuidance,
-			Title:         "工具使用规则",
-			TokenEstimate: tokenEstimate,
-			Cacheable:     true,
-			SourceCount:   len(input.ToolRuntime.definitions),
-			SourceRefs:    toolDefinitionSourceRefs(input.ToolRuntime.definitions),
-		})
-	}
 	messages = markLeadingSystemMessagesCacheable(messages)
 	messages = markConversationCacheBoundary(messages)
 
@@ -284,7 +246,7 @@ func stableAttachmentSourceRefs(attachments []AttachmentInput, currentArtifacts 
 
 // dynamicContextSourceRefs 提取本轮动态上下文的来源引用。
 func dynamicContextSourceRefs(input userContextInput) []PromptSourceRef {
-	refs := make([]PromptSourceRef, 0, len(input.RAGChunks)+len(input.RecallChunks)+len(input.Memory)+len(input.Attachments)+len(input.Files)+len(input.UnretrievedFiles)+len(input.UIStates)+1)
+	refs := make([]PromptSourceRef, 0, len(input.RAGChunks)+len(input.RecallChunks)+len(input.Memory)+len(input.Attachments)+len(input.Files)+len(input.UnretrievedFiles)+1)
 	ragArtifacts := contextArtifactsByKindAndSourceID(input.CurrentArtifacts, domainconversation.ContextArtifactFileRAGChunk)
 	recallArtifacts := contextArtifactsByKindAndSourceID(input.CurrentArtifacts, domainconversation.ContextArtifactSemanticRecall)
 	memoryArtifacts := contextArtifactsByKindAndSourceID(input.CurrentArtifacts, domainconversation.ContextArtifactUserMemory)
@@ -313,7 +275,7 @@ func dynamicContextSourceRefs(input userContextInput) []PromptSourceRef {
 	for _, item := range input.UnretrievedFiles {
 		refs = appendPromptSourceRef(refs, "file_metadata", stableAttachmentSourceID(item.Attachment), item.Attachment.FileName)
 	}
-	return uiStateSourceRefs(refs, input.UIStates)
+	return refs
 }
 
 // contextArtifactsByKindAndSourceID 按类型和来源 ID 建立索引，用于把已落库证据回填到 PromptTrace 来源。
@@ -348,24 +310,6 @@ func historicalArtifactSourceRefs(artifacts []domainconversation.ContextArtifact
 	refs := make([]PromptSourceRef, 0, len(artifacts))
 	for _, artifact := range artifacts {
 		refs = appendPromptSourceRefWithArtifactID(refs, string(artifact.Kind), artifact.SourceID, artifact.SourceTitle, artifact.ID)
-	}
-	return refs
-}
-
-// skillPromptSourceRefs 提取本轮可用 Skill 的来源引用。
-func skillPromptSourceRefs(skills []domainskill.Skill) []PromptSourceRef {
-	refs := make([]PromptSourceRef, 0, len(skills))
-	for _, skill := range skills {
-		refs = appendPromptSourceRef(refs, "skill", fmt.Sprintf("%d", skill.ID), skill.Title)
-	}
-	return refs
-}
-
-// toolDefinitionSourceRefs 提取本轮可用工具定义的来源引用。
-func toolDefinitionSourceRefs(tools []llm.ToolDefinition) []PromptSourceRef {
-	refs := make([]PromptSourceRef, 0, len(tools))
-	for _, tool := range tools {
-		refs = appendPromptSourceRef(refs, "tool", tool.Name, tool.Name)
 	}
 	return refs
 }
@@ -437,16 +381,6 @@ func promptMessagesChanged(left []llm.Message, right []llm.Message) bool {
 		}
 	}
 	return false
-}
-
-// findToolGuidanceMessage 定位工具使用规则消息，供 trace 估算 token。
-func findToolGuidanceMessage(messages []llm.Message) int {
-	for i, item := range messages {
-		if item.Role == "system" && strings.HasPrefix(strings.TrimSpace(item.Content), "# tool_use") {
-			return i
-		}
-	}
-	return -1
 }
 
 // maxSystemCacheBreakpoints 为 system 前缀保留的缓存断点数。Anthropic 单次请求最多 4 个断点，

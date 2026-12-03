@@ -67,7 +67,6 @@ export const OPTION_SELECT_VALUES: Record<string, string[]> = {
   "imageConfig.aspectRatio": ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"],
   "imageConfig.imageSize": ["1K", "2K", "4K"],
   input_fidelity: ["low", "high"],
-  moderation: ["auto", "low"],
   "output_config.effort": ["low", "medium", "high"],
   "output_config.format.type": ["json_object", "json_schema", "text"],
   output_format: ["png", "jpeg", "webp"],

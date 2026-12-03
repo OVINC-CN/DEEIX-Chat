@@ -2,19 +2,12 @@ package conversation
 
 import "time"
 
-const (
-	ConversationProjectMCPDefaultModeInherit = "inherit"
-	ConversationProjectMCPDefaultModeCustom  = "custom"
-)
+const ()
 
 // Conversation 表示会话元信息。
 type Conversation struct {
 	ID                    uint
 	UserID                uint
-	ProjectID             *uint
-	ProjectPublicID       string
-	ProjectName           string
-	ProjectSystemPrompt   string
 	PublicID              string
 	Title                 string
 	LabelsJSON            string
@@ -26,8 +19,6 @@ type Conversation struct {
 	StarredAt             *time.Time
 	MessageCount          int
 	Status                string
-	ContextPolicy         string
-	LastCompactedAt       *time.Time
 	LastResponseID        string
 	LastPromptFingerprint string
 	ShareStatus           string
@@ -36,42 +27,6 @@ type Conversation struct {
 	LastShareAccessedAt   *time.Time
 	CreatedAt             time.Time
 	UpdatedAt             time.Time
-}
-
-// ConversationProject 表示用户会话项目分组。
-type ConversationProject struct {
-	ID                      uint
-	UserID                  uint
-	PublicID                string
-	Name                    string
-	Description             string
-	SystemPrompt            string
-	DefaultModel            string
-	MCPDefaultMode          string
-	DefaultMCPToolIDs       []uint
-	DefaultSkillIDs         []uint
-	DefaultKnowledgeBaseIDs []string
-	Color                   string
-	Icon                    string
-	SortOrder               int
-	Status                  string
-	CreatedAt               time.Time
-	UpdatedAt               time.Time
-}
-
-// ConversationProjectPatch 表示项目分组的局部更新。
-type ConversationProjectPatch struct {
-	Name                    *string
-	Description             *string
-	SystemPrompt            *string
-	DefaultModel            *string
-	MCPDefaultMode          *string
-	DefaultMCPToolIDs       *[]uint
-	DefaultSkillIDs         *[]uint
-	DefaultKnowledgeBaseIDs *[]string
-	Color                   *string
-	Icon                    *string
-	Status                  *string
 }
 
 // ConversationShare 表示会话公开分享快照。
@@ -200,41 +155,25 @@ type Message struct {
 	CacheWriteTokens int64
 	ReasoningTokens  int64
 	// ReasoningEffort 是生成该 assistant 消息时生效的规范推理档位；模型无推理能力时为 nil。
-	ReasoningEffort          *string
-	LatencyMS                int64
-	BilledCurrency           string
-	BilledNanousd            int64
-	PricingSnapshot          string
-	Status                   string
-	ErrorCode                string
-	ErrorMessage             string
-	ModerationEventID        string
-	ModerationCategoriesJSON string
-	KnowledgeSources         []MessageKnowledgeSource
-	Attachments              string
-	ParentPublicID           string
-	SourcePublicID           string
-	MyFeedback               string
-	ThumbsUpCount            int64
-	// UIState 按组件块 id 保存该消息里持久化的交互状态 JSON；只在所有者读取路径填充。
-	UIState         map[string]string
-	ThumbsDownCount int64
-	ProcessTrace    *MessageProcessTrace
-	EditedAt        *time.Time
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
-}
-
-// MessageUIState 表示一条助手消息内单个交互式组件块的状态快照。
-type MessageUIState struct {
-	ID             uint
-	UserID         uint
-	ConversationID uint
-	MessageID      uint
-	BlockID        string
-	StateJSON      string
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	ReasoningEffort  *string
+	LatencyMS        int64
+	BilledCurrency   string
+	BilledNanousd    int64
+	PricingSnapshot  string
+	Status           string
+	ErrorCode        string
+	ErrorMessage     string
+	KnowledgeSources []MessageKnowledgeSource
+	Attachments      string
+	ParentPublicID   string
+	SourcePublicID   string
+	MyFeedback       string
+	ThumbsUpCount    int64
+	ThumbsDownCount  int64
+	ProcessTrace     *MessageProcessTrace
+	EditedAt         *time.Time
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
 }
 
 // MessageFeedback 表示消息反馈。
@@ -325,21 +264,6 @@ const (
 	// FileErrorCodeNoExtractableText 是空文本终态对应的错误码。
 	FileErrorCodeNoExtractableText = "no_extractable_text"
 )
-
-// IsFileProcessing 统一判断文件是否仍处于服务端处理阶段。
-func IsFileProcessing(file FileObject) bool {
-	switch file.ProcessingStatus {
-	case FileProcessingStatusUploaded,
-		FileProcessingStatusQueued,
-		FileProcessingStatusExtracting,
-		FileProcessingStatusEmbedding:
-		return true
-	default:
-		return file.ExtractStatus == FileSubprocessStatusProcessing ||
-			file.EmbedStatus == FileSubprocessStatusQueued ||
-			file.EmbedStatus == FileSubprocessStatusProcessing
-	}
-}
 
 // FileObjectProcessing 表示 file_objects 中的服务端处理状态。
 type FileObjectProcessing struct {
@@ -437,20 +361,17 @@ type Run struct {
 	CacheWriteTokens   int64
 	ReasoningTokens    int64
 	// ReasoningEffort 是本次运行最终路由上生效的规范推理档位；模型无推理能力时为 nil。
-	ReasoningEffort          *string
-	ToolCallsCount           int
-	FirstTokenLatencyMS      int64
-	TotalLatencyMS           int64
-	Status                   string
-	ErrorCode                string
-	ErrorMessage             string
-	ModerationState          string
-	ModerationEventID        string
-	ModerationCategoriesJSON string
-	StartedAt                time.Time
-	EndedAt                  *time.Time
-	CreatedAt                time.Time
-	UpdatedAt                time.Time
+	ReasoningEffort     *string
+	ToolCallsCount      int
+	FirstTokenLatencyMS int64
+	TotalLatencyMS      int64
+	Status              string
+	ErrorCode           string
+	ErrorMessage        string
+	StartedAt           time.Time
+	EndedAt             *time.Time
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
 }
 
 // RunStatus 表示用于状态同步的最小运行快照。
@@ -589,27 +510,6 @@ type ToolCall struct {
 	ErrorJSON     string
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
-}
-
-// ContextSnapshot 表示上下文压缩快照。
-type ContextSnapshot struct {
-	ID                    uint
-	ConversationID        uint
-	MessageID             uint
-	UserID                uint
-	RunID                 string
-	FromTurn              int
-	ToTurn                int
-	CoveredUntilMessageID uint
-	CoveredUntilPublicID  string
-	CoveragePathHash      string
-	CoveredMessageCount   int
-	SourceTokens          int64
-	SummaryTokens         int64
-	SummaryText           string
-	Strategy              string
-	CreatedAt             time.Time
-	UpdatedAt             time.Time
 }
 
 // RAGChunk 单个 RAG 检索到的文本片段及其来源信息。

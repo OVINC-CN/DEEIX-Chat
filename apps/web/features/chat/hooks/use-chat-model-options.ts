@@ -19,7 +19,7 @@ import { listConversationRuns } from "@/shared/api/conversation";
 import type { ConversationOptions } from "@/shared/api/conversation-types";
 import { listPublicModels } from "@/shared/api/model";
 import type { PublicModelDTO } from "@/shared/api/model-types";
-import { getMCPPolicy, getModelOptionPolicy } from "@/shared/api/settings";
+import { getModelOptionPolicy } from "@/shared/api/settings";
 import { resolveAccessToken } from "@/shared/auth/resolve-access-token";
 import { type BillingDisplayCurrency, normalizeBillingDisplayCurrency } from "@/entities/billing";
 import {
@@ -29,9 +29,7 @@ import {
   nativeToolPayloadSignature,
   parseKindsJSON,
   parseModelControls,
-  parseModelReasoningCapability,
   parseProtocolsJSON,
-  resolveModelProviderIcon,
 } from "@/entities/model";
 import { type ChatContentWidth, updateUserSettings, useUserSettings } from "@/entities/user-settings";
 import { resolveConversationDefaultModel } from "@/entities/conversation";
@@ -265,7 +263,7 @@ function resolveOptionControls(raw: string): ModelOptionControl[] {
       return [];
     }
     const control: ModelOptionControl = { path };
-    if (lockedPaths.has(path)) {
+    if (source.locked === true || lockedPaths.has(path)) {
       control.locked = true;
     }
     const type = normalizeOptionControlType(source.type);
@@ -314,6 +312,7 @@ function resolveVideoExtensionConfig(raw: string, protocols: string[]): ChatMode
     return [{
       path,
       type: normalizeOptionControlType(source.type) ?? "select",
+      locked: source.locked === true,
       label: normalizeOptionControlString(source.label),
       description: normalizeOptionControlString(source.description),
       options: normalizeOptionControlOptions(source.options) ?? ["2", "3", "4", "5", "6", "7", "8", "9", "10"],
@@ -337,13 +336,6 @@ function resolveNativeToolKeys(raw: string): string[] {
   );
 }
 
-function resolveMCPMaxSelectedTools(value: unknown): number {
-  const numeric = typeof value === "number" ? value : Number(value);
-  if (!Number.isFinite(numeric) || numeric <= 0) {
-    return 32;
-  }
-  return Math.min(Math.floor(numeric), 128);
-}
 
 function toChatModelOption(
   item: PublicModelDTO,
@@ -360,9 +352,6 @@ function toChatModelOption(
     displayGroupID: item.displayGroupID,
     displayGroupName: item.displayGroupName,
     displayGroupIcon: item.displayGroupIcon,
-    // Older servers omit the field; anything not marked personal is a platform model.
-    personalProviderName: item.source === "personal" ? item.providerName || "" : null,
-    personalProviderIcon: item.source === "personal" ? resolveModelProviderIcon(item.providerIcon, item.providerHost) : "",
     kinds: parseKindsJSON(item.kindsJSON),
     protocols,
     defaultOptions: resolveDefaultOptions(item.capabilitiesJSON, nativeTools, nativeToolCatalog, protocols),
@@ -373,7 +362,6 @@ function toChatModelOption(
     pricing: item.pricing,
     videoExtension: resolveVideoExtensionConfig(item.capabilitiesJSON, protocols),
     // Re-validated at runtime so an older server (field absent) or unknown levels degrade to null.
-    reasoning: parseModelReasoningCapability(item.reasoning),
     controls: parseModelControls(item.controls),
     inputModalities: parseModalities(item.inputModalities),
     outputModalities: parseModalities(item.outputModalities),
@@ -393,12 +381,10 @@ function parseModalities(value: unknown): ModelModality[] {
 export function useChatModelOptions({
   conversationPublicID,
   conversationModel,
-  newConversationDefaultsPending = false,
   resetToken,
 }: {
   conversationPublicID: string | null;
   conversationModel?: string | null;
-  newConversationDefaultsPending?: boolean;
   resetToken?: number;
 }) {
   const t = useTranslations("chat.models");
@@ -413,9 +399,7 @@ export function useChatModelOptions({
   const [selectedPlatformModelName, setSelectedPlatformModelName] = React.useState("");
   const [billingCostAvailable, setBillingCostAvailable] = React.useState(false);
   const [billingDisplayCurrency, setBillingDisplayCurrency] = React.useState<BillingDisplayCurrency>("USD");
-  const [billingDisplayUsdToCnyRate, setBillingDisplayUsdToCnyRate] = React.useState<number | null>(null);
   const [modelOptionPolicy, setModelOptionPolicy] = React.useState<ModelOptionPolicy | null>(null);
-  const [mcpMaxSelectedTools, setMCPMaxSelectedTools] = React.useState(32);
   const activeConversationRef = React.useRef<string | null>(null);
   const userSelectedModelRef = React.useRef(false);
   // Inputs of the last default-model resolution other than the catalog itself (see below).
@@ -515,19 +499,16 @@ export function useChatModelOptions({
           setModelsErrorMsg(t("signInRequired"));
           return;
         }
-        const [catalog, billingConfig, nextMCPPolicy] = await Promise.all([
+        const [catalog, billingConfig] = await Promise.all([
           loadModelCatalog(token),
           getBillingConfig(token).catch((): null => null),
-          getMCPPolicy(token).catch((): null => null),
         ]);
         if (cancelled) {
           return;
         }
         applyModelCatalog(catalog);
-        setMCPMaxSelectedTools(resolveMCPMaxSelectedTools(nextMCPPolicy?.maxSelectedToolsPerMessage));
         setBillingCostAvailable((billingConfig?.config.mode ?? "self") !== "self");
         setBillingDisplayCurrency(normalizeBillingDisplayCurrency(billingConfig?.config.displayCurrency));
-        setBillingDisplayUsdToCnyRate(billingConfig?.config.usdToCNYRate ?? null);
       } catch {
         if (!cancelled) {
           setModelsErrorMsg(t("loadFailed"));
@@ -612,10 +593,6 @@ export function useChatModelOptions({
       return;
     }
     if (!selectionAvailable) userSelectedModelRef.current = false;
-    if (newConversationDefaultsPending) {
-      setDefaultModelResolving(true);
-      return;
-    }
 
     // A new chat or default setting shows the skeleton until the default is known, so the
     // previous conversation's model never flashes first. When only the catalog changed (the picker
@@ -652,7 +629,7 @@ export function useChatModelOptions({
     return () => {
       cancelled = true;
     };
-  }, [availableModels, conversationPublicID, newConversationDefaultsPending, resetToken, selectedPlatformModelName, userDefaultModel]);
+  }, [availableModels, conversationPublicID, resetToken, selectedPlatformModelName, userDefaultModel]);
 
   const modelOptions = React.useMemo<ChatModelOption[]>(
     () =>
@@ -664,7 +641,7 @@ export function useChatModelOptions({
     modelOptions,
     refreshModelCatalog,
     refreshModelOption,
-    modelsLoading: modelsLoading || newConversationDefaultsPending || defaultModelResolving,
+    modelsLoading: modelsLoading || defaultModelResolving,
     modelsErrorMsg,
     sendShortcut,
     restoreDraftOnFailure,
@@ -678,10 +655,7 @@ export function useChatModelOptions({
     showBillingCost,
     showProcessTrace,
     billingDisplayCurrency,
-    billingDisplayUsdToCnyRate,
-    billingEnabled: billingCostAvailable,
     modelOptionPolicy,
-    mcpMaxSelectedTools,
     selectedPlatformModelName,
     setSelectedPlatformModelName: selectPlatformModelName,
     setSelectedPlatformModelNameAutomatically: (model: string) => {

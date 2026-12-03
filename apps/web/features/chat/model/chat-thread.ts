@@ -1,8 +1,6 @@
-import { MODERATION_BLOCKED_BILLED_REASON, parseBillingSnapshot } from "@/features/chat/model/billing-snapshot";
 import type { ChatAreaMessage, MessageAttachment } from "@/features/chat/types/messages";
 import type { MessageDTO, UpstreamDebugInfo } from "@/shared/api/conversation-types";
 import { normalizeMessageReasoningEffort } from "@/features/chat/model/chat-reasoning-effort";
-import { isUIBlockState } from "@/shared/components/markdown/ui-blocks/ui-block-state";
 import { isRecord, parseJSON } from "@/shared/lib/type-guards";
 
 function parseAttachmentDurationSeconds(value: unknown): number | undefined {
@@ -165,12 +163,6 @@ type MessageLabels = {
   generationInterrupted: string;
   streamInterrupted?: string;
   imageRunning?: string;
-  moderationBlocked?: string;
-  moderationBlockedDescription?: string;
-  moderationEventID?: (eventID: string) => string;
-  moderationCategories?: (categories: string[]) => string;
-  /** Notice that upstream usage incurred before a block is still billed; appended to the block notice when the ledger snapshot has `billed_reason`. */
-  moderationBilled?: string;
   resolveErrorMessage?: (errorCode: string, fallback: string, details?: UpstreamDebugInfo) => string;
 };
 
@@ -229,12 +221,6 @@ export function mapServerMessage(
     msg.cacheWriteTokens = item.cacheWriteTokens ?? 0;
   }
   if (item.role === "assistant") {
-    // Only the keys the user changed are sent back; unknown shapes are dropped so
-    // a malformed payload never reaches a block.
-    const uiState = isUIBlockState(item.uiState) ? item.uiState : undefined;
-    if (uiState && Object.keys(uiState).length > 0) {
-      msg.uiState = uiState;
-    }
     msg.inputTokens = item.inputTokens ?? 0;
     msg.outputTokens = item.outputTokens ?? 0;
     msg.cacheReadTokens = item.cacheReadTokens ?? 0;
@@ -253,28 +239,7 @@ export function mapServerMessage(
     }));
     msg.processTrace = parseProcessTrace(item);
     const status = item.status.trim().toLowerCase();
-    const moderationBlocked = status === "blocked" || item.errorCode === "content_moderation.blocked";
-    if (moderationBlocked) {
-      const eventID = item.moderation?.eventID?.trim() || "";
-      const categories = item.moderation?.categories?.filter(Boolean) ?? [];
-      const billedAfterBlock =
-        parseBillingSnapshot(item.billingCost?.pricingSnapshotJSON).billed_reason === MODERATION_BLOCKED_BILLED_REASON;
-      msg.inlineAlert = {
-        title: labels.moderationBlocked || "Content blocked",
-        message: [
-          labels.moderationBlockedDescription ||
-            item.errorMessage?.trim() ||
-            "This response was withdrawn after a safety check.",
-          eventID && labels.moderationEventID ? labels.moderationEventID(eventID) : "",
-          categories.length > 0 && labels.moderationCategories
-            ? labels.moderationCategories(categories)
-            : "",
-          billedAfterBlock ? labels.moderationBilled || "" : "",
-        ]
-          .filter(Boolean)
-          .join("\n"),
-      };
-    } else if ((status === "error" || status === "interrupted") && item.errorMessage?.trim()) {
+    if ((status === "error" || status === "interrupted") && item.errorMessage?.trim()) {
       const details = extractInlineAlertDetails(item);
       msg.inlineAlert = {
         title: labels.generationInterrupted,

@@ -7,7 +7,7 @@ type SystemSetting struct {
 	ID          uint      `gorm:"primaryKey;comment:主键ID"`
 	Namespace   string    `gorm:"size:32;not null;uniqueIndex:uk_system_settings_ns_key;comment:配置命名空间"`
 	Key         string    `gorm:"size:128;not null;uniqueIndex:uk_system_settings_ns_key;comment:配置键"`
-	Value       string    `gorm:"type:text;not null;comment:配置值"`
+	Value       string    `gorm:"type:longtext;not null;comment:配置值"`
 	ValueType   string    `gorm:"size:16;not null;comment:值类型(string/int/bool/json)"`
 	Description string    `gorm:"size:255;not null;default:'';comment:配置说明"`
 	CreatedAt   time.Time `gorm:"comment:创建时间"`
@@ -25,7 +25,7 @@ type UserSetting struct {
 	ID        uint      `gorm:"primaryKey;comment:主键ID"`
 	UserID    uint      `gorm:"not null;uniqueIndex:uk_user_settings_user_key;index:idx_user_settings_user_id;comment:用户ID"`
 	Key       string    `gorm:"size:64;not null;uniqueIndex:uk_user_settings_user_key;comment:配置键(含前缀，如chat.file_mode)"`
-	Value     string    `gorm:"type:text;not null;default:'';comment:配置值"`
+	Value     string    `gorm:"type:longtext;not null;default:('');comment:配置值"`
 	UpdatedAt time.Time `gorm:"comment:更新时间"`
 }
 

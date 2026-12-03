@@ -33,7 +33,6 @@ export type BillingDisplayCurrency = "USD" | "CNY";
 
 export type BillingDisplayOptions = {
   currency: BillingDisplayCurrency;
-  usdToCnyRate?: number | null;
 };
 
 const DEFAULT_BILLING_DISPLAY_LABELS: BillingDisplayLabels = {
@@ -54,34 +53,6 @@ export function normalizeBillingDisplayCurrency(value: string | undefined | null
   return value === "CNY" ? "CNY" : "USD";
 }
 
-function resolveDisplayAmountFromUSD(value: number, options: BillingDisplayOptions): number {
-  if (!Number.isFinite(value) || value <= 0) {
-    return 0;
-  }
-  if (resolveEffectiveBillingDisplayCurrency(options) !== "CNY") {
-    return value;
-  }
-  return value * Number(options.usdToCnyRate);
-}
-
-function resolveSignedDisplayAmountFromUSD(value: number, options: BillingDisplayOptions): number {
-  if (!Number.isFinite(value)) {
-    return 0;
-  }
-  if (resolveEffectiveBillingDisplayCurrency(options) !== "CNY") {
-    return value;
-  }
-  return value * Number(options.usdToCnyRate);
-}
-
-function resolveEffectiveBillingDisplayCurrency(options: BillingDisplayOptions): BillingDisplayCurrency {
-  if (options.currency !== "CNY") {
-    return "USD";
-  }
-  const rate = Number(options.usdToCnyRate);
-  return Number.isFinite(rate) && rate > 0 ? "CNY" : "USD";
-}
-
 function billingCurrencySymbol(currency: BillingDisplayCurrency): string {
   return currency === "CNY" ? "¥" : "$";
 }
@@ -91,8 +62,8 @@ export function formatBillingDisplayAmountFromUSD(
   options: BillingDisplayOptions,
   digits: Intl.NumberFormatOptions,
 ): string {
-  const amount = resolveDisplayAmountFromUSD(value, options);
-  const symbol = billingCurrencySymbol(resolveEffectiveBillingDisplayCurrency(options));
+  const amount = value;
+  const symbol = billingCurrencySymbol(options.currency);
   if (!Number.isFinite(amount) || amount <= 0) {
     return `${symbol}${(0).toLocaleString("en-US", digits)}`;
   }
@@ -114,8 +85,8 @@ export function formatBillingDisplayPreciseAmountFromUSD(value: number, options:
 }
 
 export function formatBillingDisplayBalanceFromUSD(value: number, options: BillingDisplayOptions): string {
-  const amount = resolveSignedDisplayAmountFromUSD(value, options);
-  const symbol = billingCurrencySymbol(resolveEffectiveBillingDisplayCurrency(options));
+  const amount = Number.isFinite(value) ? value : 0;
+  const symbol = billingCurrencySymbol(options.currency);
   const sign = amount < 0 ? "-" : "";
   return `${sign}${symbol}${Math.abs(amount).toLocaleString("en-US", {
     minimumFractionDigits: 6,
@@ -129,10 +100,10 @@ export function formatBillingDisplayCompactAmountFromUSD(
   minimumDisplayAmount = 0.000001,
 ): string {
   if (!Number.isFinite(value) || value <= 0) {
-    return `${billingCurrencySymbol(resolveEffectiveBillingDisplayCurrency(options))}0`;
+    return `${billingCurrencySymbol(options.currency)}0`;
   }
-  const symbol = billingCurrencySymbol(resolveEffectiveBillingDisplayCurrency(options));
-  const displayValue = resolveDisplayAmountFromUSD(value, options);
+  const symbol = billingCurrencySymbol(options.currency);
+  const displayValue = value;
   if (displayValue > 0 && displayValue < minimumDisplayAmount) {
     return `< ${symbol}${minimumDisplayAmount.toLocaleString("en-US", { maximumFractionDigits: 6 })}`;
   }

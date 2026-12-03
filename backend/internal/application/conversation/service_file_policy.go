@@ -32,8 +32,6 @@ func parseAllowedMIMETypes(raw string) map[string]struct{} {
 }
 
 type chatFileCapability struct {
-	RAGAvailable           bool
-	RAGAvailabilityReason  string
 	CapabilityMode         string
 	EffectiveImageMaxBytes int64
 	EffectiveDocMaxBytes   int64
@@ -68,12 +66,6 @@ func (s *Service) resolveChatFileCapability(ctx context.Context) chatFileCapabil
 		EffectiveDocMaxBytes:   minPositiveInt64(cfg.MaxUploadFileBytes, cfg.FileDocMaxBytes),
 	}
 
-	ragAvailable, reason := s.embeddingSvc.Available(ctx)
-	capability.RAGAvailable = ragAvailable
-	capability.RAGAvailabilityReason = reason
-	capability.CapabilityMode = "full_context_and_rag"
-	if !ragAvailable {
-		capability.CapabilityMode = "full_context_only"
-	}
+	capability.CapabilityMode = "full_context_only"
 	return capability
 }

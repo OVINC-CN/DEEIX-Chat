@@ -6,7 +6,7 @@ import "encoding/json"
 // 路由层据此拒绝不可用的功能；两者都不判断部署形态本身。
 // 契约见 docs/ARCHITECTURE.md §4：只增不删，键名即契约。
 type Capabilities struct {
-	// MultiUser 存在多个账号：账号管理、权限组。
+	// MultiUser 存在多个账号：账号管理。
 	MultiUser bool `json:"multiUser"`
 	// Registration 可自行注册账号。
 	Registration bool `json:"registration"`
@@ -20,20 +20,12 @@ type Capabilities struct {
 	BillingGating bool `json:"billingGating"`
 	// UsageMetering 记录用量与费用。
 	UsageMetering bool `json:"usageMetering"`
-	// ContentModeration 内容审核。
-	ContentModeration bool `json:"contentModeration"`
 	// Sharing 对话公开分享链接；只监听回环的服务器没有可分享的对象。
 	Sharing bool `json:"sharing"`
 }
 
 // Capabilities 从配置推导能力位；这是唯一的推导点。
-// 本地模式只服务一个自动登录的用户，多用户、身份、门禁类功能没有对象；
-// 用量计量保留，本地用户要看自己的花费。服务器模式全部开启，
-// 更细的"当前是否配置了 X"由各功能自己的端点回答。
 func (c Config) Capabilities() Capabilities {
-	if c.LocalMode {
-		return Capabilities{UsageMetering: true}
-	}
 	return Capabilities{
 		MultiUser:         true,
 		Registration:      true,
@@ -42,7 +34,6 @@ func (c Config) Capabilities() Capabilities {
 		Announcements:     true,
 		BillingGating:     true,
 		UsageMetering:     true,
-		ContentModeration: true,
 		Sharing:           true,
 	}
 }
@@ -65,8 +56,6 @@ func (c Capabilities) Enabled(name string) bool {
 		return c.BillingGating
 	case "usageMetering":
 		return c.UsageMetering
-	case "contentModeration":
-		return c.ContentModeration
 	case "sharing":
 		return c.Sharing
 	default:

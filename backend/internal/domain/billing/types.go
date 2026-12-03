@@ -19,13 +19,6 @@ const (
 	CacheWritePriceBasisDirect = "direct"
 	// CacheWritePriceBasisAnthropic5m 已包含 5m 溢价；原生 1h 的费用为该费率的 8/5。
 	CacheWritePriceBasisAnthropic5m = "anthropic_5m"
-
-	// IntervalMonth 表示按月计费。
-	IntervalMonth = "month"
-	// IntervalYear 表示按年计费。
-	IntervalYear = "year"
-	// IntervalLifetime 表示永久价格。
-	IntervalLifetime = "lifetime"
 )
 
 // NormalizePricingMode 将计费方式规范化为领域默认值。
@@ -42,87 +35,8 @@ func NormalizePricingMode(value string) string {
 	}
 }
 
-// NormalizeInterval 将订阅周期规范化为领域默认值。
-func NormalizeInterval(value string) string {
-	switch strings.TrimSpace(value) {
-	case IntervalYear:
-		return IntervalYear
-	case IntervalLifetime:
-		return IntervalLifetime
-	default:
-		return IntervalMonth
-	}
-}
-
-// Plan 表示订阅套餐。
-type Plan struct {
-	ID                  uint
-	Code                string
-	Name                string
-	Description         string
-	FeatureJSON         string
-	PeriodCreditNanousd int64
-	SortOrder           int
-	IsActive            bool
-	PermissionGroupID   *uint
-	CreatedAt           time.Time
-	UpdatedAt           time.Time
-}
-
-// Price 表示套餐价格版本。
-type Price struct {
-	ID               uint
-	PlanID           uint
-	Code             string
-	BillingInterval  string
-	Currency         string
-	AmountCents      int64
-	IsActive         bool
-	IsDefault        bool
-	ExternalPriceRef string
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
-}
-
-// Subscription 表示用户订阅。
-type Subscription struct {
-	ID                   uint
-	UserID               uint
-	PlanID               uint
-	PriceID              uint
-	Status               string
-	StartAt              time.Time
-	CurrentPeriodStartAt time.Time
-	CurrentPeriodEndAt   *time.Time
-	CancelAtPeriodEnd    bool
-	CanceledAt           *time.Time
-	AutoRenew            bool
-	CreatedAt            time.Time
-	UpdatedAt            time.Time
-}
-
 const (
-	// PaymentProviderStripe 表示 Stripe 支付。
-	PaymentProviderStripe = "stripe"
-	// PaymentProviderEPay 表示易支付。
-	PaymentProviderEPay = "epay"
 
-	// PaymentStatusPending 表示支付待完成。
-	PaymentStatusPending = "pending"
-	// PaymentStatusPaid 表示支付已完成。
-	PaymentStatusPaid = "paid"
-	// PaymentStatusFailed 表示支付失败。
-	PaymentStatusFailed = "failed"
-	// PaymentStatusExpired 表示支付单已过期。
-	PaymentStatusExpired = "expired"
-
-	// PaymentOrderTypeSubscription 表示订阅套餐支付单。
-	PaymentOrderTypeSubscription = "subscription"
-	// PaymentOrderTypeTopUp 表示按量余额充值支付单。
-	PaymentOrderTypeTopUp = "topup"
-
-	// BalanceTransactionTypeTopUp 表示充值入账。
-	BalanceTransactionTypeTopUp = "topup"
 	// BalanceTransactionTypeUsage 表示按量扣费。
 	BalanceTransactionTypeUsage = "usage_debit"
 	// BalanceTransactionTypeUsageReserve 表示旧版按量调用前预扣流水，仅用于识别历史记录。
@@ -145,34 +59,6 @@ const (
 	// UsageReservationMaxActivePerUser 限制单个用户同时占用的付费调用预算数量。
 	UsageReservationMaxActivePerUser = 5
 )
-
-// PaymentOrder 表示一次支付单。
-type PaymentOrder struct {
-	ID                 uint
-	OrderNo            string
-	OrderType          string
-	UserID             uint
-	PlanID             uint
-	PriceID            uint
-	Provider           string
-	Status             string
-	BaseCurrency       string
-	BaseAmountCents    int64
-	PayCurrency        string
-	PayAmountCents     int64
-	FXRate             string
-	CreditNanousd      int64
-	BillingInterval    string
-	Cycles             int
-	ExternalPaymentID  string
-	ExternalCheckoutID string
-	CheckoutURL        string
-	PaidAt             *time.Time
-	ExpiredAt          *time.Time
-	SnapshotJSON       string
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
-}
 
 // BillingAccount 表示用户按量计费账户。
 type BillingAccount struct {
@@ -201,95 +87,32 @@ type BalanceTransaction struct {
 	UpdatedAt           time.Time
 }
 
-const (
-	// RedemptionCodeModeUsage 表示按量余额兑换码。
-	RedemptionCodeModeUsage = "usage"
-	// RedemptionCodeModePeriod 表示订阅套餐兑换码。
-	RedemptionCodeModePeriod = "period"
-
-	// RedemptionRewardTypeBalance 表示奖励按量余额。
-	RedemptionRewardTypeBalance = "balance"
-	// RedemptionRewardTypeSubscription 表示奖励订阅套餐。
-	RedemptionRewardTypeSubscription = "subscription"
-
-	// RedemptionCodeStatusActive 表示兑换码启用。
-	RedemptionCodeStatusActive = "active"
-	// RedemptionCodeStatusInactive 表示兑换码停用。
-	RedemptionCodeStatusInactive = "inactive"
-	// RedemptionCodeStatusDeleted 表示兑换码已删除，保留历史兑换审计。
-	RedemptionCodeStatusDeleted = "deleted"
-)
-
-// RedemptionCode 表示一组可兑换的计费权益码。
-type RedemptionCode struct {
-	ID              uint
-	CodeHash        string
-	CodeEncrypted   string
-	CodeHint        string
-	Mode            string
-	RewardType      string
-	CreditNanousd   int64
-	PlanID          uint
-	DurationDays    int
-	MaxRedemptions  *int
-	PerUserLimit    int
-	RedeemedCount   int
-	Status          string
-	ExpiresAt       *time.Time
-	Description     string
-	CreatedByUserID uint
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
-}
-
-// Redemption 表示用户的一次兑换记录。
-type Redemption struct {
-	ID                   uint
-	CodeID               uint
-	UserID               uint
-	Mode                 string
-	RewardType           string
-	CreditNanousd        int64
-	PlanID               uint
-	SubscriptionID       uint
-	BalanceTransactionID uint
-	RefNo                string
-	SnapshotJSON         string
-	CreatedAt            time.Time
-	UpdatedAt            time.Time
-}
+const ()
 
 // UsageBalanceReservationRequest 描述调用前需要原子预留的风险预算。
 type UsageBalanceReservationRequest struct {
-	UserID              uint
-	RefNo               string
-	Mode                string
-	RequestedNanousd    int64
-	PeriodStartAt       *time.Time
-	PeriodEndAt         *time.Time
-	PeriodCreditNanousd int64
+	UserID           uint
+	RefNo            string
+	Mode             string
+	RequestedNanousd int64
 }
 
 // UsageBalanceReservation 表示一次模型调用的持久化预算预留。
 type UsageBalanceReservation struct {
-	ID                  uint
-	UserID              uint
-	RefNo               string
-	Mode                string
-	BalanceNanousd      int64
-	PeriodCreditNanousd int64
-	PeriodLimitNanousd  int64
-	PeriodStartAt       *time.Time
-	PeriodEndAt         *time.Time
-	Status              string
-	UsageLedgerID       uint
-	ExpiresAt           time.Time
-	SettledAt           *time.Time
-	ReleasedAt          *time.Time
-	ReconciliationAt    *time.Time
-	FailureCode         string
-	CreatedAt           time.Time
-	UpdatedAt           time.Time
+	ID               uint
+	UserID           uint
+	RefNo            string
+	Mode             string
+	BalanceNanousd   int64
+	Status           string
+	UsageLedgerID    uint
+	ExpiresAt        time.Time
+	SettledAt        *time.Time
+	ReleasedAt       *time.Time
+	ReconciliationAt *time.Time
+	FailureCode      string
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
 }
 
 // UsageAuthorization 表示一次上游调用在请求开始时确定的计费策略与可选预算预留。

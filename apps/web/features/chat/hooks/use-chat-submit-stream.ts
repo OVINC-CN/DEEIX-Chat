@@ -14,9 +14,7 @@ import type {
   ConversationDTO,
   ConversationOptions,
   MessageDTO,
-  MessageUIStateInput,
 } from "@/shared/api/conversation-types";
-import type { SkillSummaryDTO } from "@/shared/api/skills-types";
 
 export function useChatSubmitStream({
   conversationID,
@@ -24,10 +22,6 @@ export function useChatSubmitStream({
   activeConversation,
   selectedPlatformModelName,
   modelOptions,
-  selectedToolIDs,
-  selectedSkills,
-  selectedKnowledgeBaseIDs,
-  uiComponentIDs,
   htmlVisualPromptEnabled,
   options,
   draft,
@@ -64,17 +58,12 @@ export function useChatSubmitStream({
   onConversationRunFinished,
   onConversationRunStarted,
   resumeGenerationActive,
-  collectUIStates,
 }: {
   conversationID: string | null;
   conversationScopeKey: string;
   activeConversation: ConversationDTO | null;
   selectedPlatformModelName: string;
   modelOptions: ChatModelOption[];
-  selectedToolIDs: number[];
-  selectedSkills: SkillSummaryDTO[];
-  selectedKnowledgeBaseIDs: string[];
-  uiComponentIDs: number[];
   htmlVisualPromptEnabled: boolean;
   options: ConversationOptions;
   draft: string;
@@ -111,7 +100,6 @@ export function useChatSubmitStream({
   onConversationRunFinished?: (runID: string) => void;
   onConversationRunStarted?: (runID: string, conversationPublicID: string) => void;
   resumeGenerationActive?: boolean;
-  collectUIStates?: (messages: readonly ChatAreaMessage[]) => MessageUIStateInput[];
 }) {
   const streamBuffer = useChatStreamBuffer({
     setPendingExchanges,
@@ -123,10 +111,6 @@ export function useChatSubmitStream({
     activeConversation,
     selectedPlatformModelName,
     modelOptions,
-    selectedToolIDs,
-    selectedSkills,
-    selectedKnowledgeBaseIDs,
-    uiComponentIDs,
     htmlVisualPromptEnabled,
     options,
     draft,
@@ -170,7 +154,6 @@ export function useChatSubmitStream({
     onConversationRunFinished,
     onConversationRunStarted,
     resumeGenerationActive,
-    collectUIStates,
   });
 
   return messageSubmit;

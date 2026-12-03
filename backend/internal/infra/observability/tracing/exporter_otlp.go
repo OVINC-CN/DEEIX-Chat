@@ -1,5 +1,3 @@
-//go:build !nootlp
-
 package tracing
 
 import (

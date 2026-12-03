@@ -1,6 +1,6 @@
 "use client";
 
-import { DatabaseZap, Ellipsis, PencilLine, SquareCheckBig, Trash2, Zap } from "lucide-react";
+import { Ellipsis, PencilLine, SquareCheckBig, Trash2, } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { AnimatedText } from "@/components/ui/animated-text";
@@ -19,7 +19,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import type { FileObjectDTO } from "@/shared/api/file-types";
 import { useLoadMoreSentinel } from "@/shared/hooks/use-load-more-sentinel";
-import { canManuallyVectorizeFile, isVectorIndexOutdated, resolveFileIcon } from "@/entities/file";
+import { resolveFileIcon } from "@/entities/file";
 
 type SidebarListProps = {
   items: FileObjectDTO[];
@@ -30,7 +30,6 @@ type SidebarListProps = {
   loadingMore: boolean;
   hasMore: boolean;
   syncing: boolean;
-  vectorizingFileIDs: string[];
   renamingFileID: string | null;
   renameValue: string;
   onSelect: (fileID: string) => void;
@@ -40,7 +39,6 @@ type SidebarListProps = {
   onRenameValueChange: (value: string) => void;
   onRenameCommit: (fileID: string, currentFileName: string) => void;
   onRenameCancel: () => void;
-  onVectorize: (fileID: string) => void;
   onDeleteRequest: (item: FileObjectDTO) => void;
 };
 
@@ -48,8 +46,6 @@ function SidebarListItem({
   item,
   selected,
   checked,
-  vectorizing,
-  vectorizationBusy,
   renaming,
   renameValue,
   onSelect,
@@ -58,14 +54,11 @@ function SidebarListItem({
   onRenameValueChange,
   onRenameCommit,
   onRenameCancel,
-  onVectorize,
   onDeleteRequest,
 }: {
   item: FileObjectDTO;
   selected: boolean;
   checked: boolean;
-  vectorizing: boolean;
-  vectorizationBusy: boolean;
   renaming: boolean;
   renameValue: string;
   onSelect: (fileID: string) => void;
@@ -74,13 +67,10 @@ function SidebarListItem({
   onRenameValueChange: (value: string) => void;
   onRenameCommit: (fileID: string, currentFileName: string) => void;
   onRenameCancel: () => void;
-  onVectorize: (fileID: string) => void;
   onDeleteRequest: (item: FileObjectDTO) => void;
 }) {
   const t = useTranslations("files");
   const fileIcon = resolveFileIcon(item);
-  const showsRetrievalStatus = item.fileCategory !== "image" && item.embedStatus === "ready";
-  const vectorizable = canManuallyVectorizeFile(item);
   const [actionsMenuOpen, setActionsMenuOpen] = React.useState(false);
 
   if (renaming) {
@@ -125,9 +115,7 @@ function SidebarListItem({
         variant="ghost"
         className={cn(
           "h-8 w-full max-w-full justify-start gap-2 overflow-hidden rounded-md py-0 pl-7 text-left text-xs font-normal shadow-none",
-          actionsMenuOpen
-            ? showsRetrievalStatus ? "pr-18" : "pr-12"
-            : showsRetrievalStatus ? "pr-7 group-hover:pr-18" : "pr-2 group-hover:pr-12",
+          actionsMenuOpen ? "pr-12" : "pr-2 group-hover:pr-12",
           selected ? "bg-accent text-accent-foreground hover:bg-accent" : "text-foreground hover:bg-accent/65 hover:text-foreground",
         )}
         onClick={() => onSelect(item.fileID)}
@@ -145,17 +133,6 @@ function SidebarListItem({
       </Button>
 
       <div className="pointer-events-none absolute inset-y-0 right-1 z-20 flex items-center gap-0.5">
-        {showsRetrievalStatus ? (
-          <span
-            title={item.ragOptOut ? t("list.ragDisabled") : t("list.ragReady")}
-            className={cn(
-              "flex w-5 shrink-0 items-center justify-center",
-              item.ragOptOut ? "text-muted-foreground/40" : "text-primary/70",
-            )}
-          >
-            <Zap aria-hidden className="size-3" strokeWidth={1.5} />
-          </span>
-        ) : null}
 
         <div
           className={cn(
@@ -201,19 +178,6 @@ function SidebarListItem({
                 <DropdownMenuItemIcon icon={PencilLine} />
                 {t("actions.rename")}
               </DropdownMenuItem>
-              {vectorizable ? (
-                <DropdownMenuItem
-                  disabled={vectorizationBusy}
-                  onSelect={() => onVectorize(item.fileID)}
-                >
-                  {vectorizing ? (
-                    <Spinner className="size-4 shrink-0 text-muted-foreground" />
-                  ) : (
-                    <DropdownMenuItemIcon icon={DatabaseZap} />
-                  )}
-                  {t(isVectorIndexOutdated(item) ? "actions.updateIndex" : "actions.vectorize")}
-                </DropdownMenuItem>
-              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
 
@@ -247,7 +211,6 @@ export function SidebarList({
   loadingMore,
   hasMore,
   syncing,
-  vectorizingFileIDs,
   renamingFileID,
   renameValue,
   onSelect,
@@ -257,13 +220,11 @@ export function SidebarList({
   onRenameValueChange,
   onRenameCommit,
   onRenameCancel,
-  onVectorize,
   onDeleteRequest,
 }: SidebarListProps) {
   const t = useTranslations("files");
   const scrollAreaRef = React.useRef<HTMLDivElement | null>(null);
   const selectedFileIDSet = React.useMemo(() => new Set(selectedFileIDs), [selectedFileIDs]);
-  const vectorizingFileIDSet = React.useMemo(() => new Set(vectorizingFileIDs), [vectorizingFileIDs]);
 
   const loadMoreRef = useLoadMoreSentinel<HTMLDivElement>({
     enabled: hasMore && !loading && !loadingMore,
@@ -309,8 +270,6 @@ export function SidebarList({
                   item={item}
                   selected={isSelected}
                   checked={isChecked}
-                  vectorizing={vectorizingFileIDSet.has(item.fileID)}
-                  vectorizationBusy={vectorizingFileIDs.length > 0}
                   renaming={isRenaming}
                   renameValue={renameValue}
                   onSelect={onSelect}
@@ -319,7 +278,6 @@ export function SidebarList({
                   onRenameValueChange={onRenameValueChange}
                   onRenameCommit={onRenameCommit}
                   onRenameCancel={onRenameCancel}
-                  onVectorize={onVectorize}
                   onDeleteRequest={onDeleteRequest}
                 />
               );

@@ -1,5 +1,7 @@
 "use client";
 
+import { writeSessionSnapshot } from "@/shared/auth/session";
+
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -7,15 +9,10 @@ import { toast } from "sonner";
 
 import { completeEmailRegistration, completePasswordReset, getLoginOptions, getLoginPageSettings, isAccountLockedError, login, startEmailRegistration, startPasswordReset, startTwoFactorEmailVerification, verifyTwoFactorLogin } from "@/shared/api/auth";
 import type { LoginData, LoginOptionsData, LoginPageSettings, SecurityVerificationMethod } from "@/shared/api/auth-types";
-import { resolveApiBaseURL } from "@/shared/api/http-client";
 import { isPasswordPolicyValid } from "@/shared/auth/account-policy";
 import { normalizeAuthNextPath } from "@/shared/auth/local-path";
 import { beginProviderAuthorization } from "@/shared/auth/provider-bridge";
 import { resolveAccessToken } from "@/shared/auth/resolve-access-token";
-import { readAccessToken } from "@/shared/auth/session";
-import { isDesktopApp } from "@/shared/platform";
-import { openExternal } from "@/shared/platform/desktop-open";
-import { completeNativeSignIn, ensureLocalSession } from "@/shared/platform/desktop-session";
 import { useLocalizedErrorMessage } from "@/i18n/use-localized-error";
 import {
   DEFAULT_LOGIN_OPTIONS,
@@ -84,10 +81,7 @@ export function useAuthLoginPage({ nextPath }: UseAuthLoginPageInput) {
   const passwordResetEnabled = passwordLoginEnabled && options.passwordResetEnabled;
   const registerTurnstileSiteKey = options.turnstileSiteKey?.trim() ?? "";
   const registerTurnstileRequired = options.turnstileRegistrationEnabled && Boolean(registerTurnstileSiteKey);
-  // Turnstile's script and iframe are blocked by the desktop CSP, so a server
-  // that requires it gets registration handed off to the system browser.
-  const registerNeedsBrowser = emailRegistrationEnabled && isDesktopApp() && registerTurnstileRequired;
-  const canShowRegister = emailRegistrationEnabled && !registerNeedsBrowser;
+  const canShowRegister = emailRegistrationEnabled;
 
   React.useEffect(() => {
     if (registerCodeCooldownSeconds === 0 && resetCodeCooldownSeconds === 0 && twoFactorEmailCodeCooldownSeconds === 0) {
@@ -101,11 +95,6 @@ export function useAuthLoginPage({ nextPath }: UseAuthLoginPageInput) {
     let mounted = true;
     void resolveAccessToken()
       .then(async (token) => {
-        // Local mode never shows a login form: an expired session is replaced by
-        // a fresh one from the shell's one-time grant.
-        if (!token && (await ensureLocalSession().catch(() => false))) {
-          token = readAccessToken();
-        }
         if (mounted && token) router.replace(resolvedNextPath);
       })
       .catch((): undefined => undefined);
@@ -157,10 +146,8 @@ export function useAuthLoginPage({ nextPath }: UseAuthLoginPageInput) {
 
   const completeAuth = React.useCallback(
     (result: LoginData) => {
-      // completeNativeSignIn writes the session snapshot and, on desktop, the
-      // keychain copy of the rotating refresh token.
       clearTwoFactorChallenge();
-      void completeNativeSignIn(result);
+      writeSessionSnapshot({ accessToken: result.accessToken, sessionID: result.sessionID });
       router.replace(resolvedNextPath);
     },
     [resolvedNextPath, router],
@@ -240,17 +227,14 @@ export function useAuthLoginPage({ nextPath }: UseAuthLoginPageInput) {
       return;
     }
     try {
-      const callbackPath = await beginProviderAuthorization({ slug, intent, next: resolvedNextPath });
-      if (callbackPath) {
-        router.replace(callbackPath);
-      }
+      await beginProviderAuthorization({ slug, intent, next: resolvedNextPath });
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {
         return;
       }
       toast.error(t("toasts.providerStartFailed"));
     }
-  }, [options.providerAuthBridge.enabled, resolvedNextPath, router, t]);
+  }, [options.providerAuthBridge.enabled, resolvedNextPath, t]);
 
   const requestRegisterCode = React.useCallback(async () => {
     if (!emailVerificationEnabled || sendingCode || registerCodeCooldownSeconds > 0) {
@@ -488,10 +472,6 @@ export function useAuthLoginPage({ nextPath }: UseAuthLoginPageInput) {
     username,
     cancelTwoFactorChallenge,
     canShowRegisterSwitch: canShowRegister,
-    registerNeedsBrowser,
-    openRegisterInBrowser: () => {
-      void openExternal(`${resolveApiBaseURL()}/login`);
-    },
     onPasswordResetSubmit,
   };
 }

@@ -90,8 +90,7 @@ type EditorPalette = {
 // Token colors are tuned for the app's warm neutral surfaces: values meet WCAG AA (4.5:1) on
 // both themes, numbers reuse the brand's terracotta hue, and punctuation recedes to 3:1 so the
 // data stands out.
-// Overlays are plain rgba because color-mix() is unavailable in the older WebKit the
-// desktop shell still supports.
+// Overlays are plain rgba because color-mix() is unavailable in older WebKit versions.
 const LIGHT_PALETTE: EditorPalette = {
   key: "#2b5f8f",
   string: "#467330",

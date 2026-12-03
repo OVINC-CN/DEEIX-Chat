@@ -8,28 +8,9 @@ import (
 
 	appbilling "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/billing"
 	domainbilling "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/billing"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/nativetool"
 )
 
 // ── 请求 DTO ─────────────────────────────────────────────────────────────────
-
-// SubscribeRequest 订阅请求。
-type SubscribeRequest struct {
-	PriceID uint `json:"priceID" binding:"required,min=1"`
-	Cycles  *int `json:"cycles,omitempty" binding:"omitempty,min=1,max=120"`
-}
-
-// CreateCheckoutRequest 创建支付收银台请求。
-type CreateCheckoutRequest struct {
-	OrderType        string `json:"orderType,omitempty" binding:"omitempty,oneof=subscription topup"`
-	PriceID          uint   `json:"priceID,omitempty" binding:"omitempty,min=1"`
-	AmountMinorUnits int64  `json:"amountMinorUnits,omitempty" binding:"omitempty,min=0"`
-	Cycles           *int   `json:"cycles,omitempty" binding:"omitempty,min=1,max=120"`
-	PaymentProvider  string `json:"paymentProvider,omitempty" binding:"omitempty,oneof=stripe epay"`
-	EPayType         string `json:"epayType,omitempty" binding:"omitempty,max=32"`
-	SuccessURL       string `json:"successURL,omitempty" binding:"omitempty,max=512"`
-	CancelURL        string `json:"cancelURL,omitempty" binding:"omitempty,max=512"`
-}
 
 // UpsertModelPricingRequest 保存模型计费单价。金额单位均为美元。
 type UpsertModelPricingRequest struct {
@@ -51,198 +32,14 @@ type UpsertModelPricingRequest struct {
 
 // BillingConfigRequest 保存计费全局配置。
 type BillingConfigRequest struct {
-	Mode                     string                     `json:"mode" binding:"required,oneof=self period usage"`
-	PrepaidAmountUSD         *float64                   `json:"prepaidAmountUSD,omitempty" binding:"omitempty,min=0"`
-	USDToCNYRate             *float64                   `json:"usdToCNYRate,omitempty" binding:"omitempty,gt=0"`
-	DisplayCurrency          *string                    `json:"displayCurrency,omitempty" binding:"omitempty,oneof=USD CNY"`
-	NativeToolBillingEnabled *bool                      `json:"nativeToolBillingEnabled,omitempty"`
-	NativeToolPricing        []NativeToolPricingRequest `json:"nativeToolPricing,omitempty"`
+	PrepaidAmountUSD *float64 `json:"prepaidAmountUSD,omitempty" binding:"omitempty,min=0"`
+	DisplayCurrency  *string  `json:"displayCurrency,omitempty" binding:"omitempty,oneof=USD CNY"`
 }
 
 // UpdateBillingAccountBalanceRequest 管理员设置用户按量余额。
 type UpdateBillingAccountBalanceRequest struct {
 	BalanceUSD  *float64 `json:"balanceUSD" binding:"required,gte=0"`
 	Description string   `json:"description,omitempty" binding:"omitempty,max=255"`
-}
-
-// CreateRedemptionCodeRequest 创建兑换码请求。
-type CreateRedemptionCodeRequest struct {
-	Code           string     `json:"code,omitempty" binding:"omitempty,min=3,max=64"`
-	Quantity       int        `json:"quantity,omitempty" binding:"omitempty,min=1,max=100"`
-	Mode           string     `json:"mode" binding:"required,oneof=usage period"`
-	CreditUSD      float64    `json:"creditUSD,omitempty" binding:"omitempty,min=0"`
-	PlanID         uint       `json:"planID,omitempty" binding:"omitempty,min=1"`
-	DurationDays   int        `json:"durationDays,omitempty" binding:"omitempty,min=0,max=3660"`
-	MaxRedemptions *int       `json:"maxRedemptions,omitempty" binding:"omitempty,min=1"`
-	PerUserLimit   int        `json:"perUserLimit,omitempty" binding:"omitempty,min=1,max=100"`
-	ExpiresAt      *time.Time `json:"expiresAt,omitempty" extensions:"x-nullable"`
-	Description    string     `json:"description,omitempty" binding:"omitempty,max=255"`
-}
-
-// PatchRedemptionCodeRequest 更新兑换码请求。
-type PatchRedemptionCodeRequest struct {
-	Status         *string             `json:"status,omitempty" binding:"omitempty,oneof=active inactive"`
-	MaxRedemptions nullableIntRequest  `json:"maxRedemptions,omitempty"`
-	PerUserLimit   *int                `json:"perUserLimit,omitempty" binding:"omitempty,min=1,max=100"`
-	ExpiresAt      nullableTimeRequest `json:"expiresAt,omitempty"`
-	Description    *string             `json:"description,omitempty" binding:"omitempty,max=255"`
-}
-
-// PatchRedemptionCodeRequestDoc 用于 Swagger 展示 nullable 字段的真实 JSON 形态。
-type PatchRedemptionCodeRequestDoc struct {
-	Status         *string    `json:"status,omitempty" enums:"active,inactive"`
-	MaxRedemptions *int       `json:"maxRedemptions,omitempty" extensions:"x-nullable"`
-	PerUserLimit   *int       `json:"perUserLimit,omitempty" minimum:"1" maximum:"100"`
-	ExpiresAt      *time.Time `json:"expiresAt,omitempty" extensions:"x-nullable"`
-	Description    *string    `json:"description,omitempty" maxLength:"255"`
-}
-
-// BatchDeleteRedemptionCodeRequest 批量删除兑换码请求。
-type BatchDeleteRedemptionCodeRequest struct {
-	IDs []uint `json:"ids" binding:"required,min=1,dive,gt=0"`
-}
-
-// RedeemCodeRequest 用户兑换请求。
-type RedeemCodeRequest struct {
-	Code string `json:"code" binding:"required,min=3,max=64"`
-}
-
-// UpdateBillingPlanRequest 保存周期套餐。
-type UpdateBillingPlanRequest struct {
-	Name              string   `json:"name" binding:"required,min=1,max=64"`
-	Description       *string  `json:"description" binding:"required,max=255"`
-	PeriodCreditUSD   *float64 `json:"periodCreditUSD" binding:"required,gte=0"`
-	Currency          string   `json:"currency,omitempty" binding:"omitempty,max=16"`
-	AmountUSD         *float64 `json:"amountUSD" binding:"required,gte=0"`
-	BillingInterval   string   `json:"billingInterval" binding:"required,oneof=month year lifetime"`
-	PermissionGroupID *uint    `json:"permissionGroupID,omitempty" extensions:"x-nullable"`
-}
-
-type nullableIntRequest struct {
-	Set   bool
-	Value *int
-}
-
-func (v *nullableIntRequest) UnmarshalJSON(raw []byte) error {
-	v.Set = true
-	if string(raw) == "null" {
-		v.Value = nil
-		return nil
-	}
-	var parsed int
-	if err := json.Unmarshal(raw, &parsed); err != nil {
-		return err
-	}
-	v.Value = &parsed
-	return nil
-}
-
-type nullableTimeRequest struct {
-	Set   bool
-	Value *time.Time
-}
-
-func (v *nullableTimeRequest) UnmarshalJSON(raw []byte) error {
-	v.Set = true
-	if string(raw) == "null" {
-		v.Value = nil
-		return nil
-	}
-	var text string
-	if err := json.Unmarshal(raw, &text); err != nil {
-		return err
-	}
-	parsed, err := time.Parse(time.RFC3339, strings.TrimSpace(text))
-	if err != nil {
-		return err
-	}
-	v.Value = &parsed
-	return nil
-}
-
-// ── 响应 DTO ─────────────────────────────────────────────────────────────────
-
-// BillingPriceResponse 面向前端的价格视图响应。
-type BillingPriceResponse struct {
-	ID              uint   `json:"id"`
-	PlanID          uint   `json:"planID"`
-	Code            string `json:"code"`
-	BillingInterval string `json:"billingInterval"`
-	Currency        string `json:"currency"`
-	AmountCents     int64  `json:"amountCents"`
-	IsDefault       bool   `json:"isDefault"`
-}
-
-// BillingPlanResponse 面向前端的套餐视图响应。
-type BillingPlanResponse struct {
-	ID                  uint                   `json:"id"`
-	Code                string                 `json:"code"`
-	Name                string                 `json:"name"`
-	Description         string                 `json:"description"`
-	FeatureJSON         string                 `json:"featureJSON"`
-	PeriodCreditUSD     float64                `json:"periodCreditUSD"`
-	PeriodCreditNanousd int64                  `json:"periodCreditNanousd"`
-	SortOrder           int                    `json:"sortOrder"`
-	IsActive            bool                   `json:"isActive"`
-	PermissionGroupID   *uint                  `json:"permissionGroupID" extensions:"x-nullable,!x-omitempty"`
-	Prices              []BillingPriceResponse `json:"prices"`
-}
-
-// SubscriptionResponse 面向前端的订阅视图响应。
-type SubscriptionResponse struct {
-	ID                   uint       `json:"id"`
-	UserID               uint       `json:"userID"`
-	PlanID               uint       `json:"planID"`
-	PriceID              uint       `json:"priceID"`
-	Status               string     `json:"status"`
-	StartAt              time.Time  `json:"startAt"`
-	CurrentPeriodStartAt time.Time  `json:"currentPeriodStartAt"`
-	CurrentPeriodEndAt   *time.Time `json:"currentPeriodEndAt" extensions:"x-nullable,!x-omitempty"`
-	CancelAtPeriodEnd    bool       `json:"cancelAtPeriodEnd"`
-	AutoRenew            bool       `json:"autoRenew"`
-}
-
-// SubscriptionEntitlementResponse 面向前端的订阅权益队列响应。
-type SubscriptionEntitlementResponse struct {
-	SubscriptionResponse
-	Plan      BillingPlanResponse `json:"plan"`
-	IsCurrent bool                `json:"isCurrent"`
-}
-
-// SubscriptionDataResponse 订阅操作响应。
-type SubscriptionDataResponse struct {
-	Subscription SubscriptionResponse `json:"subscription"`
-}
-
-// CheckoutResponse 支付收银台响应。
-type CheckoutResponse struct {
-	OrderNo            string     `json:"orderNo"`
-	OrderType          string     `json:"orderType"`
-	Provider           string     `json:"provider"`
-	Status             string     `json:"status"`
-	CheckoutURL        string     `json:"checkoutURL"`
-	ExternalCheckoutID string     `json:"externalCheckoutID"`
-	BaseAmountCents    int64      `json:"baseAmountCents"`
-	BaseCurrency       string     `json:"baseCurrency"`
-	PayAmountCents     int64      `json:"payAmountCents"`
-	PayCurrency        string     `json:"payCurrency"`
-	FXRate             string     `json:"fxRate"`
-	CreditNanousd      int64      `json:"creditNanousd"`
-	CreditUSD          float64    `json:"creditUSD"`
-	ExpiredAt          *time.Time `json:"expiredAt" extensions:"x-nullable,!x-omitempty"`
-}
-
-// CheckoutDataResponse 支付收银台操作响应。
-type CheckoutDataResponse struct {
-	Checkout CheckoutResponse `json:"checkout"`
-}
-
-type PaymentWebhookIgnoredResponse struct {
-	Ignored bool `json:"ignored"`
-}
-
-type PaymentWebhookOKResponse struct {
-	OK bool `json:"ok"`
 }
 
 // UsageLedgerResponse 用量账本响应。
@@ -350,114 +147,15 @@ type BillingAccountDataResponse struct {
 
 // BillingOverviewResponse 当前用户计费概览响应。
 type BillingOverviewResponse struct {
-	Mode                     string                            `json:"mode"`
-	Plan                     *BillingPlanResponse              `json:"plan" extensions:"x-nullable,!x-omitempty"`
-	PeriodStartAt            *time.Time                        `json:"periodStartAt" extensions:"x-nullable,!x-omitempty"`
-	PeriodEndAt              *time.Time                        `json:"periodEndAt" extensions:"x-nullable,!x-omitempty"`
-	PeriodCreditUSD          float64                           `json:"periodCreditUSD"`
-	PeriodCreditNanousd      int64                             `json:"periodCreditNanousd"`
-	PeriodUsedUSD            float64                           `json:"periodUsedUSD"`
-	PeriodUsedNanousd        int64                             `json:"periodUsedNanousd"`
-	PeriodRemainingUSD       float64                           `json:"periodRemainingUSD"`
-	PeriodRemainingNanousd   int64                             `json:"periodRemainingNanousd"`
-	Account                  *BillingAccountResponse           `json:"account" extensions:"x-nullable,!x-omitempty"`
-	TotalSpentUSD            float64                           `json:"totalSpentUSD"`
-	TotalSpentNanousd        int64                             `json:"totalSpentNanousd"`
-	SubscriptionEntitlements []SubscriptionEntitlementResponse `json:"subscriptionEntitlements"`
+	Mode              string                  `json:"mode"`
+	Account           *BillingAccountResponse `json:"account" extensions:"x-nullable,!x-omitempty"`
+	TotalSpentUSD     float64                 `json:"totalSpentUSD"`
+	TotalSpentNanousd int64                   `json:"totalSpentNanousd"`
 }
 
 // BillingOverviewDataResponse 当前用户计费概览操作响应。
 type BillingOverviewDataResponse struct {
 	Overview BillingOverviewResponse `json:"overview"`
-}
-
-// RedemptionCodeResponse 后台兑换码响应。
-type RedemptionCodeResponse struct {
-	ID                   uint       `json:"id"`
-	Code                 string     `json:"code,omitempty"`
-	CodeHint             string     `json:"codeHint"`
-	Mode                 string     `json:"mode"`
-	RewardType           string     `json:"rewardType"`
-	CreditUSD            float64    `json:"creditUSD"`
-	CreditNanousd        int64      `json:"creditNanousd"`
-	PlanID               uint       `json:"planID"`
-	DurationDays         int        `json:"durationDays"`
-	MaxRedemptions       *int       `json:"maxRedemptions" extensions:"x-nullable,!x-omitempty"`
-	PerUserLimit         int        `json:"perUserLimit"`
-	RedeemedCount        int        `json:"redeemedCount"`
-	RemainingRedemptions *int       `json:"remainingRedemptions" extensions:"x-nullable,!x-omitempty"`
-	Status               string     `json:"status"`
-	ExpiresAt            *time.Time `json:"expiresAt" extensions:"x-nullable,!x-omitempty"`
-	Description          string     `json:"description"`
-	CreatedByUserID      uint       `json:"createdByUserID"`
-	CreatedAt            time.Time  `json:"createdAt"`
-	UpdatedAt            time.Time  `json:"updatedAt"`
-}
-
-// RedemptionCodeValidationErrorResponse 兑换码字段校验错误详情。
-type RedemptionCodeValidationErrorResponse struct {
-	Field  string `json:"field"`
-	Reason string `json:"reason"`
-}
-
-// RedemptionResponse 用户兑换记录响应。
-type RedemptionResponse struct {
-	ID                   uint      `json:"id"`
-	CodeID               uint      `json:"codeID"`
-	UserID               uint      `json:"userID"`
-	Mode                 string    `json:"mode"`
-	RewardType           string    `json:"rewardType"`
-	CreditUSD            float64   `json:"creditUSD"`
-	CreditNanousd        int64     `json:"creditNanousd"`
-	PlanID               uint      `json:"planID"`
-	SubscriptionID       uint      `json:"subscriptionID"`
-	BalanceTransactionID uint      `json:"balanceTransactionID"`
-	CreatedAt            time.Time `json:"createdAt"`
-}
-
-// RedemptionCodeListDataResponse 后台兑换码分页响应。
-type RedemptionCodeListDataResponse struct {
-	Total   int64                    `json:"total"`
-	Results []RedemptionCodeResponse `json:"results"`
-}
-
-// RedemptionCodeDataResponse 后台兑换码操作响应。
-type RedemptionCodeDataResponse struct {
-	Code RedemptionCodeResponse `json:"code"`
-}
-
-// RedemptionCodeCreateDataResponse 后台批量创建兑换码响应。
-type RedemptionCodeCreateDataResponse struct {
-	Results []RedemptionCodeResponse `json:"results"`
-}
-
-// RedemptionCodeDeleteDataResponse 后台兑换码删除响应。
-type RedemptionCodeDeleteDataResponse struct {
-	Deleted bool `json:"deleted"`
-}
-
-// BatchDeleteRedemptionCodeResultResponse 单个批量删除结果响应。
-type BatchDeleteRedemptionCodeResultResponse struct {
-	ID     uint   `json:"id"`
-	Status string `json:"status"`
-	Error  string `json:"error,omitempty"`
-}
-
-// BatchDeleteRedemptionCodeDataResponse 批量删除兑换码响应。
-type BatchDeleteRedemptionCodeDataResponse struct {
-	Total         int                                       `json:"total"`
-	SuccessCount  int                                       `json:"successCount"`
-	NotFoundCount int                                       `json:"notFoundCount"`
-	FailedCount   int                                       `json:"failedCount"`
-	Results       []BatchDeleteRedemptionCodeResultResponse `json:"results"`
-}
-
-// RedemptionApplyDataResponse 用户兑换响应。
-type RedemptionApplyDataResponse struct {
-	Redemption   RedemptionResponse      `json:"redemption"`
-	Account      *BillingAccountResponse `json:"account,omitempty"`
-	Subscription *SubscriptionResponse   `json:"subscription,omitempty"`
-	Overview     BillingOverviewResponse `json:"overview"`
 }
 
 // ModelPricingResponse 模型计费单价响应。金额单位均为美元。
@@ -535,73 +233,15 @@ type OpenRouterOfficialPricingDataResponse struct {
 
 // BillingConfigResponse 计费全局配置响应。
 type BillingConfigResponse struct {
-	Mode                     string                      `json:"mode"`
-	PrepaidAmountUSD         float64                     `json:"prepaidAmountUSD"`
-	PrepaidAmountNanousd     int64                       `json:"prepaidAmountNanousd"`
-	NativeToolBillingEnabled bool                        `json:"nativeToolBillingEnabled"`
-	NativeToolPricing        []NativeToolPricingResponse `json:"nativeToolPricing"`
-	PaymentProviders         []string                    `json:"paymentProviders"`
-	USDToCNYRate             float64                     `json:"usdToCNYRate"`
-	DisplayCurrency          string                      `json:"displayCurrency"`
-	EPayTypes                []PaymentTypeResponse       `json:"epayTypes"`
-}
-
-// NativeToolPricingResponse 原生工具默认价格响应。
-type NativeToolPricingResponse struct {
-	Provider     string `json:"provider"`
-	ToolKey      string `json:"toolKey"`
-	Label        string `json:"label"`
-	Description  string `json:"description"`
-	Type         string `json:"type"`
-	PriceNanousd int64  `json:"priceNanousd"`
-	Unit         string `json:"unit"`
-	PriceLabel   string `json:"priceLabel"`
-	Billable     bool   `json:"billable"`
-}
-
-// NativeToolPricingRequest 原生工具价格保存请求。
-type NativeToolPricingRequest struct {
-	ToolKey      string `json:"toolKey,omitempty"`
-	PriceNanousd int64  `json:"priceNanousd,omitempty"`
-	Unit         string `json:"unit,omitempty"`
-	PriceLabel   string `json:"priceLabel,omitempty"`
-	Billable     bool   `json:"billable,omitempty"`
-}
-
-// PaymentTypeResponse 支付类型响应。
-type PaymentTypeResponse struct {
-	Name string `json:"name"`
-	Type string `json:"type"`
+	Mode                 string  `json:"mode"`
+	PrepaidAmountUSD     float64 `json:"prepaidAmountUSD"`
+	PrepaidAmountNanousd int64   `json:"prepaidAmountNanousd"`
+	DisplayCurrency      string  `json:"displayCurrency"`
 }
 
 // BillingConfigDataResponse 计费全局配置操作响应。
 type BillingConfigDataResponse struct {
 	Config BillingConfigResponse `json:"config"`
-}
-
-// BillingPlanDataResponse 套餐操作响应。
-type BillingPlanDataResponse struct {
-	Plan BillingPlanResponse `json:"plan"`
-}
-
-// ── Swagger 文档 DTO ─────────────────────────────────────────────────────────
-
-// PlanListResponseDoc 套餐列表响应。
-type PlanListResponseDoc struct {
-	ErrorMsg string                `json:"errorMsg"`
-	Data     []BillingPlanResponse `json:"data"`
-}
-
-// SubscribeResponseDoc 订阅响应。
-type SubscribeResponseDoc struct {
-	ErrorMsg string                   `json:"errorMsg"`
-	Data     SubscriptionDataResponse `json:"data"`
-}
-
-// CheckoutResponseDoc 支付收银台响应。
-type CheckoutResponseDoc struct {
-	ErrorMsg string               `json:"errorMsg"`
-	Data     CheckoutDataResponse `json:"data"`
 }
 
 // BillingAccountResponseDoc 按量计费账户响应。
@@ -658,48 +298,6 @@ type BillingConfigResponseDoc struct {
 	Data     BillingConfigDataResponse `json:"data"`
 }
 
-// BillingPlanResponseDoc 套餐操作响应文档。
-type BillingPlanResponseDoc struct {
-	ErrorMsg string                  `json:"errorMsg"`
-	Data     BillingPlanDataResponse `json:"data"`
-}
-
-// RedemptionCodeListResponseDoc 后台兑换码列表响应文档。
-type RedemptionCodeListResponseDoc struct {
-	ErrorMsg string                         `json:"errorMsg"`
-	Data     RedemptionCodeListDataResponse `json:"data"`
-}
-
-// RedemptionCodeResponseDoc 后台兑换码操作响应文档。
-type RedemptionCodeResponseDoc struct {
-	ErrorMsg string                     `json:"errorMsg"`
-	Data     RedemptionCodeDataResponse `json:"data"`
-}
-
-// RedemptionCodeCreateResponseDoc 后台兑换码创建响应文档。
-type RedemptionCodeCreateResponseDoc struct {
-	ErrorMsg string                           `json:"errorMsg"`
-	Data     RedemptionCodeCreateDataResponse `json:"data"`
-}
-
-// RedemptionCodeDeleteResponseDoc 后台兑换码删除响应文档。
-type RedemptionCodeDeleteResponseDoc struct {
-	ErrorMsg string                           `json:"errorMsg"`
-	Data     RedemptionCodeDeleteDataResponse `json:"data"`
-}
-
-// BatchDeleteRedemptionCodeResponseDoc 后台兑换码批量删除响应文档。
-type BatchDeleteRedemptionCodeResponseDoc struct {
-	ErrorMsg string                                `json:"errorMsg"`
-	Data     BatchDeleteRedemptionCodeDataResponse `json:"data"`
-}
-
-// RedemptionApplyResponseDoc 用户兑换响应文档。
-type RedemptionApplyResponseDoc struct {
-	ErrorMsg string                      `json:"errorMsg"`
-	Data     RedemptionApplyDataResponse `json:"data"`
-}
-
 // ErrorDoc 错误响应。
 type ErrorDoc struct {
 	ErrorMsg  string `json:"errorMsg"`
@@ -710,131 +308,6 @@ type ErrorDoc struct {
 }
 
 // ── mapping 函数 ─────────────────────────────────────────────────────────────
-
-func toPlanListResponse(views []appbilling.BillingPlanView) []BillingPlanResponse {
-	result := make([]BillingPlanResponse, 0, len(views))
-	for _, v := range views {
-		prices := make([]BillingPriceResponse, 0, len(v.Prices))
-		for _, p := range v.Prices {
-			prices = append(prices, BillingPriceResponse{
-				ID:              p.ID,
-				PlanID:          p.PlanID,
-				Code:            p.Code,
-				BillingInterval: p.BillingInterval,
-				Currency:        p.Currency,
-				AmountCents:     p.AmountCents,
-				IsDefault:       p.IsDefault,
-			})
-		}
-		result = append(result, BillingPlanResponse{
-			ID:                  v.ID,
-			Code:                v.Code,
-			Name:                v.Name,
-			Description:         v.Description,
-			FeatureJSON:         v.FeatureJSON,
-			PeriodCreditUSD:     nanousdToUSD(v.PeriodCreditNanousd),
-			PeriodCreditNanousd: v.PeriodCreditNanousd,
-			SortOrder:           v.SortOrder,
-			IsActive:            v.IsActive,
-			PermissionGroupID:   v.PermissionGroupID,
-			Prices:              prices,
-		})
-	}
-	return result
-}
-
-func toNativeToolPricingResponses(items []appbilling.NativeToolPricingView) []NativeToolPricingResponse {
-	results := make([]NativeToolPricingResponse, 0, len(items))
-	for _, item := range items {
-		results = append(results, NativeToolPricingResponse{
-			Provider:     strings.TrimSpace(item.Provider),
-			ToolKey:      strings.TrimSpace(item.ToolKey),
-			Label:        strings.TrimSpace(item.Label),
-			Description:  strings.TrimSpace(item.Description),
-			Type:         strings.TrimSpace(item.Type),
-			PriceNanousd: item.PriceNanousd,
-			Unit:         strings.TrimSpace(item.Unit),
-			PriceLabel:   strings.TrimSpace(item.PriceLabel),
-			Billable:     item.Billable,
-		})
-	}
-	return results
-}
-
-func nativeToolPricingOverridesFromRequests(items []NativeToolPricingRequest) map[string]nativetool.PricingOverride {
-	overrides := make(map[string]nativetool.PricingOverride, len(items))
-	for _, item := range items {
-		key := strings.TrimSpace(item.ToolKey)
-		if key == "" {
-			continue
-		}
-		overrides[key] = nativetool.PricingOverride{
-			PriceNanousd: item.PriceNanousd,
-			Unit:         strings.TrimSpace(item.Unit),
-			PriceLabel:   strings.TrimSpace(item.PriceLabel),
-			Billable:     item.Billable,
-		}
-	}
-	return overrides
-}
-
-func optionalIntValue(value *int) int {
-	if value == nil {
-		return 0
-	}
-	return *value
-}
-
-func toSubscriptionResponse(sub *domainbilling.Subscription) SubscriptionResponse {
-	return SubscriptionResponse{
-		ID:                   sub.ID,
-		UserID:               sub.UserID,
-		PlanID:               sub.PlanID,
-		PriceID:              sub.PriceID,
-		Status:               sub.Status,
-		StartAt:              sub.StartAt,
-		CurrentPeriodStartAt: sub.CurrentPeriodStartAt,
-		CurrentPeriodEndAt:   sub.CurrentPeriodEndAt,
-		CancelAtPeriodEnd:    sub.CancelAtPeriodEnd,
-		AutoRenew:            sub.AutoRenew,
-	}
-}
-
-func toSubscriptionEntitlementResponses(items []appbilling.SubscriptionEntitlementView) []SubscriptionEntitlementResponse {
-	results := make([]SubscriptionEntitlementResponse, 0, len(items))
-	for _, item := range items {
-		subscription := toSubscriptionResponse(&item.Subscription)
-		plan := toPlanListResponse([]appbilling.BillingPlanView{item.Plan})[0]
-		results = append(results, SubscriptionEntitlementResponse{
-			SubscriptionResponse: subscription,
-			Plan:                 plan,
-			IsCurrent:            item.IsCurrent,
-		})
-	}
-	return results
-}
-
-func toCheckoutResponse(item *domainbilling.PaymentOrder) CheckoutResponse {
-	if item == nil {
-		return CheckoutResponse{}
-	}
-	return CheckoutResponse{
-		OrderNo:            item.OrderNo,
-		OrderType:          item.OrderType,
-		Provider:           item.Provider,
-		Status:             item.Status,
-		CheckoutURL:        item.CheckoutURL,
-		ExternalCheckoutID: item.ExternalCheckoutID,
-		BaseAmountCents:    item.BaseAmountCents,
-		BaseCurrency:       item.BaseCurrency,
-		PayAmountCents:     item.PayAmountCents,
-		PayCurrency:        item.PayCurrency,
-		FXRate:             item.FXRate,
-		CreditNanousd:      item.CreditNanousd,
-		CreditUSD:          nanousdToUSD(item.CreditNanousd),
-		ExpiredAt:          item.ExpiredAt,
-	}
-}
 
 func toBillingAccountResponse(item *domainbilling.BillingAccount) BillingAccountResponse {
 	if item == nil {
@@ -868,100 +341,11 @@ func toBillingOverviewResponse(item *appbilling.BillingOverview) BillingOverview
 	if item == nil {
 		return BillingOverviewResponse{}
 	}
-	var plan *BillingPlanResponse
-	if item.Plan != nil {
-		planResponse := toPlanListResponse([]appbilling.BillingPlanView{*item.Plan})[0]
-		plan = &planResponse
-	}
 	return BillingOverviewResponse{
-		Mode:                     item.Mode,
-		Plan:                     plan,
-		PeriodStartAt:            item.PeriodStartAt,
-		PeriodEndAt:              item.PeriodEndAt,
-		PeriodCreditUSD:          nanousdToUSD(item.PeriodCreditNanousd),
-		PeriodCreditNanousd:      item.PeriodCreditNanousd,
-		PeriodUsedUSD:            nanousdToUSD(item.PeriodUsedNanousd),
-		PeriodUsedNanousd:        item.PeriodUsedNanousd,
-		PeriodRemainingUSD:       nanousdToUSD(item.PeriodRemainingNanousd),
-		PeriodRemainingNanousd:   item.PeriodRemainingNanousd,
-		Account:                  toBillingAccountViewResponse(item.Account),
-		TotalSpentUSD:            nanousdToUSD(item.TotalSpentNanousd),
-		TotalSpentNanousd:        item.TotalSpentNanousd,
-		SubscriptionEntitlements: toSubscriptionEntitlementResponses(item.SubscriptionEntitlements),
-	}
-}
-
-func toRedemptionCodeResponse(item appbilling.RedemptionCodeView) RedemptionCodeResponse {
-	remaining := (*int)(nil)
-	if item.MaxRedemptions != nil {
-		value := *item.MaxRedemptions - item.RedeemedCount
-		if value < 0 {
-			value = 0
-		}
-		remaining = &value
-	}
-	return RedemptionCodeResponse{
-		ID:                   item.ID,
-		Code:                 item.Code,
-		CodeHint:             item.CodeHint,
-		Mode:                 item.Mode,
-		RewardType:           item.RewardType,
-		CreditUSD:            nanousdToUSD(item.CreditNanousd),
-		CreditNanousd:        item.CreditNanousd,
-		PlanID:               item.PlanID,
-		DurationDays:         item.DurationDays,
-		MaxRedemptions:       item.MaxRedemptions,
-		PerUserLimit:         item.PerUserLimit,
-		RedeemedCount:        item.RedeemedCount,
-		RemainingRedemptions: remaining,
-		Status:               item.Status,
-		ExpiresAt:            item.ExpiresAt,
-		Description:          item.Description,
-		CreatedByUserID:      item.CreatedByUserID,
-		CreatedAt:            item.CreatedAt,
-		UpdatedAt:            item.UpdatedAt,
-	}
-}
-
-func toRedemptionCodeResponses(items []appbilling.RedemptionCodeView) []RedemptionCodeResponse {
-	results := make([]RedemptionCodeResponse, 0, len(items))
-	for _, item := range items {
-		results = append(results, toRedemptionCodeResponse(item))
-	}
-	return results
-}
-
-func toBatchDeleteRedemptionCodeResponse(data appbilling.BatchDeleteData) BatchDeleteRedemptionCodeDataResponse {
-	results := make([]BatchDeleteRedemptionCodeResultResponse, 0, len(data.Results))
-	for _, item := range data.Results {
-		results = append(results, BatchDeleteRedemptionCodeResultResponse{
-			ID:     item.ID,
-			Status: item.Status,
-			Error:  item.Error,
-		})
-	}
-	return BatchDeleteRedemptionCodeDataResponse{
-		Total:         data.Total,
-		SuccessCount:  data.SuccessCount,
-		NotFoundCount: data.NotFoundCount,
-		FailedCount:   data.FailedCount,
-		Results:       results,
-	}
-}
-
-func toRedemptionResponse(item appbilling.RedemptionApplyView) RedemptionResponse {
-	return RedemptionResponse{
-		ID:                   item.Redemption.ID,
-		CodeID:               item.Redemption.CodeID,
-		UserID:               item.Redemption.UserID,
-		Mode:                 item.Redemption.Mode,
-		RewardType:           item.Redemption.RewardType,
-		CreditUSD:            nanousdToUSD(item.Redemption.CreditNanousd),
-		CreditNanousd:        item.Redemption.CreditNanousd,
-		PlanID:               item.Redemption.PlanID,
-		SubscriptionID:       item.Redemption.SubscriptionID,
-		BalanceTransactionID: item.Redemption.BalanceTransactionID,
-		CreatedAt:            item.Redemption.CreatedAt,
+		Mode:              item.Mode,
+		Account:           toBillingAccountViewResponse(item.Account),
+		TotalSpentUSD:     nanousdToUSD(item.TotalSpentNanousd),
+		TotalSpentNanousd: item.TotalSpentNanousd,
 	}
 }
 
@@ -1186,30 +570,11 @@ func modelPricingInputFromRequest(req UpsertModelPricingRequest) appbilling.Mode
 	}
 }
 
-func planUpdateInputFromRequest(req UpdateBillingPlanRequest) appbilling.PlanUpdateInput {
-	return appbilling.PlanUpdateInput{
-		Name:                req.Name,
-		Description:         *req.Description,
-		PeriodCreditNanousd: usdToNanousd(*req.PeriodCreditUSD),
-		Currency:            req.Currency,
-		AmountCents:         usdToCents(*req.AmountUSD),
-		BillingInterval:     req.BillingInterval,
-		PermissionGroupID:   req.PermissionGroupID,
-	}
-}
-
 func usdToNanousd(value float64) int64 {
 	if value <= 0 {
 		return 0
 	}
 	return int64(math.Round(value * 1000000000))
-}
-
-func usdToCents(value float64) int64 {
-	if value <= 0 {
-		return 0
-	}
-	return int64(math.Round(value * 100))
 }
 
 func nanousdToUSD(value int64) float64 {

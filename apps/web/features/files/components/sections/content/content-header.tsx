@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, DatabaseZap, Download, ExternalLink, LoaderCircle, Trash2 } from "lucide-react";
+import { ChevronLeft, Download, ExternalLink, LoaderCircle, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { AnimatedText } from "@/components/ui/animated-text";
@@ -12,10 +12,8 @@ import { useAppLocale } from "@/i18n/app-i18n-provider";
 import { cn } from "@/lib/utils";
 import type { FileObjectDTO } from "@/shared/api/file-types";
 import {
-  canManuallyVectorizeFile,
   formatBytes,
   formatDateTime,
-  isVectorIndexOutdated,
   resolveFileExtension,
   resolveFileIcon,
   resolveFileProcessingBadge,
@@ -26,13 +24,10 @@ type ContentHeaderProps = {
   file: FileObjectDTO | null;
   preview: FilePreviewState;
   deleting: boolean;
-  vectorizing: boolean;
   onBack?: () => void;
   onOpen: () => void;
   onDownload: () => void;
   onDeleteRequest: (file: FileObjectDTO) => void;
-  onToggleRagOptOut: (fileID: string, current: boolean) => Promise<void>;
-  onVectorize: (fileID: string) => Promise<void>;
 };
 
 function HeaderActionButton({
@@ -84,13 +79,10 @@ export function ContentHeader({
   file,
   preview,
   deleting,
-  vectorizing,
   onBack,
   onOpen,
   onDownload,
   onDeleteRequest,
-  onToggleRagOptOut,
-  onVectorize,
 }: ContentHeaderProps) {
   const tCommon = useTranslations("common.actions");
   const t = useTranslations("files");
@@ -113,8 +105,6 @@ export function ContentHeader({
     processingErrorCode: file.processingErrorCode,
     processingErrorMessage: file.processingErrorMessage,
     extractStatus: file.extractStatus,
-    embedStatus: file.embedStatus,
-    embedError: file.embedError,
   }, (key, values) => tStatus(key, values));
 
   return (
@@ -172,37 +162,11 @@ export function ContentHeader({
             >
               {processingBadge.label}
             </span>
-            {file.embedStatus === "ready" ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => onToggleRagOptOut(file.fileID, file.ragOptOut)}
-                title={file.ragOptOut ? t("rag.disabledTitle") : t("rag.enabledTitle")}
-                className={cn(
-                  "h-auto rounded-md border-0 px-1.5 py-0.5 text-[10px] font-medium shadow-none",
-                  file.ragOptOut
-                    ? "bg-muted text-muted-foreground/70 hover:bg-muted/80 hover:text-muted-foreground"
-                    : "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary",
-                )}
-              >
-                <span>{file.ragOptOut ? t("rag.disabled") : t("rag.enabled")}</span>
-              </Button>
-            ) : null}
           </div>
         </div>
       </div>
 
       <div className="flex shrink-0 items-center gap-1">
-        {canManuallyVectorizeFile(file) ? (
-          <HeaderActionButton
-            label={t(isVectorIndexOutdated(file) ? "actions.updateIndex" : "actions.vectorize")}
-            onClick={() => void onVectorize(file.fileID)}
-            disabled={vectorizing}
-          >
-            {vectorizing ? <LoaderCircle className="size-3.5 animate-spin" strokeWidth={1.6} /> : <DatabaseZap className="size-3.5" strokeWidth={1.6} />}
-          </HeaderActionButton>
-        ) : null}
         <HeaderActionButton label={t("actions.open")} onClick={onOpen} disabled={!isReady}>
           <ExternalLink className="size-3.5" strokeWidth={1.6} />
         </HeaderActionButton>

@@ -139,16 +139,9 @@ type UpstreamView struct {
 	ConnectTimeoutMS     int
 	ReadTimeoutMS        int
 	StreamIdleTimeoutMS  int
-	CbFailureThreshold   int
-	CbModelThreshold     int
-	CbThresholdLogic     string
-	CbDurationMin        int
-	CbWindowMin          int
 	HeadersJSON          string
 	ModelsCount          int64
 	ActiveModelsCount    int64
-	CircuitOpen          bool
-	CircuitUntil         string
 	CreatedAt            string
 	UpdatedAt            string
 }
@@ -164,34 +157,30 @@ type UpstreamAPIKeyView struct {
 
 // ModelView 模型展示数据（内部传输，不携带序列化标记）。
 type ModelView struct {
-	ID                 uint
-	PlatformModelName  string
-	Vendor             string
-	VendorName         string
-	VendorIcon         string
-	DisplayGroupID     *uint
-	DisplayGroupName   string
-	DisplayGroupIcon   string
-	KindsJSON          string
-	Icon               string
-	CapabilitiesJSON   string
-	ContextWindow      int
-	SystemPrompt       string
-	AccessScope        string
-	Status             string
-	Description        string
-	CbPolicyMode       string
-	CbFailureThreshold int
-	CbDurationMin      int
-	CbWindowMin        int
-	SortOrder          int
-	SourceCount        int64
-	ActiveSourceCount  int64
-	ProtocolsJSON      string
-	UpstreamNamesJSON  string
-	Pricing            *appbilling.PublicModelPricing
-	CreatedAt          string
-	UpdatedAt          string
+	ID                uint
+	PlatformModelName string
+	Vendor            string
+	VendorName        string
+	VendorIcon        string
+	DisplayGroupID    *uint
+	DisplayGroupName  string
+	DisplayGroupIcon  string
+	KindsJSON         string
+	Icon              string
+	CapabilitiesJSON  string
+	ContextWindow     int
+	SystemPrompt      string
+	AccessScope       string
+	Status            string
+	Description       string
+	SortOrder         int
+	SourceCount       int64
+	ActiveSourceCount int64
+	ProtocolsJSON     string
+	UpstreamNamesJSON string
+	Pricing           *appbilling.PublicModelPricing
+	CreatedAt         string
+	UpdatedAt         string
 }
 
 // ModelVendorView 表示技术厂商目录展示数据。
@@ -265,12 +254,7 @@ type UpstreamModelView struct {
 	Priority               int
 	Weight                 int
 	Source                 string
-	CbFailureThreshold     int
-	CbDurationMin          int
-	CbWindowMin            int
 	HeadersJSON            string
-	CircuitOpen            bool
-	CircuitUntil           string
 	CreatedAt              string
 	UpdatedAt              string
 }
@@ -294,13 +278,7 @@ type ModelUpstreamSourceView struct {
 	Priority               int
 	Weight                 int
 	Source                 string
-	CbFailureThreshold     int
-	CbDurationMin          int
-	CbWindowMin            int
 	HeadersJSON            string
-	CircuitOpen            bool
-	CircuitUntil           string
-	CircuitScope           string
 	CreatedAt              string
 	UpdatedAt              string
 }
@@ -311,8 +289,6 @@ type UpstreamHealthView struct {
 	UpstreamName  string
 	Status        string
 	FailureCount  int64
-	CircuitOpen   bool
-	CircuitUntil  string
 	LastError     string
 	LastFailureAt string
 	LastSuccessAt string

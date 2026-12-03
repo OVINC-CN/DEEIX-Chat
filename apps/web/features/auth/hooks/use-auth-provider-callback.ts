@@ -1,3 +1,4 @@
+import { writeSessionSnapshot } from "@/shared/auth/session";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -10,8 +11,6 @@ import { normalizeAuthNextPath } from "@/shared/auth/local-path";
 import { clearProviderBridgeRequest, readProviderBridgeRequest } from "@/shared/auth/provider-bridge";
 import { resolveAccessToken } from "@/shared/auth/resolve-access-token";
 import { isRecord, readString } from "@/shared/lib/type-guards";
-import { resolveOAuthClientId } from "@/shared/platform/desktop-oauth";
-import { completeNativeSignIn } from "@/shared/platform/desktop-session";
 
 const PROVIDER_EMAIL_CONFLICT_ERROR_CODE = "auth.provider_email_conflict";
 const PROVIDER_EMAIL_CONFLICT_ACTION_SIGN_IN_THEN_BIND = "sign_in_then_bind";
@@ -78,7 +77,7 @@ export function useAuthProviderCallback() {
         setError(t("expiredSession"));
         return;
       }
-      const exchangeInput = { clientID: resolveOAuthClientId(), grant, codeVerifier: stored.verifier };
+      const exchangeInput = { clientID: "deeix-web", grant, codeVerifier: stored.verifier };
       const nextPath = normalizeAuthNextPath(stored.next);
       if (stored.intent === "bind") {
         void resolveAccessToken()
@@ -107,7 +106,7 @@ export function useAuthProviderCallback() {
             router.replace(`/login?next=${encodeURIComponent(nextPath)}`);
             return;
           }
-          void completeNativeSignIn(result);
+          writeSessionSnapshot({ accessToken: result.accessToken, sessionID: result.sessionID });
           router.replace(nextPath);
         })
         .catch((caught) => {

@@ -10,7 +10,7 @@ import (
 // 内部服务任务使用 follow 时，如果当前会话模型不支持该任务类型，会走这里兜底；
 // 兜底仍必须经过任务类型过滤和真实路由解析，避免把图片模型误用于文本任务。
 func (s *Service) ResolveDefaultRoute(ctx context.Context, input ResolveRouteInput) (*ResolvedRoute, error) {
-	models, err := s.ListActiveModels(ctx, 0)
+	models, err := s.ListActiveModels(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -38,7 +38,6 @@ func (s *Service) ResolveDefaultRoute(ctx context.Context, input ResolveRouteInp
 }
 
 // ModelSupportsTask 判断模型声明的能力是否包含指定任务类型。
-// 这里只校验静态目录能力，不读取路由健康或熔断状态。
 func ModelSupportsTask(kindsJSON string, taskType string) bool {
 	kinds := parseKinds(kindsJSON)
 	if len(kinds) == 0 {

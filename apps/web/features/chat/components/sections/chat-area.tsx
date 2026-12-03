@@ -29,12 +29,9 @@ import {
 import { ChatResponseOutlineRail } from "@/features/chat/components/sections/chat-response-outline-rail";
 import { ChatScreenshotSelectionBar } from "@/features/chat/components/sections/chat-screenshot-selection-bar";
 import { useChatMessageFeedback } from "@/features/chat/hooks/use-chat-message-feedback";
-import { useChatUIBlockStateBinding } from "@/features/chat/hooks/use-chat-ui-block-state";
 import type { OpenCodeArtifactInput } from "@/features/chat/model/chat-artifacts";
-import type { ChatUIBlockStateStore } from "@/features/chat/model/chat-ui-block-state-store";
 import { areChatAreaMessagesRenderEqual } from "@/features/chat/model/chat-message-render";
 import { MAX_SCREENSHOT_MESSAGES } from "@/features/chat/model/conversation-screenshot";
-import type { ChatRegenerateReasoningOptions } from "@/features/chat/model/chat-reasoning-effort";
 import type { ChatModelOption } from "@/features/chat/types/chat-runtime";
 import type { ChatAreaMessage, MessageAttachment, UserMessageEditMode } from "@/features/chat/types/messages";
 import { cn } from "@/lib/utils";
@@ -43,12 +40,9 @@ import { ConversationShareExportIconDropdown } from "@/entities/conversation";
 import { useCopyAction } from "@/shared/components/copy-action";
 import type { FileContentLoader } from "@/entities/file";
 import { StreamdownRender } from "@/shared/components/markdown/streamdown-render";
-import { messageUIBlocksText, useUIBlockRegistry } from "@/shared/components/markdown/ui-blocks";
-import { isUIBlockState } from "@/shared/components/markdown/ui-blocks/ui-block-state";
 import { PoweredByDeeix } from "@/shared/components/powered-by-deeix";
 import { useBranding } from "@/shared/config/branding-provider";
 import type { BillingDisplayCurrency } from "@/entities/billing";
-import type { ReasoningEffortLevel } from "@/entities/model";
 
 function LiveMessageFollower({ activeKey }: { activeKey: string }): null {
   const { scrollToEnd } = useMessageScroller();
@@ -64,30 +58,6 @@ function LiveMessageFollower({ activeKey }: { activeKey: string }): null {
   return null;
 }
 
-function CompactDivider({ summaryPreview }: { summaryPreview: string }) {
-  const t = useTranslations("chat.messages");
-  const [expanded, setExpanded] = React.useState(false);
-  return (
-    <div className="my-4 flex flex-col items-center gap-1">
-      <div className="flex w-full items-center gap-3">
-        <div className="h-px flex-1 bg-border/50" />
-        <button
-          type="button"
-          className="shrink-0 cursor-pointer text-[11px] text-muted-foreground/60 hover:text-muted-foreground"
-          onClick={() => setExpanded((v) => !v)}
-        >
-          {t("contextCompressed")}
-        </button>
-        <div className="h-px flex-1 bg-border/50" />
-      </div>
-      {expanded && summaryPreview ? (
-        <p className="max-w-lg text-center text-[11px] leading-relaxed text-muted-foreground/70">
-          {summaryPreview}
-        </p>
-      ) : null}
-    </div>
-  );
-}
 
 type ChatAreaProps = {
   title: string;
@@ -96,24 +66,17 @@ type ChatAreaProps = {
   messages: ChatAreaMessage[];
   messagesReadOnly?: boolean;
   persistMessageFeedback?: boolean;
-  // Interactive component state. Absent: blocks keep plain local state.
-  uiBlockState?: {
-    store: ChatUIBlockStateStore;
-    // Conversation the state is written to; null keeps it in memory only.
-    conversationPublicID: string | null;
-  };
   busy: boolean;
   messageContentRef: React.RefObject<HTMLDivElement | null>;
   onScroll: (event: React.UIEvent<HTMLDivElement>) => void;
   onRetryUserMessage: (message: ChatAreaMessage) => Promise<void> | void;
-  onRetryAssistantMessage: (message: ChatAreaMessage, reasoningEffort?: ReasoningEffortLevel) => Promise<void> | void;
+  onRetryAssistantMessage: (message: ChatAreaMessage) => Promise<void> | void;
   onContinueAssistantMessage?: (message: ChatAreaMessage) => Promise<void> | void;
   onEditAssistantMessage: (message: ChatAreaMessage, content: string) => Promise<boolean> | boolean;
   onEditUserMessage: (message: ChatAreaMessage, content: string, mode: UserMessageEditMode) => Promise<boolean> | boolean;
   onForkMessage?: (message: ChatAreaMessage) => Promise<void> | void;
   onDeleteMessage?: (message: ChatAreaMessage) => Promise<void> | void;
-  // Levels offered by "Regenerate with…" for the composer's model; null hides the submenu.
-  regenerateReasoning?: ChatRegenerateReasoningOptions | null;
+
   modelOptions: ChatModelOption[];
   selectedPlatformModelName: string;
   onModelChange: (platformModelName: string) => void;
@@ -123,14 +86,12 @@ type ChatAreaProps = {
   onExtendVideoAttachment?: (attachment: MessageAttachment, sourceModelName?: string) => void;
   onOpenCodeArtifact?: (message: ChatAreaMessage, artifact: OpenCodeArtifactInput) => void;
   // Opens an interactive block of the message in the side panel.
-  onOpenUIBlock?: (message: ChatAreaMessage, blockKey: string) => void;
   onCycleMessageBranch: (parentPublicID: string | null, direction: "previous" | "next") => void;
   onToggleStar?: () => void | Promise<void>;
   onRename?: (title: string) => void | Promise<void>;
   onAutoRename?: () => void | Promise<void>;
   labels?: string[];
   onUpdateLabels?: (labels: string[]) => void | Promise<void>;
-  projectMenu?: React.ComponentProps<typeof ChatLabel>["projectMenu"];
   onShare?: () => void;
   shareActive?: boolean;
   onExport?: () => void | Promise<void>;
@@ -145,7 +106,6 @@ type ChatAreaProps = {
   showBillingCost?: boolean;
   showProcessTrace?: boolean;
   billingDisplayCurrency?: BillingDisplayCurrency;
-  billingDisplayUsdToCnyRate?: number | null;
   splitRightInset?: boolean;
   contentWidthClassName?: string;
   onScreenshotLatest?: () => void;
@@ -277,8 +237,6 @@ function useStableEvent<Args extends unknown[], Return>(callback: (...args: Args
 
 const ChatMessageRow = React.memo(function ChatMessageRow({
   item,
-  uiBlockStateStore,
-  uiBlockStateConversationID,
   busy,
   readOnly,
   reaction,
@@ -289,7 +247,6 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
   onEditUserMessage,
   onForkMessage,
   onDeleteMessage,
-  regenerateReasoning = null,
   modelOptions,
   selectedPlatformModelName,
   onModelChange,
@@ -300,7 +257,6 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
   onCycleMessageBranch,
   onReactAssistantMessage,
   onOpenCodeArtifact,
-  onOpenUIBlock,
   markdownRender,
   autoExpandThinking,
   autoExpandToolCalls,
@@ -311,27 +267,23 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
   showBillingCost,
   showProcessTrace,
   billingDisplayCurrency,
-  billingDisplayUsdToCnyRate,
   contentWidthClassName,
   screenshotMetaAlign,
   screenshotMetaModelName,
   screenshotMetaTimestamp,
 }: {
   item: ChatAreaMessage;
-  uiBlockStateStore?: ChatUIBlockStateStore;
-  uiBlockStateConversationID: string | null;
   busy: boolean;
   readOnly: boolean;
   reaction: AssistantReaction;
   onRetryUserMessage: (message: ChatAreaMessage) => Promise<void> | void;
-  onRetryAssistantMessage: (message: ChatAreaMessage, reasoningEffort?: ReasoningEffortLevel) => Promise<void> | void;
+  onRetryAssistantMessage: (message: ChatAreaMessage) => Promise<void> | void;
   onContinueAssistantMessage?: (message: ChatAreaMessage) => Promise<void> | void;
   onEditAssistantMessage: (message: ChatAreaMessage, content: string) => Promise<boolean> | boolean;
   onEditUserMessage: (message: ChatAreaMessage, content: string, mode: UserMessageEditMode) => Promise<boolean> | boolean;
   onForkMessage?: (message: ChatAreaMessage) => Promise<void> | void;
   onDeleteMessage?: (message: ChatAreaMessage) => Promise<void> | void;
-  // Levels offered by "Regenerate with…" for the composer's model; null hides the submenu.
-  regenerateReasoning?: ChatRegenerateReasoningOptions | null;
+
   modelOptions: ChatModelOption[];
   selectedPlatformModelName: string;
   onModelChange: (platformModelName: string) => void;
@@ -342,7 +294,6 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
   onCycleMessageBranch: (parentPublicID: string | null, direction: "previous" | "next") => void;
   onReactAssistantMessage: (publicID: string, reaction: AssistantReaction) => void;
   onOpenCodeArtifact?: (message: ChatAreaMessage, artifact: OpenCodeArtifactInput) => void;
-  onOpenUIBlock?: (message: ChatAreaMessage, blockKey: string) => void;
   markdownRender: boolean;
   autoExpandThinking: boolean;
   autoExpandToolCalls: boolean;
@@ -353,7 +304,6 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
   showBillingCost: boolean;
   showProcessTrace: boolean;
   billingDisplayCurrency: BillingDisplayCurrency;
-  billingDisplayUsdToCnyRate: number | null;
   contentWidthClassName: string;
   screenshotMetaAlign: "start" | "end";
   screenshotMetaModelName: string;
@@ -377,17 +327,14 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
   });
   const isUser = item.role === "user";
   const isAssistant = item.role === "assistant";
-  // Read-only rows (screenshots of a shared view) keep block changes local.
-  const uiBlockStateBinding = useChatUIBlockStateBinding(uiBlockStateStore, item, uiBlockStateConversationID, !readOnly);
   const artifactActions = React.useMemo(
     () =>
       isAssistant && onOpenCodeArtifact
         ? {
             onOpenCodeArtifact: (artifact: OpenCodeArtifactInput) => onOpenCodeArtifact(item, artifact),
-            onOpenUIBlock: onOpenUIBlock ? (blockKey: string) => onOpenUIBlock(item, blockKey) : undefined,
           }
         : undefined,
-    [isAssistant, item, onOpenCodeArtifact, onOpenUIBlock],
+    [isAssistant, item, onOpenCodeArtifact],
   );
   const sourceSupportsVideoExtension = React.useMemo(
     () =>
@@ -403,18 +350,9 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
   );
 
   const copyKey = item.publicID || item.key;
-  const uiBlockRegistry = useUIBlockRegistry();
-  // Interactive blocks are copied as readable text in their current state, not
-  // as block source: the copy is for pasting where blocks do not render.
   const onCopy = React.useCallback(async () => {
-    const text = isUser
-      ? item.content
-      : messageUIBlocksText(item.content, uiBlockRegistry, (blockKey) => {
-          const saved = uiBlockStateBinding ? uiBlockStateBinding.read(blockKey) : item.uiState?.[blockKey];
-          return isUIBlockState(saved) ? saved : undefined;
-        });
-    await copy(text, { key: copyKey });
-  }, [copy, copyKey, isUser, item.content, item.uiState, uiBlockRegistry, uiBlockStateBinding]);
+    await copy(item.content, { key: copyKey });
+  }, [copy, copyKey, item.content]);
 
   if (isUser) {
     return (
@@ -444,7 +382,6 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
         busy={busy}
         reaction={reaction}
         onRetryAssistantMessage={onRetryAssistantMessage}
-        regenerateReasoning={regenerateReasoning}
         onContinueAssistantMessage={onContinueAssistantMessage}
         onEditAssistantMessage={onEditAssistantMessage}
         onForkMessage={onForkMessage}
@@ -459,7 +396,6 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
           sourceSupportsVideoExtension ? onExtendVideoAttachment : undefined
         }
         artifactActions={artifactActions}
-        uiBlockState={uiBlockStateBinding}
         markdownRender={markdownRender}
         autoExpandThinking={autoExpandThinking}
         autoExpandToolCalls={autoExpandToolCalls}
@@ -470,7 +406,6 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
         showBillingCost={showBillingCost}
         showProcessTrace={showProcessTrace}
         billingDisplayCurrency={billingDisplayCurrency}
-        billingDisplayUsdToCnyRate={billingDisplayUsdToCnyRate}
         readOnly={readOnly}
         contentWidthClassName={contentWidthClassName}
         screenshotMeta={screenshotMeta}
@@ -494,8 +429,6 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
 }, (previous, next) => (
   previous.busy === next.busy &&
   previous.readOnly === next.readOnly &&
-  previous.uiBlockStateStore === next.uiBlockStateStore &&
-  previous.uiBlockStateConversationID === next.uiBlockStateConversationID &&
   previous.reaction === next.reaction &&
   previous.markdownRender === next.markdownRender &&
   previous.autoExpandThinking === next.autoExpandThinking &&
@@ -507,13 +440,11 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
   previous.showBillingCost === next.showBillingCost &&
   previous.showProcessTrace === next.showProcessTrace &&
   previous.billingDisplayCurrency === next.billingDisplayCurrency &&
-  previous.billingDisplayUsdToCnyRate === next.billingDisplayUsdToCnyRate &&
   previous.contentWidthClassName === next.contentWidthClassName &&
   previous.screenshotMetaAlign === next.screenshotMetaAlign &&
   previous.screenshotMetaModelName === next.screenshotMetaModelName &&
   previous.screenshotMetaTimestamp === next.screenshotMetaTimestamp &&
   previous.modelOptions === next.modelOptions &&
-  previous.regenerateReasoning === next.regenerateReasoning &&
   previous.selectedPlatformModelName === next.selectedPlatformModelName &&
   previous.onModelChange === next.onModelChange &&
   previous.onModelCatalogRefresh === next.onModelCatalogRefresh &&
@@ -521,7 +452,6 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
   previous.onEditImageAttachment === next.onEditImageAttachment &&
   previous.onExtendVideoAttachment === next.onExtendVideoAttachment &&
   previous.onOpenCodeArtifact === next.onOpenCodeArtifact &&
-  previous.onOpenUIBlock === next.onOpenUIBlock &&
   areChatAreaMessagesRenderEqual(previous.item, next.item)
 ));
 
@@ -532,7 +462,6 @@ export function ChatArea({
   messages,
   messagesReadOnly = false,
   persistMessageFeedback = true,
-  uiBlockState,
   busy,
   messageContentRef,
   onScroll,
@@ -543,7 +472,6 @@ export function ChatArea({
   onEditUserMessage,
   onForkMessage,
   onDeleteMessage,
-  regenerateReasoning = null,
   modelOptions,
   selectedPlatformModelName,
   onModelChange,
@@ -552,14 +480,12 @@ export function ChatArea({
   onEditImageAttachment,
   onExtendVideoAttachment,
   onOpenCodeArtifact,
-  onOpenUIBlock,
   onCycleMessageBranch,
   onToggleStar,
   onRename,
   onAutoRename,
   labels,
   onUpdateLabels,
-  projectMenu,
   onShare,
   shareActive = false,
   onExport,
@@ -574,7 +500,6 @@ export function ChatArea({
   showBillingCost = false,
   showProcessTrace = true,
   billingDisplayCurrency = "USD",
-  billingDisplayUsdToCnyRate = null,
   splitRightInset = false,
   contentWidthClassName = "max-w-[1080px]",
   onScreenshotLatest,
@@ -655,7 +580,6 @@ export function ChatArea({
             onAutoRename={canOperateConversation ? onAutoRename : undefined}
             labels={labels}
             onUpdateLabels={canOperateConversation ? onUpdateLabels : undefined}
-            projectMenu={canOperateConversation ? projectMenu : undefined}
             onShare={canOperateConversation ? onShare : undefined}
             shareActive={shareActive}
             onExport={canOperateConversation ? onExport : undefined}
@@ -733,8 +657,6 @@ export function ChatArea({
                   const row = (
                     <ChatMessageRow
                       item={item}
-                      uiBlockStateStore={uiBlockState?.store}
-                      uiBlockStateConversationID={uiBlockState?.conversationPublicID ?? null}
                       busy={busy}
                       readOnly={messagesReadOnly}
                       reaction={getReaction(item)}
@@ -745,7 +667,6 @@ export function ChatArea({
                       onEditUserMessage={stableOnEditUserMessage}
                       onForkMessage={onForkMessage ? stableOnForkMessage : undefined}
                       onDeleteMessage={onDeleteMessage ? stableOnDeleteMessage : undefined}
-                      regenerateReasoning={regenerateReasoning}
                       modelOptions={modelOptions}
                       selectedPlatformModelName={selectedPlatformModelName}
                       onModelChange={stableOnModelChange}
@@ -756,7 +677,6 @@ export function ChatArea({
                       onCycleMessageBranch={stableOnCycleMessageBranch}
                       onReactAssistantMessage={stableOnReactAssistantMessage}
                       onOpenCodeArtifact={onOpenCodeArtifact}
-                      onOpenUIBlock={onOpenUIBlock}
                       markdownRender={markdownRender}
                       autoExpandThinking={autoExpandThinking}
                       autoExpandToolCalls={autoExpandToolCalls}
@@ -767,7 +687,6 @@ export function ChatArea({
                       showBillingCost={showBillingCost}
                       showProcessTrace={showProcessTrace}
                       billingDisplayCurrency={billingDisplayCurrency}
-                      billingDisplayUsdToCnyRate={billingDisplayUsdToCnyRate}
                       contentWidthClassName={contentWidthClassName}
                       screenshotMetaAlign={item.role === "user" ? "end" : "start"}
                       screenshotMetaModelName={item.role === "assistant" ? item.platformModelName?.trim() || "" : ""}
@@ -822,10 +741,6 @@ export function ChatArea({
                     row
                   );
 
-                  const compactDivider = item.compactDone ? (
-                    <CompactDivider summaryPreview={item.compactDone.summary_preview} />
-                  ) : null;
-
                   return (
                     <MessageScrollerItem
                       key={item.key}
@@ -836,10 +751,7 @@ export function ChatArea({
                       data-chat-message-role={item.role}
                       data-message-public-id={publicID || undefined}
                     >
-                      <div>
-                        {compactDivider}
-                        {rowContent}
-                      </div>
+                      {rowContent}
                     </MessageScrollerItem>
                   );
                 })}

@@ -34,12 +34,8 @@ export {
   resolveFilePreviewKind,
 } from "@/entities/file/lib/file-display";
 export {
-  canManuallyVectorizeFile,
   isFileProcessing,
-  isVectorIndexOutdated,
-  resolveEmbedStatusLabel,
   resolveExtractStatusLabel,
   resolveFileProcessingBadge,
   resolveFileProcessingToneClass,
-  resolveFileRetrievalBadge,
 } from "@/entities/file/lib/file-processing";

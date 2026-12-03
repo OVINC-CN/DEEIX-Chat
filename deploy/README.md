@@ -5,18 +5,12 @@ server as-is; the application source is not required.
 
 ```
 deploy/
-├── docker-compose.yml            Default: app only, external PostgreSQL + Redis
-├── docker-compose.sqlite.yml     Lightweight: app only, SQLite + in-memory cache
-├── docker-compose.full.yml       Full: app + PostgreSQL + Redis containers
+├── docker-compose.yml            Default: app only, external MySQL + Redis
+├── docker-compose.full.yml       Full: app + MySQL + Redis containers
 ├── config.example.yaml           Template for the default profile (also used for local development)
-├── config.sqlite.example.yaml    Template for the lightweight profile
 ├── config.full.example.yaml      Template for the full profile
 ├── services/                     Optional document extraction / OCR services
-└── windows/                      Desktop client rollout on managed Windows (MSI, portable, Group Policy)
 ```
-
-Rolling out the desktop client to managed Windows machines is covered separately in
-[`windows/README.md`](windows/README.md).
 
 ## Run
 
@@ -24,15 +18,15 @@ Pick one profile, copy its template to `config.yaml` **in this directory**, then
 
 ```bash
 cd deploy
-cp config.sqlite.example.yaml config.yaml
-docker compose -f docker-compose.sqlite.yml up -d
+cp config.full.example.yaml config.yaml
+docker compose -f docker-compose.full.yml up -d
 ```
 
 Every compose file mounts `./config.yaml` (relative to this directory) to `/app/config.yaml`.
 `deploy/config.yaml` is git-ignored and excluded from the image build context.
 
 The full guide, including profile trade-offs, persistence paths and optional services, is in the
-[root README](../README.md#docker-deployment).
+[deployment guide](../docs/README.zh-CN.md).
 
 ## Build a local image
 

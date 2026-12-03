@@ -36,10 +36,6 @@ export type NativeToolDefinition = {
   description: string;
   payload: Record<string, unknown>;
   defaultEnabled: boolean;
-  billable: boolean;
-  billingUnit: string;
-  priceNanousd: number;
-  priceLabel: string;
   riskLevel: string;
   usageAliases: string[];
 };

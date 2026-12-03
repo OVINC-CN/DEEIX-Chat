@@ -1,5 +1,4 @@
 import { FEATURE_DISABLED_ERROR_CODE, resolveApiBaseUrl } from "@deeix/core";
-import { CLIENT_PLATFORM_HEADER, resolveClientPlatform } from "@/shared/platform";
 import type { ApiEnvelope } from "@/shared/api/common-types";
 import { isRecord, readString } from "@/shared/lib/type-guards";
 
@@ -101,28 +100,12 @@ export function registerFeatureDisabledListener(listener: () => void): void {
   featureDisabledListener = listener;
 }
 
-// Runtime API base URL source, registered by the platform layer. On desktop the
-// server address is persisted by the Rust shell and read through shared/platform
-// (server-address.ts). Read on every request so a change takes effect immediately;
-// http-client itself stays free of platform concerns.
-let runtimeApiBaseURLResolver: (() => string) | null = null;
-
-export function registerRuntimeApiBaseURLResolver(resolver: () => string): void {
-  runtimeApiBaseURLResolver = resolver;
-}
-
-// resolveConfiguredApiBaseURL returns the explicit config (runtime override first, then build-time variable), or empty if unset.
 export function resolveConfiguredApiBaseURL(): string {
-  return resolveApiBaseUrl({
-    runtimeOverride: runtimeApiBaseURLResolver?.(),
-    configured: process.env.NEXT_PUBLIC_API_BASE_URL,
-  });
+  return resolveApiBaseUrl({ configured: process.env.NEXT_PUBLIC_API_BASE_URL });
 }
 
-// resolveApiBaseURL falls back to the current page origin when not explicitly configured (:8080 in local development).
 export function resolveApiBaseURL(): string {
   return resolveApiBaseUrl({
-    runtimeOverride: runtimeApiBaseURLResolver?.(),
     configured: process.env.NEXT_PUBLIC_API_BASE_URL,
     location: typeof window === "undefined" ? null : window.location,
   });
@@ -132,18 +115,10 @@ export function pathParam(value: string | number): string {
   return encodeURIComponent(String(value));
 }
 
-// Client platform header. Native clients use it so the backend delivers the
-// refresh token in the response body instead of a SameSite cookie.
-function applyClientPlatformHeader(headers: Record<string, string>): void {
-  const platform = resolveClientPlatform();
-  if (platform) {
-    headers[CLIENT_PLATFORM_HEADER] = platform;
-  }
-}
+
 
 function buildRequestInit(options: ApiRequestOptions): RequestInit {
   const headers: Record<string, string> = { ...(options.headers || {}) };
-  applyClientPlatformHeader(headers);
   if (options.accessToken) {
     headers.Authorization = `Bearer ${options.accessToken}`;
   }

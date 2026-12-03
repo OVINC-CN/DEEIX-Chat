@@ -1,32 +1,26 @@
 "use client";
 
-import { Check, ChevronLeft, ChevronRight, Ellipsis, Lock, Minus, Pin, Plus, Settings2 } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Ellipsis, Minus, Plus, Settings2 } from "lucide-react";
 import { useMessages, useTranslations } from "next-intl";
 import * as React from "react";
 
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Slider } from "@/components/ui/slider";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   type ChatModelControlSelections,
   isControlChanged,
   resolveControlValue,
 } from "@/features/chat/model/chat-model-controls";
-import {
-  type ComposerControlItem,
-  type ModelControlPlacements,
-  nextModelControlPlacements,
-  splitComposerControlItems,
-} from "@/features/chat/model/chat-model-control-placements";
 import type { NativeToolVisualOption } from "@/features/chat/model/chat-native-tools";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { useChatPopoverAlignOffset } from "@/features/chat/hooks/use-chat-popover-align-offset";
 import { cn } from "@/lib/utils";
 import {
+  isEditableModelControl,
   isReasoningEffortLevel,
   localizedNativeToolText,
-  MAX_PINNED_MODEL_CONTROLS,
   MODEL_CONTROL_REASONING_AUTO,
   MODEL_CONTROL_TOGGLE_OFF,
   MODEL_CONTROL_TOGGLE_ON,
@@ -38,19 +32,13 @@ import {
   resolveNativeToolIcon,
 } from "@/entities/model";
 
-// Same trigger and panel styling as the other composer popovers (tools, knowledge bases, output).
-const TRIGGER_CLASSNAME = "size-7 rounded-md text-muted-foreground hover:text-foreground sm:size-8";
-const TRIGGER_ACTIVE_CLASSNAME = "bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary";
 const PANEL_CLASSNAME = "flex max-h-[var(--radix-popover-content-available-height)] flex-col p-1.5";
 // Full-row option button (inside second-level panels) and the trailing "advanced" entry.
 const OPTION_ROW_CLASSNAME =
   "flex h-7 w-full items-center gap-1.5 rounded-md px-1.5 text-left text-foreground/80 outline-none transition-colors hover:bg-accent hover:text-accent-foreground data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground disabled:pointer-events-none disabled:opacity-45";
-// Parent-list row: the whole row is the control, so the pin button sits next to it, not inside.
 const ROW_CONTAINER_CLASSNAME =
   "flex h-7 w-full items-center gap-1 rounded-md pr-1 pl-1.5 text-foreground/80 transition-colors hover:bg-accent hover:text-accent-foreground";
 const ROW_MAIN_CLASSNAME = "flex min-w-0 flex-1 items-center gap-1.5 text-left outline-none disabled:cursor-not-allowed disabled:opacity-60";
-const PIN_BUTTON_CLASSNAME =
-  "inline-flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground/60 outline-none transition-colors hover:text-foreground focus-visible:text-foreground disabled:pointer-events-none disabled:opacity-30";
 const HEADER_CLASSNAME = "flex h-7 shrink-0 items-center justify-between gap-3 px-2 text-[11px] font-medium text-foreground/70";
 const HEADER_BACK_CLASSNAME =
   "-ml-1.5 flex h-7 min-w-0 items-center gap-0.5 rounded-md px-0.5 text-[11px] font-medium text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground";
@@ -59,23 +47,21 @@ const HEADER_ACTION_CLASSNAME =
 
 // Composer controls: the administrator's model controls plus provider-native tool toggles.
 type ComposerItem =
-  | (ComposerControlItem & { source: "control"; control: ModelControl; label: string })
-  | (ComposerControlItem & { source: "tool"; tool: NativeToolVisualOption; label: string; description: string });
+  | ({ id: string; source: "control"; control: ModelControl; label: string })
+  | ({ id: string; source: "tool"; tool: NativeToolVisualOption; label: string; description: string });
 
 export type ChatModelControlsProps = {
   controls: ModelControl[];
   selections: ChatModelControlSelections;
   nativeTools: NativeToolVisualOption[];
   isNativeToolEnabled: (tool: NativeToolVisualOption) => boolean;
-  placements: ModelControlPlacements;
   disabled: boolean;
   placementPreference: "top" | "bottom";
   onControlChange: (controlID: string, value: ModelControlValue | null) => void;
   onNativeToolChange: (tool: NativeToolVisualOption, enabled: boolean) => void;
-  onPlacementsChange: (placements: ModelControlPlacements) => void;
   // Entry at the bottom of the popover that opens the parameter dialog (raw JSON).
   advancedOptions?: { label: string; onOpen: () => void };
-  // Popover title and trigger tooltip; chat wording by default, media tasks name their own.
+  // Popover title and trigger label; chat wording by default, media tasks name their own.
   labels?: { title: string; more: string };
 };
 
@@ -121,23 +107,15 @@ function stopPopoverPropagation() {
   };
 }
 
-/**
- * Pinned controls as icon buttons (at most MAX_PINNED_MODEL_CONTROLS) plus a "…" popover listing every
- * control. Controls that take a value (select, number) open a second-level panel; toggles and
- * provider tools are switched by clicking the row. Each row carries its own pin button. Values are
- * validated and remembered by the caller.
- */
 export function ChatModelControls({
   controls,
   selections,
   nativeTools,
   isNativeToolEnabled,
-  placements,
   disabled,
   placementPreference,
   onControlChange,
   onNativeToolChange,
-  onPlacementsChange,
   advancedOptions,
   labels,
 }: ChatModelControlsProps) {
@@ -158,39 +136,23 @@ export function ChatModelControls({
     return tOptionLabels.has(key) ? tOptionLabels(key) : control.id;
   }, [tOptionLabels, tReasoning]);
 
+  const editableControls = React.useMemo(() => controls.filter(isEditableModelControl), [controls]);
   const items = React.useMemo<ComposerItem[]>(() => [
-    ...controls.map((control): ComposerItem => ({
+    ...editableControls.map((control): ComposerItem => ({
       id: control.id,
-      defaultPlacement: control.placement,
-      pinnable: true,
       source: "control",
       control,
       label: controlLabel(control),
     })),
     ...nativeTools.map((tool): ComposerItem => ({
       id: nativeToolItemID(tool),
-      defaultPlacement: "menu",
-      pinnable: true,
       source: "tool",
       tool,
       label: localizedNativeToolText(messages, "nativeToolLabels", tool.primary.toolKey)
         || tool.primary.label || tool.primary.type || tool.primary.toolKey,
       description: localizedNativeToolText(messages, "nativeToolDescriptions", tool.primary.toolKey) || tool.primary.description,
     })),
-  ], [controlLabel, controls, messages, nativeTools]);
-  const { toolbar } = React.useMemo(() => splitComposerControlItems(items, placements), [items, placements]);
-  const toolbarIDs = React.useMemo(() => new Set(toolbar.map((item) => item.id)), [toolbar]);
-
-  // Unpinned controls first, pinned ones collected at the bottom (a filled pin marks them).
-  const { unpinnedItems, pinnedItems } = React.useMemo(() => {
-    const pinned: ComposerItem[] = [];
-    const unpinned: ComposerItem[] = [];
-    for (const item of items) {
-      (toolbarIDs.has(item.id) ? pinned : unpinned).push(item);
-    }
-    return { unpinnedItems: unpinned, pinnedItems: pinned };
-  }, [items, toolbarIDs]);
-
+  ], [controlLabel, editableControls, messages, nativeTools]);
   const valueLabel = React.useCallback((control: ModelControl, value: ModelControlValue | null) => {
     if (value === null) return t("unset");
     if (control.type === "number") return String(value);
@@ -212,55 +174,14 @@ export function ChatModelControls({
 
   const [moreOpen, setMoreOpen] = React.useState(false);
   const moreTooltip = useMenuTriggerTooltip(moreOpen);
-  const moreShift = useChatPopoverAlignOffset("end");
+  const moreShift = useChatPopoverAlignOffset("start");
   // Phones have no room for a side panel: a value row swaps the list for its options, like the model picker.
   const isMobile = useIsMobile();
   const [drillID, setDrillID] = React.useState<string | null>(null);
 
-  const togglePin = React.useCallback((item: ComposerItem) => {
-    const next = nextModelControlPlacements(items, placements, item, !toolbarIDs.has(item.id));
-    if (next) onPlacementsChange(next);
-  }, [items, onPlacementsChange, placements, toolbarIDs]);
-
-  const changedControls = controls.filter((control) => isControlChanged(control, selections));
+  const changedControls = editableControls.filter((control) => isControlChanged(control, selections));
   const drillTarget = isMobile ? items.find((item) => item.id === drillID) : undefined;
   const drillItem = drillTarget?.source === "control" && drillTarget.control.type !== "toggle" ? drillTarget : null;
-  const pinnedCount = toolbar.length;
-
-  const itemTooltip = (item: ComposerItem) => {
-    if (item.source === "tool") return item.label;
-    const value = resolveControlValue(item.control, selections);
-    return item.control.locked
-      ? t("lockedTooltip", { label: item.label, value: valueLabel(item.control, value) })
-      : t("valueTooltip", { label: item.label, value: valueLabel(item.control, value) });
-  };
-
-  // Trailing pin button: one click to pin or unpin; disabled once the pin limit is reached.
-  const renderPinButton = (item: ComposerItem) => {
-    if (!item.pinnable) {
-      return null;
-    }
-    const pinned = toolbarIDs.has(item.id);
-    const full = !pinned && pinnedCount >= MAX_PINNED_MODEL_CONTROLS;
-    const label = full ? t("pinLimit", { max: MAX_PINNED_MODEL_CONTROLS }) : pinned ? t("unpin") : t("pin");
-    return (
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            className={cn(PIN_BUTTON_CLASSNAME, pinned && "text-primary hover:text-primary")}
-            disabled={full}
-            aria-label={label}
-            aria-pressed={pinned}
-            onClick={() => togglePin(item)}
-          >
-            <Pin className={cn("size-3", pinned && "fill-current")} strokeWidth={1.8} />
-          </button>
-        </TooltipTrigger>
-        <TooltipContent side="left" className="text-xs">{label}</TooltipContent>
-      </Tooltip>
-    );
-  };
 
   const renderOptionRows = (control: ModelControl, close: () => void) => {
     const value = resolveControlValue(control, selections);
@@ -301,19 +222,15 @@ export function ChatModelControls({
       <button
         type="button"
         className={ROW_MAIN_CLASSNAME}
-        disabled={disabled || control.locked}
+        disabled={disabled}
         title={control.description || undefined}
-        aria-label={itemTooltip(item)}
+        aria-label={t("valueTooltip", { label: item.label, value: valueLabel(control, value) })}
         onClick={isMobile ? () => setDrillID(item.id) : undefined}
       >
         <Icon className={cn("size-3.5 shrink-0", active ? "text-primary" : "text-muted-foreground")} strokeWidth={1.6} />
         <span className="min-w-0 flex-1 truncate text-xs font-medium text-current">{item.label}</span>
         <span className="max-w-24 shrink-0 truncate text-[11px] text-muted-foreground">{valueLabel(control, value)}</span>
-        {control.locked ? (
-          <Lock className="size-3 shrink-0 text-muted-foreground" strokeWidth={1.6} />
-        ) : (
-          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.6} />
-        )}
+        <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.6} />
       </button>
     );
     return (
@@ -321,7 +238,6 @@ export function ChatModelControls({
         {isMobile ? row : (
           <ChatModelControlSubmenu header={item.label} trigger={row} renderContent={(close) => renderOptionRows(control, close)} />
         )}
-        {renderPinButton(item)}
       </div>
     );
   };
@@ -332,7 +248,6 @@ export function ChatModelControls({
     const Icon = isTool ? resolveNativeToolIcon(item.tool.primary.type) : resolveModelControlIcon(item.control);
     const active = isItemActive(item);
     const checked = isTool ? active : resolveControlValue(item.control, selections) === MODEL_CONTROL_TOGGLE_ON;
-    const locked = !isTool && item.control.locked;
     const description = isTool ? item.description : item.control.description;
     const toggle = () => {
       if (isTool) {
@@ -348,15 +263,14 @@ export function ChatModelControls({
           role="switch"
           aria-checked={checked}
           aria-label={item.label}
-          disabled={disabled || locked}
+          disabled={disabled}
           className={ROW_MAIN_CLASSNAME}
           onClick={toggle}
         >
           <Icon className={cn("size-3.5 shrink-0", active ? "text-primary" : "text-muted-foreground")} strokeWidth={1.6} />
           <span className="min-w-0 flex-1 truncate text-xs font-medium text-current">{item.label}</span>
-          {locked ? <Lock className="size-3 shrink-0 text-muted-foreground" strokeWidth={1.6} /> : <SwitchIndicator checked={checked} />}
+          <SwitchIndicator checked={checked} />
         </button>
-        {renderPinButton(item)}
       </div>
     );
   };
@@ -364,153 +278,98 @@ export function ChatModelControls({
   const renderMenuItem = (item: ComposerItem) =>
     item.source === "control" && item.control.type !== "toggle" ? renderValueRow(item) : renderToggleRow(item);
 
-  const renderToolbarItem = (item: ComposerItem) => {
-    const Icon = item.source === "tool" ? resolveNativeToolIcon(item.tool.primary.type) : resolveModelControlIcon(item.control);
-    const active = isItemActive(item);
-    const locked = item.source === "control" && item.control.locked;
-    const button = (
-      <InputGroupButton
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        className={cn(TRIGGER_CLASSNAME, active && TRIGGER_ACTIVE_CLASSNAME)}
-        disabled={disabled || locked}
-        aria-label={itemTooltip(item)}
-        aria-pressed={item.source === "tool" || item.control.type === "toggle" ? active : undefined}
-        onClick={item.source === "tool"
-          ? () => onNativeToolChange(item.tool, !active)
-          : item.control.type === "toggle"
-            ? () => onControlChange(item.control.id, active ? MODEL_CONTROL_TOGGLE_OFF : MODEL_CONTROL_TOGGLE_ON)
-            : undefined}
-      >
-        <Icon className="size-4" strokeWidth={1.6} />
-      </InputGroupButton>
-    );
-    if (item.source === "tool" || item.control.type === "toggle" || locked) {
-      return (
-        <Tooltip key={item.id}>
-          <TooltipTrigger asChild>{button}</TooltipTrigger>
-          <TooltipContent side="top" className="text-xs">{itemTooltip(item)}</TooltipContent>
-        </Tooltip>
-      );
-    }
-    const { control } = item;
-    return (
-      <ChatModelControlSubmenu
-        key={item.id}
-        header={item.label}
-        tooltip={itemTooltip(item)}
-        side={placementPreference}
-        align="end"
-        avoidCollisions={false}
-        trigger={button}
-        renderContent={(close) => renderOptionRows(control, close)}
-      />
-    );
-  };
+  if (!items.length && !advancedOptions) return null;
 
   return (
-    <>
-      {toolbar.map((item, index) => (
-        // Keep the composer compact on phones: only the first two pinned items stay visible there.
-        <span key={item.id} className={cn("contents", index >= 2 && "max-sm:hidden")}>
-          {renderToolbarItem(item)}
-        </span>
-      ))}
-      <Popover
-        open={moreOpen}
-        onOpenChange={(next) => {
-          // Reset on open, not on close, so the list does not flash back during the closing fade.
-          if (next) setDrillID(null);
-          setMoreOpen(next);
-        }}
+    <Popover
+      open={moreOpen}
+      onOpenChange={(next) => {
+        // Reset on open, not on close, so the list does not flash back during the closing fade.
+        if (next) setDrillID(null);
+        setMoreOpen(next);
+      }}
+    >
+      <Tooltip {...moreTooltip.tooltipProps}>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <InputGroupButton
+              ref={moreShift.triggerRef}
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="size-7 shrink-0 rounded-md text-muted-foreground hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground sm:size-8"
+              disabled={disabled}
+              aria-label={moreLabel}
+              {...moreTooltip.triggerProps}
+            >
+              <Ellipsis className="size-4" strokeWidth={1.6} />
+            </InputGroupButton>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent side="top" className="text-xs">{moreLabel}</TooltipContent>
+      </Tooltip>
+      <PopoverContent
+        ref={moreShift.contentRef}
+        side={placementPreference}
+        align="start"
+        alignOffset={moreShift.alignOffset}
+        sideOffset={8}
+        avoidCollisions={false}
+        collisionPadding={8}
+        className={cn(PANEL_CLASSNAME, "w-[min(19rem,calc(100vw-1rem))]")}
+        {...stopPopoverPropagation()}
       >
-        <Tooltip {...moreTooltip.tooltipProps}>
-          <TooltipTrigger asChild>
-            <PopoverTrigger asChild>
-              <InputGroupButton
-                ref={moreShift.triggerRef}
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className={cn(TRIGGER_CLASSNAME, changedControls.some((control) => !toolbarIDs.has(control.id)) && TRIGGER_ACTIVE_CLASSNAME)}
-                disabled={disabled}
-                aria-label={moreLabel}
-                {...moreTooltip.triggerProps}
-              >
-                <Ellipsis className="size-4" strokeWidth={1.6} />
-              </InputGroupButton>
-            </PopoverTrigger>
-          </TooltipTrigger>
-          <TooltipContent side="top" className="text-xs">{moreLabel}</TooltipContent>
-        </Tooltip>
-        {/* The trigger sits at the right end of the toolbar (next to the model picker), so the panel
-            grows leftwards over the composer instead of past its right edge. On a phone the trigger is
-            mid-screen and the panel is nearly as wide as the viewport: the offset keeps it on screen. */}
-        <PopoverContent
-          ref={moreShift.contentRef}
-          side={placementPreference}
-          align="end"
-          alignOffset={moreShift.alignOffset}
-          sideOffset={8}
-          avoidCollisions={false}
-          collisionPadding={8}
-          className={cn(PANEL_CLASSNAME, "w-[min(19rem,calc(100vw-1rem))]")}
-          {...stopPopoverPropagation()}
-        >
-          {drillItem ? (
-            <>
-              <div className={HEADER_CLASSNAME}>
-                <button type="button" className={HEADER_BACK_CLASSNAME} onClick={() => setDrillID(null)}>
-                  <ChevronLeft className="size-3.5" strokeWidth={1.8} />
-                  <span>{title}</span>
-                </button>
-                <span className="min-w-0 truncate text-right text-foreground/70">{drillItem.label}</span>
-              </div>
-              <div className="min-h-0 max-h-80 space-y-0.5 overflow-y-auto px-0.5">
-                {renderOptionRows(drillItem.control, () => setDrillID(null))}
-              </div>
-            </>
-          ) : (
-            <>
-              <div className={HEADER_CLASSNAME}>
+        {drillItem ? (
+          <>
+            <div className={HEADER_CLASSNAME}>
+              <button type="button" className={HEADER_BACK_CLASSNAME} onClick={() => setDrillID(null)}>
+                <ChevronLeft className="size-3.5" strokeWidth={1.8} />
                 <span>{title}</span>
-                {changedControls.length > 0 ? (
-                  <button
-                    type="button"
-                    className={HEADER_ACTION_CLASSNAME}
-                    onClick={() => {
-                      for (const control of changedControls) onControlChange(control.id, null);
-                    }}
-                  >
-                    {t("resetAll")}
-                  </button>
-                ) : null}
-              </div>
-              {items.length > 0 ? (
-                <div className="min-h-0 max-h-80 space-y-0.5 overflow-y-auto px-0.5">
-                  {unpinnedItems.map(renderMenuItem)}
-                  {pinnedItems.map(renderMenuItem)}
-                </div>
-              ) : (
-                <p className="px-2.5 pb-1 text-[11px] leading-4 text-muted-foreground">{t("empty")}</p>
-              )}
-              {/* Outside the scroll area so the entry stays at the bottom however long the list is. */}
-              {advancedOptions ? (
-                <div className="shrink-0 px-0.5">
-                  <div className="my-1.5 border-t-[0.5px] border-border" />
-                  <button type="button" className={OPTION_ROW_CLASSNAME} onClick={advancedOptions.onOpen}>
-                    <Settings2 className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.6} />
-                    <span className="min-w-0 flex-1 truncate text-xs font-medium text-current">{advancedOptions.label}</span>
-                    <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.6} />
-                  </button>
-                </div>
+              </button>
+              <span className="min-w-0 truncate text-right text-foreground/70">{drillItem.label}</span>
+            </div>
+            <div className="min-h-0 max-h-80 space-y-0.5 overflow-y-auto px-0.5">
+              {renderOptionRows(drillItem.control, () => setDrillID(null))}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className={HEADER_CLASSNAME}>
+              <span>{title}</span>
+              {changedControls.length > 0 ? (
+                <button
+                  type="button"
+                  className={HEADER_ACTION_CLASSNAME}
+                  onClick={() => {
+                    for (const control of changedControls) onControlChange(control.id, null);
+                  }}
+                >
+                  {t("resetAll")}
+                </button>
               ) : null}
-            </>
-          )}
-        </PopoverContent>
-      </Popover>
-    </>
+            </div>
+            {items.length > 0 ? (
+              <div className="min-h-0 max-h-80 space-y-0.5 overflow-y-auto px-0.5">
+                {items.map(renderMenuItem)}
+              </div>
+            ) : (
+              <p className="px-2.5 pb-1 text-[11px] leading-4 text-muted-foreground">{t("empty")}</p>
+            )}
+            {/* Outside the scroll area so the entry stays at the bottom however long the list is. */}
+            {advancedOptions ? (
+              <div className="shrink-0 px-0.5">
+                <div className="my-1.5 border-t-[0.5px] border-border" />
+                <button type="button" className={OPTION_ROW_CLASSNAME} onClick={advancedOptions.onOpen}>
+                  <Settings2 className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.6} />
+                  <span className="min-w-0 flex-1 truncate text-xs font-medium text-current">{advancedOptions.label}</span>
+                  <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.6} />
+                </button>
+              </div>
+            ) : null}
+          </>
+        )}
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -545,41 +404,19 @@ function ChatModelControlSubmenu({
   header,
   trigger,
   renderContent,
-  side = "right",
-  align = "start",
-  avoidCollisions = true,
-  tooltip,
 }: {
   header: string;
   trigger: React.ReactElement<React.ComponentProps<"button">>;
   renderContent: (close: () => void) => React.ReactNode;
-  side?: "left" | "right" | "top" | "bottom";
-  align?: "start" | "end";
-  avoidCollisions?: boolean;
-  tooltip?: string;
 }) {
   const [open, setOpen] = React.useState(false);
-  const menuTooltip = useMenuTriggerTooltip(open);
-  // Only fixed-side panels need this; the others let Radix shift them.
-  const shift = useChatPopoverAlignOffset(align);
-  const anchoredTrigger = avoidCollisions ? trigger : React.cloneElement(trigger, { ref: shift.triggerRef });
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      {tooltip ? (
-        <Tooltip {...menuTooltip.tooltipProps}>
-          <TooltipTrigger asChild>
-            <PopoverTrigger asChild>{React.cloneElement(anchoredTrigger, menuTooltip.triggerProps)}</PopoverTrigger>
-          </TooltipTrigger>
-          <TooltipContent side="top" className="text-xs">{tooltip}</TooltipContent>
-        </Tooltip>
-      ) : <PopoverTrigger asChild>{anchoredTrigger}</PopoverTrigger>}
+      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       <PopoverContent
-        ref={avoidCollisions ? undefined : shift.contentRef}
-        side={side}
-        align={align}
-        alignOffset={avoidCollisions ? 0 : shift.alignOffset}
-        sideOffset={side === "top" || side === "bottom" ? 8 : 6}
-        avoidCollisions={avoidCollisions}
+        align="start"
+        side="right"
+        sideOffset={6}
         collisionPadding={8}
         className={cn(PANEL_CLASSNAME, "w-[min(13rem,calc(100vw-1rem))]")}
         {...stopPopoverPropagation()}

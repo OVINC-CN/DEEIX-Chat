@@ -387,11 +387,6 @@ type UserResponse struct {
 	LastActiveAt            *time.Time                            `json:"lastActiveAt" extensions:"x-nullable,!x-omitempty"`
 	CreatedAt               time.Time                             `json:"createdAt"`
 	UpdatedAt               time.Time                             `json:"updatedAt"`
-	SubscriptionTier        string                                `json:"subscriptionTier"`
-	SubscriptionPlanID      *uint                                 `json:"subscriptionPlanID" extensions:"x-nullable,!x-omitempty"`
-	SubscriptionPlanName    string                                `json:"subscriptionPlanName"`
-	SubscriptionStatus      string                                `json:"subscriptionStatus"`
-	SubscriptionExpiresAt   *time.Time                            `json:"subscriptionExpiresAt" extensions:"x-nullable,!x-omitempty"`
 	IdentityProviders       []UserIdentityProviderSummaryResponse `json:"identityProviders"`
 }
 
@@ -414,7 +409,7 @@ type LoginResponse struct {
 	TwoFactorRequired       bool         `json:"twoFactorRequired"`
 	TwoFactorChallengeToken string       `json:"twoFactorChallengeToken,omitempty"`
 	VerificationMethods     []string     `json:"verificationMethods,omitempty"`
-	// RefreshToken 仅在原生客户端（X-Client-Platform: desktop|mobile）请求时填充，
+	// RefreshToken 仅在原生客户端（X-Client-Platform: mobile）请求时填充，
 	// 由客户端存入系统 keychain / SecureStore；浏览器响应中始终为空。
 	RefreshToken string `json:"refreshToken,omitempty"`
 }
@@ -684,11 +679,6 @@ func toUserResponse(v userview.UserView) UserResponse {
 		LastActiveAt:            v.LastActiveAt,
 		CreatedAt:               v.CreatedAt,
 		UpdatedAt:               v.UpdatedAt,
-		SubscriptionTier:        v.SubscriptionTier,
-		SubscriptionPlanID:      v.SubscriptionPlanID,
-		SubscriptionPlanName:    v.SubscriptionPlanName,
-		SubscriptionStatus:      v.SubscriptionStatus,
-		SubscriptionExpiresAt:   v.SubscriptionExpiresAt,
 		IdentityProviders:       toUserIdentityProviderSummaryResponses(v.IdentityProviders),
 	}
 }

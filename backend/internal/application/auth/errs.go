@@ -166,7 +166,6 @@ var (
 	ErrProviderClientStateInvalid        = apperr.NewMasked("auth.invalid_pkce", "invalid sign-in verification parameters", "valid client state is required")
 	ErrProviderAuthClientUnsupported     = apperr.NewMasked("auth.provider_invalid", "provider authentication failed", "unsupported provider auth client")
 	ErrProviderNativeRedirectInvalid     = apperr.NewMasked("auth.invalid_redirect_uri", "invalid callback URL", "invalid native redirect uri")
-	ErrProviderDesktopRedirectInvalid    = apperr.NewMasked("auth.invalid_redirect_uri", "invalid callback URL", "invalid desktop redirect uri")
 	ErrProviderCallbackBaseInvalid       = apperr.NewMasked("auth.provider_callback_misconfigured", "provider auth bridge callback url is not configured", "provider auth bridge requires PUBLIC_API_BASE_URL")
 	ErrProviderCallbackBaseDirty         = apperr.NewMasked("auth.provider_callback_misconfigured", "provider auth bridge callback url is not configured", "provider auth bridge requires a clean PUBLIC_API_BASE_URL")
 )

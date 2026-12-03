@@ -30,15 +30,15 @@ type User struct {
 	PublicID              string     `gorm:"size:32;not null;default:'';uniqueIndex:idx_identity_users_public_id;comment:公开用户ID"`
 	Username              string     `gorm:"size:64;not null;uniqueIndex:idx_identity_users_username;comment:登录用户名"`
 	DisplayName           string     `gorm:"size:128;not null;default:'';comment:展示名称"`
-	AvatarURL             string     `gorm:"size:2048;not null;default:'';index:idx_identity_users_file_avatar_url,where:avatar_url LIKE 'file:%';comment:头像地址"`
+	AvatarURL             string     `gorm:"size:2048;not null;default:'';index:idx_identity_users_file_avatar_url,length:191;comment:头像地址"`
 	Email                 string     `gorm:"size:128;not null;default:'';index:idx_identity_users_email;comment:邮箱"`
 	Phone                 string     `gorm:"size:32;not null;default:'';index:idx_identity_users_phone;comment:手机号"`
 	Role                  string     `gorm:"size:32;not null;default:'user';index:idx_identity_users_role;comment:角色(superadmin/admin/user)"`
 	Status                string     `gorm:"size:32;not null;default:'active';index:idx_identity_users_status;comment:账户状态"`
 	Timezone              string     `gorm:"size:64;not null;default:'Etc/UTC';comment:时区"`
 	Locale                string     `gorm:"size:16;not null;default:'en-US';comment:语言区域"`
-	ProfilePreferences    string     `gorm:"type:text;not null;default:'';comment:对话偏好"`
-	AppearancePreferences string     `gorm:"type:text;not null;default:'';comment:外观偏好JSON"`
+	ProfilePreferences    string     `gorm:"type:longtext;not null;default:('');comment:对话偏好"`
+	AppearancePreferences string     `gorm:"type:longtext;not null;default:('');comment:外观偏好JSON"`
 	OnboardingCompletedAt *time.Time `gorm:"index:idx_identity_users_onboarding_completed_at;comment:首次引导完成时间"`
 	EmailVerifiedAt       *time.Time `gorm:"comment:邮箱验证时间"`
 	EmailSource           string     `gorm:"size:32;not null;default:'';comment:邮箱来源(local_register/user_set/provider_verified/provider_unverified/admin_set)"`
@@ -162,7 +162,7 @@ type UserAuthEvent struct {
 	Reason     string    `gorm:"size:255;not null;default:'';comment:失败或阻断原因"`
 	ClientIP   string    `gorm:"size:64;not null;default:'';comment:客户端IP"`
 	UserAgent  string    `gorm:"size:512;not null;default:'';comment:用户代理"`
-	DetailJSON string    `gorm:"type:text;not null;default:'';comment:附加详情JSON"`
+	DetailJSON string    `gorm:"type:longtext;not null;default:('');comment:附加详情JSON"`
 	OccurredAt time.Time `gorm:"not null;index:idx_identity_auth_events_occurred_at;comment:发生时间"`
 }
 
@@ -182,7 +182,7 @@ type AuthIdentityProvider struct {
 	LoginEnabled          bool   `gorm:"not null;default:true;index:idx_identity_providers_login_enabled;comment:是否允许登录"`
 	RegistrationEnabled   bool   `gorm:"not null;default:true;index:idx_identity_providers_registration_enabled;comment:是否允许注册"`
 	ClientID              string `gorm:"size:255;not null;default:'';comment:Client ID"`
-	ClientSecretEncrypted string `gorm:"type:text;not null;default:'';comment:Client Secret 密文"`
+	ClientSecretEncrypted string `gorm:"type:longtext;not null;default:('');comment:Client Secret 密文"`
 	IssuerURL             string `gorm:"size:512;not null;default:'';comment:OIDC Issuer URL"`
 	DiscoveryURL          string `gorm:"size:512;not null;default:'';comment:OIDC Discovery URL"`
 	AuthURL               string `gorm:"size:512;not null;default:'';comment:OAuth2 授权地址"`
@@ -214,7 +214,7 @@ type UserIdentity struct {
 	ProviderDisplayName string     `gorm:"size:128;not null;default:'';comment:第三方原始名称"`
 	Email               string     `gorm:"size:128;not null;default:'';index:idx_identity_user_links_email;comment:第三方邮箱"`
 	EmailVerified       bool       `gorm:"not null;default:false;comment:第三方邮箱是否已验证"`
-	ProfileJSON         string     `gorm:"type:text;not null;default:'';comment:第三方用户资料JSON"`
+	ProfileJSON         string     `gorm:"type:longtext;not null;default:('');comment:第三方用户资料JSON"`
 	LinkedAt            time.Time  `gorm:"not null;comment:绑定时间"`
 	LastLoginAt         *time.Time `gorm:"comment:最近使用此身份登录时间"`
 }
@@ -228,9 +228,9 @@ type UserTwoFactor struct {
 	BaseModel
 	UserID                 uint       `gorm:"not null;default:0;uniqueIndex:idx_identity_mfa_settings_user_id;comment:用户ID"`
 	TOTPEnabled            bool       `gorm:"not null;default:false;comment:是否启用 TOTP"`
-	TOTPSecretEncrypted    string     `gorm:"type:text;not null;default:'';comment:TOTP Secret 密文"`
+	TOTPSecretEncrypted    string     `gorm:"type:longtext;not null;default:('');comment:TOTP Secret 密文"`
 	TOTPSetupExpiresAt     *time.Time `gorm:"index:idx_identity_mfa_settings_setup_expires_at;comment:TOTP 设置过期时间"`
-	RecoveryCodesHash      string     `gorm:"type:text;not null;default:'';comment:恢复码哈希JSON"`
+	RecoveryCodesHash      string     `gorm:"type:longtext;not null;default:('');comment:恢复码哈希JSON"`
 	Enforced               bool       `gorm:"not null;default:false;comment:是否强制开启"`
 	EnabledAt              *time.Time `gorm:"comment:启用时间"`
 	LastVerifiedAt         *time.Time `gorm:"comment:最近验证时间"`

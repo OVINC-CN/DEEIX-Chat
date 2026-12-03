@@ -13,9 +13,9 @@ async function settings(platform = "ctrl_enter") {
 test("historical settings cannot override fixed chat policies", async () => {
   const { parseChatSettings, DEFAULT_CHAT_SETTINGS } = await settings();
   const fixed = {
-    fileMode: "full_context", showTokenUsage: true, showModelInfo: true, showLatency: true,
+    showTokenUsage: true, showModelInfo: true, showLatency: true,
     showBillingCost: true, markdownRender: true, autoGenerateTitle: true, autoGenerateLabels: true,
-    reasoningContentPassback: true, contextCompactAuto: false, reuseModelOptions: false,
+    reasoningContentPassback: true, reuseModelOptions: false,
     autoExpandThinking: false, autoExpandToolCalls: false, inputHeight: "standard", contentWidth: "compact",
   };
   const legacy = {

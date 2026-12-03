@@ -3,93 +3,21 @@ package conversation
 import (
 	"strings"
 
-	appcompact "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/compact"
 	model "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/ports/llm"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/repository"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/tokenestimate"
 )
 
-func stringsEqualFold(a, b string) bool {
-	return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b))
-}
-
-type promptScope struct {
-	FullBranchMessages []model.Message
-	CoveredMessages    []model.Message
-	RetainedMessages   []model.Message
-	Snapshot           *model.ContextSnapshot
-	CoveredUntilID     uint
-}
-
-func buildPromptScope(messages []model.Message, snapshot *model.ContextSnapshot, policy contextCompactionPolicy) promptScope {
-	scope := promptScope{
-		FullBranchMessages: append([]model.Message(nil), messages...),
-		RetainedMessages:   append([]model.Message(nil), messages...),
-	}
-	if !policy.EffectiveEnabled() {
-		return scope
-	}
-	boundaryIndex, ok := appcompact.SnapshotBoundaryIndex(messages, snapshot)
-	if !ok {
-		boundaryIndex, ok = appcompact.SnapshotBoundaryAncestorIndex(messages, snapshot)
-	}
-	if !ok || boundaryIndex+1 >= len(messages) {
-		return scope
-	}
-	scope.Snapshot = snapshot
-	scope.CoveredMessages = append([]model.Message(nil), messages[:boundaryIndex+1]...)
-	scope.RetainedMessages = append([]model.Message(nil), messages[boundaryIndex+1:]...)
-	scope.CoveredUntilID = snapshot.CoveredUntilMessageID
-	return scope
-}
-
-func (s promptScope) activeMessages() []model.Message {
-	if len(s.RetainedMessages) > 0 {
-		return s.RetainedMessages
-	}
-	return s.FullBranchMessages
-}
-
-// estimatePromptScopeTokens 精确镜像下一次上游请求可用的
-// 滚动快照范围。将该估算放在
-// buildPromptScope 旁边，可防止硬预算预检重复计算
-// 已覆盖的历史，或遗漏摘要与图片 token 预留。
-func estimatePromptScopeTokens(
-	messages []model.Message,
-	snapshot *model.ContextSnapshot,
-	policy contextCompactionPolicy,
-	includeReasoningContent bool,
-) int64 {
-	scope := buildPromptScope(messages, snapshot, policy)
-	activeMessages := scope.activeMessages()
-	imageTokenReserve := conversationImageTokenReserveByMessage(activeMessages)
-	var total int64
-	for index, message := range activeMessages {
-		total += estimateDomainMessageTokens(message, includeReasoningContent)
-		total += imageTokenReserve[index]
-	}
-	if scope.Snapshot != nil {
-		total += tokenestimate.Estimate(scope.Snapshot.SummaryText)
-	}
-	return total
-}
-
-func (s promptScope) historicalMessageScope(conversationID uint, userID uint, currentMessageID uint) repository.HistoricalMessageScope {
+func historicalMessageScope(messages []model.Message, conversationID uint, userID uint, currentMessageID uint) repository.HistoricalMessageScope {
 	if conversationID == 0 || userID == 0 || currentMessageID == 0 {
 		return repository.HistoricalMessageScope{}
-	}
-	messages := s.FullBranchMessages
-	if s.Snapshot != nil {
-		messages = s.RetainedMessages
 	}
 	for _, message := range messages {
 		if message.ID > 0 && message.ID != currentMessageID {
 			return repository.HistoricalMessageScope{
-				ConversationID:          conversationID,
-				UserID:                  userID,
-				LeafMessageID:           currentMessageID,
-				ExcludeThroughMessageID: s.CoveredUntilID,
+				ConversationID: conversationID,
+				UserID:         userID,
+				LeafMessageID:  currentMessageID,
 			}
 		}
 	}

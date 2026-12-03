@@ -26,9 +26,6 @@ export function toPendingAttachment(item: MessageAttachment): PendingAttachment 
     processingErrorCode: item.processingErrorCode,
     processingErrorMessage: item.processingErrorMessage,
     extractStatus: item.extractStatus,
-    embedStatus: item.embedStatus,
-    ragReady: item.ragReady,
-    ragReason: item.ragReason,
     ocrUsed: item.ocrUsed,
   };
 }

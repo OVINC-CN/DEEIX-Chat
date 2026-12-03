@@ -3,7 +3,7 @@ import {
   type ChatSubmitTask,
   resolveChatSubmitDecision,
 } from "@/features/chat/model/chat-task";
-import { mergeChatOptionsOverride } from "@/features/chat/model/chat-model-controls";
+import { chatOptionsForSelectedControls } from "@/features/chat/model/chat-model-controls";
 import { sanitizeConversationOptions } from "@/features/chat/model/conversation-options";
 import { resolvePersistedPublicID } from "@/features/chat/model/message-submit";
 import {
@@ -21,7 +21,6 @@ import { resolveImageLoadingAspectRatio } from "@/features/chat/model/message-su
 import type { ChatModelOption, PendingAttachment } from "@/features/chat/types/chat-runtime";
 import type { ChatAreaMessage, ImageLoadingAspectRatio } from "@/features/chat/types/messages";
 import type { ConversationOptions } from "@/shared/api/conversation-types";
-import type { SkillSummaryDTO } from "@/shared/api/skills-types";
 
 export type ChatSubmissionBranchReason = "default" | "retry" | "edit";
 
@@ -34,10 +33,6 @@ export type ChatSubmissionBlock =
 export type ChatSubmissionPlan = {
   payloadContent: string;
   platformModelName: string;
-  selectedToolIDs: number[];
-  selectedSkills: SkillSummaryDTO[];
-  selectedKnowledgeBaseIDs: string[];
-  uiComponentIDs: number[];
   htmlVisualPromptEnabled: boolean;
   sanitizedOptions: ConversationOptions;
   submitTask: ChatSubmitTask;
@@ -70,18 +65,13 @@ export function planChatSubmission(input: {
   sourceMessagePublicID?: string | null;
   branchReason?: ChatSubmissionBranchReason;
   queuedSubmission?: QueuedChatSubmission;
-  // Single-request option overrides merged over the composer options (e.g. "Regenerate with…").
-  optionsOverride?: ConversationOptions;
+
   attachmentFallbackContent: string;
   uploading: boolean;
   maxFilesPerMessage: number;
   modelOptions: ChatModelOption[];
   selectedPlatformModelName: string;
   options: ConversationOptions;
-  selectedToolIDs: number[];
-  selectedSkills: SkillSummaryDTO[];
-  selectedKnowledgeBaseIDs: string[];
-  uiComponentIDs: number[];
   htmlVisualPromptEnabled: boolean;
   visibleConversationScopeKey: string;
   visibleBranchScopePath: readonly string[];
@@ -92,12 +82,7 @@ export function planChatSubmission(input: {
   const { content, currentAttachments, queuedSubmission, activeStreams, combinedMessages } = input;
   const payloadContent = content || input.attachmentFallbackContent;
   const platformModelName = (queuedSubmission?.platformModelName ?? input.selectedPlatformModelName).trim();
-  const baseRequestOptions = queuedSubmission?.options ?? input.options;
-  const requestOptions = mergeChatOptionsOverride(baseRequestOptions, input.optionsOverride);
-  const selectedToolIDs = queuedSubmission?.selectedToolIDs ?? input.selectedToolIDs;
-  const selectedSkills = queuedSubmission?.selectedSkills ?? input.selectedSkills;
-  const selectedKnowledgeBaseIDs = queuedSubmission?.selectedKnowledgeBaseIDs ?? input.selectedKnowledgeBaseIDs;
-  const uiComponentIDs = queuedSubmission?.uiComponentIDs ?? input.uiComponentIDs;
+  const requestOptions = queuedSubmission?.options ?? input.options;
   const htmlVisualPromptEnabled = queuedSubmission?.htmlVisualPromptEnabled ?? input.htmlVisualPromptEnabled;
   const targetConversationScopeKey = queuedSubmission?.conversationScopeKey ?? input.visibleConversationScopeKey;
   const resolvedParentPublicID = resolvePersistedPublicID(input.parentMessagePublicID);
@@ -209,12 +194,8 @@ export function planChatSubmission(input: {
     plan: {
       payloadContent,
       platformModelName,
-      selectedToolIDs,
-      selectedSkills,
-      selectedKnowledgeBaseIDs,
-      uiComponentIDs,
       htmlVisualPromptEnabled,
-      sanitizedOptions,
+      sanitizedOptions: submitTask === "chat" ? chatOptionsForSelectedControls(sanitizedOptions, selectedModel?.defaultOptions) : sanitizedOptions,
       submitTask,
       branchReason,
       clientRunID,

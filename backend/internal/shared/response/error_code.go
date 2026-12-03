@@ -119,7 +119,6 @@ var codeMessages = map[string]string{
 	"usage_statistics.invalid_date_range":           "invalid usage statistics date range",
 	"usage_statistics.invalid_rank_by":              "invalid usage ranking field",
 	"usage_statistics.invalid_section":              "invalid usage statistics section",
-	"usage_statistics.subject_conflict":             "user and permission group filters are mutually exclusive",
 }
 
 func canonicalMessage(code string) (string, bool) {

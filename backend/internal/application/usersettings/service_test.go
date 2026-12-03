@@ -22,47 +22,6 @@ func TestSettingValidationErrorKeepsStablePublicContract(t *testing.T) {
 	}
 }
 
-func TestValidateDefaultMCPToolIDs(t *testing.T) {
-	t.Parallel()
-
-	validValues := []string{
-		"[]",
-		"[1]",
-		"[1,2,3]",
-		" [42] ",
-	}
-	for _, value := range validValues {
-		if err := validateDefaultMCPToolIDs(value, "chat.default_mcp_tool_ids"); err != nil {
-			t.Fatalf("expected %s to be valid, got %v", value, err)
-		}
-	}
-
-	invalidValues := []string{
-		"",
-		"{}",
-		"[0]",
-		"[-1]",
-		"[1.5]",
-		`["1"]`,
-	}
-	for _, value := range invalidValues {
-		if err := validateDefaultMCPToolIDs(value, "chat.default_mcp_tool_ids"); err == nil {
-			t.Fatalf("expected %s to be invalid", value)
-		}
-	}
-}
-
-func TestDefaultMCPToolIDsSettingIsAllowed(t *testing.T) {
-	t.Parallel()
-
-	if got := allowedKeys["chat.default_mcp_tool_ids"]; got != "[]" {
-		t.Fatalf("expected chat.default_mcp_tool_ids default to be [], got %q", got)
-	}
-	if err := validateValue("chat.default_mcp_tool_ids", "[1,2,3]"); err != nil {
-		t.Fatalf("expected chat.default_mcp_tool_ids to be accepted, got %v", err)
-	}
-}
-
 func TestContentWidthSettingIsAllowed(t *testing.T) {
 	t.Parallel()
 
@@ -146,25 +105,5 @@ func TestTraceAutoExpandSettingsAreAllowed(t *testing.T) {
 		if err := validateValue(key, "yes"); err == nil {
 			t.Fatalf("expected invalid %s to be rejected", key)
 		}
-	}
-}
-
-func TestValidateModelControlPlacements(t *testing.T) {
-	valid := []string{`{}`, `{"reasoning":"toolbar","temperature":"menu"}`,
-		`{"a":"toolbar","b":"toolbar","c":"toolbar","d":"toolbar","e":"toolbar","f":"toolbar","g":"menu"}`}
-	for _, value := range valid {
-		if err := validateValue(modelControlPlacementsKey, value); err != nil {
-			t.Fatalf("%s: unexpected error %v", value, err)
-		}
-	}
-	invalid := []string{`[]`, `{"a":"sidebar"}`, `{"":"menu"}`,
-		`{"a":"toolbar","b":"toolbar","c":"toolbar","d":"toolbar","e":"toolbar","f":"toolbar","g":"toolbar"}`}
-	for _, value := range invalid {
-		if err := validateValue(modelControlPlacementsKey, value); err == nil {
-			t.Fatalf("%s: expected validation error", value)
-		}
-	}
-	if _, ok := allowedKeys[modelControlPlacementsKey]; !ok {
-		t.Fatal("expected placements setting to be allowed")
 	}
 }

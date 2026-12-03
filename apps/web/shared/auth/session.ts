@@ -1,4 +1,3 @@
-import { isDesktopApp } from "@/shared/platform/runtime";
 import { isRecord } from "@/shared/lib/type-guards";
 
 export type SessionSnapshot = {
@@ -58,13 +57,6 @@ function ensureSessionChannel(): BroadcastChannel | null {
   if (typeof window === "undefined" || !("BroadcastChannel" in window)) {
     return null;
   }
-  // Desktop: every tab is a separate webview that may point at a different
-  // server, but they share one origin. Syncing tokens across them would hand
-  // one server's credential to another, so each webview keeps its own session.
-  if (isDesktopApp()) {
-    return null;
-  }
-
   try {
     sessionChannel = new BroadcastChannel(SESSION_CHANNEL_NAME);
     sessionChannel.onmessage = (event: MessageEvent<unknown>) => {
@@ -153,27 +145,11 @@ export function clearSessionSnapshot(options: SessionSnapshotWriteOptions = {}):
   );
 }
 
-type SessionClearedHandler = () => Promise<void> | void;
-let sessionClearedHandler: SessionClearedHandler | null = null;
-
-/**
- * Platform layers that hold their own credentials (desktop keychain) register
- * here; the handler runs to completion before the redirect. Keeps session.ts
- * platform-free.
- */
-export function registerSessionClearedHandler(handler: SessionClearedHandler | null): void {
-  sessionClearedHandler = handler;
-}
-
 export function clearSessionAndRedirectToLogin(): void {
   clearSessionSnapshot();
   if (typeof window === "undefined") {
     return;
   }
   window.dispatchEvent(new Event(SESSION_CLEARED_EVENT));
-  const redirect = () => window.location.replace("/login");
-  Promise.resolve()
-    .then(() => sessionClearedHandler?.())
-    .catch(() => undefined)
-    .finally(redirect);
+  window.location.replace("/login");
 }

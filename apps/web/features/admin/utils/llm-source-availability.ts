@@ -10,8 +10,7 @@ export function isAdminLLMSourceAvailable(
   return modelStatus === "active" &&
     source.status === "active" &&
     source.upstreamStatus === "active" &&
-    source.upstreamModelStatus === "active" &&
-    !source.circuitOpen;
+    source.upstreamModelStatus === "active";
 }
 
 export function applySourceAvailabilityDelta(

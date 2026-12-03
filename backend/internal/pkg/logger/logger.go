@@ -25,7 +25,6 @@ func New(env string, _ string) (*zap.Logger, error) {
 }
 
 // NewWithOutput 与 New 相同，但把日志写到指定输出。
-// 本地 sidecar 模式用它把日志送到 stderr，让 stdout 只承载与父进程的握手协议。
 func NewWithOutput(env string, output *os.File) (*zap.Logger, error) {
 	encoderConfig := zapcore.EncoderConfig{
 		TimeKey:        "time",

@@ -23,7 +23,7 @@ type NavigationCommandItem = NavigationItemBase & {
 };
 
 type NavigationLinkItem = NavigationItemBase & {
-  id: "recent" | "files" | "knowledgeBases" | "library" | "skillsPrompt";
+  id: "recent" | "files";
   kind: "link";
   href: string;
 };
@@ -34,7 +34,6 @@ export type ConversationSearchResult = {
   publicID: string;
   title: string;
   href: string;
-  projectName: string;
   status: string;
   updatedAt: string;
 };

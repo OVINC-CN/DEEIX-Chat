@@ -1,15 +1,4 @@
 {
-  "admin": {
-    "defaultPermissionGroupDeleteNotAllowed": "The default permission group cannot be deleted.",
-    "permissionGroupNotFound": "Permission group not found.",
-    "invalidPermissionGroupName": "Permission group name is required.",
-    "invalidPermissionGroupRateMultiplier": "Invalid rate multiplier. Must be between 1 and 10000.",
-    "invalidPermissionGroupModels": "Permission group model configuration is invalid.",
-    "invalidPermissionGroupUsers": "Permission group member configuration is invalid.",
-    "defaultPermissionGroupUsersImplicit": "Default permission group members are managed automatically.",
-    "permissionGroupReferencedByPlan": "This permission group is referenced by a billing plan. Unbind it before deleting.",
-    "permissionGroupRepoUnavailable": "The permission group service is temporarily unavailable."
-  },
   "announcement": {
     "invalidId": "Invalid announcement ID.",
     "notFound": "Announcement not found."
@@ -98,7 +87,6 @@
     "reservationConflict": "This request has already been submitted.",
     "invalidPlan": "Invalid billing plan.",
     "planNotFound": "Billing plan not found.",
-    "invalidPermissionGroup": "Invalid permission group.",
     "invalidDailyUsageDateRange": "Invalid usage date range.",
     "invalidDailyUsageDays": "Invalid usage day count.",
     "invalidModelPricing": "Invalid model pricing.",
@@ -227,7 +215,6 @@
   },
   "llm": {
     "apiKeysRequired": "API keys are required.",
-    "circuitBreakerDisabled": "Model circuit breaking is disabled. Enable it before performing this action.",
     "emptyResponse": "The model returned an empty response.",
     "invalidAdapter": "This interface protocol is not supported. Choose another protocol.",
     "invalidApiKeysConfig": "Invalid API keys configuration.",
@@ -266,26 +253,6 @@
     "reasoningInvalidDefault": "The default reasoning level must be one of the selected levels.",
     "reasoningInvalidBudgets": "Invalid reasoning token budgets. Every enabled level needs a non-negative integer budget (at least 1024 for Anthropic budgets).",
     "modelCatalogFetchFailed": "Failed to sync models.dev. The last synced data is kept."
-  },
-  "mcp": {
-    "clientUnavailable": "MCP client is unavailable.",
-    "imageProcessingFailed": "The MCP image processing tool failed.",
-    "invalidAttachmentConfiguration": "Invalid MCP tool attachment configuration.",
-    "invalidServerBaseUrl": "Invalid MCP server base URL.",
-    "invalidServerHeaders": "Invalid MCP server headers.",
-    "invalidServerName": "Invalid MCP server name.",
-    "invalidServerStatus": "Invalid MCP server status.",
-    "invalidToolDescription": "Invalid MCP tool description.",
-    "invalidToolName": "Invalid MCP tool name.",
-    "invalidToolSelection": "Invalid MCP tool selection.",
-    "invalidToolStatus": "Invalid MCP tool status.",
-    "serverLimitExceeded": "The MCP server limit has been reached.",
-    "server": {
-      "invalidId": "Invalid MCP server ID."
-    },
-    "tool": {
-      "invalidId": "Invalid MCP tool ID."
-    }
   },
   "memory": {
     "keyRequired": "Memory key is required.",
@@ -373,7 +340,6 @@
     "invalidLocationPayload": "Invalid location data.",
     "invalidLogCleanupBefore": "Invalid log cleanup cutoff.",
     "invalidLogCleanupType": "Invalid log cleanup type.",
-    "invalidMcpToolPrice": "Invalid MCP tool price.",
     "invalidModelAccessScope": "Invalid model access scope.",
     "invalidModelDisplayGroup": "Invalid model display group.",
     "invalidModelOrder": "Invalid model order.",
@@ -409,9 +375,6 @@
     "alreadyExists": "Model vendor already exists.",
     "invalidId": "Invalid model vendor ID.",
     "notFound": "Model vendor not found."
-  },
-  "permissionGroup": {
-    "invalidId": "Invalid permission group ID."
   },
   "plan": {
     "invalidId": "Invalid plan ID."
@@ -473,12 +436,6 @@
   "skillTrigger": {
     "alreadyExists": "Skill trigger already exists."
   },
-  "uiComponent": {
-    "invalidId": "Invalid component ID.",
-    "notFound": "Component not found.",
-    "alreadyExists": "A component with this name already exists in this scope.",
-    "builtinProtected": "Built-in components cannot be deleted or have their contract changed."
-  },
   "toolCall": {
     "invalidId": "Invalid tool call ID.",
     "notFound": "Tool call not found."
@@ -496,8 +453,7 @@
     "invalidBillingScope": "Invalid billing scope.",
     "invalidDateRange": "Invalid usage statistics date range.",
     "invalidRankBy": "Invalid usage ranking field.",
-    "invalidSection": "Invalid usage statistics section.",
-    "subjectConflict": "User and permission group filters cannot be used together."
+    "invalidSection": "Invalid usage statistics section."
   },
   "upstreamEmptyResponse": "The upstream returned an empty response. Try again later or ask an administrator to check the model route.",
   "upstreamRequestFailed": "The upstream request failed. Try again later or ask an administrator to check the model route.",
@@ -533,24 +489,16 @@
     "invalidValue": "Invalid user setting value.",
     "unknownKey": "Unknown user setting key."
   },
-  "contentModeration": {
-    "blocked": "This content was blocked by safety checks.",
-    "invalidConfig": "Invalid content moderation configuration.",
-    "configRequired": "A complete service configuration and at least one policy category are required when content moderation is enabled.",
-    "probeFailed": "Content moderation connection test failed.",
-    "eventNotFound": "Content moderation event not found."
-  },
   "feature": {
     "disabled": "This feature is not available on this server.",
     "byFeature": {
-      "multiUser": "This server has a single account; user and group management are not available.",
+      "multiUser": "This server has a single account; user management are not available.",
       "registration": "Registration is not available on this server.",
       "identityProviders": "Third-party sign-in is not available on this server.",
       "accountSecurity": "Password, email, two-factor and session management are not available on this server.",
       "announcements": "Announcements are not available on this server.",
       "billingGating": "Plans, balances and payments are not available on this server.",
       "usageMetering": "Usage metering is not available on this server.",
-      "contentModeration": "Content moderation is not available on this server.",
       "sharing": "Public sharing is not available on this server."
     }
   },

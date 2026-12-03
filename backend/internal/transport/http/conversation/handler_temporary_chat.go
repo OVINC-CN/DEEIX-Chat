@@ -50,13 +50,7 @@ func (h *Handler) StreamTemporaryChatMessage(c *gin.Context) {
 		Options:                  req.Options,
 		Controls:                 req.Controls,
 		AllowRawOptions:          requestAllowsRawOptions(c),
-		SelectedToolIDs:          append([]uint(nil), req.SelectedToolIDs...),
-		SkillIDs:                 append([]uint(nil), req.SkillIDs...),
-		KnowledgeBaseIDs:         append([]string(nil), req.KnowledgeBaseIDs...),
 		HTMLVisualPromptEnabled:  req.HTMLVisualPrompt,
-		UIComponentIDs:           req.UIComponentIDs,
-		UIBlockVersion:           req.UIBlockVersion,
-		UIStates:                 toTemporaryChatUIStateInputs(req.UIStates),
 		Messages:                 make([]appconversation.TemporaryChatMessage, 0, len(req.Messages)),
 		Attachments:              attachments,
 		ReleaseAttachmentSources: closeAttachments,
@@ -126,13 +120,7 @@ func (h *Handler) StreamTemporaryChatMessage(c *gin.Context) {
 		h.recordTemporaryChatAuditAsync(c, req, len(input.Attachments), "billing_failed")
 		return
 	}
-	if result != nil && result.IsModerationBlocked() {
-		if !result.ModerationTerminalEmitted() && clientConnected() {
-			_ = writeEvent(moderationBlockedStreamPayload(result, session.Authorization()))
-		}
-		h.recordTemporaryChatAuditAsync(c, req, len(input.Attachments), "blocked")
-		return
-	}
+
 	if streamErr != nil {
 		if clientConnected() {
 			_ = writeEvent(streamErrorPayload(c, streamErr))
@@ -294,14 +282,11 @@ func (h *Handler) recordTemporaryChatAuditAsync(c *gin.Context, req TemporaryCha
 			IP:          clientIP,
 			UserAgent:   userAgent,
 			Detail: map[string]any{
-				"status":               strings.TrimSpace(status),
-				"message_count":        messageCount,
-				"character_count":      characterCount,
-				"selected_tool_count":  len(req.SelectedToolIDs),
-				"selected_skill_count": len(req.SkillIDs),
-				"knowledge_base_count": len(req.KnowledgeBaseIDs),
-				"attachment_count":     attachmentCount,
-				"content_stored":       false,
+				"status":           strings.TrimSpace(status),
+				"message_count":    messageCount,
+				"character_count":  characterCount,
+				"attachment_count": attachmentCount,
+				"content_stored":   false,
 			},
 		})
 	}()

@@ -17,10 +17,6 @@ import (
 
 const instrumentationName = "github.com/DEEIX-AI/DEEIX-Chat/backend"
 
-// ErrExporterUnavailable 表示当前二进制以 -tags nootlp 构建、不含 OTLP exporter。Init 此时只安装
-// 传播器并返回空操作的释放函数，调用方应把它当作「链路追踪已关闭」的提示而不是启动失败。
-var ErrExporterUnavailable = errors.New("tracing: OTLP exporter not compiled into this binary")
-
 // ShutdownFunc 释放一次 tracing 初始化所创建的资源。
 type ShutdownFunc func(context.Context) error
 
@@ -52,9 +48,7 @@ func Init(ctx context.Context, cfg Config) (ShutdownFunc, error) {
 	}
 
 	exporter, err := newExporter(ctx, cfg)
-	if errors.Is(err, ErrExporterUnavailable) {
-		return func(context.Context) error { return nil }, err
-	}
+
 	if err != nil {
 		return nil, err
 	}
