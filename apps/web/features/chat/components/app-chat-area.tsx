@@ -18,6 +18,7 @@ import { ConversationShareDialog, sharePatchFromDTO, useSidebarConversationField
 import { ChatArea, ChatAreaLoadError, ChatAreaSkeleton } from "@/features/chat/components/sections/chat-area";
 import { ChatArtifactWorkspace } from "@/features/chat/components/sections/chat-artifact";
 import { ChatEmptyState } from "@/features/chat/components/sections/chat-empty";
+import { hasGeneratedImage, resolveImageContinuationModel, shouldContinueImageEdit } from "@/features/chat/model/chat-task";
 import { ChatInput } from "@/features/chat/components/sections/chat-input";
 import { ChatScreenshotPreviewDialog } from "@/features/chat/components/sections/chat-screenshot-preview-dialog";
 import { TemporaryChatModeControl } from "@/features/chat/components/sections/chat-temporary-mode-control";
@@ -214,6 +215,7 @@ export function AppChatArea() {
     setDraft,
     setAttachments,
     appendAttachmentsForKey,
+    seedImageEdit,
   } = useChatComposerState(conversationID, {
     preserveDrafts: preserveConversationDrafts,
     storageScope: user?.publicID ?? "",
@@ -378,6 +380,8 @@ export function AppChatArea() {
     onExtendGeneratedVideoAttachment,
     onAttachExistingFile,
   } = useChatMediaAttachmentActions({
+    seedImageEdit,
+    prependNewConversation,
     attachments,
     maxFilesPerMessage,
     modelOptions,
@@ -532,7 +536,17 @@ export function AppChatArea() {
     !temporaryMode &&
     Boolean(conversationID) &&
     (loading || messageDataConversationID !== conversationID);
+  const continueImageEdit = !temporaryMode && shouldContinueImageEdit(
+    hasGeneratedImage(visibleMessages), selectedModel, attachments, effectiveOptions,
+  );
+  const editModel = resolveImageContinuationModel(selectedModel, modelOptions, continueImageEdit);
+  React.useEffect(() => {
+    if (!composerLoading && !modelsLoading && editModel && editModel !== selectedModel) {
+      setSelectedPlatformModelNameAutomatically(editModel.platformModelName);
+    }
+  }, [composerLoading, modelsLoading, editModel, selectedModel, setSelectedPlatformModelNameAutomatically]);
   const chatInputProps = {
+    continueImageEdit,
     draft,
     loading: composerLoading,
     sending: composerSending,
