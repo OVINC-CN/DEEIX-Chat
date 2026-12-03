@@ -98,12 +98,12 @@ func TestSetModelProtocolsPreservesRetainedRouteConfiguration(t *testing.T) {
 	routes := []models.LLMPlatformModelRoute{
 		{
 			PlatformModelID: platformModel.ID, UpstreamModelID: upstreamModel.ID, Protocol: "openai_image_edits",
-			Status: "active", Priority: 2, Weight: 3, Source: "sync", CbFailureThreshold: 5, CbDurationMin: 7, CbWindowMin: 11,
+			Status: "active", Priority: 2, Weight: 3, Source: "sync",
 			HeadersJSON: `{"X-Route":"edit"}`,
 		},
 		{
 			PlatformModelID: platformModel.ID, UpstreamModelID: upstreamModel.ID, Protocol: "openai_image_generations",
-			Status: "inactive", Priority: 13, Weight: 17, Source: "manual", CbFailureThreshold: 19, CbDurationMin: 23, CbWindowMin: 29,
+			Status: "inactive", Priority: 13, Weight: 17, Source: "manual",
 			HeadersJSON: `{"X-Route":"generation"}`,
 		},
 	}
@@ -135,9 +135,6 @@ func TestSetModelProtocolsPreservesRetainedRouteConfiguration(t *testing.T) {
 		stored.Priority != want.Priority ||
 		stored.Weight != want.Weight ||
 		stored.Source != want.Source ||
-		stored.CbFailureThreshold != want.CbFailureThreshold ||
-		stored.CbDurationMin != want.CbDurationMin ||
-		stored.CbWindowMin != want.CbWindowMin ||
 		stored.HeadersJSON != want.HeadersJSON {
 		t.Fatalf("expected retained route configuration to stay unchanged, got %#v", stored)
 	}
@@ -172,12 +169,12 @@ func TestUpsertUpstreamModelPreservesRouteConfigurationAndSharedCatalog(t *testi
 	routes := []models.LLMPlatformModelRoute{
 		{
 			PlatformModelID: platformModels[0].ID, UpstreamModelID: upstreamModel.ID, Protocol: "openai_image_edits",
-			Status: "active", Priority: 2, Weight: 3, Source: "sync", CbFailureThreshold: 5, CbDurationMin: 7, CbWindowMin: 11,
+			Status: "active", Priority: 2, Weight: 3, Source: "sync",
 			HeadersJSON: `{"X-Route":"edit"}`,
 		},
 		{
 			PlatformModelID: platformModels[0].ID, UpstreamModelID: upstreamModel.ID, Protocol: "openai_image_generations",
-			Status: "inactive", Priority: 13, Weight: 17, Source: "manual", CbFailureThreshold: 19, CbDurationMin: 23, CbWindowMin: 29,
+			Status: "inactive", Priority: 13, Weight: 17, Source: "manual",
 			HeadersJSON: `{"X-Route":"generation"}`,
 		},
 		{
@@ -228,9 +225,6 @@ func TestUpsertUpstreamModelPreservesRouteConfigurationAndSharedCatalog(t *testi
 			stored.Priority != want.Priority ||
 			stored.Weight != want.Weight ||
 			stored.Source != want.Source ||
-			stored.CbFailureThreshold != want.CbFailureThreshold ||
-			stored.CbDurationMin != want.CbDurationMin ||
-			stored.CbWindowMin != want.CbWindowMin ||
 			stored.HeadersJSON != want.HeadersJSON {
 			t.Fatalf("expected route %d configuration to remain unchanged, got %#v", want.ID, stored)
 		}

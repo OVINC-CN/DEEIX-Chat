@@ -26,11 +26,8 @@ type Cache struct {
 	streams      map[string]*generationStream
 	streamNotify chan struct{}
 
-	upstreamCB   map[uint]*circuitState
-	modelCB      map[string]*circuitState
-	upstreamMeta map[uint]upstreamMetadata
-	rateLimits   map[routeRateLimitKey]rateLimitState
-	keyCounters  map[uint]apiKeyCounter
+	rateLimits  map[routeRateLimitKey]rateLimitState
+	keyCounters map[uint]apiKeyCounter
 
 	slidingHTTP map[string][]time.Time
 	fixedHTTP   map[string]fixedWindowCounter
@@ -60,9 +57,6 @@ func New() *Cache {
 		rag:                      map[string]expiringRAG{},
 		streams:                  map[string]*generationStream{},
 		streamNotify:             make(chan struct{}),
-		upstreamCB:               map[uint]*circuitState{},
-		modelCB:                  map[string]*circuitState{},
-		upstreamMeta:             map[uint]upstreamMetadata{},
 		rateLimits:               map[routeRateLimitKey]rateLimitState{},
 		keyCounters:              map[uint]apiKeyCounter{},
 		slidingHTTP:              map[string][]time.Time{},

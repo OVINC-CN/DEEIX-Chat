@@ -215,7 +215,6 @@
   },
   "llm": {
     "apiKeysRequired": "API keys are required.",
-    "circuitBreakerDisabled": "Model circuit breaking is disabled. Enable it before performing this action.",
     "emptyResponse": "The model returned an empty response.",
     "invalidAdapter": "This interface protocol is not supported. Choose another protocol.",
     "invalidApiKeysConfig": "Invalid API keys configuration.",

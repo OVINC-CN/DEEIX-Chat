@@ -1,4 +1,4 @@
-import { CircleOff, CloudDownload, MoreHorizontal, Pencil, RotateCcw, Settings2, ShieldAlert, Trash2, Zap } from "lucide-react";
+import { CloudDownload, MoreHorizontal, Pencil, Settings2, Trash2, Zap } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -67,20 +67,6 @@ function formatDateTime(value: string, locale: string): string {
   }).format(d);
 }
 
-function formatCircuitUntil(until: string, locale: string, unknown: string): string {
-  if (!until) return unknown;
-  const ts = Number(until);
-  const d = Number.isFinite(ts) ? new Date(ts * 1000) : new Date(until);
-  if (Number.isNaN(d.getTime())) return until;
-  return new Intl.DateTimeFormat(locale, {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(d);
-}
-
 function parseProtocolDefaults(raw: string): Array<{ kind: string; protocol: string }> {
   if (!raw.trim()) return [];
   try {
@@ -113,7 +99,6 @@ function protocolDefaultEntries(parsed: Record<string, unknown>): Array<[string,
 type UpstreamsTableProps = {
   items: AdminLLMUpstreamView[];
   loading: boolean;
-  circuitBreakerEnabled: boolean;
   selected: Set<number>;
   togglingStatusIDs: Set<number>;
   onSelectAll: (checked: boolean) => void;
@@ -121,10 +106,6 @@ type UpstreamsTableProps = {
   onEdit: (item: AdminLLMUpstreamView) => void;
   onManageModels: (item: AdminLLMUpstreamView) => void;
   onSyncModels: (item: AdminLLMUpstreamView) => void;
-  onCircuitAction: (
-    item: AdminLLMUpstreamView,
-    action: "open" | "reset",
-  ) => void;
   onToggleStatus: (item: AdminLLMUpstreamView) => void;
   onDelete: (item: AdminLLMUpstreamView) => void;
 };
@@ -136,7 +117,6 @@ type UpstreamsTableProps = {
 export function UpstreamsTable({
   items,
   loading,
-  circuitBreakerEnabled,
   selected,
   togglingStatusIDs,
   onSelectAll,
@@ -144,7 +124,6 @@ export function UpstreamsTable({
   onEdit,
   onManageModels,
   onSyncModels,
-  onCircuitAction,
   onToggleStatus,
   onDelete,
 }: UpstreamsTableProps) {
@@ -283,21 +262,6 @@ export function UpstreamsTable({
                         name: item.name,
                       })}
                     />
-                    {circuitBreakerEnabled && item.circuitOpen ? (
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <ShieldAlert
-                            className="size-4 text-destructive"
-                            aria-label={t("status.circuitOpen")}
-                          />
-                        </TooltipTrigger>
-                        <TooltipContent side="top" className="text-xs">
-                          {t("table.circuitUntil", {
-                            time: formatCircuitUntil(item.circuitUntil, locale, t("table.unknown")),
-                          })}
-                        </TooltipContent>
-                      </Tooltip>
-                    ) : null}
                   </div>
                 </TableCell>
 
@@ -340,23 +304,6 @@ export function UpstreamsTable({
                           {t("actions.syncRemoteModels")}
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
-                        {circuitBreakerEnabled ? (
-                          item.circuitOpen ? (
-                            <DropdownMenuItem
-                              onClick={() => onCircuitAction(item, "reset")}
-                            >
-                              <RotateCcw className="size-3.5 stroke-1" />
-                              {t("actions.resetCircuit")}
-                            </DropdownMenuItem>
-                          ) : (
-                            <DropdownMenuItem
-                              onClick={() => onCircuitAction(item, "open")}
-                            >
-                              <CircleOff className="size-3.5 stroke-1" />
-                              {t("actions.openCircuit")}
-                            </DropdownMenuItem>
-                          )
-                        ) : null}
                         <DropdownMenuItem onClick={() => onToggleStatus(item)}>
                           <Zap className="size-3.5 stroke-1" />
                           {item.status === "active" ? t("actions.disableUpstream") : t("actions.enableUpstream")}

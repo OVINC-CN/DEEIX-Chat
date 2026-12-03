@@ -19,11 +19,8 @@ import (
 
 type routeResolutionRepositoryStub struct {
 	repository.ChannelRepository
-	model           domainchannel.PlatformModel
-	routes          []repository.ChannelUpstreamRouteRow
-	breakerDefaults domainchannel.BreakerDefaults
-	breakerErr      error
-	breakerLoads    int
+	model  domainchannel.PlatformModel
+	routes []repository.ChannelUpstreamRouteRow
 }
 
 func TestLocalAPIKeyCounterIsScopedToService(t *testing.T) {
@@ -50,62 +47,8 @@ func (r *routeResolutionRepositoryStub) ListActiveRoutesByModel(context.Context,
 	return append([]repository.ChannelUpstreamRouteRow(nil), r.routes...), nil
 }
 
-func (r *routeResolutionRepositoryStub) GetBreakerDefaults(context.Context) (domainchannel.BreakerDefaults, error) {
-	r.breakerLoads++
-	return r.breakerDefaults, r.breakerErr
-}
-
-func (r *routeResolutionRepositoryStub) GetBreakerErrorClassification(context.Context) (domainchannel.BreakerErrorClassification, error) {
-	return domainchannel.BreakerErrorClassification{
-		CircuitErrors:   []string{"5xx", "timeout", "connection_error"},
-		RateLimitErrors: []string{"429"},
-		IgnoreErrors:    []string{"4xx"},
-	}, nil
-}
-
 func (r *routeResolutionRepositoryStub) GetRateLimitDefaults(context.Context) (domainchannel.RateLimitDefaults, error) {
 	return domainchannel.RateLimitDefaults{BackoffBaseSec: 5, BackoffMaxSec: 60, BackoffMultiplier: 2}, nil
-}
-
-func TestLoadBreakerDefaultsPreservesLastKnownGoodValueOnRefreshFailure(t *testing.T) {
-	repo := &routeResolutionRepositoryStub{breakerDefaults: domainchannel.BreakerDefaults{Enabled: true}}
-	service := &Service{repo: repo}
-
-	if !service.loadBreakerDefaults(t.Context()).Enabled {
-		t.Fatal("expected initial enabled breaker defaults")
-	}
-	repo.breakerErr = errors.New("database unavailable")
-	expireBreakerDefaultsCache(service)
-	if !service.loadBreakerDefaults(t.Context()).Enabled {
-		t.Fatal("expected refresh failure to preserve last known good breaker defaults")
-	}
-	if repo.breakerLoads != 2 {
-		t.Fatalf("breaker defaults loaded %d times, want 2", repo.breakerLoads)
-	}
-}
-
-func TestLoadBreakerDefaultsUsesShortLivedCache(t *testing.T) {
-	repo := &routeResolutionRepositoryStub{breakerDefaults: domainchannel.BreakerDefaults{Enabled: true}}
-	service := &Service{repo: repo}
-
-	first := service.loadBreakerDefaults(t.Context())
-	second := service.loadBreakerDefaults(t.Context())
-	if !first.Enabled || !second.Enabled {
-		t.Fatal("expected enabled breaker defaults")
-	}
-	if repo.breakerLoads != 1 {
-		t.Fatalf("breaker defaults loaded %d times, want 1", repo.breakerLoads)
-	}
-	expireBreakerDefaultsCache(service)
-	if !service.loadBreakerDefaults(t.Context()).Enabled || repo.breakerLoads != 2 {
-		t.Fatalf("expected invalidation to reload defaults, loads=%d", repo.breakerLoads)
-	}
-}
-
-func expireBreakerDefaultsCache(service *Service) {
-	service.breakerDefaultsMu.Lock()
-	service.breakerDefaultsValidUntil = time.Time{}
-	service.breakerDefaultsMu.Unlock()
 }
 
 func TestResolveRouteExcludesPreviouslyAttemptedRoutes(t *testing.T) {
@@ -176,63 +119,6 @@ func TestResolveRouteExcludesPreviouslyAttemptedRoutes(t *testing.T) {
 	}
 }
 
-func TestResolveRouteIgnoresCircuitStateWhenBreakerDisabled(t *testing.T) {
-	const encryptionKey = "test-data-encryption-key-32-bytes"
-	apiKeysEnc, err := encryptAPIKeys(testKeyring(t, encryptionKey), `{"strategy":"failover","keys":[{"key":"sk-test","status":"active"}]}`)
-	if err != nil {
-		t.Fatalf("encryptAPIKeys() error = %v", err)
-	}
-
-	repo := &routeResolutionRepositoryStub{
-		model: domainchannel.PlatformModel{ID: 10, PlatformModelName: "test-model", AccessScope: ModelAccessScopePublic},
-		routes: []repository.ChannelUpstreamRouteRow{{
-			RouteID: 1, UpstreamModelID: 101, UpstreamID: 201, PlatformModelID: 10,
-			PlatformModelName: "test-model", ModelKindsJSON: `["chat"]`, Protocol: llm.AdapterOpenAIChatCompletions,
-			BaseURL: "https://example.com/v1", APIKeysEnc: apiKeysEnc, BindingCode: "binding", UpstreamModelName: "model", Weight: 1, RoutePriority: 1,
-		}},
-		breakerDefaults: domainchannel.BreakerDefaults{Enabled: false},
-	}
-	cache := memory.NewChannelCache(memory.New())
-	if err := cache.OpenUpstreamCircuit(t.Context(), 201); err != nil {
-		t.Fatalf("OpenUpstreamCircuit() error = %v", err)
-	}
-	service := newTestService(config.Config{DataEncryptionKey: encryptionKey}, repo, nil, cache, nil)
-
-	route, err := service.ResolveRoute(t.Context(), ResolveRouteInput{PlatformModelName: "test-model", TaskType: TaskTypeChat})
-	if err != nil {
-		t.Fatalf("ResolveRoute() error = %v", err)
-	}
-	if route.RouteID != 1 {
-		t.Fatalf("ResolveRoute() route ID = %d, want 1", route.RouteID)
-	}
-}
-
-func TestResolveRouteHonorsCircuitStateWhenBreakerEnabled(t *testing.T) {
-	const encryptionKey = "test-data-encryption-key-32-bytes"
-	apiKeysEnc, err := encryptAPIKeys(testKeyring(t, encryptionKey), `{"strategy":"failover","keys":[{"key":"sk-test","status":"active"}]}`)
-	if err != nil {
-		t.Fatalf("encryptAPIKeys() error = %v", err)
-	}
-	repo := &routeResolutionRepositoryStub{
-		model: domainchannel.PlatformModel{ID: 10, PlatformModelName: "test-model", AccessScope: ModelAccessScopePublic},
-		routes: []repository.ChannelUpstreamRouteRow{{
-			RouteID: 1, UpstreamModelID: 101, UpstreamID: 201, PlatformModelID: 10,
-			PlatformModelName: "test-model", ModelKindsJSON: `["chat"]`, Protocol: llm.AdapterOpenAIChatCompletions,
-			BaseURL: "https://example.com/v1", APIKeysEnc: apiKeysEnc, BindingCode: "binding", UpstreamModelName: "model", Weight: 1, RoutePriority: 1,
-		}},
-		breakerDefaults: domainchannel.BreakerDefaults{Enabled: true},
-	}
-	cache := memory.NewChannelCache(memory.New())
-	if err := cache.OpenUpstreamCircuit(t.Context(), 201); err != nil {
-		t.Fatalf("OpenUpstreamCircuit() error = %v", err)
-	}
-	service := newTestService(config.Config{DataEncryptionKey: encryptionKey}, repo, nil, cache, nil)
-
-	if _, err := service.ResolveRoute(t.Context(), ResolveRouteInput{PlatformModelName: "test-model", TaskType: TaskTypeChat}); !errors.Is(err, ErrAllRoutesUnavailable) {
-		t.Fatalf("ResolveRoute() error = %v, want ErrAllRoutesUnavailable", err)
-	}
-}
-
 func TestRateLimitBackoffOnlySkipsFailedRouteAndReportsCooldown(t *testing.T) {
 	const encryptionKey = "test-data-encryption-key-32-bytes"
 	apiKeysEnc, err := encryptAPIKeys(testKeyring(t, encryptionKey), `{"strategy":"failover","keys":[{"key":"sk-test","status":"active"}]}`)
@@ -260,6 +146,13 @@ func TestRateLimitBackoffOnlySkipsFailedRouteAndReportsCooldown(t *testing.T) {
 	first, err := service.ResolveRoute(t.Context(), ResolveRouteInput{PlatformModelName: "test-model", TaskType: TaskTypeChat})
 	if err != nil || first.RouteID != 1 {
 		t.Fatalf("first ResolveRoute() route = %#v, error = %v", first, err)
+	}
+	for range 10 {
+		service.MarkRouteFailure(t.Context(), first, &llm.UpstreamError{StatusCode: http.StatusBadGateway})
+	}
+	available, err := service.ResolveRoute(t.Context(), ResolveRouteInput{PlatformModelName: "test-model", TaskType: TaskTypeChat})
+	if err != nil || available.RouteID != first.RouteID {
+		t.Fatalf("repeated upstream failures changed route availability: route = %#v, error = %v", available, err)
 	}
 	service.MarkRouteFailure(t.Context(), first, &llm.UpstreamError{StatusCode: http.StatusTooManyRequests})
 
@@ -348,36 +241,6 @@ func TestShouldFailoverRoute(t *testing.T) {
 	}
 }
 
-func TestBindingCircuitKeyUsesBindingCode(t *testing.T) {
-	if got := bindingCircuitKey("upm_42"); got != "upstream-model-upm_42" {
-		t.Fatalf("expected binding-level circuit key, got %q", got)
-	}
-	if got := bindingCircuitKey("upm:42"); got != "upstream-model-upm-42" {
-		t.Fatalf("expected colon-free binding-level circuit key, got %q", got)
-	}
-	if got := bindingCircuitKey(""); got != "" {
-		t.Fatalf("expected empty key for empty binding code, got %q", got)
-	}
-}
-
-func TestRemoveCandidateUsesUpstreamModelIDInsteadOfPlatformModelName(t *testing.T) {
-	items := []routeCandidate{
-		{row: repository.ChannelUpstreamRouteRow{UpstreamID: 1, UpstreamModelID: 10, PlatformModelName: "gpt-5.5"}},
-		{row: repository.ChannelUpstreamRouteRow{UpstreamID: 1, UpstreamModelID: 11, PlatformModelName: "gpt-5.5"}},
-		{row: repository.ChannelUpstreamRouteRow{UpstreamID: 2, UpstreamModelID: 10, PlatformModelName: "gpt-5.5"}},
-	}
-
-	got := removeCandidate(items, 1, 10)
-	if len(got) != 2 {
-		t.Fatalf("expected only one route candidate removed, got %d", len(got))
-	}
-	for _, item := range got {
-		if item.row.UpstreamID == 1 && item.row.UpstreamModelID == 10 {
-			t.Fatalf("route candidate was not removed: %#v", got)
-		}
-	}
-}
-
 func TestBuildResolvedRouteSnapshotsModelIdentity(t *testing.T) {
 	route := buildResolvedRoute(repository.ChannelUpstreamRouteRow{
 		RouteID:           5,
@@ -404,144 +267,6 @@ func TestBuildResolvedRouteSnapshotsModelIdentity(t *testing.T) {
 	}
 }
 
-func TestRecordCircuitFailureUsesPlatformModelDefaults(t *testing.T) {
-	cache := memory.NewChannelCache(memory.New())
-	service := &Service{
-		repo:  &modelUpdateRepo{},
-		cache: cache,
-	}
-	route := &ResolvedRoute{
-		UpstreamID:                      1,
-		BindingCode:                     "upm_abc",
-		PlatformModelCbFailureThreshold: 1,
-		PlatformModelCbDurationMin:      1,
-		PlatformModelCbWindowMin:        1,
-	}
-
-	service.recordCircuitFailure(context.Background(), route, domainchannel.BreakerDefaults{
-		ModelFailureThreshold: 3,
-		ModelDurationMin:      1,
-		ModelWindowMin:        1,
-	})
-
-	open, _ := cache.QueryModelCircuitStatus(context.Background(), 1, "upstream-model-upm_abc")
-	if !open {
-		t.Fatal("expected platform model default threshold to open circuit")
-	}
-}
-
-func TestRecordCircuitFailureRouteOverrideBeatsPlatformModelDefaults(t *testing.T) {
-	cache := memory.NewChannelCache(memory.New())
-	service := &Service{
-		repo:  &modelUpdateRepo{},
-		cache: cache,
-	}
-	route := &ResolvedRoute{
-		UpstreamID:                      1,
-		BindingCode:                     "upm_abc",
-		PlatformModelCbFailureThreshold: 1,
-		PlatformModelCbDurationMin:      1,
-		PlatformModelCbWindowMin:        1,
-		ModelCbFailureThreshold:         2,
-		ModelCbDurationMin:              1,
-		ModelCbWindowMin:                1,
-	}
-
-	service.recordCircuitFailure(context.Background(), route, domainchannel.BreakerDefaults{
-		ModelFailureThreshold: 3,
-		ModelDurationMin:      1,
-		ModelWindowMin:        1,
-	})
-
-	open, _ := cache.QueryModelCircuitStatus(context.Background(), 1, "upstream-model-upm_abc")
-	if open {
-		t.Fatal("expected route override threshold to keep circuit closed after one failure")
-	}
-}
-
-func TestRecordCircuitFailurePlatformModelPolicyEnforcedBeatsRouteOverride(t *testing.T) {
-	cache := memory.NewChannelCache(memory.New())
-	service := &Service{
-		repo:  &modelUpdateRepo{},
-		cache: cache,
-	}
-	route := &ResolvedRoute{
-		UpstreamID:                      1,
-		BindingCode:                     "upm_abc",
-		PlatformModelCbPolicyMode:       "enforced",
-		PlatformModelCbFailureThreshold: 1,
-		PlatformModelCbDurationMin:      1,
-		PlatformModelCbWindowMin:        1,
-		ModelCbFailureThreshold:         2,
-		ModelCbDurationMin:              1,
-		ModelCbWindowMin:                1,
-	}
-
-	service.recordCircuitFailure(context.Background(), route, domainchannel.BreakerDefaults{
-		ModelFailureThreshold: 3,
-		ModelDurationMin:      1,
-		ModelWindowMin:        1,
-	})
-
-	open, _ := cache.QueryModelCircuitStatus(context.Background(), 1, "upstream-model-upm_abc")
-	if !open {
-		t.Fatal("expected enforced platform model policy to open circuit after one failure")
-	}
-}
-
-func TestMarkRouteFailureDoesNotTripDisabledBreaker(t *testing.T) {
-	cache := memory.NewChannelCache(memory.New())
-	repo := &modelUpdateRepo{breakerDefaults: domainchannel.BreakerDefaults{
-		Enabled:               false,
-		ModelFailureThreshold: 1,
-		ModelDurationMin:      1,
-		ModelWindowMin:        1,
-	}}
-	service := &Service{repo: repo, cache: cache}
-	route := &ResolvedRoute{UpstreamID: 1, BindingCode: "upm_abc"}
-
-	service.MarkRouteFailure(t.Context(), route, &llm.UpstreamError{StatusCode: http.StatusBadGateway})
-
-	if open, _ := cache.QueryModelCircuitStatus(t.Context(), 1, bindingCircuitKey("upm_abc")); open {
-		t.Fatal("expected disabled breaker not to open")
-	}
-}
-
-func TestReleaseGrantedRouteProbesOnlyReleasesGrantedScopes(t *testing.T) {
-	cache := &releaseProbeCache{}
-	service := &Service{cache: cache}
-
-	service.releaseGrantedRouteProbes(context.Background(), &ResolvedRoute{
-		UpstreamID:           1,
-		UpstreamModelID:      2,
-		BindingCode:          "upm_abc",
-		UpstreamProbeGranted: false,
-		ModelProbeGranted:    true,
-	})
-
-	if len(cache.calls) != 1 {
-		t.Fatalf("expected one probe release, got %d", len(cache.calls))
-	}
-	if cache.calls[0].upstreamID != 1 || cache.calls[0].modelKey != "upstream-model-upm_abc" {
-		t.Fatalf("unexpected probe release call: %#v", cache.calls[0])
-	}
-}
-
-type releaseProbeCall struct {
-	upstreamID uint
-	modelKey   string
-}
-
-type releaseProbeCache struct {
-	repository.ChannelCacheRepository
-	calls []releaseProbeCall
-}
-
-func (c *releaseProbeCache) ReleaseRouteProbes(_ context.Context, upstreamID uint, modelKey string) error {
-	c.calls = append(c.calls, releaseProbeCall{upstreamID: upstreamID, modelKey: modelKey})
-	return nil
-}
-
 func TestRouteScopeAllowsModelAccessDefaultsToUserScope(t *testing.T) {
 	for _, scope := range []string{"", "unknown", RouteScopeUser} {
 		if routeScopeAllowsModelAccess(scope, ModelAccessScopeInternal) {
@@ -556,40 +281,5 @@ func TestRouteScopeAllowsModelAccessDefaultsToUserScope(t *testing.T) {
 func TestRouteScopeAllowsInternalModelForInternalScope(t *testing.T) {
 	if !routeScopeAllowsModelAccess(RouteScopeInternal, ModelAccessScopeInternal) {
 		t.Fatalf("internal scope should access internal model")
-	}
-}
-
-func TestApplyModelSourceCircuitStatusPrefersUpstreamCircuit(t *testing.T) {
-	cache := memory.NewChannelCache(memory.New())
-	service := &Service{
-		repo:  &modelUpdateRepo{breakerDefaults: domainchannel.BreakerDefaults{Enabled: true}},
-		cache: cache,
-	}
-	ctx := context.Background()
-
-	if err := cache.OpenModelCircuit(ctx, 1, "upstream-model-upm_abc"); err != nil {
-		t.Fatalf("OpenModelCircuit() error = %v", err)
-	}
-	view := ModelUpstreamSourceView{
-		UpstreamID:  1,
-		BindingCode: "upm_abc",
-	}
-	service.applyModelSourceCircuitStatus(ctx, &view)
-	if !view.CircuitOpen {
-		t.Fatal("expected model circuit to be visible")
-	}
-	if view.CircuitScope != "source" {
-		t.Fatalf("expected source circuit scope, got %q", view.CircuitScope)
-	}
-
-	if err := cache.OpenUpstreamCircuit(ctx, 1); err != nil {
-		t.Fatalf("OpenUpstreamCircuit() error = %v", err)
-	}
-	service.applyModelSourceCircuitStatus(ctx, &view)
-	if !view.CircuitOpen {
-		t.Fatal("expected upstream circuit to be visible")
-	}
-	if view.CircuitScope != "upstream" {
-		t.Fatalf("expected upstream circuit scope, got %q", view.CircuitScope)
 	}
 }

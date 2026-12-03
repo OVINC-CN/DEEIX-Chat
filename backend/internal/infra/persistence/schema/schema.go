@@ -3,7 +3,7 @@ package schema
 import (
 	domainchannel "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/channel"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/persistence/models"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/channelconfig"
+
 	"gorm.io/gorm"
 )
 
@@ -163,25 +163,7 @@ func backfillUsageLedgerBillingAt(db *gorm.DB) error {
 
 // SeedLLMSettings 在默认 LLM 运行时设置不存在时插入它们。
 func SeedLLMSettings(db *gorm.DB) error {
-	breakerDefaultsJSON, err := channelconfig.MarshalBreakerDefaults(domainchannel.DefaultBreakerDefaults())
-	if err != nil {
-		return err
-	}
 	settings := []models.SystemSetting{
-		{
-			Namespace:   "llm",
-			Key:         "circuit_breaker.error_classification",
-			Value:       `{"circuit_errors":["5xx","timeout","connection_error"],"rate_limit_errors":["429"],"ignore_errors":["4xx"]}`,
-			ValueType:   "json",
-			Description: "熔断错误分类配置",
-		},
-		{
-			Namespace:   "llm",
-			Key:         channelconfig.BreakerDefaultsKey,
-			Value:       breakerDefaultsJSON,
-			ValueType:   "json",
-			Description: "熔断默认参数",
-		},
 		{
 			Namespace:   "llm",
 			Key:         "rate_limit.defaults",

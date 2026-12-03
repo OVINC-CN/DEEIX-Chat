@@ -90,11 +90,7 @@ func (s *Service) SetModelProtocols(ctx context.Context, modelID uint, input Set
 			return txErr
 		}
 		result := s.toModelView(*row)
-		views := []ModelView{result}
-		if txErr = s.normalizeModelAvailabilityWithRepo(ctx, txRepo, views); txErr != nil {
-			return txErr
-		}
-		view = &views[0]
+		view = &result
 		return nil
 	})
 	if err != nil {
@@ -149,16 +145,13 @@ func groupModelSourceBindings(sources []repository.ChannelModelSourceRow) []mode
 
 func modelSourceReplacementRoute(source repository.ChannelModelSourceRow, protocol string) domainchannel.PlatformModelRoute {
 	return domainchannel.PlatformModelRoute{
-		PlatformModelID:    source.PlatformModelID,
-		UpstreamModelID:    source.UpstreamModelID,
-		Protocol:           protocol,
-		Status:             source.Status,
-		Priority:           source.Priority,
-		Weight:             source.Weight,
-		Source:             source.Source,
-		CbFailureThreshold: source.CbFailureThreshold,
-		CbDurationMin:      source.CbDurationMin,
-		CbWindowMin:        source.CbWindowMin,
-		HeadersJSON:        source.HeadersJSON,
+		PlatformModelID: source.PlatformModelID,
+		UpstreamModelID: source.UpstreamModelID,
+		Protocol:        protocol,
+		Status:          source.Status,
+		Priority:        source.Priority,
+		Weight:          source.Weight,
+		Source:          source.Source,
+		HeadersJSON:     source.HeadersJSON,
 	}
 }

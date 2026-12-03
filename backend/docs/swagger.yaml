@@ -904,15 +904,6 @@ definitions:
     type: object
   BindModelUpstreamSourceRequest:
     properties:
-      cbDurationMin:
-        minimum: 0
-        type: integer
-      cbFailureThreshold:
-        minimum: 0
-        type: integer
-      cbWindowMin:
-        minimum: 0
-        type: integer
       priority:
         type: integer
       protocol:
@@ -1119,13 +1110,6 @@ definitions:
     required:
     - data
     - errorMsg
-    type: object
-  CircuitResetResponse:
-    properties:
-      reset:
-        type: boolean
-    required:
-    - reset
     type: object
   CleanupLogsRequest:
     properties:
@@ -1881,20 +1865,6 @@ definitions:
       capabilitiesJSON:
         maxLength: 10000
         type: string
-      cbDurationMin:
-        minimum: 0
-        type: integer
-      cbFailureThreshold:
-        minimum: 0
-        type: integer
-      cbPolicyMode:
-        enum:
-        - default
-        - enforced
-        type: string
-      cbWindowMin:
-        minimum: 0
-        type: integer
       description:
         maxLength: 10000
         type: string
@@ -1958,19 +1928,6 @@ definitions:
       baseURL:
         maxLength: 512
         type: string
-      cbDurationMin:
-        type: integer
-      cbFailureThreshold:
-        type: integer
-      cbModelThreshold:
-        type: integer
-      cbThresholdLogic:
-        enum:
-        - or
-        - and
-        type: string
-      cbWindowMin:
-        type: integer
       compatible:
         enum:
         - openai
@@ -4227,14 +4184,6 @@ definitions:
         type: integer
       capabilitiesJSON:
         type: string
-      cbDurationMin:
-        type: integer
-      cbFailureThreshold:
-        type: integer
-      cbPolicyMode:
-        type: string
-      cbWindowMin:
-        type: integer
       contextWindow:
         type: integer
       createdAt:
@@ -4281,10 +4230,6 @@ definitions:
     - accessScope
     - activeSourceCount
     - capabilitiesJSON
-    - cbDurationMin
-    - cbFailureThreshold
-    - cbPolicyMode
-    - cbWindowMin
     - contextWindow
     - createdAt
     - description
@@ -4339,18 +4284,6 @@ definitions:
         type: string
       bindingCode:
         type: string
-      cbDurationMin:
-        type: integer
-      cbFailureThreshold:
-        type: integer
-      cbWindowMin:
-        type: integer
-      circuitOpen:
-        type: boolean
-      circuitScope:
-        type: string
-      circuitUntil:
-        type: string
       createdAt:
         type: string
       headersJSON:
@@ -4390,12 +4323,6 @@ definitions:
     required:
     - baseURL
     - bindingCode
-    - cbDurationMin
-    - cbFailureThreshold
-    - cbWindowMin
-    - circuitOpen
-    - circuitScope
-    - circuitUntil
     - createdAt
     - headersJSON
     - id
@@ -5469,16 +5396,6 @@ definitions:
     required:
     - modelIDs
     type: object
-  ResetUpstreamCircuitResponseDoc:
-    properties:
-      data:
-        $ref: '#/definitions/CircuitResetResponse'
-      errorMsg:
-        type: string
-    required:
-    - data
-    - errorMsg
-    type: object
   ResetUserPasswordRequest:
     properties:
       mustResetPassword:
@@ -6232,20 +6149,6 @@ definitions:
       capabilitiesJSON:
         maxLength: 10000
         type: string
-      cbDurationMin:
-        minimum: 0
-        type: integer
-      cbFailureThreshold:
-        minimum: 0
-        type: integer
-      cbPolicyMode:
-        enum:
-        - default
-        - enforced
-        type: string
-      cbWindowMin:
-        minimum: 0
-        type: integer
       description:
         maxLength: 10000
         type: string
@@ -6285,15 +6188,6 @@ definitions:
     type: object
   UpdateModelUpstreamSourceRequest:
     properties:
-      cbDurationMin:
-        minimum: 0
-        type: integer
-      cbFailureThreshold:
-        minimum: 0
-        type: integer
-      cbWindowMin:
-        minimum: 0
-        type: integer
       priority:
         type: integer
       protocol:
@@ -6339,19 +6233,6 @@ definitions:
       baseURL:
         maxLength: 512
         type: string
-      cbDurationMin:
-        type: integer
-      cbFailureThreshold:
-        type: integer
-      cbModelThreshold:
-        type: integer
-      cbThresholdLogic:
-        enum:
-        - or
-        - and
-        type: string
-      cbWindowMin:
-        type: integer
       compatible:
         enum:
         - openai
@@ -6561,15 +6442,6 @@ definitions:
     type: object
   UpsertUpstreamModelRequest:
     properties:
-      cbDurationMin:
-        minimum: 0
-        type: integer
-      cbFailureThreshold:
-        minimum: 0
-        type: integer
-      cbWindowMin:
-        minimum: 0
-        type: integer
       headersJSON:
         maxLength: 10000
         type: string
@@ -6702,16 +6574,6 @@ definitions:
     properties:
       bindingCode:
         type: string
-      cbDurationMin:
-        type: integer
-      cbFailureThreshold:
-        type: integer
-      cbWindowMin:
-        type: integer
-      circuitOpen:
-        type: boolean
-      circuitUntil:
-        type: string
       createdAt:
         type: string
       headersJSON:
@@ -6758,11 +6620,6 @@ definitions:
         type: integer
     required:
     - bindingCode
-    - cbDurationMin
-    - cbFailureThreshold
-    - cbWindowMin
-    - circuitOpen
-    - circuitUntil
     - createdAt
     - headersJSON
     - id
@@ -6906,20 +6763,6 @@ definitions:
         type: string
       baseURL:
         type: string
-      cbDurationMin:
-        type: integer
-      cbFailureThreshold:
-        type: integer
-      cbModelThreshold:
-        type: integer
-      cbThresholdLogic:
-        type: string
-      cbWindowMin:
-        type: integer
-      circuitOpen:
-        type: boolean
-      circuitUntil:
-        type: string
       compatible:
         type: string
       connectTimeoutMS:
@@ -6949,13 +6792,6 @@ definitions:
     - apiKeyItems
     - apiKeysMasked
     - baseURL
-    - cbDurationMin
-    - cbFailureThreshold
-    - cbModelThreshold
-    - cbThresholdLogic
-    - cbWindowMin
-    - circuitOpen
-    - circuitUntil
     - compatible
     - connectTimeoutMS
     - createdAt
@@ -9631,7 +9467,7 @@ paths:
         in: query
         name: q
         type: string
-      - description: 状态：active/inactive/circuit
+      - description: 状态：active/inactive
         in: query
         name: status
         type: string
@@ -9767,80 +9603,6 @@ paths:
       security:
       - BearerAuth: []
       summary: 管理员更新上游
-      tags:
-      - llm
-  /admin/llm/upstreams/{id}/circuit/open:
-    post:
-      consumes:
-      - application/json
-      description: 管理员手动开启上游熔断状态
-      parameters:
-      - description: 上游ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/SuccessDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/ChannelErrorDoc'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/ChannelErrorDoc'
-        "409":
-          description: Conflict
-          schema:
-            $ref: '#/definitions/ChannelErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/ChannelErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 管理员手动触发上游熔断
-      tags:
-      - llm
-  /admin/llm/upstreams/{id}/circuit/reset:
-    post:
-      consumes:
-      - application/json
-      description: 管理员手动清空上游失败计数并关闭熔断状态
-      parameters:
-      - description: 上游ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/ResetUpstreamCircuitResponseDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/ChannelErrorDoc'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/ChannelErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/ChannelErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 管理员重置上游熔断
       tags:
       - llm
   /admin/llm/upstreams/{id}/models:
@@ -9988,90 +9750,6 @@ paths:
       security:
       - BearerAuth: []
       summary: 管理员删除上游模型路由绑定
-      tags:
-      - llm
-  /admin/llm/upstreams/{id}/models/{route_id}/circuit/open:
-    post:
-      consumes:
-      - application/json
-      description: 管理员手动开启上游模型路由绑定熔断状态
-      parameters:
-      - description: 上游ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      - description: 路由绑定ID
-        in: path
-        name: route_id
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/SuccessDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/ChannelErrorDoc'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/ChannelErrorDoc'
-        "409":
-          description: Conflict
-          schema:
-            $ref: '#/definitions/ChannelErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/ChannelErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 管理员手动触发上游模型路由熔断
-      tags:
-      - llm
-  /admin/llm/upstreams/{id}/models/{route_id}/circuit/reset:
-    post:
-      consumes:
-      - application/json
-      description: 管理员手动清空上游模型路由绑定失败计数并关闭熔断状态
-      parameters:
-      - description: 上游ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      - description: 路由绑定ID
-        in: path
-        name: route_id
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/ResetUpstreamCircuitResponseDoc'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/ChannelErrorDoc'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/ChannelErrorDoc'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/ChannelErrorDoc'
-      security:
-      - BearerAuth: []
-      summary: 管理员重置上游模型路由熔断
       tags:
       - llm
   /admin/llm/upstreams/{id}/models/{route_id}/disable:

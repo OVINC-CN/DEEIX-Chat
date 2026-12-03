@@ -15,13 +15,6 @@ type APIKeysConfig struct {
 	Keys     []APIKey
 }
 
-// BreakerErrorClassification 熔断错误分类配置（来自 circuit_breaker.error_classification 全局设置）。
-type BreakerErrorClassification struct {
-	CircuitErrors   []string
-	RateLimitErrors []string
-	IgnoreErrors    []string
-}
-
 // RateLimitDefaults 限流退避全局默认参数（来自 rate_limit.defaults 全局设置）。
 type RateLimitDefaults struct {
 	BackoffBaseSec    int
@@ -41,11 +34,6 @@ type Upstream struct {
 	ReadTimeoutMS        int
 	StreamIdleTimeoutMS  int
 	APIKeysEnc           string
-	CbFailureThreshold   int
-	CbModelThreshold     int
-	CbThresholdLogic     string
-	CbDurationMin        int
-	CbWindowMin          int
 	HeadersJSON          string
 	CreatedAt            time.Time
 	UpdatedAt            time.Time
@@ -53,24 +41,20 @@ type Upstream struct {
 
 // PlatformModel 表示平台对用户提供和计费的模型。
 type PlatformModel struct {
-	ID                 uint
-	PlatformModelName  string
-	Vendor             string
-	DisplayGroupID     *uint
-	KindsJSON          string
-	Icon               string
-	CapabilitiesJSON   string
-	SystemPrompt       string
-	AccessScope        string
-	Status             string
-	Description        string
-	CbPolicyMode       string
-	CbFailureThreshold int
-	CbDurationMin      int
-	CbWindowMin        int
-	SortOrder          int
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
+	ID                uint
+	PlatformModelName string
+	Vendor            string
+	DisplayGroupID    *uint
+	KindsJSON         string
+	Icon              string
+	CapabilitiesJSON  string
+	SystemPrompt      string
+	AccessScope       string
+	Status            string
+	Description       string
+	SortOrder         int
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
 }
 
 // ModelVendor 表示平台模型的技术厂商目录项。
@@ -170,20 +154,17 @@ type UpstreamModel struct {
 
 // PlatformModelRoute 表示平台模型到上游真实模型的路由绑定。
 type PlatformModelRoute struct {
-	ID                 uint
-	PlatformModelID    uint
-	UpstreamModelID    uint
-	Protocol           string
-	Status             string
-	Priority           int
-	Weight             int
-	Source             string
-	CbFailureThreshold int
-	CbDurationMin      int
-	CbWindowMin        int
-	HeadersJSON        string
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
+	ID              uint
+	PlatformModelID uint
+	UpstreamModelID uint
+	Protocol        string
+	Status          string
+	Priority        int
+	Weight          int
+	Source          string
+	HeadersJSON     string
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
 }
 
 // LLMSetting 表示 LLM 全局设置。

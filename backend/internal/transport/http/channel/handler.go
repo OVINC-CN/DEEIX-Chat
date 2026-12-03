@@ -81,7 +81,7 @@ func (h *Handler) ListPublicModels(c *gin.Context) {
 // @Param page query int false "页码（从 1 开始，默认 1）"
 // @Param page_size query int false "每页数量（1-1000，默认 20）"
 // @Param q query string false "搜索关键词"
-// @Param status query string false "状态：active/inactive/circuit"
+// @Param status query string false "状态：active/inactive"
 // @Param compatible query string false "兼容类型"
 // @Param sort query string false "排序：id_desc/id_asc/name_asc/updated_desc"
 // @Success 200 {object} UpstreamListResponseDoc
@@ -136,11 +136,6 @@ func (h *Handler) CreateUpstream(c *gin.Context) {
 		ConnectTimeoutMS:     req.ConnectTimeoutMS,
 		ReadTimeoutMS:        req.ReadTimeoutMS,
 		StreamIdleTimeoutMS:  req.StreamIdleTimeoutMS,
-		CbFailureThreshold:   req.CbFailureThreshold,
-		CbModelThreshold:     req.CbModelThreshold,
-		CbThresholdLogic:     req.CbThresholdLogic,
-		CbDurationMin:        req.CbDurationMin,
-		CbWindowMin:          req.CbWindowMin,
 		HeadersJSON:          req.HeadersJSON,
 	})
 	if err != nil {
@@ -202,11 +197,6 @@ func (h *Handler) UpdateUpstream(c *gin.Context) {
 		ConnectTimeoutMS:     req.ConnectTimeoutMS,
 		ReadTimeoutMS:        req.ReadTimeoutMS,
 		StreamIdleTimeoutMS:  req.StreamIdleTimeoutMS,
-		CbFailureThreshold:   req.CbFailureThreshold,
-		CbModelThreshold:     req.CbModelThreshold,
-		CbThresholdLogic:     req.CbThresholdLogic,
-		CbDurationMin:        req.CbDurationMin,
-		CbWindowMin:          req.CbWindowMin,
 		HeadersJSON:          req.HeadersJSON,
 	})
 	if err != nil {
@@ -281,73 +271,6 @@ func (h *Handler) BatchDeleteUpstreams(c *gin.Context) {
 	}
 
 	response.Success(c, toBatchDeleteResponse(*h.service.BatchDeleteUpstreams(c.Request.Context(), req.IDs)))
-}
-
-// OpenUpstreamCircuit godoc
-// @Summary 管理员手动触发上游熔断
-// @Description 管理员手动开启上游熔断状态
-// @Tags llm
-// @Accept json
-// @Produce json
-// @Security BearerAuth
-// @Param id path int true "上游ID"
-// @Success 200 {object} response.SuccessDoc
-// @Failure 400 {object} ErrorDoc
-// @Failure 404 {object} ErrorDoc
-// @Failure 409 {object} ErrorDoc
-// @Failure 500 {object} ErrorDoc
-// @Router /admin/llm/upstreams/{id}/circuit/open [post]
-func (h *Handler) OpenUpstreamCircuit(c *gin.Context) {
-	upstreamID, err := uintParam(c, "id")
-	if err != nil {
-		response.ErrorFrom(c, http.StatusBadRequest, errInvalidUpstreamID)
-		return
-	}
-
-	if err = h.service.OpenUpstreamCircuit(c.Request.Context(), upstreamID); err != nil {
-		if errors.Is(err, appchannel.ErrCircuitBreakerDisabled) {
-			response.ErrorFrom(c, http.StatusConflict, err)
-			return
-		}
-		if errors.Is(err, appchannel.ErrUpstreamNotFound) {
-			response.ErrorFrom(c, http.StatusNotFound, errUpstreamNotFound)
-			return
-		}
-		response.InternalError(c, err)
-		return
-	}
-	response.Success(c, nil)
-}
-
-// ResetUpstreamCircuit godoc
-// @Summary 管理员重置上游熔断
-// @Description 管理员手动清空上游失败计数并关闭熔断状态
-// @Tags llm
-// @Accept json
-// @Produce json
-// @Security BearerAuth
-// @Param id path int true "上游ID"
-// @Success 200 {object} ResetUpstreamCircuitResponseDoc
-// @Failure 400 {object} ErrorDoc
-// @Failure 404 {object} ErrorDoc
-// @Failure 500 {object} ErrorDoc
-// @Router /admin/llm/upstreams/{id}/circuit/reset [post]
-func (h *Handler) ResetUpstreamCircuit(c *gin.Context) {
-	upstreamID, err := uintParam(c, "id")
-	if err != nil {
-		response.ErrorFrom(c, http.StatusBadRequest, errInvalidUpstreamID)
-		return
-	}
-
-	if err = h.service.ResetUpstreamCircuit(c.Request.Context(), upstreamID); err != nil {
-		if errors.Is(err, appchannel.ErrUpstreamNotFound) {
-			response.ErrorFrom(c, http.StatusNotFound, errUpstreamNotFound)
-			return
-		}
-		response.InternalError(c, err)
-		return
-	}
-	response.Success(c, CircuitResetResponse{Reset: true})
 }
 
 // ---------------------------------------------------------------------------
@@ -433,19 +356,16 @@ func (h *Handler) UpsertUpstreamModel(c *gin.Context) {
 	}
 
 	item, err := h.service.UpsertUpstreamModel(c.Request.Context(), upstreamID, appchannel.UpsertUpstreamModelInput{
-		RouteIDs:           req.RouteIDs,
-		PlatformModelName:  req.PlatformModelName,
-		UpstreamModelName:  req.UpstreamModelName,
-		Protocols:          *req.Protocols,
-		KindsJSON:          req.KindsJSON,
-		Status:             req.Status,
-		Priority:           req.Priority,
-		Weight:             req.Weight,
-		Source:             req.Source,
-		CbFailureThreshold: req.CbFailureThreshold,
-		CbDurationMin:      req.CbDurationMin,
-		CbWindowMin:        req.CbWindowMin,
-		HeadersJSON:        req.HeadersJSON,
+		RouteIDs:          req.RouteIDs,
+		PlatformModelName: req.PlatformModelName,
+		UpstreamModelName: req.UpstreamModelName,
+		Protocols:         *req.Protocols,
+		KindsJSON:         req.KindsJSON,
+		Status:            req.Status,
+		Priority:          req.Priority,
+		Weight:            req.Weight,
+		Source:            req.Source,
+		HeadersJSON:       req.HeadersJSON,
 	})
 	if err != nil {
 		switch {
@@ -612,85 +532,6 @@ func (h *Handler) BatchDeleteUpstreamModels(c *gin.Context) {
 	}
 
 	response.Success(c, toBatchDeleteResponse(*h.service.BatchDeleteUpstreamModels(c.Request.Context(), upstreamID, req.IDs)))
-}
-
-// OpenUpstreamModelCircuit godoc
-// @Summary 管理员手动触发上游模型路由熔断
-// @Description 管理员手动开启上游模型路由绑定熔断状态
-// @Tags llm
-// @Accept json
-// @Produce json
-// @Security BearerAuth
-// @Param id path int true "上游ID"
-// @Param route_id path int true "路由绑定ID"
-// @Success 200 {object} response.SuccessDoc
-// @Failure 400 {object} ErrorDoc
-// @Failure 404 {object} ErrorDoc
-// @Failure 409 {object} ErrorDoc
-// @Failure 500 {object} ErrorDoc
-// @Router /admin/llm/upstreams/{id}/models/{route_id}/circuit/open [post]
-func (h *Handler) OpenUpstreamModelCircuit(c *gin.Context) {
-	upstreamID, err := uintParam(c, "id")
-	if err != nil {
-		response.ErrorFrom(c, http.StatusBadRequest, errInvalidUpstreamID)
-		return
-	}
-	routeID, err := uintParam(c, "route_id")
-	if err != nil {
-		response.ErrorFrom(c, http.StatusBadRequest, errInvalidRouteID)
-		return
-	}
-
-	if err = h.service.OpenUpstreamModelCircuit(c.Request.Context(), upstreamID, routeID); err != nil {
-		if errors.Is(err, appchannel.ErrCircuitBreakerDisabled) {
-			response.ErrorFrom(c, http.StatusConflict, err)
-			return
-		}
-		if errors.Is(err, appchannel.ErrUpstreamModelNotFound) {
-			response.ErrorFrom(c, http.StatusNotFound, errUpstreamModelNotFound)
-			return
-		}
-		response.InternalError(c, err)
-		return
-	}
-	response.Success(c, nil)
-}
-
-// ResetUpstreamModelCircuit godoc
-// @Summary 管理员重置上游模型路由熔断
-// @Description 管理员手动清空上游模型路由绑定失败计数并关闭熔断状态
-// @Tags llm
-// @Accept json
-// @Produce json
-// @Security BearerAuth
-// @Param id path int true "上游ID"
-// @Param route_id path int true "路由绑定ID"
-// @Success 200 {object} ResetUpstreamCircuitResponseDoc
-// @Failure 400 {object} ErrorDoc
-// @Failure 404 {object} ErrorDoc
-// @Failure 500 {object} ErrorDoc
-// @Router /admin/llm/upstreams/{id}/models/{route_id}/circuit/reset [post]
-func (h *Handler) ResetUpstreamModelCircuit(c *gin.Context) {
-	upstreamID, err := uintParam(c, "id")
-	if err != nil {
-		response.ErrorFrom(c, http.StatusBadRequest, errInvalidUpstreamID)
-		return
-	}
-	routeID, err := uintParam(c, "route_id")
-	if err != nil {
-		response.ErrorFrom(c, http.StatusBadRequest, errInvalidRouteID)
-		return
-	}
-
-	if err = h.service.ResetUpstreamModelCircuit(c.Request.Context(), upstreamID, routeID); err != nil {
-		if errors.Is(err, appchannel.ErrUpstreamModelNotFound) {
-			response.ErrorFrom(c, http.StatusNotFound, errUpstreamModelNotFound)
-			return
-		}
-		response.InternalError(c, err)
-		return
-	}
-	response.Success(c, CircuitResetResponse{Reset: true})
 }
 
 // TestUpstreamModelRoute godoc
@@ -979,20 +820,16 @@ func (h *Handler) CreateModel(c *gin.Context) {
 	}
 
 	item, err := h.service.CreateModel(c.Request.Context(), appchannel.CreateModelInput{
-		PlatformModelName:  req.PlatformModelName,
-		Vendor:             req.Vendor,
-		DisplayGroupID:     req.DisplayGroupID,
-		KindsJSON:          req.KindsJSON,
-		Icon:               req.Icon,
-		CapabilitiesJSON:   req.CapabilitiesJSON,
-		SystemPrompt:       req.SystemPrompt,
-		AccessScope:        req.AccessScope,
-		Status:             req.Status,
-		Description:        req.Description,
-		CbPolicyMode:       req.CbPolicyMode,
-		CbFailureThreshold: req.CbFailureThreshold,
-		CbDurationMin:      req.CbDurationMin,
-		CbWindowMin:        req.CbWindowMin,
+		PlatformModelName: req.PlatformModelName,
+		Vendor:            req.Vendor,
+		DisplayGroupID:    req.DisplayGroupID,
+		KindsJSON:         req.KindsJSON,
+		Icon:              req.Icon,
+		CapabilitiesJSON:  req.CapabilitiesJSON,
+		SystemPrompt:      req.SystemPrompt,
+		AccessScope:       req.AccessScope,
+		Status:            req.Status,
+		Description:       req.Description,
 	})
 	if err != nil {
 		switch {
@@ -1061,20 +898,16 @@ func (h *Handler) UpdateModel(c *gin.Context) {
 	}
 
 	item, err := h.service.UpdateModel(c.Request.Context(), modelID, appchannel.UpdateModelInput{
-		PlatformModelName:  req.PlatformModelName,
-		Vendor:             req.Vendor,
-		DisplayGroupID:     req.DisplayGroupID,
-		KindsJSON:          req.KindsJSON,
-		Icon:               req.Icon,
-		CapabilitiesJSON:   req.CapabilitiesJSON,
-		SystemPrompt:       req.SystemPrompt,
-		AccessScope:        req.AccessScope,
-		Status:             req.Status,
-		Description:        req.Description,
-		CbPolicyMode:       req.CbPolicyMode,
-		CbFailureThreshold: req.CbFailureThreshold,
-		CbDurationMin:      req.CbDurationMin,
-		CbWindowMin:        req.CbWindowMin,
+		PlatformModelName: req.PlatformModelName,
+		Vendor:            req.Vendor,
+		DisplayGroupID:    req.DisplayGroupID,
+		KindsJSON:         req.KindsJSON,
+		Icon:              req.Icon,
+		CapabilitiesJSON:  req.CapabilitiesJSON,
+		SystemPrompt:      req.SystemPrompt,
+		AccessScope:       req.AccessScope,
+		Status:            req.Status,
+		Description:       req.Description,
 	})
 	if err != nil {
 		switch {
@@ -1405,15 +1238,12 @@ func (h *Handler) BindModelUpstreamSource(c *gin.Context) {
 	}
 
 	item, err := h.service.BindModelUpstreamSource(c.Request.Context(), modelID, appchannel.BindModelUpstreamSourceInput{
-		UpstreamID:         req.UpstreamID,
-		UpstreamModelID:    req.UpstreamModelID,
-		Protocol:           req.Protocol,
-		Status:             req.Status,
-		Priority:           req.Priority,
-		Weight:             req.Weight,
-		CbFailureThreshold: req.CbFailureThreshold,
-		CbDurationMin:      req.CbDurationMin,
-		CbWindowMin:        req.CbWindowMin,
+		UpstreamID:      req.UpstreamID,
+		UpstreamModelID: req.UpstreamModelID,
+		Protocol:        req.Protocol,
+		Status:          req.Status,
+		Priority:        req.Priority,
+		Weight:          req.Weight,
 	})
 	if err != nil {
 		switch {
@@ -1475,13 +1305,10 @@ func (h *Handler) UpdateModelUpstreamSource(c *gin.Context) {
 	}
 
 	item, err := h.service.UpdateModelUpstreamSource(c.Request.Context(), modelID, routeID, appchannel.UpdateModelUpstreamSourceInput{
-		Protocol:           req.Protocol,
-		Status:             req.Status,
-		Priority:           req.Priority,
-		Weight:             req.Weight,
-		CbFailureThreshold: req.CbFailureThreshold,
-		CbDurationMin:      req.CbDurationMin,
-		CbWindowMin:        req.CbWindowMin,
+		Protocol: req.Protocol,
+		Status:   req.Status,
+		Priority: req.Priority,
+		Weight:   req.Weight,
 	})
 	if err != nil {
 		switch {

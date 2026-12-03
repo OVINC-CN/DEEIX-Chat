@@ -18,8 +18,6 @@ var (
 	ErrAllRoutesUnavailable = apperr.New("llm.routes_unavailable", "all model routes are unavailable")
 	// ErrAllRoutesRateLimited 所有可用候选路由都处于短期限流退避中。
 	ErrAllRoutesRateLimited = apperr.NewMasked("upstream.rate_limited", "upstream rate limited", "all routes rate limited")
-	// ErrCircuitBreakerDisabled 全局模型熔断功能未开启。
-	ErrCircuitBreakerDisabled = apperr.New("llm.circuit_breaker_disabled", "circuit breaker is disabled")
 	// ErrDuplicatePlatformModelName 平台模型名重复。
 	ErrDuplicatePlatformModelName = repository.ErrDuplicatePlatformModelName
 	// ErrInvalidPlatformModelName 平台模型名无效。

@@ -35,7 +35,6 @@ import type {
   ReorderAdminLLMModelsRequest,
   SetAdminLLMModelProtocolsRequest,
   SetAdminLLMModelsDisplayGroupRequest,
-  ResetAdminLLMCircuitData,
   SyncAdminLLMUpstreamModelsData,
   UpdateAdminLLMModelRequest,
   UpdateAdminLLMModelDisplayGroupRequest,
@@ -145,28 +144,6 @@ export async function batchDeleteAdminLLMUpstreams(
   );
 }
 
-export async function openAdminLLMUpstreamCircuit(
-  accessToken: string,
-  upstreamID: number,
-): Promise<void> {
-  return authedRequest<void>(
-    `/api/v1/admin/llm/upstreams/${upstreamID}/circuit/open`,
-    { method: "POST", accessToken },
-    true,
-  );
-}
-
-export async function resetAdminLLMUpstreamCircuit(
-  accessToken: string,
-  upstreamID: number,
-): Promise<ResetAdminLLMCircuitData> {
-  return authedRequest<ResetAdminLLMCircuitData>(
-    `/api/v1/admin/llm/upstreams/${upstreamID}/circuit/reset`,
-    { method: "POST", accessToken },
-    true,
-  );
-}
-
 // ---------------------------------------------------------------------------
 // Upstream route bindings
 // ---------------------------------------------------------------------------
@@ -260,30 +237,6 @@ export async function batchDeleteAdminLLMUpstreamModels(
   return authedRequest<AdminBatchDeleteData>(
     `/api/v1/admin/llm/upstreams/${upstreamID}/models/batch-delete`,
     { method: "POST", accessToken, body: payload },
-    true,
-  );
-}
-
-export async function openAdminLLMUpstreamModelCircuit(
-  accessToken: string,
-  upstreamID: number,
-  routeID: number,
-): Promise<void> {
-  return authedRequest<void>(
-    `/api/v1/admin/llm/upstreams/${upstreamID}/models/${routeID}/circuit/open`,
-    { method: "POST", accessToken },
-    true,
-  );
-}
-
-export async function resetAdminLLMUpstreamModelCircuit(
-  accessToken: string,
-  upstreamID: number,
-  routeID: number,
-): Promise<ResetAdminLLMCircuitData> {
-  return authedRequest<ResetAdminLLMCircuitData>(
-    `/api/v1/admin/llm/upstreams/${upstreamID}/models/${routeID}/circuit/reset`,
-    { method: "POST", accessToken },
     true,
   );
 }

@@ -14,11 +14,6 @@ type LLMUpstream struct {
 	ReadTimeoutMS        int    `gorm:"not null;default:120000;comment:非流式整体超时/流式首字节超时毫秒"`
 	StreamIdleTimeoutMS  int    `gorm:"not null;default:60000;comment:流式chunk间隔超时毫秒"`
 	APIKeysEnc           string `gorm:"type:longtext;comment:AES加密后的API密钥配置"`
-	CbFailureThreshold   int    `gorm:"not null;default:0;comment:上游级熔断失败次数阈值"`
-	CbModelThreshold     int    `gorm:"not null;default:0;comment:上游级熔断模型数阈值"`
-	CbThresholdLogic     string `gorm:"size:8;not null;default:'or';comment:上游级熔断判定逻辑"`
-	CbDurationMin        int    `gorm:"not null;default:0;comment:上游级熔断持续时间分钟"`
-	CbWindowMin          int    `gorm:"not null;default:0;comment:上游级熔断滑动窗口分钟"`
 	HeadersJSON          string `gorm:"type:longtext;not null;default:('');comment:附加请求头JSON"`
 }
 
@@ -32,21 +27,17 @@ func (LLMUpstream) TableName() string {
 // Name 是用户请求、公开模型列表、会话默认模型和计费配置使用的唯一模型名。
 type LLMPlatformModel struct {
 	ControlPlaneModel
-	Name               string `gorm:"size:128;not null;default:'';uniqueIndex:idx_llm_platform_models_name;comment:平台模型名"`
-	Vendor             string `gorm:"size:64;not null;default:'';index:idx_llm_platform_models_vendor;comment:平台模型技术厂商标识"`
-	DisplayGroupID     *uint  `gorm:"index:idx_llm_platform_models_display_group;comment:可选展示分组ID，为空时按技术厂商展示"`
-	KindsJSON          string `gorm:"type:longtext;not null;default:('[\"chat\"]');comment:模型类型JSON数组"`
-	CapabilitiesJSON   string `gorm:"type:longtext;not null;default:('{}');comment:平台能力配置JSON"`
-	SystemPrompt       string `gorm:"type:longtext;not null;default:('');comment:模型级系统提示词"`
-	AccessScope        string `gorm:"size:32;not null;default:'public';index:idx_llm_platform_models_access_scope;comment:模型使用范围: public用户可用 internal仅内部任务"`
-	Icon               string `gorm:"size:2048;index:idx_llm_platform_models_asset_icon,length:191;comment:模型图标标识、资产引用或图片 URL"`
-	Description        string `gorm:"type:longtext;comment:模型说明"`
-	CbPolicyMode       string `gorm:"size:16;not null;default:'default';comment:具体模型熔断策略模式: default默认配置 enforced统一覆盖"`
-	CbFailureThreshold int    `gorm:"not null;default:0;comment:具体模型默认熔断失败次数阈值"`
-	CbDurationMin      int    `gorm:"not null;default:0;comment:具体模型默认熔断持续时间分钟"`
-	CbWindowMin        int    `gorm:"not null;default:0;comment:具体模型默认熔断滑动窗口分钟"`
-	Status             string `gorm:"size:32;not null;default:'active';index:idx_llm_platform_models_status;comment:平台模型状态"`
-	SortOrder          int    `gorm:"not null;default:0;index:idx_llm_platform_models_sort_order;comment:排序权重"`
+	Name             string `gorm:"size:128;not null;default:'';uniqueIndex:idx_llm_platform_models_name;comment:平台模型名"`
+	Vendor           string `gorm:"size:64;not null;default:'';index:idx_llm_platform_models_vendor;comment:平台模型技术厂商标识"`
+	DisplayGroupID   *uint  `gorm:"index:idx_llm_platform_models_display_group;comment:可选展示分组ID，为空时按技术厂商展示"`
+	KindsJSON        string `gorm:"type:longtext;not null;default:('[\"chat\"]');comment:模型类型JSON数组"`
+	CapabilitiesJSON string `gorm:"type:longtext;not null;default:('{}');comment:平台能力配置JSON"`
+	SystemPrompt     string `gorm:"type:longtext;not null;default:('');comment:模型级系统提示词"`
+	AccessScope      string `gorm:"size:32;not null;default:'public';index:idx_llm_platform_models_access_scope;comment:模型使用范围: public用户可用 internal仅内部任务"`
+	Icon             string `gorm:"size:2048;index:idx_llm_platform_models_asset_icon,length:191;comment:模型图标标识、资产引用或图片 URL"`
+	Description      string `gorm:"type:longtext;comment:模型说明"`
+	Status           string `gorm:"size:32;not null;default:'active';index:idx_llm_platform_models_status;comment:平台模型状态"`
+	SortOrder        int    `gorm:"not null;default:0;index:idx_llm_platform_models_sort_order;comment:排序权重"`
 }
 
 func (LLMPlatformModel) TableName() string {
@@ -129,17 +120,14 @@ func (LLMUpstreamModel) TableName() string {
 // LLMPlatformModelRoute 存储平台模型到上游真实模型的路由绑定。
 type LLMPlatformModelRoute struct {
 	ControlPlaneModel
-	PlatformModelID    uint   `gorm:"not null;default:0;index:idx_llm_model_routes_model;uniqueIndex:idx_llm_model_routes_unique;comment:平台模型ID"`
-	UpstreamModelID    uint   `gorm:"not null;default:0;index:idx_llm_model_routes_upstream_model;uniqueIndex:idx_llm_model_routes_unique;comment:上游模型ID"`
-	Protocol           string `gorm:"size:64;not null;index:idx_llm_model_routes_protocol;uniqueIndex:idx_llm_model_routes_unique;comment:最终适配器协议"`
-	Status             string `gorm:"size:32;not null;default:'active';index:idx_llm_model_routes_status;comment:路由状态"`
-	Priority           int    `gorm:"not null;default:1;index:idx_llm_model_routes_priority;comment:路由优先级"`
-	Weight             int    `gorm:"not null;default:1;comment:负载均衡权重"`
-	Source             string `gorm:"size:16;not null;default:'manual';index:idx_llm_model_routes_source;comment:绑定来源"`
-	CbFailureThreshold int    `gorm:"not null;default:0;comment:模型级熔断失败次数阈值"`
-	CbDurationMin      int    `gorm:"not null;default:0;comment:模型级熔断持续时间分钟"`
-	CbWindowMin        int    `gorm:"not null;default:0;comment:模型级熔断滑动窗口分钟"`
-	HeadersJSON        string `gorm:"type:longtext;not null;default:('');comment:路由覆盖请求头JSON"`
+	PlatformModelID uint   `gorm:"not null;default:0;index:idx_llm_model_routes_model;uniqueIndex:idx_llm_model_routes_unique;comment:平台模型ID"`
+	UpstreamModelID uint   `gorm:"not null;default:0;index:idx_llm_model_routes_upstream_model;uniqueIndex:idx_llm_model_routes_unique;comment:上游模型ID"`
+	Protocol        string `gorm:"size:64;not null;index:idx_llm_model_routes_protocol;uniqueIndex:idx_llm_model_routes_unique;comment:最终适配器协议"`
+	Status          string `gorm:"size:32;not null;default:'active';index:idx_llm_model_routes_status;comment:路由状态"`
+	Priority        int    `gorm:"not null;default:1;index:idx_llm_model_routes_priority;comment:路由优先级"`
+	Weight          int    `gorm:"not null;default:1;comment:负载均衡权重"`
+	Source          string `gorm:"size:16;not null;default:'manual';index:idx_llm_model_routes_source;comment:绑定来源"`
+	HeadersJSON     string `gorm:"type:longtext;not null;default:('');comment:路由覆盖请求头JSON"`
 }
 
 func (LLMPlatformModelRoute) TableName() string {
@@ -147,7 +135,6 @@ func (LLMPlatformModelRoute) TableName() string {
 }
 
 // LLMUserProvider 存储用户自带 Key 的模型服务（个人供应商）。
-// 与平台上游完全隔离：不参与平台路由、熔断与定价，只对 OwnerUserID 本人可用。
 type LLMUserProvider struct {
 	ControlPlaneModel
 	PublicID      string     `gorm:"size:32;not null;default:'';uniqueIndex:idx_llm_user_providers_public_id;comment:对外公开ID"`

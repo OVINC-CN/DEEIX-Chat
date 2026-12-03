@@ -3,7 +3,6 @@ import type {
   BatchDeleteResponse,
   BatchDeleteResultResponse,
   BindModelUpstreamSourceRequest,
-  CircuitResetResponse,
   CreateModelDisplayGroupRequest,
   CreateModelRequest,
   CreateModelVendorRequest,
@@ -50,10 +49,8 @@ import type {
 } from "@deeix/api-contract";
 import type {
   ADMIN_LLM_ADAPTERS,
-  ADMIN_LLM_CB_LOGICS,
   ADMIN_LLM_COMPATIBLES,
   ADMIN_LLM_MODEL_ACCESS_SCOPES,
-  ADMIN_LLM_MODEL_CB_POLICY_MODES,
   ADMIN_LLM_STATUSES,
 } from "@/features/admin/model/admin-unions";
 
@@ -62,8 +59,6 @@ export type AdminLLMModelAccessScope = (typeof ADMIN_LLM_MODEL_ACCESS_SCOPES)[nu
 export type AdminLLMAdapter = (typeof ADMIN_LLM_ADAPTERS)[number];
 export type AdminLLMModelVendor = string;
 export type AdminLLMCompatible = (typeof ADMIN_LLM_COMPATIBLES)[number];
-export type AdminLLMCbLogic = (typeof ADMIN_LLM_CB_LOGICS)[number];
-export type AdminLLMModelCbPolicyMode = (typeof ADMIN_LLM_MODEL_CB_POLICY_MODES)[number];
 
 // ---------------------------------------------------------------------------
 // Upstream views
@@ -71,24 +66,22 @@ export type AdminLLMModelCbPolicyMode = (typeof ADMIN_LLM_MODEL_CB_POLICY_MODES)
 
 export type AdminLLMUpstreamView = Omit<
   UpstreamResponse,
-  "apiKeyItems" | "cbThresholdLogic" | "compatible" | "status"
+  "apiKeyItems" | "compatible" | "status"
 > & {
   compatible: AdminLLMCompatible | "";
   apiKeyItems?: AdminLLMUpstreamAPIKey[];
   status: AdminLLMStatus;
-  cbThresholdLogic: AdminLLMCbLogic;
 };
 
 export type AdminLLMUpstreamAPIKey = UpstreamAPIKeyResponse;
 
 export type AdminLLMModelDTO = Omit<
   ModelResponse,
-  "accessScope" | "cbPolicyMode" | "status" | "vendor"
+  "accessScope" | "status" | "vendor"
 > & {
   vendor: AdminLLMModelVendor;
   accessScope: AdminLLMModelAccessScope;
   status: AdminLLMStatus;
-  cbPolicyMode: AdminLLMModelCbPolicyMode;
 };
 
 export type AdminLLMUpstreamModelDTO = Omit<
@@ -105,7 +98,6 @@ export type AdminLLMUpstreamModelDTO = Omit<
 
 export type AdminLLMModelUpstreamSourceDTO = Omit<
   ModelUpstreamSourceResponse,
-  | "circuitScope"
   | "protocol"
   | "status"
   | "suggestedProtocol"
@@ -119,7 +111,6 @@ export type AdminLLMModelUpstreamSourceDTO = Omit<
   upstreamModelStatus: AdminLLMStatus;
   protocol: AdminLLMAdapter | "";
   status: AdminLLMStatus;
-  circuitScope: "upstream" | "source" | "";
 };
 
 export type AdminLLMUpstreamHealthView = {
@@ -127,8 +118,6 @@ export type AdminLLMUpstreamHealthView = {
   upstreamName: string;
   status: string;
   failureCount: number;
-  circuitOpen: boolean;
-  circuitUntil: string;
   lastError: string;
   lastFailureAt: string;
   lastSuccessAt: string;
@@ -191,40 +180,36 @@ export type AdminLLMModelIconAssetListItem = ModelIconAssetListItemResponse;
 
 export type CreateAdminLLMUpstreamRequest = Omit<
   CreateUpstreamRequest,
-  "cbThresholdLogic" | "compatible" | "status"
+  "compatible" | "status"
 > & {
   compatible?: AdminLLMCompatible | "";
   status?: AdminLLMStatus;
-  cbThresholdLogic?: AdminLLMCbLogic;
 };
 
 export type UpdateAdminLLMUpstreamRequest = Omit<
   UpdateUpstreamRequest,
-  "cbThresholdLogic" | "compatible" | "status"
+  "compatible" | "status"
 > & {
   compatible?: AdminLLMCompatible | "";
   status?: AdminLLMStatus;
-  cbThresholdLogic?: AdminLLMCbLogic;
 };
 
 export type CreateAdminLLMModelRequest = Omit<
   CreateModelRequest,
-  "accessScope" | "cbPolicyMode" | "status" | "vendor"
+  "accessScope" | "status" | "vendor"
 > & {
   vendor?: AdminLLMModelVendor;
   accessScope?: AdminLLMModelAccessScope;
   status?: AdminLLMStatus;
-  cbPolicyMode?: AdminLLMModelCbPolicyMode;
 };
 
 export type UpdateAdminLLMModelRequest = Omit<
   UpdateModelRequest,
-  "accessScope" | "cbPolicyMode" | "status" | "vendor"
+  "accessScope" | "status" | "vendor"
 > & {
   vendor?: AdminLLMModelVendor;
   accessScope?: AdminLLMModelAccessScope;
   status?: AdminLLMStatus;
-  cbPolicyMode?: AdminLLMModelCbPolicyMode;
 };
 
 export type ReorderAdminLLMModelsRequest = ReorderModelsRequest;
@@ -297,8 +282,6 @@ export type AdminLLMModelUpstreamSourceData = Omit<ModelUpstreamSourceDataRespon
 
 export type AdminLLMModelProbeData = AdminLLMModelProbeResult;
 export type AdminLLMModelProbeBatchData = AdminLLMModelProbeBatchResult;
-
-export type ResetAdminLLMCircuitData = CircuitResetResponse;
 
 export type ListAdminLLMRemoteModelsData = Omit<UpstreamRemoteModelsResponse, "items"> & {
   items: AdminLLMRemoteModelItem[];

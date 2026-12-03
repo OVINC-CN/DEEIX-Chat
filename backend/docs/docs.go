@@ -2855,7 +2855,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "状态：active/inactive/circuit",
+                        "description": "状态：active/inactive",
                         "name": "status",
                         "in": "query"
                     },
@@ -3082,122 +3082,6 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/UpdateUpstreamResponseDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/ChannelErrorDoc"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/ChannelErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/ChannelErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/admin/llm/upstreams/{id}/circuit/open": {
-            "post": {
-                "description": "管理员手动开启上游熔断状态",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "llm"
-                ],
-                "summary": "管理员手动触发上游熔断",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "上游ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/SuccessDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/ChannelErrorDoc"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/ChannelErrorDoc"
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "$ref": "#/definitions/ChannelErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/ChannelErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/admin/llm/upstreams/{id}/circuit/reset": {
-            "post": {
-                "description": "管理员手动清空上游失败计数并关闭熔断状态",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "llm"
-                ],
-                "summary": "管理员重置上游熔断",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "上游ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/ResetUpstreamCircuitResponseDoc"
                         }
                     },
                     "400": {
@@ -3687,136 +3571,6 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/SuccessDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/ChannelErrorDoc"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/ChannelErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/ChannelErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/admin/llm/upstreams/{id}/models/{route_id}/circuit/open": {
-            "post": {
-                "description": "管理员手动开启上游模型路由绑定熔断状态",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "llm"
-                ],
-                "summary": "管理员手动触发上游模型路由熔断",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "上游ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "integer",
-                        "description": "路由绑定ID",
-                        "name": "route_id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/SuccessDoc"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/ChannelErrorDoc"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/ChannelErrorDoc"
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "$ref": "#/definitions/ChannelErrorDoc"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/ChannelErrorDoc"
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/admin/llm/upstreams/{id}/models/{route_id}/circuit/reset": {
-            "post": {
-                "description": "管理员手动清空上游模型路由绑定失败计数并关闭熔断状态",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "llm"
-                ],
-                "summary": "管理员重置上游模型路由熔断",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "上游ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "integer",
-                        "description": "路由绑定ID",
-                        "name": "route_id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/ResetUpstreamCircuitResponseDoc"
                         }
                     },
                     "400": {
@@ -12430,18 +12184,6 @@ const docTemplate = `{
                 "upstreamModelID"
             ],
             "properties": {
-                "cbDurationMin": {
-                    "type": "integer",
-                    "minimum": 0
-                },
-                "cbFailureThreshold": {
-                    "type": "integer",
-                    "minimum": 0
-                },
-                "cbWindowMin": {
-                    "type": "integer",
-                    "minimum": 0
-                },
                 "priority": {
                     "type": "integer"
                 },
@@ -12728,17 +12470,6 @@ const docTemplate = `{
                 },
                 "errorMsg": {
                     "type": "string"
-                }
-            }
-        },
-        "CircuitResetResponse": {
-            "type": "object",
-            "required": [
-                "reset"
-            ],
-            "properties": {
-                "reset": {
-                    "type": "boolean"
                 }
             }
         },
@@ -13810,25 +13541,6 @@ const docTemplate = `{
                     "type": "string",
                     "maxLength": 10000
                 },
-                "cbDurationMin": {
-                    "type": "integer",
-                    "minimum": 0
-                },
-                "cbFailureThreshold": {
-                    "type": "integer",
-                    "minimum": 0
-                },
-                "cbPolicyMode": {
-                    "type": "string",
-                    "enum": [
-                        "default",
-                        "enforced"
-                    ]
-                },
-                "cbWindowMin": {
-                    "type": "integer",
-                    "minimum": 0
-                },
                 "description": {
                     "type": "string",
                     "maxLength": 10000
@@ -13918,25 +13630,6 @@ const docTemplate = `{
                 "baseURL": {
                     "type": "string",
                     "maxLength": 512
-                },
-                "cbDurationMin": {
-                    "type": "integer"
-                },
-                "cbFailureThreshold": {
-                    "type": "integer"
-                },
-                "cbModelThreshold": {
-                    "type": "integer"
-                },
-                "cbThresholdLogic": {
-                    "type": "string",
-                    "enum": [
-                        "or",
-                        "and"
-                    ]
-                },
-                "cbWindowMin": {
-                    "type": "integer"
                 },
                 "compatible": {
                     "type": "string",
@@ -17111,10 +16804,6 @@ const docTemplate = `{
                 "accessScope",
                 "activeSourceCount",
                 "capabilitiesJSON",
-                "cbDurationMin",
-                "cbFailureThreshold",
-                "cbPolicyMode",
-                "cbWindowMin",
                 "contextWindow",
                 "createdAt",
                 "description",
@@ -17145,18 +16834,6 @@ const docTemplate = `{
                 },
                 "capabilitiesJSON": {
                     "type": "string"
-                },
-                "cbDurationMin": {
-                    "type": "integer"
-                },
-                "cbFailureThreshold": {
-                    "type": "integer"
-                },
-                "cbPolicyMode": {
-                    "type": "string"
-                },
-                "cbWindowMin": {
-                    "type": "integer"
                 },
                 "contextWindow": {
                     "type": "integer"
@@ -17268,12 +16945,6 @@ const docTemplate = `{
             "required": [
                 "baseURL",
                 "bindingCode",
-                "cbDurationMin",
-                "cbFailureThreshold",
-                "cbWindowMin",
-                "circuitOpen",
-                "circuitScope",
-                "circuitUntil",
                 "createdAt",
                 "headersJSON",
                 "id",
@@ -17298,24 +16969,6 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "bindingCode": {
-                    "type": "string"
-                },
-                "cbDurationMin": {
-                    "type": "integer"
-                },
-                "cbFailureThreshold": {
-                    "type": "integer"
-                },
-                "cbWindowMin": {
-                    "type": "integer"
-                },
-                "circuitOpen": {
-                    "type": "boolean"
-                },
-                "circuitScope": {
-                    "type": "string"
-                },
-                "circuitUntil": {
                     "type": "string"
                 },
                 "createdAt": {
@@ -18830,21 +18483,6 @@ const docTemplate = `{
                 }
             }
         },
-        "ResetUpstreamCircuitResponseDoc": {
-            "type": "object",
-            "required": [
-                "data",
-                "errorMsg"
-            ],
-            "properties": {
-                "data": {
-                    "$ref": "#/definitions/CircuitResetResponse"
-                },
-                "errorMsg": {
-                    "type": "string"
-                }
-            }
-        },
         "ResetUserPasswordRequest": {
             "type": "object",
             "required": [
@@ -19915,25 +19553,6 @@ const docTemplate = `{
                     "type": "string",
                     "maxLength": 10000
                 },
-                "cbDurationMin": {
-                    "type": "integer",
-                    "minimum": 0
-                },
-                "cbFailureThreshold": {
-                    "type": "integer",
-                    "minimum": 0
-                },
-                "cbPolicyMode": {
-                    "type": "string",
-                    "enum": [
-                        "default",
-                        "enforced"
-                    ]
-                },
-                "cbWindowMin": {
-                    "type": "integer",
-                    "minimum": 0
-                },
                 "description": {
                     "type": "string",
                     "maxLength": 10000
@@ -19989,18 +19608,6 @@ const docTemplate = `{
         "UpdateModelUpstreamSourceRequest": {
             "type": "object",
             "properties": {
-                "cbDurationMin": {
-                    "type": "integer",
-                    "minimum": 0
-                },
-                "cbFailureThreshold": {
-                    "type": "integer",
-                    "minimum": 0
-                },
-                "cbWindowMin": {
-                    "type": "integer",
-                    "minimum": 0
-                },
                 "priority": {
                     "type": "integer"
                 },
@@ -20064,25 +19671,6 @@ const docTemplate = `{
                 "baseURL": {
                     "type": "string",
                     "maxLength": 512
-                },
-                "cbDurationMin": {
-                    "type": "integer"
-                },
-                "cbFailureThreshold": {
-                    "type": "integer"
-                },
-                "cbModelThreshold": {
-                    "type": "integer"
-                },
-                "cbThresholdLogic": {
-                    "type": "string",
-                    "enum": [
-                        "or",
-                        "and"
-                    ]
-                },
-                "cbWindowMin": {
-                    "type": "integer"
                 },
                 "compatible": {
                     "type": "string",
@@ -20376,18 +19964,6 @@ const docTemplate = `{
                 "upstreamModelName"
             ],
             "properties": {
-                "cbDurationMin": {
-                    "type": "integer",
-                    "minimum": 0
-                },
-                "cbFailureThreshold": {
-                    "type": "integer",
-                    "minimum": 0
-                },
-                "cbWindowMin": {
-                    "type": "integer",
-                    "minimum": 0
-                },
                 "headersJSON": {
                     "type": "string",
                     "maxLength": 10000
@@ -20571,11 +20147,6 @@ const docTemplate = `{
             "type": "object",
             "required": [
                 "bindingCode",
-                "cbDurationMin",
-                "cbFailureThreshold",
-                "cbWindowMin",
-                "circuitOpen",
-                "circuitUntil",
                 "createdAt",
                 "headersJSON",
                 "id",
@@ -20601,21 +20172,6 @@ const docTemplate = `{
             ],
             "properties": {
                 "bindingCode": {
-                    "type": "string"
-                },
-                "cbDurationMin": {
-                    "type": "integer"
-                },
-                "cbFailureThreshold": {
-                    "type": "integer"
-                },
-                "cbWindowMin": {
-                    "type": "integer"
-                },
-                "circuitOpen": {
-                    "type": "boolean"
-                },
-                "circuitUntil": {
                     "type": "string"
                 },
                 "createdAt": {
@@ -20844,13 +20400,6 @@ const docTemplate = `{
                 "apiKeyItems",
                 "apiKeysMasked",
                 "baseURL",
-                "cbDurationMin",
-                "cbFailureThreshold",
-                "cbModelThreshold",
-                "cbThresholdLogic",
-                "cbWindowMin",
-                "circuitOpen",
-                "circuitUntil",
                 "compatible",
                 "connectTimeoutMS",
                 "createdAt",
@@ -20878,27 +20427,6 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "baseURL": {
-                    "type": "string"
-                },
-                "cbDurationMin": {
-                    "type": "integer"
-                },
-                "cbFailureThreshold": {
-                    "type": "integer"
-                },
-                "cbModelThreshold": {
-                    "type": "integer"
-                },
-                "cbThresholdLogic": {
-                    "type": "string"
-                },
-                "cbWindowMin": {
-                    "type": "integer"
-                },
-                "circuitOpen": {
-                    "type": "boolean"
-                },
-                "circuitUntil": {
                     "type": "string"
                 },
                 "compatible": {

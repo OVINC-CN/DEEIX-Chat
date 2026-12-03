@@ -96,14 +96,6 @@ func TestListModelsMySQLUsesPortableRouteStats(t *testing.T) {
 	assertUpstreamNamesJSON(t, items[0].UpstreamNamesJSON, []string{"active-upstream"})
 	assertUpstreamNamesJSON(t, items[1].UpstreamNamesJSON, []string{})
 
-	codes, err := NewRepo(db).ListActiveRouteBindingCodesForUpstream(ctx, activeUpstream.ID)
-	if err != nil {
-		t.Fatalf("ListActiveRouteBindingCodesForUpstream() error = %v", err)
-	}
-	if !reflect.DeepEqual(codes, []string{"active-a", "active-b"}) {
-		t.Fatalf("expected distinct active binding codes, got %v", codes)
-	}
-
 	sources, err := NewRepo(db).ListModelUpstreamSourcesForUpdate(ctx, platformModel.Name)
 	if err != nil {
 		t.Fatalf("ListModelUpstreamSourcesForUpdate() error = %v", err)
@@ -596,13 +588,6 @@ func TestListUpstreamsMySQLExcludesInactivePlatformModelFromActiveModelCount(t *
 	}
 	if items[0].ActiveModelsCount != 0 {
 		t.Fatalf("expected inactive platform models to produce active model count 0, got %d", items[0].ActiveModelsCount)
-	}
-	codes, err := NewRepo(db).ListActiveRouteBindingCodesForUpstream(ctx, upstream.ID)
-	if err != nil {
-		t.Fatalf("ListActiveRouteBindingCodesForUpstream() error = %v", err)
-	}
-	if len(codes) != 0 {
-		t.Fatalf("expected inactive platform models to be excluded from active binding codes, got %v", codes)
 	}
 }
 
@@ -1309,62 +1294,6 @@ func TestReorderModelsMySQLUpdatesSubmittedModelsOnly(t *testing.T) {
 	}
 }
 
-func TestListActiveRoutesByModelIncludesPlatformCircuitDefaults(t *testing.T) {
-	db := openChannelMySQLTestDB(t)
-	ctx := context.Background()
-	upstreamModel := createActiveRouteTarget(t, db)
-
-	platformModel := model.LLMPlatformModel{
-		Name:               "gpt-circuit",
-		Vendor:             "openai",
-		Status:             "active",
-		CbPolicyMode:       "enforced",
-		CbFailureThreshold: 7,
-		CbDurationMin:      8,
-		CbWindowMin:        9,
-	}
-	if err := db.Create(&platformModel).Error; err != nil {
-		t.Fatalf("create platform model: %v", err)
-	}
-	if err := db.Create(&model.LLMPlatformModelRoute{
-		PlatformModelID:    platformModel.ID,
-		UpstreamModelID:    upstreamModel.ID,
-		Protocol:           "openai_responses",
-		Status:             "active",
-		CbFailureThreshold: 2,
-		CbDurationMin:      3,
-		CbWindowMin:        4,
-	}).Error; err != nil {
-		t.Fatalf("create route: %v", err)
-	}
-
-	rows, err := NewRepo(db).ListActiveRoutesByModel(ctx, platformModel.Name)
-	if err != nil {
-		t.Fatalf("ListActiveRoutesByModel() error = %v", err)
-	}
-	if len(rows) != 1 {
-		t.Fatalf("expected 1 route, got %d", len(rows))
-	}
-	row := rows[0]
-	if row.PlatformModelCbFailureThreshold != 7 || row.PlatformModelCbDurationMin != 8 || row.PlatformModelCbWindowMin != 9 {
-		t.Fatalf("expected platform circuit defaults 7/8/9, got %d/%d/%d",
-			row.PlatformModelCbFailureThreshold,
-			row.PlatformModelCbDurationMin,
-			row.PlatformModelCbWindowMin,
-		)
-	}
-	if row.PlatformModelCbPolicyMode != "enforced" {
-		t.Fatalf("expected platform circuit policy enforced, got %q", row.PlatformModelCbPolicyMode)
-	}
-	if row.ModelCbFailureThreshold != 2 || row.ModelCbDurationMin != 3 || row.ModelCbWindowMin != 4 {
-		t.Fatalf("expected route circuit overrides 2/3/4, got %d/%d/%d",
-			row.ModelCbFailureThreshold,
-			row.ModelCbDurationMin,
-			row.ModelCbWindowMin,
-		)
-	}
-}
-
 func TestModelIconAssetLeaseAndDeletionLifecycleMySQL(t *testing.T) {
 	db := openChannelMySQLTestDB(t)
 	repo := NewRepo(db)
@@ -1442,80 +1371,6 @@ func TestModelIconAssetReferenceIncludesLiveConversationSnapshotMySQL(t *testing
 	referenced, err = repo.HasModelIconAssetReference(t.Context(), ref)
 	if err != nil || referenced {
 		t.Fatalf("deleted conversation reference: referenced=%v error=%v", referenced, err)
-	}
-}
-
-func TestGetBreakerDefaultsDefaultsToDisabledForLegacySettings(t *testing.T) {
-	db := openChannelMySQLTestDB(t)
-	if err := db.AutoMigrate(&model.SystemSetting{}); err != nil {
-		t.Fatalf("migrate system settings: %v", err)
-	}
-	repo := NewRepo(db)
-
-	defaults, err := repo.GetBreakerDefaults(t.Context())
-	if err != nil {
-		t.Fatalf("GetBreakerDefaults() without setting error = %v", err)
-	}
-	if defaults.Enabled {
-		t.Fatal("expected missing setting to keep circuit breaker disabled")
-	}
-
-	setting := model.SystemSetting{
-		Namespace: "llm",
-		Key:       "circuit_breaker.defaults",
-		Value:     `{"model_failure_threshold":9}`,
-		ValueType: "json",
-	}
-	if err := db.Create(&setting).Error; err != nil {
-		t.Fatalf("create legacy circuit setting: %v", err)
-	}
-	legacy, err := repo.GetBreakerDefaults(t.Context())
-	if err != nil {
-		t.Fatalf("GetBreakerDefaults() legacy error = %v", err)
-	}
-	if legacy.Enabled || legacy.ModelFailureThreshold != 9 {
-		t.Fatalf("unexpected legacy defaults: %#v", legacy)
-	}
-
-	if err := db.Model(&setting).Update("value", `{"enabled":true,"model_failure_threshold":9}`).Error; err != nil {
-		t.Fatalf("enable circuit setting: %v", err)
-	}
-	enabled, err := repo.GetBreakerDefaults(t.Context())
-	if err != nil {
-		t.Fatalf("GetBreakerDefaults() enabled error = %v", err)
-	}
-	if !enabled.Enabled {
-		t.Fatal("expected explicit enabled setting to enable circuit breaker")
-	}
-}
-
-func TestGetBreakerDefaultsRejectsInvalidStoredJSON(t *testing.T) {
-	db := openChannelMySQLTestDB(t)
-	if err := db.AutoMigrate(&model.SystemSetting{}); err != nil {
-		t.Fatalf("migrate system settings: %v", err)
-	}
-	repo := NewRepo(db)
-	setting := model.SystemSetting{
-		Namespace: "llm",
-		Key:       "circuit_breaker.defaults",
-		Value:     `{"enabled":false}`,
-		ValueType: "json",
-	}
-	if err := db.Create(&setting).Error; err != nil {
-		t.Fatalf("create invalid circuit setting: %v", err)
-	}
-
-	for _, value := range []string{
-		`{"enabled":"true"}`,
-		`{"model_failure_threshold":-1}`,
-		`{"upstream_threshold_logic":"xor"}`,
-	} {
-		if err := db.Model(&setting).Update("value", value).Error; err != nil {
-			t.Fatalf("store invalid circuit setting %q: %v", value, err)
-		}
-		if _, err := repo.GetBreakerDefaults(t.Context()); err == nil {
-			t.Fatalf("expected invalid stored circuit breaker defaults %q to return an error", value)
-		}
 	}
 }
 

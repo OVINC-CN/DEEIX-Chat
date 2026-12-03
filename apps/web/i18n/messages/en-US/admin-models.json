@@ -1,16 +1,6 @@
 {
   "title": "Models",
   "pageTitle": "Model management",
-  "circuitBreaker": {
-    "enabledStatus": "Automatic circuit breaker enabled",
-    "disabledStatus": "Automatic circuit breaker disabled",
-    "label": "Automatic circuit breaker",
-    "description": "Routing pauses when a model or upstream reaches its failure threshold, then resumes after an automatic recovery probe. Short route-level backoff for upstream 429 responses remains independent.",
-    "loadFailed": "Failed to load circuit-breaker settings",
-    "updateFailed": "Failed to update circuit-breaker settings",
-    "enabledToast": "Automatic circuit breaker enabled",
-    "disabledToast": "Automatic circuit breaker disabled"
-  },
   "platformModel": "Platform model",
   "upstreamModel": "Upstream model",
   "routes": "Routes",
@@ -23,8 +13,7 @@
   },
   "status": {
     "active": "Enabled",
-    "inactive": "Disabled",
-    "circuitOpen": "Circuit open"
+    "inactive": "Disabled"
   },
   "availability": {
     "notEnabled": "Not enabled",
@@ -158,22 +147,9 @@
     "weightAria": "{name} weight",
     "sourceStatusAria": "{name} source status",
     "sourceActions": "Source actions",
-    "resetCircuit": "Reset circuit",
-    "openCircuit": "Open circuit",
-    "circuitSettings": "Circuit settings",
-    "circuitSettingsDescription": "Configure circuit parameters for source \"{name}\".",
-    "failureThreshold": "Failure threshold",
-    "circuitDuration": "Circuit duration (minutes)",
-    "circuitWindow": "Rolling window (minutes)",
-    "circuitScopeUpstream": "Upstream circuit",
-    "circuitScopeSource": "Source circuit",
     "platformModelInactive": "Platform model is disabled",
     "upstreamInactive": "Upstream is disabled",
     "upstreamModelInactive": "Upstream model is disabled",
-    "circuitInheritHint": "Use 0 to inherit the parent model fallback. If that fallback is also 0, the system default is used.",
-    "circuitPolicyOverriddenHint": "The parent model uses global override. These values are saved but do not take effect at runtime.",
-    "saveCircuitSettings": "Save",
-    "savingCircuitSettings": "Saving",
     "disableSource": "Disable source",
     "enableSource": "Enable source",
     "deleteSource": "Delete source",
@@ -181,7 +157,6 @@
     "deleteDescription": "Delete the route binding for upstream model \"{name}\"? This source will no longer be used for the current model.",
     "confirmDeleteSource": "Delete",
     "deletingSource": "Deleting",
-    "circuitUntil": "Expected recovery: {time}",
     "empty": "No upstream sources",
     "protocolUpdated": "Protocol updated",
     "priorityMustBePositive": "Priority must be greater than 0",
@@ -189,8 +164,7 @@
     "priorityDesc": "Smaller value = higher priority. Traffic is routed to the source with the smallest priority first. Must be a positive integer.",
     "weightDesc": "Among sources that share the same priority, larger value = higher share of traffic. Must be a positive integer.",
     "priorityUpdated": "Priority updated",
-    "weightUpdated": "Weight updated",
-    "circuitUpdated": "Circuit settings updated"
+    "weightUpdated": "Weight updated"
   },
   "sort": {
     "sortOrderAsc": "Display order",
@@ -246,8 +220,6 @@
     "sourceStatusUpdateFailed": "Failed to update status",
     "sourceDeleted": "Source deleted",
     "sourceDeleteFailed": "Failed to delete source",
-    "circuitOpened": "Circuit opened",
-    "circuitReset": "Circuit reset",
     "operationFailed": "Action failed",
     "modelCreated": "Model created",
     "modelCreatedWithSource": "Model created and source bound",
@@ -353,13 +325,11 @@
     "vendor": "Vendor",
     "displayGroup": "Display group",
     "followVendor": "Follow vendor ({vendor})",
-    "displayGroupDescription": "Optional. Leave unchanged to keep grouping by technical vendor.",
     "unknownVendor": "Unknown",
     "vendorSearchPlaceholder": "Search vendors",
     "noMatchedVendors": "No matching vendors",
     "kind": "Kind",
     "selectKind": "Select kind",
-    "otherInfo": "Other information",
     "accessScope": "Availability",
     "icon": "Icon",
     "iconHelp": "Prefer built-in icons. You can also upload custom PNG, JPEG, or WebP icons, or use an http(s) image URL.",
@@ -399,14 +369,6 @@
         "video": "Video"
       }
     },
-    "circuitBreak": "Model circuit breaker",
-    "circuitBreakDescription": "Configure circuit-breaker rules for this model's upstream sources. Rules apply when automatic circuit breaking is enabled; failures and circuit state are tracked independently per source, and 0 inherits the system default.",
-    "circuitPolicyMode": "Apply mode",
-    "circuitPolicyDefault": "Fallback config (used when a source has no override)",
-    "circuitPolicyEnforced": "Global override (all sources under this parent)",
-    "failureThreshold": "Model failure threshold",
-    "circuitDuration": "Model circuit duration (minutes)",
-    "circuitWindow": "Model circuit rolling window (minutes)",
     "capabilitiesPreset": {
       "button": "Reuse template",
       "title": "Quickly reuse model capabilities",

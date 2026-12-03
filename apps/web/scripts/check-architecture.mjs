@@ -29,7 +29,7 @@ const FEATURE_DOMAINS = {
 
 // Admin hooks are `use-admin-<section>-<purpose>.ts`. These serve several sections
 // (or the admin shell itself) and so carry no section segment.
-const ADMIN_CROSS_SECTION_HOOKS = new Set(["use-admin-circuit-breaker", "use-admin-provider-bridge-notice"]);
+const ADMIN_CROSS_SECTION_HOOKS = new Set(["use-admin-provider-bridge-notice"]);
 
 const ADMIN_ROUTE_DIR = "app/(app)/(project)/admin";
 const ADMIN_SECTIONS_DIR = "features/admin/components/sections";

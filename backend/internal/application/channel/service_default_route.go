@@ -38,7 +38,6 @@ func (s *Service) ResolveDefaultRoute(ctx context.Context, input ResolveRouteInp
 }
 
 // ModelSupportsTask 判断模型声明的能力是否包含指定任务类型。
-// 这里只校验静态目录能力，不读取路由健康或熔断状态。
 func ModelSupportsTask(kindsJSON string, taskType string) bool {
 	kinds := parseKinds(kindsJSON)
 	if len(kinds) == 0 {

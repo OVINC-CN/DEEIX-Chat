@@ -16,17 +16,14 @@ import {
 
 import { TablePagination, TableToolbar } from "@/components/ui/table-tools";
 import { AdminBulkConfirmDialog } from "@/features/admin/components/shared/bulk-confirm-dialog";
-import { useAdminCircuitBreaker } from "@/features/admin/hooks/use-admin-circuit-breaker";
 import {
   UPSTREAM_SORT_OPTIONS,
   useAdminUpstreams,
 } from "@/features/admin/hooks/use-admin-upstreams";
 import { isAdminLLMStatus } from "@/features/admin/model/admin-unions";
 import { COMPATIBLE_OPTIONS } from "@/features/admin/utils/llm-display";
-import { AdminCircuitBreakerControl } from "../../shared/circuit-breaker-control";
 import {
   BulkDeleteUpstreamsDialog,
-  CircuitActionDialog,
   DeleteUpstreamDialog,
 } from "./upstreams-dialog";
 import { UpstreamsTable } from "./upstreams-table";
@@ -75,7 +72,6 @@ function BulkActionControlRow({
 export function AdminUpstreamsPage() {
   const t = useTranslations("adminUpstreams");
   const upstreams = useAdminUpstreams();
-  const circuitBreaker = useAdminCircuitBreaker();
   const [syncOnOpenUpstreamID, setSyncOnOpenUpstreamID] = React.useState<number | null>(null);
   const [statusConfirmOpen, setStatusConfirmOpen] = React.useState(false);
 
@@ -83,17 +79,6 @@ export function AdminUpstreamsPage() {
     <div className="space-y-3 pb-10">
       <div className="flex h-10 items-center justify-between gap-3 px-1">
         <h3 className="text-sm font-semibold">{t("pageTitle")}</h3>
-        <AdminCircuitBreakerControl
-          available={circuitBreaker.available}
-          enabled={circuitBreaker.enabled}
-          loading={circuitBreaker.loading}
-          saving={circuitBreaker.saving}
-          onEnabledChange={(checked) => {
-            void circuitBreaker.updateEnabled(checked).then((updated) => {
-              if (updated) void upstreams.load();
-            });
-          }}
-        />
       </div>
 
       <TableToolbar
@@ -110,9 +95,6 @@ export function AdminUpstreamsPage() {
               { label: t("table.allStatus"), value: "" },
               { label: t("status.active"), value: "active" },
               { label: t("status.inactive"), value: "inactive" },
-              ...(circuitBreaker.enabled
-                ? [{ label: t("status.circuitOpen"), value: "circuit" }]
-                : []),
             ],
           },
           {
@@ -193,7 +175,6 @@ export function AdminUpstreamsPage() {
       <UpstreamsTable
         items={upstreams.pagedItems}
         loading={upstreams.loading}
-        circuitBreakerEnabled={circuitBreaker.enabled}
         selected={upstreams.selected}
         togglingStatusIDs={upstreams.togglingStatusIDs}
         onSelectAll={upstreams.handleSelectAll}
@@ -204,7 +185,6 @@ export function AdminUpstreamsPage() {
           setSyncOnOpenUpstreamID(item.id);
           upstreams.handleManageModels(item);
         }}
-        onCircuitAction={upstreams.handleCircuitAction}
         onToggleStatus={(item) => void upstreams.handleToggleStatus(item)}
         onDelete={upstreams.handleDelete}
       />
@@ -246,13 +226,6 @@ export function AdminUpstreamsPage() {
         targets={upstreams.bulkDeleteTargets}
         onClose={upstreams.closeBulkDelete}
         onDeleted={upstreams.handleBulkDeleted}
-      />
-
-      <CircuitActionDialog
-        upstream={upstreams.circuitState.open ? upstreams.circuitState.target : null}
-        action={upstreams.circuitState.open ? upstreams.circuitState.action : "open"}
-        onClose={upstreams.closeCircuit}
-        onDone={upstreams.handleCircuitDone}
       />
 
       <UpstreamModelsDialog

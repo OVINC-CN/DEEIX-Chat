@@ -21,7 +21,6 @@ import {
 
 import { TablePagination, TableToolbar } from "@/components/ui/table-tools";
 import { AdminBulkConfirmDialog } from "@/features/admin/components/shared/bulk-confirm-dialog";
-import { useAdminCircuitBreaker } from "@/features/admin/hooks/use-admin-circuit-breaker";
 import { useAdminModelsPresentation } from "@/features/admin/hooks/use-admin-models-presentation";
 import { useAdminModelsProbe } from "@/features/admin/hooks/use-admin-models-probe";
 import { useAdminModels } from "@/features/admin/hooks/use-admin-models";
@@ -32,7 +31,6 @@ import {
 } from "@/features/admin/types/llm";
 import { isAdminLLMAdapter, isAdminLLMStatus } from "@/features/admin/model/admin-unions";
 import { cn } from "@/lib/utils";
-import { AdminCircuitBreakerControl } from "../../shared/circuit-breaker-control";
 import { BulkDeleteModelsDialog, DeleteModelDialog } from "./models-dialog";
 import { ModelProbeDialog } from "../../shared/model-probe-dialog";
 import { ModelsTable } from "./models-table";
@@ -163,11 +161,9 @@ function KindsDropdown({
   );
 }
 
-
 export function AdminModelsPage() {
   const t = useTranslations("adminModels");
   const models = useAdminModels();
-  const circuitBreaker = useAdminCircuitBreaker();
   const presentation = useAdminModelsPresentation();
   const [createOpen, setCreateOpen] = React.useState(false);
   const [orderOpen, setOrderOpen] = React.useState(false);
@@ -215,17 +211,6 @@ export function AdminModelsPage() {
       <div className="space-y-3">
         <div className="flex h-10 items-center justify-between gap-3 px-1">
           <h3 className="text-sm font-semibold">{t("pageTitle")}</h3>
-          <AdminCircuitBreakerControl
-            available={circuitBreaker.available}
-            enabled={circuitBreaker.enabled}
-            loading={circuitBreaker.loading}
-            saving={circuitBreaker.saving}
-            onEnabledChange={(checked) => {
-              void circuitBreaker.updateEnabled(checked).then((updated) => {
-                if (updated) void models.loadModels(models.page, models.pageSize);
-              });
-            }}
-          />
         </div>
 
         <TableToolbar
@@ -445,7 +430,6 @@ export function AdminModelsPage() {
           items={models.filteredItems}
           loading={models.loading}
           batchApplying={models.batchApplying}
-          circuitBreakerEnabled={circuitBreaker.enabled}
           selectedModelIDs={models.selectedModelIDs}
           onSelectedModelIDsChange={models.setSelectedModelIDs}
           onEdit={models.setEditTarget}
@@ -456,7 +440,6 @@ export function AdminModelsPage() {
           onDelete={models.setDeleteTarget}
           onTestModel={handleTestModel}
           onTestSource={handleTestSource}
-          onRefreshModels={() => void models.loadModels(models.page, models.pageSize)}
           onSourceAvailabilityChange={models.handleSourceAvailabilityChange}
           onSourceDeleteChange={models.handleSourceDeleteChange}
         />
@@ -531,7 +514,6 @@ export function AdminModelsPage() {
       {models.sourcesModel ? (
         <UpstreamSourcesSheet
           model={models.sourcesModel}
-          circuitBreakerEnabled={circuitBreaker.enabled}
           onClose={() => models.setSourcesModel(null)}
           onRefreshModel={() => void models.loadModels(models.page, models.pageSize)}
           onSourceAvailabilityChange={models.handleSourceAvailabilityChange}

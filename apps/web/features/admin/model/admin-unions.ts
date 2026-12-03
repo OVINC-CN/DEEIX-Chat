@@ -40,15 +40,8 @@ export const isAdminLLMAdapter = isOneOf(ADMIN_LLM_ADAPTERS);
 export const ADMIN_LLM_COMPATIBLES = ["openai", "anthropic", "google", "xai", "openrouter", "custom"] as const;
 export const isAdminLLMCompatible = isOneOf(ADMIN_LLM_COMPATIBLES);
 
-export const ADMIN_LLM_CB_LOGICS = ["or", "and"] as const;
-export const isAdminLLMCbLogic = isOneOf(ADMIN_LLM_CB_LOGICS);
-
-export const ADMIN_LLM_MODEL_CB_POLICY_MODES = ["default", "enforced"] as const;
-export const isAdminLLMModelCbPolicyMode = isOneOf(ADMIN_LLM_MODEL_CB_POLICY_MODES);
-
 export const ADMIN_USAGE_STATISTICS_RANK_BY = ["cost", "tokens", "calls"] as const;
 export const isAdminUsageStatisticsRankBy = isOneOf(ADMIN_USAGE_STATISTICS_RANK_BY);
-
 
 export const ADMIN_LOG_CLEANUP_TYPES = ["audit", "auth", "usage", "orders", "conversation", "errors"] as const;
 export const ADMIN_ERROR_LOG_STATUS_CLASSES = ["5xx", "stream"] as const;

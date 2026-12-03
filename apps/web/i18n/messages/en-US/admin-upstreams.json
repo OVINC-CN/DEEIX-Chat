@@ -18,8 +18,7 @@
   },
   "status": {
     "active": "Active",
-    "inactive": "Disabled",
-    "circuitOpen": "Circuit open"
+    "inactive": "Disabled"
   },
   "compatible": {
     "custom": "Custom"
@@ -38,7 +37,6 @@
     "empty": "No upstreams",
     "protocolDefaultsCount": "{count} items",
     "noDefaults": "No defaults",
-    "circuitUntil": "Expected recovery: {time}",
     "unknown": "Unknown",
     "modelCountSummary": "Active {active} / Total {total}",
     "toggleStatus": "{action} upstream {name}",
@@ -52,8 +50,6 @@
     "edit": "Edit",
     "manageModels": "Manage models",
     "syncRemoteModels": "Sync",
-    "resetCircuit": "Reset circuit",
-    "openCircuit": "Open circuit",
     "disable": "Disable",
     "enable": "Enable",
     "disableUpstream": "Disable",
@@ -84,11 +80,7 @@
     "bulkStatusAlreadyApplied": "Selected upstreams already use this status",
     "bulkStatusUpdated": "Updated {count} upstream statuses",
     "bulkStatusPartialFailed": "Some upstream statuses could not be updated",
-    "bulkStatusFailed": "Could not update upstream statuses",
-    "circuitOpened": "Circuit opened",
-    "circuitReset": "Circuit reset",
-    "circuitOpenFailed": "Failed to open circuit",
-    "circuitResetFailed": "Failed to reset circuit"
+    "bulkStatusFailed": "Could not update upstream statuses"
   },
   "deleteDialog": {
     "title": "Delete upstream",
@@ -105,14 +97,6 @@
     "description": "Apply this bulk update to {count} selected items.",
     "confirm": "Apply",
     "pending": "Applying"
-  },
-  "circuitDialog": {
-    "openTitle": "Open circuit now",
-    "resetTitle": "Reset circuit",
-    "openDescription": "Open circuit for upstream \"{name}\" now? It will stop receiving new requests until the circuit duration ends or it is manually reset.",
-    "resetDescription": "Reset circuit for upstream \"{name}\"? It will resume receiving requests.",
-    "opening": "Opening...",
-    "resetting": "Resetting..."
   },
   "sheet": {
     "createTitle": "Create upstream",
@@ -141,17 +125,6 @@
     "connectTimeout": "Connect timeout (ms)",
     "readTimeout": "Read timeout (ms)",
     "streamTimeout": "Stream idle timeout (ms)",
-    "circuitBreak": "Circuit breaker",
-    "circuitBreakDescription": "Takes effect only when automatic circuit breaking is enabled.",
-    "failureThreshold": "Failure threshold",
-    "failureThresholdDescription": "Open the upstream circuit when failures in the window reach this value (0 = disabled).",
-    "modelThreshold": "Model failure threshold",
-    "modelThresholdDescription": "Open the upstream circuit when this many models are already open (0 = disabled).",
-    "thresholdLogic": "Threshold logic",
-    "thresholdLogicOr": "OR (any condition)",
-    "thresholdLogicAnd": "AND (all conditions)",
-    "circuitDuration": "Circuit duration (minutes)",
-    "circuitWindow": "Circuit rolling window (minutes)",
     "headers": "Request headers",
     "quickFillHeaders": "Quick fill",
     "commonHeaderPresets": "Common identifiers",

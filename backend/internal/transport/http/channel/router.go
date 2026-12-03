@@ -20,8 +20,6 @@ func (m *Module) RegisterAdminRoutes(adminGroup *gin.RouterGroup) {
 	adminGroup.POST("/llm/upstreams/batch-delete", m.Handler.BatchDeleteUpstreams)
 	adminGroup.PATCH("/llm/upstreams/:id", m.Handler.UpdateUpstream)
 	adminGroup.DELETE("/llm/upstreams/:id", m.Handler.DeleteUpstream)
-	adminGroup.POST("/llm/upstreams/:id/circuit/open", m.Handler.OpenUpstreamCircuit)
-	adminGroup.POST("/llm/upstreams/:id/circuit/reset", m.Handler.ResetUpstreamCircuit)
 
 	// 上游模型路由绑定
 	adminGroup.GET("/llm/upstreams/:id/models", m.Handler.ListUpstreamModels)
@@ -31,8 +29,6 @@ func (m *Module) RegisterAdminRoutes(adminGroup *gin.RouterGroup) {
 	adminGroup.PATCH("/llm/upstreams/:id/models/:route_id/disable", m.Handler.DisableUpstreamModel)
 	adminGroup.PATCH("/llm/upstreams/:id/models/:route_id/enable", m.Handler.EnableUpstreamModel)
 	adminGroup.POST("/llm/upstreams/:id/models/:route_id/test", m.Handler.TestUpstreamModelRoute)
-	adminGroup.POST("/llm/upstreams/:id/models/:route_id/circuit/open", m.Handler.OpenUpstreamModelCircuit)
-	adminGroup.POST("/llm/upstreams/:id/models/:route_id/circuit/reset", m.Handler.ResetUpstreamModelCircuit)
 
 	// 上游远程模型
 	adminGroup.GET("/llm/upstreams/:id/models/remote", m.Handler.ListRemoteModels)

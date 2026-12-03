@@ -46,11 +46,6 @@ type Service struct {
 
 	// modelsDevCatalog 是 models.dev 模型目录（推理能力与输入模态），与上面的平台模型列表缓存无关。
 	modelsDevCatalog modelCatalogStore
-
-	breakerDefaultsMu         sync.RWMutex
-	breakerDefaults           domainchannel.BreakerDefaults
-	breakerDefaultsLoaded     bool
-	breakerDefaultsValidUntil time.Time
 }
 
 // SetObjectStoreProvider 注入运行时对象存储，用于管理员自定义模型图标。
@@ -98,21 +93,7 @@ type ResolvedRoute struct {
 	// 与显式声明、旧配置推断的优先级由请求链路统一裁决。
 	CatalogReasoning *domainchannel.ReasoningCapability
 	// CatalogInputModalities 为 models.dev 目录中该模型声明的输入模态；只在模型未显式声明 inputModalities 时生效。
-	CatalogInputModalities          []string
-	UpstreamCbFailureThreshold      int
-	UpstreamCbModelThreshold        int
-	UpstreamCbThresholdLogic        string
-	UpstreamCbDurationMin           int
-	UpstreamCbWindowMin             int
-	PlatformModelCbPolicyMode       string
-	PlatformModelCbFailureThreshold int
-	PlatformModelCbDurationMin      int
-	PlatformModelCbWindowMin        int
-	ModelCbFailureThreshold         int
-	ModelCbDurationMin              int
-	ModelCbWindowMin                int
-	UpstreamProbeGranted            bool
-	ModelProbeGranted               bool
+	CatalogInputModalities []string
 	// UntrustedEndpoint 为 true 表示端点由普通用户配置（自带 Key）：调用方必须把它原样传入
 	// llm.RouteConfig，使请求只走强制 SSRF 防护、不跟随重定向的客户端。
 	UntrustedEndpoint bool
@@ -134,16 +115,8 @@ type routeCandidate struct {
 	apiKey string
 }
 
-type routeFailureClass string
-
 const (
-	routeFailureCircuit          routeFailureClass = "circuit"
-	routeFailureRateLimit        routeFailureClass = "rate_limit"
-	routeFailureIgnore           routeFailureClass = "ignore"
-	circuitProbeTTLSec                             = 30
-	modelCatalogCacheTTL                           = 30 * time.Second
-	breakerDefaultsCacheTTL                        = 5 * time.Second
-	breakerDefaultsErrorRetryTTL                   = time.Second
+	modelCatalogCacheTTL = 30 * time.Second
 )
 
 const (

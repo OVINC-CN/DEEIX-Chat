@@ -114,21 +114,6 @@ func upstreamUpdates(input repository.UpdateChannelUpstreamInput) map[string]any
 	if input.StreamIdleTimeoutMS != nil {
 		updates["stream_idle_timeout_ms"] = *input.StreamIdleTimeoutMS
 	}
-	if input.CbFailureThreshold != nil {
-		updates["cb_failure_threshold"] = *input.CbFailureThreshold
-	}
-	if input.CbModelThreshold != nil {
-		updates["cb_model_threshold"] = *input.CbModelThreshold
-	}
-	if input.CbThresholdLogic != nil {
-		updates["cb_threshold_logic"] = *input.CbThresholdLogic
-	}
-	if input.CbDurationMin != nil {
-		updates["cb_duration_min"] = *input.CbDurationMin
-	}
-	if input.CbWindowMin != nil {
-		updates["cb_window_min"] = *input.CbWindowMin
-	}
 	if input.HeadersJSON != nil {
 		updates["headers_json"] = *input.HeadersJSON
 	}
@@ -306,18 +291,6 @@ func (r *Repo) UpdateModel(ctx context.Context, modelID uint, input repository.U
 	}
 	if input.Description != nil {
 		updates["description"] = *input.Description
-	}
-	if input.CbPolicyMode != nil {
-		updates["cb_policy_mode"] = *input.CbPolicyMode
-	}
-	if input.CbFailureThreshold != nil {
-		updates["cb_failure_threshold"] = *input.CbFailureThreshold
-	}
-	if input.CbDurationMin != nil {
-		updates["cb_duration_min"] = *input.CbDurationMin
-	}
-	if input.CbWindowMin != nil {
-		updates["cb_window_min"] = *input.CbWindowMin
 	}
 	if len(updates) == 0 {
 		return nil
@@ -499,7 +472,7 @@ func (r *Repo) ListModels(ctx context.Context, input repository.ListChannelModel
 func (r *Repo) modelListQuery(ctx context.Context) *gorm.DB {
 	return r.modelListBaseQuery(ctx).
 		Select(
-			"m.id, m.name AS platform_model_name, m.vendor, m.display_group_id, m.kinds_json, m.icon, m.capabilities_json, m.system_prompt, m.access_scope, m.status, m.description, m.cb_policy_mode, m.cb_failure_threshold, m.cb_duration_min, m.cb_window_min, m.sort_order, m.created_at, m.updated_at, " +
+			"m.id, m.name AS platform_model_name, m.vendor, m.display_group_id, m.kinds_json, m.icon, m.capabilities_json, m.system_prompt, m.access_scope, m.status, m.description, m.sort_order, m.created_at, m.updated_at, " +
 				"COALESCE(v.name, m.vendor) AS vendor_name, COALESCE(v.icon, '') AS vendor_icon, COALESCE(g.name, '') AS display_group_name, COALESCE(g.icon, '') AS display_group_icon, " +
 				"COALESCE(stats.source_count, 0) AS source_count, COALESCE(stats.active_source_count, 0) AS active_source_count, '[]' AS protocols_json, '[]' AS upstream_names_json",
 		).
@@ -983,7 +956,7 @@ func (r *Repo) ListUpstreamModels(ctx context.Context, upstreamID uint, input re
 		Select(
 			"um.*, r.id AS route_id, r.platform_model_id, pm.name AS platform_model_name, pm.vendor AS model_vendor, pm.kinds_json AS model_kinds_json, pm.icon AS model_icon, "+
 				"r.protocol, r.status AS route_status, r.priority, r.weight, r.source AS route_source, "+
-				"r.cb_failure_threshold, r.cb_duration_min, r.cb_window_min, r.headers_json",
+				"r.headers_json",
 		).
 		Joins("LEFT JOIN llm_model_routes r ON r.upstream_model_id = um.id").
 		Joins("LEFT JOIN llm_platform_models pm ON pm.id = r.platform_model_id").
@@ -1072,7 +1045,7 @@ func (r *Repo) ListUpstreamModelsByNames(ctx context.Context, upstreamID uint, u
 			Select(
 				"um.*, r.id AS route_id, r.platform_model_id, pm.name AS platform_model_name, pm.vendor AS model_vendor, pm.kinds_json AS model_kinds_json, pm.icon AS model_icon, "+
 					"r.protocol, r.status AS route_status, r.priority, r.weight, r.source AS route_source, "+
-					"r.cb_failure_threshold, r.cb_duration_min, r.cb_window_min, r.headers_json",
+					"r.headers_json",
 			).
 			Joins("LEFT JOIN llm_model_routes r ON r.upstream_model_id = um.id").
 			Joins("LEFT JOIN llm_platform_models pm ON pm.id = r.platform_model_id").
@@ -1094,7 +1067,7 @@ func (r *Repo) GetUpstreamModelRouteByID(ctx context.Context, upstreamID uint, r
 		Select(
 			"um.*, r.id AS route_id, r.platform_model_id, pm.name AS platform_model_name, pm.vendor AS model_vendor, pm.kinds_json AS model_kinds_json, pm.icon AS model_icon, "+
 				"r.protocol, r.status AS route_status, r.priority, r.weight, r.source AS route_source, "+
-				"r.cb_failure_threshold, r.cb_duration_min, r.cb_window_min, r.headers_json",
+				"r.headers_json",
 		).
 		Joins("JOIN llm_model_routes r ON r.upstream_model_id = um.id").
 		Joins("JOIN llm_platform_models pm ON pm.id = r.platform_model_id").
@@ -1122,7 +1095,7 @@ func (r *Repo) GetUpstreamModelRouteByNames(
 		Select(
 			"um.*, r.id AS route_id, r.platform_model_id, pm.name AS platform_model_name, pm.vendor AS model_vendor, pm.kinds_json AS model_kinds_json, pm.icon AS model_icon, "+
 				"r.protocol, r.status AS route_status, r.priority, r.weight, r.source AS route_source, "+
-				"r.cb_failure_threshold, r.cb_duration_min, r.cb_window_min, r.headers_json",
+				"r.headers_json",
 		).
 		Joins("JOIN llm_model_routes r ON r.upstream_model_id = um.id").
 		Joins("JOIN llm_platform_models pm ON pm.id = r.platform_model_id").
@@ -1196,15 +1169,12 @@ func (r *Repo) UpsertPlatformModelRoute(ctx context.Context, item *domainchannel
 		Model(&models.LLMPlatformModelRoute{}).
 		Where("id = ?", existing.ID).
 		Updates(map[string]any{
-			"protocol":             entity.Protocol,
-			"status":               entity.Status,
-			"priority":             entity.Priority,
-			"weight":               entity.Weight,
-			"source":               entity.Source,
-			"cb_failure_threshold": entity.CbFailureThreshold,
-			"cb_duration_min":      entity.CbDurationMin,
-			"cb_window_min":        entity.CbWindowMin,
-			"headers_json":         entity.HeadersJSON,
+			"protocol":     entity.Protocol,
+			"status":       entity.Status,
+			"priority":     entity.Priority,
+			"weight":       entity.Weight,
+			"source":       entity.Source,
+			"headers_json": entity.HeadersJSON,
 		}).Error; err != nil {
 		return dberror.Translate(err)
 	}
@@ -1514,9 +1484,7 @@ var platformRouteMutableColumns = []string{
 	"priority",
 	"weight",
 	"source",
-	"cb_failure_threshold",
-	"cb_duration_min",
-	"cb_window_min",
+
 	"headers_json",
 	"updated_at",
 }
@@ -1680,15 +1648,6 @@ func platformRouteUpdates(input repository.UpdateChannelPlatformRouteInput) map[
 	if input.Source != nil {
 		updates["source"] = *input.Source
 	}
-	if input.CbFailureThreshold != nil {
-		updates["cb_failure_threshold"] = *input.CbFailureThreshold
-	}
-	if input.CbDurationMin != nil {
-		updates["cb_duration_min"] = *input.CbDurationMin
-	}
-	if input.CbWindowMin != nil {
-		updates["cb_window_min"] = *input.CbWindowMin
-	}
 	if input.HeadersJSON != nil {
 		updates["headers_json"] = *input.HeadersJSON
 	}
@@ -1781,41 +1740,29 @@ func (r *Repo) GetModelUpstreamSourceByRouteID(ctx context.Context, platformMode
 // routeScanRow 是 ListActiveRoutesByModel 查询的原始扫描结构体。
 // 仅限 infra 层内部使用，扫描后映射到 UpstreamRouteRow。
 type routeScanRow struct {
-	RouteID                         uint
-	UpstreamModelID                 uint
-	UpstreamID                      uint
-	UpstreamName                    string
-	PlatformModelID                 uint
-	PlatformModelName               string
-	ModelVendor                     string
-	ModelIcon                       string
-	ModelKindsJSON                  string
-	ModelCapabilitiesJSON           string
-	ModelSystemPrompt               string
-	Protocol                        string
-	BaseURL                         string
-	APIKeysEnc                      string
-	ConnectTimeoutMS                int
-	ReadTimeoutMS                   int
-	StreamIdleTimeoutMS             int
-	HeadersJSON                     string
-	RouteHeadersJSON                string
-	BindingCode                     string
-	UpstreamModelName               string
-	Weight                          int
-	RoutePriority                   int
-	UpstreamCbFailureThreshold      int
-	UpstreamCbModelThreshold        int
-	UpstreamCbThresholdLogic        string
-	UpstreamCbDurationMin           int
-	UpstreamCbWindowMin             int
-	PlatformModelCbPolicyMode       string
-	PlatformModelCbFailureThreshold int
-	PlatformModelCbDurationMin      int
-	PlatformModelCbWindowMin        int
-	ModelCbFailureThreshold         int
-	ModelCbDurationMin              int
-	ModelCbWindowMin                int
+	RouteID               uint
+	UpstreamModelID       uint
+	UpstreamID            uint
+	UpstreamName          string
+	PlatformModelID       uint
+	PlatformModelName     string
+	ModelVendor           string
+	ModelIcon             string
+	ModelKindsJSON        string
+	ModelCapabilitiesJSON string
+	ModelSystemPrompt     string
+	Protocol              string
+	BaseURL               string
+	APIKeysEnc            string
+	ConnectTimeoutMS      int
+	ReadTimeoutMS         int
+	StreamIdleTimeoutMS   int
+	HeadersJSON           string
+	RouteHeadersJSON      string
+	BindingCode           string
+	UpstreamModelName     string
+	Weight                int
+	RoutePriority         int
 }
 
 // ListActiveRoutesByModel 按平台模型名查询可用路由。
@@ -1829,19 +1776,7 @@ func (r *Repo) ListActiveRoutesByModel(ctx context.Context, platformModelName st
 				"r.protocol, u.base_url, u.api_keys_enc, "+
 				"u.connect_timeout_ms, u.read_timeout_ms, u.stream_idle_timeout_ms, "+
 				"u.headers_json, r.headers_json AS route_headers_json, "+
-				"um.binding_code, um.upstream_model_name, r.weight, r.priority AS route_priority, "+
-				"u.cb_failure_threshold AS upstream_cb_failure_threshold, "+
-				"u.cb_model_threshold AS upstream_cb_model_threshold, "+
-				"u.cb_threshold_logic AS upstream_cb_threshold_logic, "+
-				"u.cb_duration_min AS upstream_cb_duration_min, "+
-				"u.cb_window_min AS upstream_cb_window_min, "+
-				"pm.cb_policy_mode AS platform_model_cb_policy_mode, "+
-				"pm.cb_failure_threshold AS platform_model_cb_failure_threshold, "+
-				"pm.cb_duration_min AS platform_model_cb_duration_min, "+
-				"pm.cb_window_min AS platform_model_cb_window_min, "+
-				"r.cb_failure_threshold AS model_cb_failure_threshold, "+
-				"r.cb_duration_min AS model_cb_duration_min, "+
-				"r.cb_window_min AS model_cb_window_min",
+				"um.binding_code, um.upstream_model_name, r.weight, r.priority AS route_priority",
 		).
 		Joins("JOIN llm_platform_models pm ON pm.id = r.platform_model_id").
 		Joins("JOIN llm_upstream_models um ON um.id = r.upstream_model_id").
@@ -1855,71 +1790,46 @@ func (r *Repo) ListActiveRoutesByModel(ctx context.Context, platformModelName st
 	rows := make([]UpstreamRouteRow, 0, len(scanned))
 	for _, s := range scanned {
 		rows = append(rows, UpstreamRouteRow{
-			RouteID:                         s.RouteID,
-			UpstreamModelID:                 s.UpstreamModelID,
-			UpstreamID:                      s.UpstreamID,
-			UpstreamName:                    s.UpstreamName,
-			PlatformModelID:                 s.PlatformModelID,
-			PlatformModelName:               s.PlatformModelName,
-			ModelVendor:                     s.ModelVendor,
-			ModelIcon:                       s.ModelIcon,
-			ModelKindsJSON:                  s.ModelKindsJSON,
-			ModelCapabilitiesJSON:           s.ModelCapabilitiesJSON,
-			ModelSystemPrompt:               s.ModelSystemPrompt,
-			Protocol:                        s.Protocol,
-			BaseURL:                         s.BaseURL,
-			APIKeysEnc:                      s.APIKeysEnc,
-			ConnectTimeoutMS:                s.ConnectTimeoutMS,
-			ReadTimeoutMS:                   s.ReadTimeoutMS,
-			StreamIdleTimeoutMS:             s.StreamIdleTimeoutMS,
-			HeadersJSON:                     s.HeadersJSON,
-			RouteHeadersJSON:                s.RouteHeadersJSON,
-			BindingCode:                     s.BindingCode,
-			UpstreamModelName:               s.UpstreamModelName,
-			Weight:                          s.Weight,
-			RoutePriority:                   s.RoutePriority,
-			UpstreamCbFailureThreshold:      s.UpstreamCbFailureThreshold,
-			UpstreamCbModelThreshold:        s.UpstreamCbModelThreshold,
-			UpstreamCbThresholdLogic:        s.UpstreamCbThresholdLogic,
-			UpstreamCbDurationMin:           s.UpstreamCbDurationMin,
-			UpstreamCbWindowMin:             s.UpstreamCbWindowMin,
-			PlatformModelCbPolicyMode:       s.PlatformModelCbPolicyMode,
-			PlatformModelCbFailureThreshold: s.PlatformModelCbFailureThreshold,
-			PlatformModelCbDurationMin:      s.PlatformModelCbDurationMin,
-			PlatformModelCbWindowMin:        s.PlatformModelCbWindowMin,
-			ModelCbFailureThreshold:         s.ModelCbFailureThreshold,
-			ModelCbDurationMin:              s.ModelCbDurationMin,
-			ModelCbWindowMin:                s.ModelCbWindowMin,
+			RouteID:               s.RouteID,
+			UpstreamModelID:       s.UpstreamModelID,
+			UpstreamID:            s.UpstreamID,
+			UpstreamName:          s.UpstreamName,
+			PlatformModelID:       s.PlatformModelID,
+			PlatformModelName:     s.PlatformModelName,
+			ModelVendor:           s.ModelVendor,
+			ModelIcon:             s.ModelIcon,
+			ModelKindsJSON:        s.ModelKindsJSON,
+			ModelCapabilitiesJSON: s.ModelCapabilitiesJSON,
+			ModelSystemPrompt:     s.ModelSystemPrompt,
+			Protocol:              s.Protocol,
+			BaseURL:               s.BaseURL,
+			APIKeysEnc:            s.APIKeysEnc,
+			ConnectTimeoutMS:      s.ConnectTimeoutMS,
+			ReadTimeoutMS:         s.ReadTimeoutMS,
+			StreamIdleTimeoutMS:   s.StreamIdleTimeoutMS,
+			HeadersJSON:           s.HeadersJSON,
+			RouteHeadersJSON:      s.RouteHeadersJSON,
+			BindingCode:           s.BindingCode,
+			UpstreamModelName:     s.UpstreamModelName,
+			Weight:                s.Weight,
+			RoutePriority:         s.RoutePriority,
 		})
 	}
 	return rows, nil
-}
-
-// ListActiveRouteBindingCodesForUpstream 返回上游下所有启用路由的 bindingCode。
-func (r *Repo) ListActiveRouteBindingCodesForUpstream(ctx context.Context, upstreamID uint) ([]string, error) {
-	var codes []string
-	if err := r.db.WithContext(ctx).
-		Table("llm_model_routes AS r").
-		Distinct("um.binding_code").
-		Joins("JOIN llm_upstream_models um ON um.id = r.upstream_model_id").
-		Joins("JOIN llm_platform_models pm ON pm.id = r.platform_model_id").
-		Where("um.upstream_id = ? AND r.status = ? AND um.status = ? AND pm.status = ?", upstreamID, "active", "active", "active").
-		Order("um.binding_code ASC").
-		Pluck("um.binding_code", &codes).Error; err != nil {
-		return nil, dberror.Translate(err)
-	}
-	return codes, nil
 }
 
 // ---------------------------------------------------------------------------
 // 全局设置
 // ---------------------------------------------------------------------------
 
+var retiredLLMSettingKeys = []string{"circuit_breaker.defaults", "circuit_breaker.error_classification"}
+
 // GetLLMSetting 按 key 获取 LLM 全局设置。
 func (r *Repo) GetLLMSetting(ctx context.Context, key string) (*domainchannel.LLMSetting, error) {
 	var item models.SystemSetting
 	if err := r.db.WithContext(ctx).
 		Where("namespace = ? AND `key` = ?", "llm", strings.TrimSpace(key)).
+		Where("`key` NOT IN ?", retiredLLMSettingKeys).
 		First(&item).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, ErrLLMSettingNotFound
@@ -1935,6 +1845,7 @@ func (r *Repo) ListLLMSettings(ctx context.Context) ([]domainchannel.LLMSetting,
 	items := make([]models.SystemSetting, 0)
 	if err := r.db.WithContext(ctx).
 		Where("namespace = ?", "llm").
+		Where("`key` NOT IN ?", retiredLLMSettingKeys).
 		Order("id ASC").
 		Find(&items).Error; err != nil {
 		return nil, dberror.Translate(err)
@@ -2040,11 +1951,6 @@ func toUpstreamDomain(item models.LLMUpstream) domainchannel.Upstream {
 		ReadTimeoutMS:        item.ReadTimeoutMS,
 		StreamIdleTimeoutMS:  item.StreamIdleTimeoutMS,
 		APIKeysEnc:           item.APIKeysEnc,
-		CbFailureThreshold:   item.CbFailureThreshold,
-		CbModelThreshold:     item.CbModelThreshold,
-		CbThresholdLogic:     item.CbThresholdLogic,
-		CbDurationMin:        item.CbDurationMin,
-		CbWindowMin:          item.CbWindowMin,
 		HeadersJSON:          item.HeadersJSON,
 		CreatedAt:            item.CreatedAt,
 		UpdatedAt:            item.UpdatedAt,
@@ -2065,35 +1971,26 @@ func toUpstreamModel(item *domainchannel.Upstream) models.LLMUpstream {
 		ReadTimeoutMS:        item.ReadTimeoutMS,
 		StreamIdleTimeoutMS:  item.StreamIdleTimeoutMS,
 		APIKeysEnc:           item.APIKeysEnc,
-		CbFailureThreshold:   item.CbFailureThreshold,
-		CbModelThreshold:     item.CbModelThreshold,
-		CbThresholdLogic:     item.CbThresholdLogic,
-		CbDurationMin:        item.CbDurationMin,
-		CbWindowMin:          item.CbWindowMin,
 		HeadersJSON:          item.HeadersJSON,
 	}
 }
 
 func toPlatformModelDomain(item models.LLMPlatformModel) domainchannel.PlatformModel {
 	return domainchannel.PlatformModel{
-		ID:                 item.ID,
-		PlatformModelName:  item.Name,
-		Vendor:             item.Vendor,
-		DisplayGroupID:     item.DisplayGroupID,
-		KindsJSON:          item.KindsJSON,
-		Icon:               item.Icon,
-		CapabilitiesJSON:   item.CapabilitiesJSON,
-		SystemPrompt:       item.SystemPrompt,
-		AccessScope:        item.AccessScope,
-		Status:             item.Status,
-		Description:        item.Description,
-		CbPolicyMode:       item.CbPolicyMode,
-		CbFailureThreshold: item.CbFailureThreshold,
-		CbDurationMin:      item.CbDurationMin,
-		CbWindowMin:        item.CbWindowMin,
-		SortOrder:          item.SortOrder,
-		CreatedAt:          item.CreatedAt,
-		UpdatedAt:          item.UpdatedAt,
+		ID:                item.ID,
+		PlatformModelName: item.Name,
+		Vendor:            item.Vendor,
+		DisplayGroupID:    item.DisplayGroupID,
+		KindsJSON:         item.KindsJSON,
+		Icon:              item.Icon,
+		CapabilitiesJSON:  item.CapabilitiesJSON,
+		SystemPrompt:      item.SystemPrompt,
+		AccessScope:       item.AccessScope,
+		Status:            item.Status,
+		Description:       item.Description,
+		SortOrder:         item.SortOrder,
+		CreatedAt:         item.CreatedAt,
+		UpdatedAt:         item.UpdatedAt,
 	}
 }
 
@@ -2102,21 +1999,17 @@ func toPlatformModelModel(item *domainchannel.PlatformModel) models.LLMPlatformM
 		return models.LLMPlatformModel{}
 	}
 	return models.LLMPlatformModel{
-		Name:               item.PlatformModelName,
-		Vendor:             item.Vendor,
-		DisplayGroupID:     item.DisplayGroupID,
-		KindsJSON:          item.KindsJSON,
-		Icon:               item.Icon,
-		CapabilitiesJSON:   item.CapabilitiesJSON,
-		SystemPrompt:       item.SystemPrompt,
-		AccessScope:        item.AccessScope,
-		Status:             item.Status,
-		Description:        item.Description,
-		CbPolicyMode:       item.CbPolicyMode,
-		CbFailureThreshold: item.CbFailureThreshold,
-		CbDurationMin:      item.CbDurationMin,
-		CbWindowMin:        item.CbWindowMin,
-		SortOrder:          item.SortOrder,
+		Name:             item.PlatformModelName,
+		Vendor:           item.Vendor,
+		DisplayGroupID:   item.DisplayGroupID,
+		KindsJSON:        item.KindsJSON,
+		Icon:             item.Icon,
+		CapabilitiesJSON: item.CapabilitiesJSON,
+		SystemPrompt:     item.SystemPrompt,
+		AccessScope:      item.AccessScope,
+		Status:           item.Status,
+		Description:      item.Description,
+		SortOrder:        item.SortOrder,
 	}
 }
 
@@ -2160,20 +2053,17 @@ func toUpstreamModelModel(item *domainchannel.UpstreamModel) models.LLMUpstreamM
 
 func toPlatformModelRouteDomain(item models.LLMPlatformModelRoute) domainchannel.PlatformModelRoute {
 	return domainchannel.PlatformModelRoute{
-		ID:                 item.ID,
-		PlatformModelID:    item.PlatformModelID,
-		UpstreamModelID:    item.UpstreamModelID,
-		Protocol:           item.Protocol,
-		Status:             item.Status,
-		Priority:           item.Priority,
-		Weight:             item.Weight,
-		Source:             item.Source,
-		CbFailureThreshold: item.CbFailureThreshold,
-		CbDurationMin:      item.CbDurationMin,
-		CbWindowMin:        item.CbWindowMin,
-		HeadersJSON:        item.HeadersJSON,
-		CreatedAt:          item.CreatedAt,
-		UpdatedAt:          item.UpdatedAt,
+		ID:              item.ID,
+		PlatformModelID: item.PlatformModelID,
+		UpstreamModelID: item.UpstreamModelID,
+		Protocol:        item.Protocol,
+		Status:          item.Status,
+		Priority:        item.Priority,
+		Weight:          item.Weight,
+		Source:          item.Source,
+		HeadersJSON:     item.HeadersJSON,
+		CreatedAt:       item.CreatedAt,
+		UpdatedAt:       item.UpdatedAt,
 	}
 }
 
@@ -2182,17 +2072,14 @@ func toPlatformModelRouteModel(item *domainchannel.PlatformModelRoute) models.LL
 		return models.LLMPlatformModelRoute{}
 	}
 	return models.LLMPlatformModelRoute{
-		PlatformModelID:    item.PlatformModelID,
-		UpstreamModelID:    item.UpstreamModelID,
-		Protocol:           item.Protocol,
-		Status:             item.Status,
-		Priority:           item.Priority,
-		Weight:             item.Weight,
-		Source:             item.Source,
-		CbFailureThreshold: item.CbFailureThreshold,
-		CbDurationMin:      item.CbDurationMin,
-		CbWindowMin:        item.CbWindowMin,
-		HeadersJSON:        item.HeadersJSON,
+		PlatformModelID: item.PlatformModelID,
+		UpstreamModelID: item.UpstreamModelID,
+		Protocol:        item.Protocol,
+		Status:          item.Status,
+		Priority:        item.Priority,
+		Weight:          item.Weight,
+		Source:          item.Source,
+		HeadersJSON:     item.HeadersJSON,
 	}
 }
 

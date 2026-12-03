@@ -373,12 +373,6 @@ export interface BillingOverviewResponseDoc {
 }
 
 export interface BindModelUpstreamSourceRequest {
-  /** @min 0 */
-  cbDurationMin?: number;
-  /** @min 0 */
-  cbFailureThreshold?: number;
-  /** @min 0 */
-  cbWindowMin?: number;
   priority?: number;
   /** @maxLength 64 */
   protocol?: string;
@@ -480,10 +474,6 @@ export interface ChatFilePolicyResponse {
 export interface ChatFilePolicyResponseDoc {
   data: ChatFilePolicyResponse;
   errorMsg: string;
-}
-
-export interface CircuitResetResponse {
-  reset: boolean;
 }
 
 export interface CleanupLogsRequest {
@@ -799,13 +789,6 @@ export interface CreateModelRequest {
   accessScope?: "public" | "internal";
   /** @maxLength 10000 */
   capabilitiesJSON?: string;
-  /** @min 0 */
-  cbDurationMin?: number;
-  /** @min 0 */
-  cbFailureThreshold?: number;
-  cbPolicyMode?: "default" | "enforced";
-  /** @min 0 */
-  cbWindowMin?: number;
   /** @maxLength 10000 */
   description?: string;
   displayGroupID?: number;
@@ -847,11 +830,6 @@ export interface CreateUpstreamRequest {
   apiKeys: string;
   /** @maxLength 512 */
   baseURL: string;
-  cbDurationMin?: number;
-  cbFailureThreshold?: number;
-  cbModelThreshold?: number;
-  cbThresholdLogic?: "or" | "and";
-  cbWindowMin?: number;
   compatible?:
     | "openai"
     | "anthropic"
@@ -1871,10 +1849,6 @@ export interface ModelResponse {
   accessScope: string;
   activeSourceCount: number;
   capabilitiesJSON: string;
-  cbDurationMin: number;
-  cbFailureThreshold: number;
-  cbPolicyMode: string;
-  cbWindowMin: number;
   contextWindow: number;
   createdAt: string;
   description: string;
@@ -1912,12 +1886,6 @@ export interface ModelUpstreamSourceListResponseDoc {
 export interface ModelUpstreamSourceResponse {
   baseURL: string;
   bindingCode: string;
-  cbDurationMin: number;
-  cbFailureThreshold: number;
-  cbWindowMin: number;
-  circuitOpen: boolean;
-  circuitScope: string;
-  circuitUntil: string;
   createdAt: string;
   headersJSON: string;
   id: number;
@@ -2411,11 +2379,6 @@ export interface ReorderModelsRequest {
   modelIDs: number[];
 }
 
-export interface ResetUpstreamCircuitResponseDoc {
-  data: CircuitResetResponse;
-  errorMsg: string;
-}
-
 export interface ResetUserPasswordRequest {
   mustResetPassword?: boolean;
   /**
@@ -2809,13 +2772,6 @@ export interface UpdateModelRequest {
   accessScope?: "public" | "internal";
   /** @maxLength 10000 */
   capabilitiesJSON?: string;
-  /** @min 0 */
-  cbDurationMin?: number;
-  /** @min 0 */
-  cbFailureThreshold?: number;
-  cbPolicyMode?: "default" | "enforced";
-  /** @min 0 */
-  cbWindowMin?: number;
   /** @maxLength 10000 */
   description?: string;
   displayGroupID?: number;
@@ -2841,12 +2797,6 @@ export interface UpdateModelResponseDoc {
 }
 
 export interface UpdateModelUpstreamSourceRequest {
-  /** @min 0 */
-  cbDurationMin?: number;
-  /** @min 0 */
-  cbFailureThreshold?: number;
-  /** @min 0 */
-  cbWindowMin?: number;
   priority?: number;
   /** @maxLength 64 */
   protocol?: string;
@@ -2879,11 +2829,6 @@ export interface UpdateUpstreamRequest {
   apiKeys?: string;
   /** @maxLength 512 */
   baseURL?: string;
-  cbDurationMin?: number;
-  cbFailureThreshold?: number;
-  cbModelThreshold?: number;
-  cbThresholdLogic?: "or" | "and";
-  cbWindowMin?: number;
   compatible?:
     | "openai"
     | "anthropic"
@@ -3000,12 +2945,6 @@ export interface UpsertModelPricingRequest {
 }
 
 export interface UpsertUpstreamModelRequest {
-  /** @min 0 */
-  cbDurationMin?: number;
-  /** @min 0 */
-  cbFailureThreshold?: number;
-  /** @min 0 */
-  cbWindowMin?: number;
   /** @maxLength 10000 */
   headersJSON?: string;
   /** @maxLength 1000 */
@@ -3078,11 +3017,6 @@ export interface UpstreamModelListResponseDoc {
 
 export interface UpstreamModelResponse {
   bindingCode: string;
-  cbDurationMin: number;
-  cbFailureThreshold: number;
-  cbWindowMin: number;
-  circuitOpen: boolean;
-  circuitUntil: string;
   createdAt: string;
   headersJSON: string;
   id: number;
@@ -3151,13 +3085,6 @@ export interface UpstreamResponse {
   apiKeyItems: UpstreamAPIKeyResponse[];
   apiKeysMasked: string;
   baseURL: string;
-  cbDurationMin: number;
-  cbFailureThreshold: number;
-  cbModelThreshold: number;
-  cbThresholdLogic: string;
-  cbWindowMin: number;
-  circuitOpen: boolean;
-  circuitUntil: string;
   compatible: string;
   connectTimeoutMS: number;
   createdAt: string;
@@ -4520,7 +4447,7 @@ export namespace Admin {
       q?: string;
       /** 排序：id_desc/id_asc/name_asc/updated_desc */
       sort?: string;
-      /** 状态：active/inactive/circuit */
+      /** 状态：active/inactive */
       status?: string;
     };
     export type RequestBody = never;
@@ -4596,44 +4523,6 @@ export namespace Admin {
     export type RequestBody = UpdateUpstreamRequest;
     export type RequestHeaders = {};
     export type ResponseBody = UpdateUpstreamResponseDoc;
-  }
-
-  /**
-   * @description 管理员手动开启上游熔断状态
-   * @tags llm
-   * @name LlmUpstreamsCircuitOpenCreate
-   * @summary 管理员手动触发上游熔断
-   * @request POST:/admin/llm/upstreams/{id}/circuit/open
-   * @secure
-   */
-  export namespace LlmUpstreamsCircuitOpenCreate {
-    export type RequestParams = {
-      /** 上游ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = SuccessDoc;
-  }
-
-  /**
-   * @description 管理员手动清空上游失败计数并关闭熔断状态
-   * @tags llm
-   * @name LlmUpstreamsCircuitResetCreate
-   * @summary 管理员重置上游熔断
-   * @request POST:/admin/llm/upstreams/{id}/circuit/reset
-   * @secure
-   */
-  export namespace LlmUpstreamsCircuitResetCreate {
-    export type RequestParams = {
-      /** 上游ID */
-      id: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = ResetUpstreamCircuitResponseDoc;
   }
 
   /**
@@ -4789,48 +4678,6 @@ export namespace Admin {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = SuccessDoc;
-  }
-
-  /**
-   * @description 管理员手动开启上游模型路由绑定熔断状态
-   * @tags llm
-   * @name LlmUpstreamsModelsCircuitOpenCreate
-   * @summary 管理员手动触发上游模型路由熔断
-   * @request POST:/admin/llm/upstreams/{id}/models/{route_id}/circuit/open
-   * @secure
-   */
-  export namespace LlmUpstreamsModelsCircuitOpenCreate {
-    export type RequestParams = {
-      /** 上游ID */
-      id: number;
-      /** 路由绑定ID */
-      routeId: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = SuccessDoc;
-  }
-
-  /**
-   * @description 管理员手动清空上游模型路由绑定失败计数并关闭熔断状态
-   * @tags llm
-   * @name LlmUpstreamsModelsCircuitResetCreate
-   * @summary 管理员重置上游模型路由熔断
-   * @request POST:/admin/llm/upstreams/{id}/models/{route_id}/circuit/reset
-   * @secure
-   */
-  export namespace LlmUpstreamsModelsCircuitResetCreate {
-    export type RequestParams = {
-      /** 上游ID */
-      id: number;
-      /** 路由绑定ID */
-      routeId: number;
-    };
-    export type RequestQuery = {};
-    export type RequestBody = never;
-    export type RequestHeaders = {};
-    export type ResponseBody = ResetUpstreamCircuitResponseDoc;
   }
 
   /**

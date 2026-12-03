@@ -22,12 +22,11 @@ import (
 const routeBookkeepingTimeout = 5 * time.Second
 
 // ---------------------------------------------------------------------------
-// 路由解析：权重随机负载均衡 + 上游/模型两级熔断
+// 路由解析：权重随机负载均衡
 // ---------------------------------------------------------------------------
 
-// ResolveRoute 解析模型路由，应用权重随机负载均衡与两级熔断过滤。
+// ResolveRoute 解析模型路由，应用权重随机负载均衡。
 func (s *Service) ResolveRoute(ctx context.Context, input ResolveRouteInput) (*ResolvedRoute, error) {
-	breakerEnabled := s.cache != nil && s.loadBreakerDefaults(ctx).Enabled
 	platformModelName, err := normalizePlatformModelName(input.PlatformModelName)
 	if err != nil {
 		return nil, ErrModelNotFound
@@ -104,49 +103,11 @@ func (s *Service) ResolveRoute(ctx context.Context, input ResolveRouteInput) (*R
 			continue
 		}
 
-		candidates := append([]routeCandidate(nil), group...)
-		for len(candidates) > 0 {
-			selected := weightedRandomCandidate(candidates)
-			if selected == nil {
-				selected = &candidates[0]
-			}
-
-			upstreamState := "closed"
-			modelState := "closed"
-			if breakerEnabled {
-				upstreamState, err = s.checkUpstreamCircuitState(ctx, selected.row.UpstreamID)
-				if err != nil {
-					return nil, err
-				}
-				if upstreamState == "open" || upstreamState == "half_open_denied" {
-					candidates = removeCandidate(candidates, selected.row.UpstreamID, selected.row.UpstreamModelID)
-					continue
-				}
-
-				modelCircuitKey := bindingCircuitKey(selected.row.BindingCode)
-				modelState, err = s.checkModelCircuitState(ctx, selected.row.UpstreamID, modelCircuitKey)
-				if err != nil {
-					if upstreamState == "half_open_granted" {
-						s.releaseUpstreamProbe(ctx, selected.row.UpstreamID)
-					}
-					return nil, err
-				}
-				if modelState == "open" || modelState == "half_open_denied" {
-					if upstreamState == "half_open_granted" {
-						s.releaseUpstreamProbe(ctx, selected.row.UpstreamID)
-					}
-					candidates = removeCandidate(candidates, selected.row.UpstreamID, selected.row.UpstreamModelID)
-					continue
-				}
-			}
-
-			resolved := buildResolvedRoute(selected.row, selected.apiKey)
-			resolved.CatalogReasoning = s.catalogReasoningForRoute(resolved)
-			resolved.CatalogInputModalities = s.catalogInputModalitiesForRoute(resolved)
-			resolved.UpstreamProbeGranted = upstreamState == "half_open_granted"
-			resolved.ModelProbeGranted = modelState == "half_open_granted"
-			return resolved, nil
-		}
+		selected := weightedRandomCandidate(group)
+		resolved := buildResolvedRoute(selected.row, selected.apiKey)
+		resolved.CatalogReasoning = s.catalogReasoningForRoute(resolved)
+		resolved.CatalogInputModalities = s.catalogInputModalitiesForRoute(resolved)
+		return resolved, nil
 	}
 
 	if shortestRateLimitBackoff > 0 {
@@ -184,7 +145,7 @@ func routeScopeAllowsModelAccess(routeScope string, modelAccessScope string) boo
 	return normalizeModelAccessScopeValue(modelAccessScope) == ModelAccessScopePublic
 }
 
-// MarkRouteSuccess 标记上游调用成功，清除失败计数。
+// MarkRouteSuccess 标记上游调用成功，清除限流退避。
 func (s *Service) MarkRouteSuccess(ctx context.Context, route *ResolvedRoute) {
 	if route == nil || route.UpstreamID == 0 || s.cache == nil {
 		return
@@ -198,122 +159,17 @@ func (s *Service) MarkRouteSuccess(ctx context.Context, route *ResolvedRoute) {
 			zap.Error(err),
 		)
 	}
-	if route.UpstreamProbeGranted {
-		if err := s.cache.ClearUpstreamCircuitKeys(metaCtx, route.UpstreamID); err != nil {
-			s.warn("clear_upstream_circuit_keys_failed", zap.Uint("upstream_id", route.UpstreamID), zap.Error(err))
-		}
-	}
-	modelCircuitKey := routeModelCircuitKey(route)
-	if route.ModelProbeGranted && modelCircuitKey != "" {
-		if err := s.cache.ClearModelCircuitKeys(metaCtx, route.UpstreamID, modelCircuitKey); err != nil {
-			s.warn("clear_model_circuit_keys_failed",
-				zap.Uint("upstream_id", route.UpstreamID),
-				zap.Uint("upstream_model_id", route.UpstreamModelID),
-				zap.Error(err),
-			)
-		}
-	}
-	s.cache.RecordSuccessMetadata(metaCtx, route.UpstreamID)
 }
 
-// MarkRouteFailure 标记上游调用失败，按照错误分类执行熔断或退避。
+// MarkRouteFailure 标记上游调用失败，遇到限流时记录退避时间。
 func (s *Service) MarkRouteFailure(ctx context.Context, route *ResolvedRoute, cause error) {
-	if route == nil || route.UpstreamID == 0 || s.cache == nil {
+	if route == nil || route.UpstreamID == 0 || s.cache == nil || errors.Is(cause, context.Canceled) || !isRateLimitFailure(cause) {
 		return
 	}
 
 	metaCtx, cancel := background.WithTimeout(ctx, routeBookkeepingTimeout)
 	defer cancel()
-	lastErrMsg := routeFailureSummary(cause)
-	s.cache.RecordFailureMetadata(metaCtx, route.UpstreamID, lastErrMsg)
-
-	switch s.classifyRouteFailure(metaCtx, cause) {
-	case routeFailureIgnore:
-		s.releaseGrantedRouteProbes(metaCtx, route)
-		return
-	case routeFailureRateLimit:
-		s.releaseGrantedRouteProbes(metaCtx, route)
-		s.recordRateLimitBackoff(metaCtx, route, cause)
-	default:
-		defaults := s.loadBreakerDefaults(metaCtx)
-		if !defaults.Enabled {
-			s.releaseGrantedRouteProbes(metaCtx, route)
-			return
-		}
-		s.recordCircuitFailure(metaCtx, route, defaults)
-	}
-}
-
-// ---------------------------------------------------------------------------
-// 熔断辅助
-// ---------------------------------------------------------------------------
-
-func (s *Service) recordCircuitFailure(ctx context.Context, route *ResolvedRoute, defaults domainchannel.BreakerDefaults) {
-	modelCircuitKey := routeModelCircuitKey(route)
-	if route.UpstreamID == 0 || modelCircuitKey == "" {
-		return
-	}
-
-	platformModelPolicyEnforced := normalizeModelCircuitPolicyMode(route.PlatformModelCbPolicyMode) == "enforced"
-	resolveModelCircuitValue := func(routeValue int, platformValue int, defaultValue int) int {
-		if platformModelPolicyEnforced || routeValue <= 0 {
-			routeValue = platformValue
-		}
-		if routeValue <= 0 {
-			routeValue = defaultValue
-		}
-		return routeValue
-	}
-	modelThreshold := resolveModelCircuitValue(route.ModelCbFailureThreshold, route.PlatformModelCbFailureThreshold, defaults.ModelFailureThreshold)
-	modelWindowMin := resolveModelCircuitValue(route.ModelCbWindowMin, route.PlatformModelCbWindowMin, defaults.ModelWindowMin)
-	modelDurationMin := resolveModelCircuitValue(route.ModelCbDurationMin, route.PlatformModelCbDurationMin, defaults.ModelDurationMin)
-
-	upstreamFailureThreshold := route.UpstreamCbFailureThreshold
-	if upstreamFailureThreshold <= 0 {
-		upstreamFailureThreshold = defaults.UpstreamFailureThreshold
-	}
-	upstreamModelThreshold := route.UpstreamCbModelThreshold
-	if upstreamModelThreshold <= 0 {
-		upstreamModelThreshold = defaults.UpstreamModelThreshold
-	}
-	upstreamWindowMin := route.UpstreamCbWindowMin
-	if upstreamWindowMin <= 0 {
-		upstreamWindowMin = defaults.UpstreamWindowMin
-	}
-	upstreamDurationMin := route.UpstreamCbDurationMin
-	if upstreamDurationMin <= 0 {
-		upstreamDurationMin = defaults.UpstreamDurationMin
-	}
-	upstreamLogic := normalizeCbLogic(route.UpstreamCbThresholdLogic)
-	if strings.TrimSpace(route.UpstreamCbThresholdLogic) == "" {
-		upstreamLogic = normalizeCbLogic(defaults.UpstreamThresholdLogic)
-	}
-
-	activeBindingCodes, err := s.repo.ListActiveRouteBindingCodesForUpstream(ctx, route.UpstreamID)
-	activeModelKeys := bindingCircuitKeys(activeBindingCodes)
-	if err != nil || len(activeModelKeys) == 0 {
-		activeModelKeys = []string{modelCircuitKey}
-	}
-
-	if err := s.cache.RecordCircuitFailure(ctx, repository.CircuitFailureInput{
-		UpstreamID:               route.UpstreamID,
-		ModelKey:                 modelCircuitKey,
-		ModelWindowSec:           modelWindowMin * 60,
-		ModelFailureThreshold:    modelThreshold,
-		ModelDurationSec:         modelDurationMin * 60,
-		UpstreamWindowSec:        upstreamWindowMin * 60,
-		UpstreamFailureThreshold: upstreamFailureThreshold,
-		UpstreamModelThreshold:   upstreamModelThreshold,
-		UpstreamThresholdLogic:   upstreamLogic,
-		UpstreamDurationSec:      upstreamDurationMin * 60,
-		ActiveModelKeys:          activeModelKeys,
-	}); err != nil {
-		s.warn("record_circuit_failure_failed",
-			zap.Uint("upstream_id", route.UpstreamID),
-			zap.Uint("upstream_model_id", route.UpstreamModelID),
-			zap.Error(err),
-		)
-	}
+	s.recordRateLimitBackoff(metaCtx, route, cause)
 }
 
 func (s *Service) routeRateLimitBackoff(ctx context.Context, upstreamID uint, routeID uint) time.Duration {
@@ -330,55 +186,6 @@ func (s *Service) routeRateLimitBackoff(ctx context.Context, upstreamID uint, ro
 		return 0
 	}
 	return remaining
-}
-
-func (s *Service) checkUpstreamCircuitState(ctx context.Context, upstreamID uint) (string, error) {
-	return s.cache.CheckUpstreamCircuitState(ctx, upstreamID)
-}
-
-func (s *Service) checkModelCircuitState(ctx context.Context, upstreamID uint, modelKey string) (string, error) {
-	return s.cache.CheckModelCircuitState(ctx, upstreamID, modelKey)
-}
-
-func (s *Service) releaseUpstreamProbe(ctx context.Context, upstreamID uint) {
-	if err := s.cache.ReleaseRouteProbes(ctx, upstreamID, ""); err != nil {
-		s.warn("release_upstream_probe_failed", zap.Uint("upstream_id", upstreamID), zap.Error(err))
-	}
-}
-
-func (s *Service) releaseGrantedRouteProbes(ctx context.Context, route *ResolvedRoute) {
-	if route == nil || route.UpstreamID == 0 {
-		return
-	}
-	if route.UpstreamProbeGranted {
-		if err := s.cache.ReleaseRouteProbes(ctx, route.UpstreamID, ""); err != nil {
-			s.warn("release_route_probe_failed", zap.Uint("upstream_id", route.UpstreamID), zap.Error(err))
-		}
-	}
-	if route.ModelProbeGranted {
-		modelKey := routeModelCircuitKey(route)
-		if modelKey == "" {
-			return
-		}
-		if err := s.cache.ReleaseRouteProbes(ctx, route.UpstreamID, modelKey); err != nil {
-			s.warn("release_model_route_probe_failed",
-				zap.Uint("upstream_id", route.UpstreamID),
-				zap.Uint("upstream_model_id", route.UpstreamModelID),
-				zap.Error(err),
-			)
-		}
-	}
-}
-
-func removeCandidate(items []routeCandidate, upstreamID uint, upstreamModelID uint) []routeCandidate {
-	filtered := items[:0]
-	for _, item := range items {
-		if item.row.UpstreamID == upstreamID && item.row.UpstreamModelID == upstreamModelID {
-			continue
-		}
-		filtered = append(filtered, item)
-	}
-	return filtered
 }
 
 // ---------------------------------------------------------------------------
@@ -408,47 +215,8 @@ func buildResolvedRoute(row repository.ChannelUpstreamRouteRow, apiKey string) *
 		UpstreamModel:                   strings.TrimSpace(row.UpstreamModelName),
 		ReasoningContentPassback:        reasoningContentPassbackRequired(row.Protocol, row.ModelVendor, row.PlatformModelName, row.UpstreamModelName, row.UpstreamName),
 		ReasoningPassbackRequestOptions: reasoningPassbackRequestOptions(row.Protocol, row.ModelVendor, row.PlatformModelName, row.UpstreamModelName, row.UpstreamName),
-		UpstreamCbFailureThreshold:      row.UpstreamCbFailureThreshold,
-		UpstreamCbModelThreshold:        row.UpstreamCbModelThreshold,
-		UpstreamCbThresholdLogic:        row.UpstreamCbThresholdLogic,
-		UpstreamCbDurationMin:           row.UpstreamCbDurationMin,
-		UpstreamCbWindowMin:             row.UpstreamCbWindowMin,
-		PlatformModelCbPolicyMode:       row.PlatformModelCbPolicyMode,
-		PlatformModelCbFailureThreshold: row.PlatformModelCbFailureThreshold,
-		PlatformModelCbDurationMin:      row.PlatformModelCbDurationMin,
-		PlatformModelCbWindowMin:        row.PlatformModelCbWindowMin,
-		ModelCbFailureThreshold:         row.ModelCbFailureThreshold,
-		ModelCbDurationMin:              row.ModelCbDurationMin,
-		ModelCbWindowMin:                row.ModelCbWindowMin,
 	}
 	return route
-}
-
-// bindingCircuitKey 返回上游真实模型绑定级熔断 key。
-func bindingCircuitKey(bindingCode string) string {
-	code := strings.TrimSpace(bindingCode)
-	if code == "" {
-		return ""
-	}
-	return "upstream-model-" + strings.ReplaceAll(code, ":", "-")
-}
-
-func bindingCircuitKeys(bindingCodes []string) []string {
-	keys := make([]string, 0, len(bindingCodes))
-	for _, code := range bindingCodes {
-		key := bindingCircuitKey(code)
-		if key != "" {
-			keys = append(keys, key)
-		}
-	}
-	return keys
-}
-
-func routeModelCircuitKey(route *ResolvedRoute) string {
-	if route == nil {
-		return ""
-	}
-	return bindingCircuitKey(route.BindingCode)
 }
 
 func weightedRandomCandidate(rows []routeCandidate) *routeCandidate {
@@ -538,50 +306,9 @@ func (s *Service) nextLocalAPIKeyIndex(upstreamID uint) uint64 {
 // 失败分类
 // ---------------------------------------------------------------------------
 
-func (s *Service) classifyRouteFailure(ctx context.Context, cause error) routeFailureClass {
-	if cause == nil {
-		return routeFailureIgnore
-	}
-	if errors.Is(cause, context.Canceled) {
-		return routeFailureIgnore
-	}
-
-	rules := s.loadBreakerErrorClassification(ctx)
-
-	if isRateLimitFailure(cause) && matchesFailureRule(rules.RateLimitErrors, "429") {
-		return routeFailureRateLimit
-	}
-	if isIgnorableFailure(cause) && matchesFailureRule(rules.IgnoreErrors, "4xx") {
-		return routeFailureIgnore
-	}
-	if isCircuitFailure(cause) && (matchesFailureRule(rules.CircuitErrors, "5xx") ||
-		matchesFailureRule(rules.CircuitErrors, "timeout") ||
-		matchesFailureRule(rules.CircuitErrors, "connection_error")) {
-		return routeFailureCircuit
-	}
-	return routeFailureCircuit
-}
-
 func isRateLimitFailure(cause error) bool {
 	var upstreamErr *llm.UpstreamError
 	return errors.As(cause, &upstreamErr) && upstreamErr.StatusCode == 429
-}
-
-func isIgnorableFailure(cause error) bool {
-	var upstreamErr *llm.UpstreamError
-	return errors.As(cause, &upstreamErr) && upstreamErr.StatusCode >= 400 && upstreamErr.StatusCode < 500 && upstreamErr.StatusCode != 429
-}
-
-func isCircuitFailure(cause error) bool {
-	var upstreamErr *llm.UpstreamError
-	if errors.As(cause, &upstreamErr) {
-		return upstreamErr.StatusCode >= 500
-	}
-	if errors.Is(cause, context.DeadlineExceeded) {
-		return true
-	}
-	var networkErr net.Error
-	return errors.As(cause, &networkErr)
 }
 
 // ShouldFailoverRoute 报告请求能否在其他路由上重试。
@@ -603,16 +330,6 @@ func ShouldFailoverRoute(cause error) bool {
 	}
 	var networkErr net.Error
 	return errors.As(cause, &networkErr)
-}
-
-func matchesFailureRule(rules []string, target string) bool {
-	normalizedTarget := strings.TrimSpace(strings.ToLower(target))
-	for _, rule := range rules {
-		if strings.TrimSpace(strings.ToLower(rule)) == normalizedTarget {
-			return true
-		}
-	}
-	return false
 }
 
 func (s *Service) recordRateLimitBackoff(ctx context.Context, route *ResolvedRoute, cause error) {
@@ -662,63 +379,6 @@ func upstreamRetryAfterSeconds(cause error, now time.Time) int {
 	return int((remaining + time.Second - 1) / time.Second)
 }
 
-// loadBreakerErrorClassification 从 repository 读取熔断错误分类配置（含默认值）。
-func (s *Service) loadBreakerErrorClassification(ctx context.Context) domainchannel.BreakerErrorClassification {
-	cfg, err := s.repo.GetBreakerErrorClassification(ctx)
-	if err != nil {
-		s.warn("load_breaker_error_classification_failed", zap.Error(err))
-	}
-	return cfg
-}
-
-// loadBreakerDefaults 读取并短时缓存熔断器默认参数，避免在模型请求热路径重复查询数据库。
-// 配置缺失或首次读取失败时默认关闭；后续读取失败时保留最近一次有效配置。
-func (s *Service) loadBreakerDefaults(ctx context.Context) domainchannel.BreakerDefaults {
-	if s == nil || s.repo == nil {
-		return domainchannel.BreakerDefaults{}
-	}
-	now := time.Now()
-	s.breakerDefaultsMu.RLock()
-	if now.Before(s.breakerDefaultsValidUntil) {
-		cfg := s.breakerDefaults
-		s.breakerDefaultsMu.RUnlock()
-		return cfg
-	}
-	s.breakerDefaultsMu.RUnlock()
-
-	s.breakerDefaultsMu.Lock()
-	defer s.breakerDefaultsMu.Unlock()
-	now = time.Now()
-	if now.Before(s.breakerDefaultsValidUntil) {
-		return s.breakerDefaults
-	}
-	cfg, err := s.repo.GetBreakerDefaults(ctx)
-	if err != nil {
-		s.warn("load_breaker_defaults_failed", zap.Error(err))
-		s.breakerDefaultsValidUntil = now.Add(breakerDefaultsErrorRetryTTL)
-		if s.breakerDefaultsLoaded {
-			return s.breakerDefaults
-		}
-		return domainchannel.BreakerDefaults{}
-	}
-	s.breakerDefaults = cfg
-	s.breakerDefaultsLoaded = true
-	s.breakerDefaultsValidUntil = now.Add(breakerDefaultsCacheTTL)
-	return cfg
-}
-
-// storeBreakerDefaults 让本实例立即使用已校验并成功写入的配置。
-func (s *Service) storeBreakerDefaults(cfg domainchannel.BreakerDefaults) {
-	if s == nil {
-		return
-	}
-	s.breakerDefaultsMu.Lock()
-	defer s.breakerDefaultsMu.Unlock()
-	s.breakerDefaults = cfg
-	s.breakerDefaultsLoaded = true
-	s.breakerDefaultsValidUntil = time.Now().Add(breakerDefaultsCacheTTL)
-}
-
 // loadRateLimitDefaults 从 repository 读取限流退避默认参数（含默认值）。
 func (s *Service) loadRateLimitDefaults(ctx context.Context) domainchannel.RateLimitDefaults {
 	cfg, err := s.repo.GetRateLimitDefaults(ctx)
@@ -726,21 +386,4 @@ func (s *Service) loadRateLimitDefaults(ctx context.Context) domainchannel.RateL
 		s.warn("load_rate_limit_defaults_failed", zap.Error(err))
 	}
 	return cfg
-}
-
-func routeFailureSummary(err error) string {
-	if err == nil {
-		return ""
-	}
-	if errors.Is(err, context.DeadlineExceeded) {
-		return "upstream request timed out"
-	}
-	var upstreamErr *llm.UpstreamError
-	if errors.As(err, &upstreamErr) {
-		if upstreamErr.StatusCode > 0 {
-			return "upstream request failed with status " + strconv.Itoa(upstreamErr.StatusCode)
-		}
-		return "upstream request failed"
-	}
-	return "upstream request failed"
 }

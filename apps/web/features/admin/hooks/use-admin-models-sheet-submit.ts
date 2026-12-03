@@ -14,7 +14,6 @@ import {
 import type { AdminOfficialPricingCatalogItemDTO } from "@/features/admin/api/billing-types";
 import type {
   AdminLLMModelAccessScope,
-  AdminLLMModelCbPolicyMode,
   AdminLLMModelDTO,
   AdminLLMModelVendor,
   AdminLLMStatus,
@@ -48,10 +47,6 @@ export type AdminModelSheetForm = {
   capabilitiesJSON: string;
   accessScope: AdminLLMModelAccessScope;
   status: AdminLLMStatus;
-  cbPolicyMode: AdminLLMModelCbPolicyMode;
-  cbFailureThreshold: string;
-  cbDurationMin: string;
-  cbWindowMin: string;
 };
 
 function normalizeModelIdentityPart(value: string | null | undefined): string {
@@ -198,18 +193,6 @@ export function useAdminModelsSheetSubmit({
       const normalizedCapabilitiesJSON = normalizeCapabilities(capabilitiesJSON);
       const kindsJson =
         form.kinds.length > 0 ? stringifyKinds(form.kinds) : undefined;
-      const cbFailureThreshold = Math.max(
-        0,
-        Number.parseInt(form.cbFailureThreshold.trim() || "0", 10) || 0,
-      );
-      const cbDurationMin = Math.max(
-        0,
-        Number.parseInt(form.cbDurationMin.trim() || "0", 10) || 0,
-      );
-      const cbWindowMin = Math.max(
-        0,
-        Number.parseInt(form.cbWindowMin.trim() || "0", 10) || 0,
-      );
 
       if (mode === "create") {
         const data = await createAdminLLMModel(token, {
@@ -221,10 +204,6 @@ export function useAdminModelsSheetSubmit({
           capabilitiesJSON: normalizedCapabilitiesJSON || undefined,
           accessScope: form.accessScope,
           status: form.status,
-          cbPolicyMode: form.cbPolicyMode,
-          cbFailureThreshold,
-          cbDurationMin,
-          cbWindowMin,
         });
         if (bindDraftResult.status === "valid" && bindDraftResult.payloads.length > 0) {
           let failedCount = 0;
@@ -264,10 +243,6 @@ export function useAdminModelsSheetSubmit({
         capabilitiesJSON: normalizedCapabilitiesJSON,
         accessScope: form.accessScope,
         status: form.status,
-        cbPolicyMode: form.cbPolicyMode,
-        cbFailureThreshold,
-        cbDurationMin,
-        cbWindowMin,
       };
       await updateAdminLLMModel(token, target.id, payload);
       invalidateAdminReferenceDataCache();

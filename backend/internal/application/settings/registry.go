@@ -236,14 +236,6 @@ var settingSpecs = []settingSpec{
 		Validate: boolValue(), Apply: applyField(func(c *config.Config) *bool { return &c.ProcessTraceEnabled }, toBool)},
 	{Namespace: "chat", Key: "process_trace_persist_inflight", ValueType: "bool", Default: "true", Description: "流式阶段增量持久化处理轨迹",
 		Validate: boolValue(), Apply: applyField(func(c *config.Config) *bool { return &c.ProcessTracePersistInflight }, toBool)},
-
-	// 熔断配置：由渠道模块在运行时按 namespace 读取，不进入 config.Config。
-	{Namespace: "circuit", Key: "channel_failure_threshold", ValueType: "int", Default: "3", Description: "熔断触发次数",
-		Validate: integerValue()},
-	{Namespace: "circuit", Key: "channel_failure_window_seconds", ValueType: "int", Default: "120", Description: "计数窗口(秒)",
-		Validate: integerValue()},
-	{Namespace: "circuit", Key: "channel_circuit_open_seconds", ValueType: "int", Default: "60", Description: "熔断持续时间(秒)",
-		Validate: integerValue()},
 }
 
 var settingSpecIndex = indexSettingSpecs(settingSpecs)

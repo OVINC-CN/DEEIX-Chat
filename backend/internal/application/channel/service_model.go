@@ -12,10 +12,9 @@ import (
 	domainchannel "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/channel"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/repository"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/apperr"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/channelconfig"
+
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/nativetool"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/pagination"
-	"go.uber.org/zap"
 )
 
 // ---------------------------------------------------------------------------
@@ -57,9 +56,6 @@ func (s *Service) ListModels(ctx context.Context, page int, pageSize int, input 
 	views := make([]ModelView, 0, len(items))
 	for _, item := range items {
 		views = append(views, s.toModelView(item))
-	}
-	if err := s.normalizeModelAvailability(ctx, views); err != nil {
-		return nil, 0, err
 	}
 	return views, total, nil
 }
@@ -222,44 +218,6 @@ func filterPricedModelViews(items []ModelView, pricingByPlatformModelName map[st
 	return results
 }
 
-func (s *Service) normalizeModelAvailability(ctx context.Context, items []ModelView) error {
-	return s.normalizeModelAvailabilityWithRepo(ctx, s.repo, items)
-}
-
-func (s *Service) normalizeModelAvailabilityWithRepo(ctx context.Context, repo repository.ChannelRepository, items []ModelView) error {
-	breakerEnabled := s.cache != nil && s.loadBreakerDefaults(ctx).Enabled
-	for index := range items {
-		if items[index].Status != "active" {
-			items[index].ActiveSourceCount = 0
-			continue
-		}
-		if !breakerEnabled || items[index].SourceCount <= 0 || items[index].ActiveSourceCount <= 0 {
-			continue
-		}
-		sources, _, err := repo.ListModelUpstreamSources(ctx, items[index].PlatformModelName, 0, int(items[index].SourceCount))
-		if err != nil {
-			return err
-		}
-		var active int64
-		for _, source := range sources {
-			view := toModelUpstreamSourceView(source)
-			s.applyModelSourceCircuitStatus(ctx, &view)
-			if modelSourceAvailable(view) {
-				active++
-			}
-		}
-		items[index].ActiveSourceCount = active
-	}
-	return nil
-}
-
-func modelSourceAvailable(view ModelUpstreamSourceView) bool {
-	return view.Status == "active" &&
-		view.UpstreamStatus == "active" &&
-		view.UpstreamModelStatus == "active" &&
-		!view.CircuitOpen
-}
-
 // ResolvePlatformModelIdentity 将平台模型名解析为统一平台身份。
 func (s *Service) ResolvePlatformModelIdentity(ctx context.Context, platformModelName string) (appbilling.PlatformModelIdentity, error) {
 	name, err := normalizePlatformModelName(platformModelName)
@@ -345,7 +303,6 @@ func (s *Service) CreateModel(ctx context.Context, input CreateModelInput) (*Mod
 	if err != nil {
 		return nil, err
 	}
-	cbPolicyMode := normalizeModelCircuitPolicyMode(input.CbPolicyMode)
 	vendor, err := s.resolvePlatformModelVendor(ctx, input.Vendor, platformModelName)
 	if err != nil {
 		return nil, err
@@ -364,20 +321,16 @@ func (s *Service) CreateModel(ctx context.Context, input CreateModelInput) (*Mod
 	}
 
 	item := &domainchannel.PlatformModel{
-		PlatformModelName:  platformModelName,
-		Vendor:             vendor,
-		DisplayGroupID:     displayGroupID,
-		KindsJSON:          kindsJSON,
-		Icon:               normalizeModelIcon(explicitIcon, vendor, platformModelName),
-		CapabilitiesJSON:   strings.TrimSpace(input.CapabilitiesJSON),
-		SystemPrompt:       systemPrompt,
-		AccessScope:        accessScope,
-		Status:             normalizeStatus(input.Status),
-		Description:        strings.TrimSpace(input.Description),
-		CbPolicyMode:       cbPolicyMode,
-		CbFailureThreshold: normalizeNonNegative(input.CbFailureThreshold),
-		CbDurationMin:      normalizeNonNegative(input.CbDurationMin),
-		CbWindowMin:        normalizeNonNegative(input.CbWindowMin),
+		PlatformModelName: platformModelName,
+		Vendor:            vendor,
+		DisplayGroupID:    displayGroupID,
+		KindsJSON:         kindsJSON,
+		Icon:              normalizeModelIcon(explicitIcon, vendor, platformModelName),
+		CapabilitiesJSON:  strings.TrimSpace(input.CapabilitiesJSON),
+		SystemPrompt:      systemPrompt,
+		AccessScope:       accessScope,
+		Status:            normalizeStatus(input.Status),
+		Description:       strings.TrimSpace(input.Description),
 	}
 	if err = s.reserveModelIconReference(ctx, item.Icon); err != nil {
 		return nil, err
@@ -481,22 +434,6 @@ func (s *Service) UpdateModel(ctx context.Context, modelID uint, input UpdateMod
 		description := strings.TrimSpace(*input.Description)
 		update.Description = &description
 	}
-	if input.CbPolicyMode != nil {
-		value := normalizeModelCircuitPolicyMode(*input.CbPolicyMode)
-		update.CbPolicyMode = &value
-	}
-	if input.CbFailureThreshold != nil {
-		value := normalizeNonNegative(*input.CbFailureThreshold)
-		update.CbFailureThreshold = &value
-	}
-	if input.CbDurationMin != nil {
-		value := normalizeNonNegative(*input.CbDurationMin)
-		update.CbDurationMin = &value
-	}
-	if input.CbWindowMin != nil {
-		value := normalizeNonNegative(*input.CbWindowMin)
-		update.CbWindowMin = &value
-	}
 	if input.Vendor == nil && input.PlatformModelName != nil {
 		autoVendor, err := s.resolvePlatformModelVendor(ctx, "", nextPlatformModelName)
 		if err != nil {
@@ -575,11 +512,6 @@ func (s *Service) getModelViewByID(ctx context.Context, modelID uint) (*ModelVie
 		return nil, err
 	}
 	view := s.toModelView(*item)
-	views := []ModelView{view}
-	if err := s.normalizeModelAvailability(ctx, views); err != nil {
-		return nil, err
-	}
-	view = views[0]
 	return &view, nil
 }
 
@@ -672,7 +604,6 @@ func (s *Service) ListModelUpstreamSources(ctx context.Context, modelID uint, pa
 	views := make([]ModelUpstreamSourceView, 0, len(items))
 	for _, item := range items {
 		v := toModelUpstreamSourceView(item)
-		s.applyModelSourceCircuitStatus(ctx, &v)
 		views = append(views, v)
 	}
 	return views, total, nil
@@ -712,16 +643,13 @@ func (s *Service) BindModelUpstreamSource(ctx context.Context, modelID uint, inp
 	}
 
 	route := &domainchannel.PlatformModelRoute{
-		PlatformModelID:    modelItem.ID,
-		UpstreamModelID:    upstreamModel.ID,
-		Protocol:           protocol,
-		Status:             normalizeStatus(input.Status),
-		Priority:           normalizePriority(input.Priority),
-		Weight:             normalizeWeight(input.Weight),
-		Source:             "manual",
-		CbFailureThreshold: normalizeNonNegative(input.CbFailureThreshold),
-		CbDurationMin:      normalizeNonNegative(input.CbDurationMin),
-		CbWindowMin:        normalizeNonNegative(input.CbWindowMin),
+		PlatformModelID: modelItem.ID,
+		UpstreamModelID: upstreamModel.ID,
+		Protocol:        protocol,
+		Status:          normalizeStatus(input.Status),
+		Priority:        normalizePriority(input.Priority),
+		Weight:          normalizeWeight(input.Weight),
+		Source:          "manual",
 	}
 	if err := s.repo.UpsertPlatformModelRoute(ctx, route); err != nil {
 		if errors.Is(err, repository.ErrDuplicate) {
@@ -736,7 +664,6 @@ func (s *Service) BindModelUpstreamSource(ctx context.Context, modelID uint, inp
 		return nil, err
 	}
 	view := toModelUpstreamSourceView(*source)
-	s.applyModelSourceCircuitStatus(ctx, &view)
 	return &view, nil
 }
 
@@ -774,22 +701,9 @@ func (s *Service) UpdateModelUpstreamSource(ctx context.Context, modelID uint, r
 		weight := normalizeWeight(*input.Weight)
 		updateInput.Weight = &weight
 	}
-	if input.CbFailureThreshold != nil {
-		value := normalizeNonNegative(*input.CbFailureThreshold)
-		updateInput.CbFailureThreshold = &value
-	}
-	if input.CbDurationMin != nil {
-		value := normalizeNonNegative(*input.CbDurationMin)
-		updateInput.CbDurationMin = &value
-	}
-	if input.CbWindowMin != nil {
-		value := normalizeNonNegative(*input.CbWindowMin)
-		updateInput.CbWindowMin = &value
-	}
 
 	if updateInput.IsZero() {
 		view := toModelUpstreamSourceView(*source)
-		s.applyModelSourceCircuitStatus(ctx, &view)
 		return &view, nil
 	}
 
@@ -806,29 +720,7 @@ func (s *Service) UpdateModelUpstreamSource(ctx context.Context, modelID uint, r
 		return nil, err
 	}
 	view := toModelUpstreamSourceView(*source)
-	s.applyModelSourceCircuitStatus(ctx, &view)
 	return &view, nil
-}
-
-func (s *Service) applyModelSourceCircuitStatus(ctx context.Context, view *ModelUpstreamSourceView) {
-	if view == nil || s.cache == nil || !s.loadBreakerDefaults(ctx).Enabled {
-		return
-	}
-	if upstreamOpen, upstreamUntil := s.cache.QueryUpstreamCircuitStatus(ctx, view.UpstreamID); upstreamOpen {
-		view.CircuitOpen = true
-		view.CircuitUntil = upstreamUntil
-		view.CircuitScope = "upstream"
-		return
-	}
-	if modelOpen, modelUntil := s.cache.QueryModelCircuitStatus(ctx, view.UpstreamID, bindingCircuitKey(view.BindingCode)); modelOpen {
-		view.CircuitOpen = true
-		view.CircuitUntil = modelUntil
-		view.CircuitScope = "source"
-		return
-	}
-	view.CircuitOpen = false
-	view.CircuitUntil = ""
-	view.CircuitScope = ""
 }
 
 // ---------------------------------------------------------------------------
@@ -850,48 +742,11 @@ func (s *Service) UpdateLLMSetting(ctx context.Context, key string, value string
 	if err := validateOptionalJSON(normalizedValue); err != nil {
 		return nil, ErrInvalidJSONConfig
 	}
-	isBreakerDefaults := key == channelconfig.BreakerDefaultsKey
-	currentBreakerDefaults := domainchannel.DefaultBreakerDefaults()
-	nextBreakerDefaults := domainchannel.DefaultBreakerDefaults()
-	if isBreakerDefaults {
-		// 非法历史值按关闭处理，但不能阻止管理员用有效配置修复它。
-		if parsed, parseErr := parseCircuitBreakerDefaults(current.Value); parseErr == nil {
-			currentBreakerDefaults = parsed
-		}
-		nextBreakerDefaults, err = parseCircuitBreakerDefaults(normalizedValue)
-		if err != nil {
-			return nil, ErrInvalidJSONConfig
-		}
-		// 从关闭切换到开启前清理不会生效的历史状态。写入失败时熔断仍为关闭，
-		// 清理失败时则中止开启，避免旧状态在新配置下立即生效。
-		if !currentBreakerDefaults.Enabled && nextBreakerDefaults.Enabled && s.cache != nil {
-			if err := s.cache.ResetAllCircuitStates(ctx); err != nil {
-				return nil, err
-			}
-		}
-	}
 	current.Value = normalizedValue
 	if err := s.repo.UpsertLLMSetting(ctx, current); err != nil {
 		return nil, err
 	}
-	if isBreakerDefaults {
-		s.storeBreakerDefaults(nextBreakerDefaults)
-		// 关闭后不会再读取旧熔断状态，因此这里只做尽力清理，清理失败不回滚已持久化配置。
-		if currentBreakerDefaults.Enabled && !nextBreakerDefaults.Enabled && s.cache != nil {
-			if err := s.cache.ResetAllCircuitStates(ctx); err != nil {
-				s.warn("reset_circuit_states_after_settings_update_failed", zap.Error(err))
-			}
-		}
-	}
 	return current, nil
-}
-
-func parseCircuitBreakerDefaults(value string) (domainchannel.BreakerDefaults, error) {
-	defaults, err := channelconfig.ParseBreakerDefaults(value)
-	if err != nil {
-		return domainchannel.BreakerDefaults{}, ErrInvalidJSONConfig
-	}
-	return defaults, nil
 }
 
 // modelCapsValidationError 将领域层能力校验错误映射为对外错误码；推理能力错误保留细分错误码，

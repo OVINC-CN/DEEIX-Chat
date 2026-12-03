@@ -11,11 +11,6 @@ type CreateUpstreamInput struct {
 	ConnectTimeoutMS     int
 	ReadTimeoutMS        int
 	StreamIdleTimeoutMS  int
-	CbFailureThreshold   int
-	CbModelThreshold     int
-	CbThresholdLogic     string
-	CbDurationMin        int
-	CbWindowMin          int
 	HeadersJSON          string
 }
 
@@ -32,48 +27,35 @@ type UpdateUpstreamInput struct {
 	ConnectTimeoutMS     *int
 	ReadTimeoutMS        *int
 	StreamIdleTimeoutMS  *int
-	CbFailureThreshold   *int
-	CbModelThreshold     *int
-	CbThresholdLogic     *string
-	CbDurationMin        *int
-	CbWindowMin          *int
 	HeadersJSON          *string
 }
 
 // CreateModelInput 定义创建模型入参。
 type CreateModelInput struct {
-	PlatformModelName  string
-	Vendor             string
-	DisplayGroupID     uint
-	KindsJSON          string
-	Icon               string
-	CapabilitiesJSON   string
-	SystemPrompt       string
-	AccessScope        string
-	Status             string
-	Description        string
-	CbPolicyMode       string
-	CbFailureThreshold int
-	CbDurationMin      int
-	CbWindowMin        int
+	PlatformModelName string
+	Vendor            string
+	DisplayGroupID    uint
+	KindsJSON         string
+	Icon              string
+	CapabilitiesJSON  string
+	SystemPrompt      string
+	AccessScope       string
+	Status            string
+	Description       string
 }
 
 // UpdateModelInput 定义更新模型入参。
 type UpdateModelInput struct {
-	PlatformModelName  *string
-	Vendor             *string
-	DisplayGroupID     *uint
-	KindsJSON          *string
-	Icon               *string
-	CapabilitiesJSON   *string
-	SystemPrompt       *string
-	AccessScope        *string
-	Status             *string
-	Description        *string
-	CbPolicyMode       *string
-	CbFailureThreshold *int
-	CbDurationMin      *int
-	CbWindowMin        *int
+	PlatformModelName *string
+	Vendor            *string
+	DisplayGroupID    *uint
+	KindsJSON         *string
+	Icon              *string
+	CapabilitiesJSON  *string
+	SystemPrompt      *string
+	AccessScope       *string
+	Status            *string
+	Description       *string
 }
 
 // SetModelProtocolsInput 定义平台模型全部来源的目标协议集合。
@@ -111,20 +93,17 @@ type UpdateModelDisplayGroupInput struct {
 
 // UpsertUpstreamModelInput 定义上游真实模型与平台路由保存入参。
 type UpsertUpstreamModelInput struct {
-	RouteIDs           []uint
-	PlatformModelName  string
-	UpstreamModelName  string
-	Protocols          []string
-	KindsJSON          string
-	Status             *string
-	Priority           *int
-	Weight             *int
-	Source             *string // 路由配置来源。
-	CatalogSource      *string // 上游目录生命周期来源；为空时沿用 Source。
-	CbFailureThreshold *int
-	CbDurationMin      *int
-	CbWindowMin        *int
-	HeadersJSON        *string
+	RouteIDs          []uint
+	PlatformModelName string
+	UpstreamModelName string
+	Protocols         []string
+	KindsJSON         string
+	Status            *string
+	Priority          *int
+	Weight            *int
+	Source            *string // 路由配置来源。
+	CatalogSource     *string // 上游目录生命周期来源；为空时沿用 Source。
+	HeadersJSON       *string
 }
 
 // SyncUpstreamModelsInput 定义远端模型目录对账约束。
@@ -135,26 +114,20 @@ type SyncUpstreamModelsInput struct {
 
 // UpdateModelUpstreamSourceInput 定义更新模型来源入参。
 type UpdateModelUpstreamSourceInput struct {
-	Protocol           *string
-	Status             *string
-	Priority           *int
-	Weight             *int
-	CbFailureThreshold *int
-	CbDurationMin      *int
-	CbWindowMin        *int
+	Protocol *string
+	Status   *string
+	Priority *int
+	Weight   *int
 }
 
 // BindModelUpstreamSourceInput 定义模型侧新增上游来源绑定入参。
 type BindModelUpstreamSourceInput struct {
-	UpstreamID         uint
-	UpstreamModelID    uint
-	Protocol           string
-	Status             string
-	Priority           int
-	Weight             int
-	CbFailureThreshold int
-	CbDurationMin      int
-	CbWindowMin        int
+	UpstreamID      uint
+	UpstreamModelID uint
+	Protocol        string
+	Status          string
+	Priority        int
+	Weight          int
 }
 
 // ImportUpstreamModelsInput 定义批量导入上游模型入参。

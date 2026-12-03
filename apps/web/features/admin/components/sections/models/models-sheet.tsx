@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState, useEffect, useMemo, useRef } from "react";
-import { Check, ChevronDownIcon, CircleHelp, Plus, ShieldAlert, Trash2 } from "lucide-react";
+import { Check, ChevronDownIcon, CircleHelp, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useLocale, useTranslations } from "next-intl";
 
@@ -65,7 +65,6 @@ import {
   ADMIN_LLM_ADAPTERS,
   isAdminLLMAdapter,
   isAdminLLMModelAccessScope,
-  isAdminLLMModelCbPolicyMode,
   isAdminLLMStatus,
 } from "@/features/admin/model/admin-unions";
 import {
@@ -139,24 +138,6 @@ const IMAGE_MEDIA_PROTOCOLS = new Set([
   "xai_image_edits",
 ]);
 
-function formatCircuitUntil(until: string, locale: string): string {
-  const raw = until.trim();
-  if (!raw) {
-    return "-";
-  }
-  const timestamp = Number(raw);
-  const date = Number.isFinite(timestamp) && timestamp > 0 ? new Date(timestamp * 1000) : new Date(raw);
-  if (Number.isNaN(date.getTime())) {
-    return raw;
-  }
-  return new Intl.DateTimeFormat(locale, {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
-}
-
 function buildInitialState(target: AdminLLMModelDTO | null): FormState {
   if (!target) {
     return {
@@ -168,10 +149,6 @@ function buildInitialState(target: AdminLLMModelDTO | null): FormState {
       capabilitiesJSON: "",
       accessScope: "public",
       status: "active",
-      cbPolicyMode: "default",
-      cbFailureThreshold: "0",
-      cbDurationMin: "0",
-      cbWindowMin: "0",
     };
   }
   let kinds: string[] = [];
@@ -185,10 +162,6 @@ function buildInitialState(target: AdminLLMModelDTO | null): FormState {
     capabilitiesJSON: editableModelCapabilities(target.capabilitiesJSON),
     accessScope: target.accessScope === "internal" ? "internal" : "public",
     status: target.status,
-    cbPolicyMode: target.cbPolicyMode === "enforced" ? "enforced" : "default",
-    cbFailureThreshold: String(target.cbFailureThreshold ?? 0),
-    cbDurationMin: String(target.cbDurationMin ?? 0),
-    cbWindowMin: String(target.cbWindowMin ?? 0),
   };
 }
 
@@ -641,7 +614,6 @@ export function ModelSheet({ open, mode, target, models, vendors, displayGroups,
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="text-xs leading-5 text-muted-foreground">{t("sheet.displayGroupDescription")}</p>
               </div>
 
               <div className="min-w-0 space-y-1">
@@ -719,6 +691,25 @@ export function ModelSheet({ open, mode, target, models, vendors, displayGroups,
                     {t("sheet.iconAutoDescription", { vendor: resolvedIdentity.vendorLabel })}
                   </p>
                 ) : null}
+              </div>
+
+              <div className="min-w-0 space-y-1">
+                <Label htmlFor="model-access-scope" className="text-xs font-normal text-muted-foreground">{t("sheet.accessScope")}</Label>
+                <Select
+                  value={form.accessScope}
+                  onValueChange={(v) => {
+                    if (isAdminLLMModelAccessScope(v)) setField("accessScope", v);
+                  }}
+                  disabled={pending}
+                >
+                  <SelectTrigger id="model-access-scope">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="public">{t("accessScope.public")}</SelectItem>
+                    <SelectItem value="internal">{t("accessScope.internal")}</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
 
@@ -819,107 +810,6 @@ export function ModelSheet({ open, mode, target, models, vendors, displayGroups,
                       />
                     </div>
                   ) : null}
-                </AccordionContent>
-              </AccordionItem>
-
-              <AccordionItem value="circuit-breaker" className="border-border/60">
-                <AccordionTrigger className="h-11 items-center py-0 text-xs font-normal text-muted-foreground hover:text-foreground hover:no-underline data-[state=open]:font-medium data-[state=open]:text-foreground [&_.accordion-trigger-icon]:translate-y-0">
-                  {t("sheet.circuitBreak")}
-                </AccordionTrigger>
-                <AccordionContent className="space-y-3 pb-4 pt-0">
-                  <p className="text-xs leading-5 text-muted-foreground">
-                    {t("sheet.circuitBreakDescription")}
-                  </p>
-                  <div className="grid min-w-0 grid-cols-1 gap-3">
-                    <div className="space-y-1">
-                      <Label className="text-xs font-normal text-muted-foreground" htmlFor="model-cb-policy-mode">
-                        {t("sheet.circuitPolicyMode")}
-                      </Label>
-                      <Select
-                        value={form.cbPolicyMode}
-                        onValueChange={(v) => {
-                          if (isAdminLLMModelCbPolicyMode(v)) setField("cbPolicyMode", v);
-                        }}
-                        disabled={pending}
-                      >
-                        <SelectTrigger id="model-cb-policy-mode">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="default">{t("sheet.circuitPolicyDefault")}</SelectItem>
-                          <SelectItem value="enforced">{t("sheet.circuitPolicyEnforced")}</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-xs font-normal text-muted-foreground" htmlFor="model-cb-failure-threshold">
-                        {t("sheet.failureThreshold")}
-                      </Label>
-                      <Input
-                        id="model-cb-failure-threshold"
-                        type="number"
-                        min={0}
-                        step={1}
-                        value={form.cbFailureThreshold}
-                        onChange={(e) => setField("cbFailureThreshold", e.target.value)}
-                        disabled={pending}
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-xs font-normal text-muted-foreground" htmlFor="model-cb-duration-min">
-                        {t("sheet.circuitDuration")}
-                      </Label>
-                      <Input
-                        id="model-cb-duration-min"
-                        type="number"
-                        min={0}
-                        step={1}
-                        value={form.cbDurationMin}
-                        onChange={(e) => setField("cbDurationMin", e.target.value)}
-                        disabled={pending}
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-xs font-normal text-muted-foreground" htmlFor="model-cb-window-min">
-                        {t("sheet.circuitWindow")}
-                      </Label>
-                      <Input
-                        id="model-cb-window-min"
-                        type="number"
-                        min={0}
-                        step={1}
-                        value={form.cbWindowMin}
-                        onChange={(e) => setField("cbWindowMin", e.target.value)}
-                        disabled={pending}
-                      />
-                    </div>
-                  </div>
-                </AccordionContent>
-              </AccordionItem>
-
-              <AccordionItem value="other" className="border-border/60">
-                <AccordionTrigger className="h-11 items-center py-0 text-xs font-normal text-muted-foreground hover:text-foreground hover:no-underline data-[state=open]:font-medium data-[state=open]:text-foreground [&_.accordion-trigger-icon]:translate-y-0">
-                  {t("sheet.otherInfo")}
-                </AccordionTrigger>
-                <AccordionContent className="space-y-4 pb-4 pt-0">
-                  <div className="space-y-1">
-                    <Label className="text-xs font-normal text-muted-foreground">{t("sheet.accessScope")}</Label>
-                    <Select
-                      value={form.accessScope}
-                      onValueChange={(v) => {
-                        if (isAdminLLMModelAccessScope(v)) setField("accessScope", v);
-                      }}
-                      disabled={pending}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="public">{t("accessScope.public")}</SelectItem>
-                        <SelectItem value="internal">{t("accessScope.internal")}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
                 </AccordionContent>
               </AccordionItem>
 
@@ -1169,22 +1059,7 @@ export function ModelSheet({ open, mode, target, models, vendors, displayGroups,
                               </span>
                             </div>
                             <div className="flex shrink-0 items-center">
-                              {src.circuitOpen ? (
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <ShieldAlert
-                                      className="size-4 text-destructive"
-                                      aria-label={t("status.circuitOpen")}
-                                    />
-                                  </TooltipTrigger>
-                                  <TooltipContent side="top" className="text-xs">
-                                    <div className="space-y-1">
-                                      <div>{t("status.circuitOpen")}</div>
-                                      <div>{t("sources.circuitUntil", { time: formatCircuitUntil(src.circuitUntil, locale) })}</div>
-                                    </div>
-                                  </TooltipContent>
-                                </Tooltip>
-                              ) : src.status === "inactive" || src.upstreamStatus === "inactive" || src.upstreamModelStatus === "inactive" ? (
+                              {src.status === "inactive" || src.upstreamStatus === "inactive" || src.upstreamModelStatus === "inactive" ? (
                                 <Badge variant="ghost" className="h-5 rounded-md px-1.5 text-[10px] font-normal text-muted-foreground">
                                   {t("status.inactive")}
                                 </Badge>

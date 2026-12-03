@@ -23,16 +23,9 @@ type UpstreamResponse struct {
 	ConnectTimeoutMS     int                      `json:"connectTimeoutMS"`
 	ReadTimeoutMS        int                      `json:"readTimeoutMS"`
 	StreamIdleTimeoutMS  int                      `json:"streamIdleTimeoutMS"`
-	CbFailureThreshold   int                      `json:"cbFailureThreshold"`
-	CbModelThreshold     int                      `json:"cbModelThreshold"`
-	CbThresholdLogic     string                   `json:"cbThresholdLogic"`
-	CbDurationMin        int                      `json:"cbDurationMin"`
-	CbWindowMin          int                      `json:"cbWindowMin"`
 	HeadersJSON          string                   `json:"headersJSON"`
 	ModelsCount          int64                    `json:"modelsCount"`
 	ActiveModelsCount    int64                    `json:"activeModelsCount"`
-	CircuitOpen          bool                     `json:"circuitOpen"`
-	CircuitUntil         string                   `json:"circuitUntil"`
 	CreatedAt            string                   `json:"createdAt"`
 	UpdatedAt            string                   `json:"updatedAt"`
 }
@@ -59,16 +52,9 @@ func toUpstreamResponse(v appchannel.UpstreamView) UpstreamResponse {
 		ConnectTimeoutMS:     v.ConnectTimeoutMS,
 		ReadTimeoutMS:        v.ReadTimeoutMS,
 		StreamIdleTimeoutMS:  v.StreamIdleTimeoutMS,
-		CbFailureThreshold:   v.CbFailureThreshold,
-		CbModelThreshold:     v.CbModelThreshold,
-		CbThresholdLogic:     v.CbThresholdLogic,
-		CbDurationMin:        v.CbDurationMin,
-		CbWindowMin:          v.CbWindowMin,
 		HeadersJSON:          security.RedactHeadersJSON(v.HeadersJSON),
 		ModelsCount:          v.ModelsCount,
 		ActiveModelsCount:    v.ActiveModelsCount,
-		CircuitOpen:          v.CircuitOpen,
-		CircuitUntil:         v.CircuitUntil,
 		CreatedAt:            v.CreatedAt,
 		UpdatedAt:            v.UpdatedAt,
 	}
@@ -90,64 +76,56 @@ func toUpstreamAPIKeyResponses(items []appchannel.UpstreamAPIKeyView) []Upstream
 
 // ModelResponse 模型响应 DTO。
 type ModelResponse struct {
-	ID                 uint   `json:"id"`
-	PlatformModelName  string `json:"platformModelName"`
-	Vendor             string `json:"vendor"`
-	VendorName         string `json:"vendorName"`
-	VendorIcon         string `json:"vendorIcon"`
-	DisplayGroupID     *uint  `json:"displayGroupID" extensions:"x-nullable,!x-omitempty"`
-	DisplayGroupName   string `json:"displayGroupName"`
-	DisplayGroupIcon   string `json:"displayGroupIcon"`
-	KindsJSON          string `json:"kindsJSON"`
-	Icon               string `json:"icon"`
-	CapabilitiesJSON   string `json:"capabilitiesJSON"`
-	ContextWindow      int    `json:"contextWindow"`
-	SystemPrompt       string `json:"systemPrompt"`
-	AccessScope        string `json:"accessScope"`
-	Status             string `json:"status"`
-	Description        string `json:"description"`
-	CbPolicyMode       string `json:"cbPolicyMode"`
-	CbFailureThreshold int    `json:"cbFailureThreshold"`
-	CbDurationMin      int    `json:"cbDurationMin"`
-	CbWindowMin        int    `json:"cbWindowMin"`
-	SortOrder          int    `json:"sortOrder"`
-	SourceCount        int64  `json:"sourceCount"`
-	ActiveSourceCount  int64  `json:"activeSourceCount"`
-	ProtocolsJSON      string `json:"protocolsJSON"`
-	UpstreamNamesJSON  string `json:"upstreamNamesJSON"`
-	CreatedAt          string `json:"createdAt"`
-	UpdatedAt          string `json:"updatedAt"`
+	ID                uint   `json:"id"`
+	PlatformModelName string `json:"platformModelName"`
+	Vendor            string `json:"vendor"`
+	VendorName        string `json:"vendorName"`
+	VendorIcon        string `json:"vendorIcon"`
+	DisplayGroupID    *uint  `json:"displayGroupID" extensions:"x-nullable,!x-omitempty"`
+	DisplayGroupName  string `json:"displayGroupName"`
+	DisplayGroupIcon  string `json:"displayGroupIcon"`
+	KindsJSON         string `json:"kindsJSON"`
+	Icon              string `json:"icon"`
+	CapabilitiesJSON  string `json:"capabilitiesJSON"`
+	ContextWindow     int    `json:"contextWindow"`
+	SystemPrompt      string `json:"systemPrompt"`
+	AccessScope       string `json:"accessScope"`
+	Status            string `json:"status"`
+	Description       string `json:"description"`
+	SortOrder         int    `json:"sortOrder"`
+	SourceCount       int64  `json:"sourceCount"`
+	ActiveSourceCount int64  `json:"activeSourceCount"`
+	ProtocolsJSON     string `json:"protocolsJSON"`
+	UpstreamNamesJSON string `json:"upstreamNamesJSON"`
+	CreatedAt         string `json:"createdAt"`
+	UpdatedAt         string `json:"updatedAt"`
 }
 
 func toModelResponse(v appchannel.ModelView) ModelResponse {
 	return ModelResponse{
-		ID:                 v.ID,
-		PlatformModelName:  v.PlatformModelName,
-		Vendor:             v.Vendor,
-		VendorName:         v.VendorName,
-		VendorIcon:         v.VendorIcon,
-		DisplayGroupID:     v.DisplayGroupID,
-		DisplayGroupName:   v.DisplayGroupName,
-		DisplayGroupIcon:   v.DisplayGroupIcon,
-		KindsJSON:          v.KindsJSON,
-		Icon:               v.Icon,
-		CapabilitiesJSON:   v.CapabilitiesJSON,
-		ContextWindow:      v.ContextWindow,
-		SystemPrompt:       v.SystemPrompt,
-		AccessScope:        v.AccessScope,
-		Status:             v.Status,
-		Description:        v.Description,
-		CbPolicyMode:       v.CbPolicyMode,
-		CbFailureThreshold: v.CbFailureThreshold,
-		CbDurationMin:      v.CbDurationMin,
-		CbWindowMin:        v.CbWindowMin,
-		SortOrder:          v.SortOrder,
-		SourceCount:        v.SourceCount,
-		ActiveSourceCount:  v.ActiveSourceCount,
-		ProtocolsJSON:      v.ProtocolsJSON,
-		UpstreamNamesJSON:  v.UpstreamNamesJSON,
-		CreatedAt:          v.CreatedAt,
-		UpdatedAt:          v.UpdatedAt,
+		ID:                v.ID,
+		PlatformModelName: v.PlatformModelName,
+		Vendor:            v.Vendor,
+		VendorName:        v.VendorName,
+		VendorIcon:        v.VendorIcon,
+		DisplayGroupID:    v.DisplayGroupID,
+		DisplayGroupName:  v.DisplayGroupName,
+		DisplayGroupIcon:  v.DisplayGroupIcon,
+		KindsJSON:         v.KindsJSON,
+		Icon:              v.Icon,
+		CapabilitiesJSON:  v.CapabilitiesJSON,
+		ContextWindow:     v.ContextWindow,
+		SystemPrompt:      v.SystemPrompt,
+		AccessScope:       v.AccessScope,
+		Status:            v.Status,
+		Description:       v.Description,
+		SortOrder:         v.SortOrder,
+		SourceCount:       v.SourceCount,
+		ActiveSourceCount: v.ActiveSourceCount,
+		ProtocolsJSON:     v.ProtocolsJSON,
+		UpstreamNamesJSON: v.UpstreamNamesJSON,
+		CreatedAt:         v.CreatedAt,
+		UpdatedAt:         v.UpdatedAt,
 	}
 }
 
@@ -189,12 +167,7 @@ type UpstreamModelResponse struct {
 	Priority               int    `json:"priority"`
 	Weight                 int    `json:"weight"`
 	Source                 string `json:"source"`
-	CbFailureThreshold     int    `json:"cbFailureThreshold"`
-	CbDurationMin          int    `json:"cbDurationMin"`
-	CbWindowMin            int    `json:"cbWindowMin"`
 	HeadersJSON            string `json:"headersJSON"`
-	CircuitOpen            bool   `json:"circuitOpen"`
-	CircuitUntil           string `json:"circuitUntil"`
 	CreatedAt              string `json:"createdAt"`
 	UpdatedAt              string `json:"updatedAt"`
 }
@@ -221,12 +194,7 @@ func toUpstreamModelResponse(v appchannel.UpstreamModelView) UpstreamModelRespon
 		Priority:               v.Priority,
 		Weight:                 v.Weight,
 		Source:                 v.Source,
-		CbFailureThreshold:     v.CbFailureThreshold,
-		CbDurationMin:          v.CbDurationMin,
-		CbWindowMin:            v.CbWindowMin,
 		HeadersJSON:            security.RedactHeadersJSON(v.HeadersJSON),
-		CircuitOpen:            v.CircuitOpen,
-		CircuitUntil:           v.CircuitUntil,
 		CreatedAt:              v.CreatedAt,
 		UpdatedAt:              v.UpdatedAt,
 	}
@@ -251,13 +219,7 @@ type ModelUpstreamSourceResponse struct {
 	Priority               int    `json:"priority"`
 	Weight                 int    `json:"weight"`
 	Source                 string `json:"source"`
-	CbFailureThreshold     int    `json:"cbFailureThreshold"`
-	CbDurationMin          int    `json:"cbDurationMin"`
-	CbWindowMin            int    `json:"cbWindowMin"`
 	HeadersJSON            string `json:"headersJSON"`
-	CircuitOpen            bool   `json:"circuitOpen"`
-	CircuitUntil           string `json:"circuitUntil"`
-	CircuitScope           string `json:"circuitScope"`
 	CreatedAt              string `json:"createdAt"`
 	UpdatedAt              string `json:"updatedAt"`
 }
@@ -281,13 +243,7 @@ func toModelUpstreamSourceResponse(v appchannel.ModelUpstreamSourceView) ModelUp
 		Priority:               v.Priority,
 		Weight:                 v.Weight,
 		Source:                 v.Source,
-		CbFailureThreshold:     v.CbFailureThreshold,
-		CbDurationMin:          v.CbDurationMin,
-		CbWindowMin:            v.CbWindowMin,
 		HeadersJSON:            security.RedactHeadersJSON(v.HeadersJSON),
-		CircuitOpen:            v.CircuitOpen,
-		CircuitUntil:           v.CircuitUntil,
-		CircuitScope:           v.CircuitScope,
 		CreatedAt:              v.CreatedAt,
 		UpdatedAt:              v.UpdatedAt,
 	}
@@ -299,8 +255,6 @@ type UpstreamHealthResponse struct {
 	UpstreamName  string `json:"upstreamName"`
 	Status        string `json:"status"`
 	FailureCount  int64  `json:"failureCount"`
-	CircuitOpen   bool   `json:"circuitOpen"`
-	CircuitUntil  string `json:"circuitUntil"`
 	LastError     string `json:"lastError"`
 	LastFailureAt string `json:"lastFailureAt"`
 	LastSuccessAt string `json:"lastSuccessAt"`
@@ -650,11 +604,6 @@ func toBatchDeleteResponse(d appchannel.BatchDeleteData) BatchDeleteResponse {
 		FailedCount:   d.FailedCount,
 		Results:       results,
 	}
-}
-
-// CircuitResetResponse 熔断重置响应 DTO。
-type CircuitResetResponse struct {
-	Reset bool `json:"reset"`
 }
 
 // PublicModelResponse 面向前端的可用模型展示 DTO。
@@ -1029,12 +978,6 @@ type UpstreamRemoteModelsResponseDoc struct {
 type ImportUpstreamModelsResponseDoc struct {
 	ErrorMsg string                       `json:"errorMsg"`
 	Data     ImportUpstreamModelsResponse `json:"data"`
-}
-
-// ResetUpstreamCircuitResponseDoc 重置熔断响应文档。
-type ResetUpstreamCircuitResponseDoc struct {
-	ErrorMsg string               `json:"errorMsg"`
-	Data     CircuitResetResponse `json:"data"`
 }
 
 // ModelProbeResponseDoc 模型连通性测试响应文档。
