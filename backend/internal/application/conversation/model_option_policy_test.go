@@ -108,7 +108,7 @@ func TestFilterModelOptionsAllowsGeminiInteractionResponseFormatArray(t *testing
 	}
 }
 
-func TestFilterModelOptionsKeepsOnlySubmittedImageParameters(t *testing.T) {
+func TestFilterModelOptionsUsesDefaultsOnlyWhenConfigurationIsAbsent(t *testing.T) {
 	cfg := modelOptionPolicyConfig{
 		Mode: modelOptionPolicyDenylist,
 		ModelCapabilitiesJSON: `{
@@ -127,30 +127,53 @@ func TestFilterModelOptionsKeepsOnlySubmittedImageParameters(t *testing.T) {
 			"imageConfig":    map[string]any{"background": "auto", "imageSize": "8K", "task": "upscale"},
 		},
 	}
+	wantDefaults := map[string]any{
+		"generationConfig": map[string]any{
+			"thinkingConfig": map[string]any{"thinkingLevel": "low"},
+			"imageConfig":    map[string]any{"aspectRatio": "16:9", "imageSize": "1K"},
+		},
+	}
 	for _, protocol := range []string{llm.AdapterGoogleImageGeneration, llm.AdapterGoogleGenerateContent} {
-		if got := filterModelOptions(nil, protocol, cfg); got != nil {
-			t.Fatalf("%s: expected no model reference parameters, got %#v", protocol, got)
+		if got := filterModelOptions(nil, protocol, cfg); !reflect.DeepEqual(got, wantDefaults) {
+			t.Fatalf("%s: expected model defaults, got %#v", protocol, got)
 		}
 		if got := filterModelOptions(options, protocol, cfg); !reflect.DeepEqual(got, options) {
-			t.Fatalf("%s: expected only submitted image options, got %#v", protocol, got)
+			t.Fatalf("%s: expected the exact custom image configuration, got %#v", protocol, got)
+		}
+		if got := filterModelOptions(map[string]any{}, protocol, cfg); got != nil {
+			t.Fatalf("%s: expected an explicit empty configuration to omit defaults, got %#v", protocol, got)
 		}
 	}
 	if got, _ := resolveChatModelOptions(options, llm.AdapterGoogleGenerateContent, cfg); !reflect.DeepEqual(got, options) {
-		t.Fatalf("expected only submitted chat options, got %#v", got)
+		t.Fatalf("expected the exact custom chat configuration, got %#v", got)
+	}
+	if got, _ := resolveChatModelOptions(map[string]any{}, llm.AdapterGoogleGenerateContent, cfg); got != nil {
+		t.Fatalf("expected explicit empty chat options, got %#v", got)
 	}
 }
 
-func TestFilterModelOptionsNativeToolsRequireSelection(t *testing.T) {
+func TestFilterModelOptionsUsesDefaultToolsUntilUserChangesSelection(t *testing.T) {
 	cfg := modelOptionPolicyConfig{
 		Mode: modelOptionPolicyDenylist,
 		ModelCapabilitiesJSON: `{
-			"nativeToolKeys":["openai.web_search_preview"],
+			"nativeTools":[
+				{"key":"openai.web_search_preview","protocol":"openai_responses","payload":{"type":"web_search_preview","search_context_size":"low"}},
+				{"key":"openai.shell","protocol":"openai_responses","defaultEnabled":true}
+			],
 			"defaultOptions":{"tools":[{"type":"web_search_preview","search_context_size":"low"}]},
 			"lockedOptionPaths":["tools"]
 		}`,
 	}
-	if got := filterModelOptions(nil, llm.AdapterOpenAIResponses, cfg); got != nil {
-		t.Fatalf("expected no tool without a selection, got %#v", got)
+	defaults := filterModelOptions(nil, llm.AdapterOpenAIResponses, cfg)
+	if tools, ok := defaults["tools"].([]map[string]any); !ok || len(tools) != 2 ||
+		tools[0]["search_context_size"] != "low" || tools[1]["type"] != "shell" {
+		t.Fatalf("expected configured default tools, got %#v", defaults)
+	}
+	if got := filterModelOptions(map[string]any{"tools": []any{}}, llm.AdapterOpenAIResponses, cfg); got != nil {
+		t.Fatalf("expected explicitly empty tools to disable defaults, got %#v", got)
+	}
+	if got := filterModelOptions(map[string]any{"temperature": 0.5}, llm.AdapterOpenAIResponses, cfg); got["tools"] != nil {
+		t.Fatalf("expected omitted tools to stay omitted in a custom configuration, got %#v", got)
 	}
 	got := filterModelOptions(map[string]any{
 		"tools": []any{map[string]any{"type": "web_search_preview", "search_context_size": "high"}},
@@ -158,6 +181,16 @@ func TestFilterModelOptionsNativeToolsRequireSelection(t *testing.T) {
 	tools, ok := got["tools"].([]map[string]any)
 	if !ok || len(tools) != 1 || tools[0]["search_context_size"] != "high" {
 		t.Fatalf("expected the selected tool's parameters, got %#v", got)
+	}
+	got = filterModelOptions(map[string]any{
+		"tools": []any{map[string]any{"type": "web_search_preview"}},
+	}, llm.AdapterOpenAIResponses, cfg)
+	if tools, ok := got["tools"].([]map[string]any); !ok || len(tools) != 1 || tools[0]["search_context_size"] != nil {
+		t.Fatalf("expected the removed tool field to stay absent, got %#v", got)
+	}
+	cfg.DeniedPathsJSON = `{"default":["tools"]}`
+	if got := filterModelOptions(nil, llm.AdapterOpenAIResponses, cfg); got != nil {
+		t.Fatalf("expected the site policy to apply to default tools, got %#v", got)
 	}
 }
 
@@ -661,7 +694,7 @@ func TestFilterModelOptionsPreservesGoogleSearchImageSearchParameters(t *testing
 	filtered := filterModelOptions(map[string]any{
 		"tools": []any{
 			map[string]any{
-				"google_search": map[string]any{
+				"googleSearch": map[string]any{
 					"searchTypes": map[string]any{
 						"webSearch":   map[string]any{},
 						"imageSearch": map[string]any{},

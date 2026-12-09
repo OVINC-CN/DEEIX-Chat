@@ -107,7 +107,7 @@ type ChatInputProps = {
   selectedPlatformModelName: string;
   queuedMessages: QueuedComposerMessage[];
   htmlVisualPromptEnabled: boolean;
-  options: ConversationOptions;
+  options: ConversationOptions | null;
   defaultOptions: ConversationOptions;
   modelOptionPolicy: ModelOptionPolicy | null;
   modelLoading: boolean;
@@ -119,11 +119,10 @@ type ChatInputProps = {
   onModelChange: (platformModelName: string) => void;
   onModelCatalogRefresh?: () => void | Promise<void>;
   onHTMLVisualPromptChange: (enabled: boolean) => void;
-  onOptionsChange: React.Dispatch<React.SetStateAction<ConversationOptions>>;
+  onOptionsChange: React.Dispatch<React.SetStateAction<ConversationOptions | null>>;
   // Model control selections of the selected model (remembered per model by the caller).
   controlSelections: ChatModelControlSelections;
   onControlChange: (controlID: string, value: ModelControlValue | null) => void;
-  onOptionsReset: () => void;
   onAttachExistingFile: (file: FileObjectDTO) => void | Promise<void>;
   onUploadFiles: (files: File[]) => Promise<PendingAttachment[]>;
   onCaptureScreenshot: () => void | Promise<void>;
@@ -198,7 +197,6 @@ function ChatInputComponent({
   onOptionsChange,
   controlSelections,
   onControlChange,
-  onOptionsReset,
   onAttachExistingFile,
   onUploadFiles,
   onCaptureScreenshot,
@@ -313,7 +311,7 @@ function ChatInputComponent({
   );
   const selectedProtocols = React.useMemo(() => selectedModel?.protocols ?? [], [selectedModel]);
   const selectedModelName = selectedModel?.platformModelName || selectedPlatformModelName;
-  const submitDecision = resolveChatSubmitDecision(selectedModel, attachments, options, continueImageEdit);
+  const submitDecision = resolveChatSubmitDecision(selectedModel, attachments, options ?? defaultOptions, continueImageEdit);
   const submitTask = submitDecision.task;
   const isMediaMode = isMediaSubmitTask(submitTask);
   // The mode a media model works in is named by the input placeholder and the parameters popover.
@@ -326,7 +324,6 @@ function ChatInputComponent({
   const mediaPlaceholder = (blockedNotice ? "" : blockedDescription)
     || (isMediaMode ? tComposer(`mediaMode.placeholders.${submitTask}`) : "");
   const taskOptionConfig = submitTask === "video_extension" ? selectedModel?.videoExtension : null;
-  const modelConfigOptions = options;
   const modelOptionPolicyDisabled = modelOptionPolicy?.mode?.trim() === "disabled";
   const showAdvancedOptions = !modelOptionPolicyDisabled;
   // Parameter dialog (raw JSON), opened from the bottom of the controls popover.
@@ -340,6 +337,7 @@ function ChatInputComponent({
   // Media tasks have no server-side controls; their option controls are shown as composer controls
   // and write straight into the request options.
   const taskDefaultOptions = taskOptionConfig?.defaultOptions ?? defaultOptions;
+  const modelConfigOptions = options ?? taskDefaultOptions;
   const taskOptionControls = React.useMemo(
     () => taskOptionConfig?.optionControls ?? selectedModel?.optionControls ?? [],
     [selectedModel?.optionControls, taskOptionConfig?.optionControls],
@@ -365,9 +363,9 @@ function ChatInputComponent({
   const handleMediaControlChange = React.useCallback((controlID: string, value: ModelControlValue | null) => {
     const control = mediaControls.find((item) => item.id === controlID);
     if (control) {
-      onOptionsChange((current) => applyOptionControlValue(current, control, value));
+      onOptionsChange((current) => applyOptionControlValue(current ?? taskDefaultOptions, control, value));
     }
-  }, [mediaControls, onOptionsChange]);
+  }, [mediaControls, onOptionsChange, taskDefaultOptions]);
   const mediaParametersLabel = isMediaMode ? tComposer(`mediaMode.parameters.${submitTask}`) : "";
   const nativeToolOptions = React.useMemo(
     () => (isMediaMode || !selectedModel
@@ -381,12 +379,12 @@ function ChatInputComponent({
     [isMediaMode, modelOptionPolicy?.nativeTools, selectedModel, selectedProtocols],
   );
   const isNativeToolEnabled = React.useCallback(
-    (tool: NativeToolVisualOption) => hasProviderTool(options, tool.variants),
-    [options],
+    (tool: NativeToolVisualOption) => hasProviderTool(options ?? defaultOptions, tool.variants),
+    [defaultOptions, options],
   );
   const handleNativeToolChange = React.useCallback((tool: NativeToolVisualOption, enabled: boolean) => {
-    onOptionsChange((current) => setProviderToolEnabled(current, tool.variants, enabled));
-  }, [onOptionsChange]);
+    onOptionsChange((current) => setProviderToolEnabled(current ?? defaultOptions, tool.variants, enabled));
+  }, [defaultOptions, onOptionsChange]);
   const hasComposerAttachments = attachments.length > 0 || uploadingAttachments.length > 0;
   const {
     activeRowKey: mentionActiveRowKey,
@@ -969,6 +967,7 @@ function ChatInputComponent({
               {selectedModel ? (
                 <ChatModelControls
                   controls={isMediaMode ? mediaControls : selectedModel.controls}
+                  useControlDefaults={!isMediaMode && options === null}
                   selections={isMediaMode ? mediaControlSelections : controlSelections}
                   nativeTools={nativeToolOptions}
                   isNativeToolEnabled={isNativeToolEnabled}
@@ -988,7 +987,7 @@ function ChatInputComponent({
                   key={advancedOptionsKey}
                   open={advancedOptionsKey === openAdvancedOptionsKey}
                   onOpenChange={(open) => setOpenAdvancedOptionsKey(open ? advancedOptionsKey : null)}
-                  options={modelConfigOptions}
+                  options={options}
                   defaultOptions={taskDefaultOptions}
                   optionControls={taskOptionControls}
                   lockedOptionPaths={taskOptionConfig ? [] : selectedModel?.lockedOptionPaths ?? []}
@@ -998,7 +997,6 @@ function ChatInputComponent({
                   selectedProtocols={selectedProtocols}
                   selectedModelName={selectedModelName}
                   onOptionsChange={onOptionsChange}
-                  onOptionsReset={onOptionsReset}
                 />
               ) : null}
               <ChatModelPicker

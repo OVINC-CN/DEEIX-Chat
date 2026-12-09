@@ -32,6 +32,9 @@ func TestPayloadFromOptionPreservesToolParametersAndFixesIdentity(t *testing.T) 
 	if googleSearch["time_range_filter"] != "week" {
 		t.Fatalf("expected canonical google_search payload, got %#v", payload)
 	}
+	if config, ok := googleSearch["dynamic_retrieval_config"].(map[string]any); !ok || config["mode"] != "MODE_DYNAMIC" {
+		t.Fatalf("expected nested parameters from googleSearch alias, got %#v", payload)
+	}
 	if _, ok := payload["type"]; ok {
 		t.Fatalf("expected Gemini field-style tool payload without type, got %#v", payload)
 	}

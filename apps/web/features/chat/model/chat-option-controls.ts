@@ -99,6 +99,12 @@ function isNumericText(value: string): boolean {
   return value.trim() !== "" && Number.isFinite(Number(value));
 }
 
+/** Use the empty selection for JSON values that have no matching dropdown item. */
+export function resolveVisualSelectValue(value: unknown, choices: readonly string[]): string {
+  const text = typeof value === "string" || typeof value === "number" ? String(value) : "";
+  return choices.includes(text) ? text : "";
+}
+
 /**
  * Composer controls for the administrator's option controls, by the rule the server applies to chat
  * models (compileLegacyModelControls): select with choices, boolean and number. Free-text controls

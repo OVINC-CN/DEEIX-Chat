@@ -229,7 +229,6 @@ export function AppChatArea() {
   const {
     options,
     setModelOptions,
-    resetModelOptions,
   } = useChatModelOptionState({
     selectedModel,
   });
@@ -479,7 +478,7 @@ export function AppChatArea() {
     ];
   }, [conversationID, modelsErrorMsg, t, visibleMessages]);
 
-  const effectiveOptions = modelOptionPolicyDisabled ? EMPTY_CONVERSATION_OPTIONS : options;
+  const configuredOptions = modelOptionPolicyDisabled ? EMPTY_CONVERSATION_OPTIONS : options;
   const temporaryRuntime = useChatTemporaryRuntime({
     active: temporaryMode,
     draft,
@@ -524,7 +523,7 @@ export function AppChatArea() {
     Boolean(conversationID) &&
     (loading || messageDataConversationID !== conversationID);
   const continueImageEdit = !temporaryMode && shouldContinueImageEdit(
-    hasGeneratedImage(visibleMessages), selectedModel, attachments, effectiveOptions,
+    hasGeneratedImage(visibleMessages), selectedModel, attachments, configuredOptions ?? selectedModelDefaultOptions,
   );
   const editModel = resolveImageContinuationModel(selectedModel, modelOptions, continueImageEdit);
   React.useEffect(() => {
@@ -549,7 +548,7 @@ export function AppChatArea() {
     selectedPlatformModelName,
     queuedMessages: temporaryMode ? EMPTY_LIST : queuedMessages,
     htmlVisualPromptEnabled: htmlVisualPrompt.enabled,
-    options: effectiveOptions,
+    options: configuredOptions,
     defaultOptions: selectedModelDefaultOptions,
     modelOptionPolicy,
     modelLoading: modelsLoading,
@@ -563,7 +562,6 @@ export function AppChatArea() {
     onOptionsChange: setModelOptions,
     controlSelections,
     onControlChange: setControlValue,
-    onOptionsReset: resetModelOptions,
     onAttachExistingFile,
     onUploadFiles,
     onCaptureScreenshot,

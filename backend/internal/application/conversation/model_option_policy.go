@@ -2,11 +2,11 @@ package conversation
 
 import (
 	"encoding/json"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/pkg/textutil"
 	"strings"
 
 	domainchannel "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/channel"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/config"
+	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/pkg/textutil"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/ports/llm"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/nativetool"
 )
@@ -32,24 +32,60 @@ type modelOptionPolicyConfig struct {
 }
 
 func filterModelOptions(options map[string]any, protocol string, cfg modelOptionPolicyConfig) map[string]any {
-	return applyModelOptionPolicy(cloneModelOptionMap(options), modelOptionPolicyProtocolKey(protocol), cfg)
+	protocolKey := modelOptionPolicyProtocolKey(protocol)
+	result := cloneModelOptionMap(options)
+	if options == nil {
+		result = modelCapabilityDefaultOptions(cfg.ModelCapabilitiesJSON, protocolKey)
+	}
+	return applyModelOptionPolicy(result, protocolKey, cfg, options == nil)
 }
 
-func applyModelOptionPolicy(options map[string]any, protocolKey string, cfg modelOptionPolicyConfig) map[string]any {
+func modelCapabilityDefaultOptions(raw string, protocolKey string) map[string]any {
+	var capabilities struct {
+		DefaultOptions map[string]any `json:"defaultOptions"`
+		MediaTasks     map[string]struct {
+			DefaultOptions map[string]any `json:"defaultOptions"`
+		} `json:"mediaTasks"`
+	}
+	if raw = strings.TrimSpace(raw); raw != "" && json.Unmarshal([]byte(raw), &capabilities) != nil {
+		return make(map[string]any)
+	}
+	if protocolKey == "xai_video_extensions" {
+		if defaults := capabilities.MediaTasks["video_extension"].DefaultOptions; defaults != nil {
+			return defaults
+		}
+		return map[string]any{"duration": defaultXAIVideoDurationSeconds}
+	}
+	if capabilities.DefaultOptions == nil {
+		capabilities.DefaultOptions = make(map[string]any)
+	}
+	return capabilities.DefaultOptions
+}
+
+func applyModelOptionPolicy(options map[string]any, protocolKey string, cfg modelOptionPolicyConfig, useDefaults bool) map[string]any {
 	mode := strings.TrimSpace(cfg.Mode)
-	if mode == modelOptionPolicyDisabled || len(options) == 0 {
+	if mode == modelOptionPolicyDisabled || options == nil {
 		return nil
 	}
 
-	if raw, exists := options["tools"]; exists {
-		delete(options, "tools")
-		if tools := nativeProviderToolsFromOption(protocolKey, raw, cfg.ModelCapabilitiesJSON); len(tools) > 0 {
-			items := make([]any, len(tools))
-			for index, tool := range tools {
-				items[index] = tool
+	raw := options["tools"]
+	allowedTools := nativeToolCapabilitiesFromConfig(cfg.ModelCapabilitiesJSON, protocolKey)
+	if useDefaults {
+		defaults := providerToolOptionPayloads(raw)
+		for _, capability := range allowedTools {
+			if capability.DefaultEnabled && capability.Protocol == protocolKey {
+				defaults = append(defaults, capability.Payload)
 			}
-			options["tools"] = items
 		}
+		raw = defaults
+	}
+	delete(options, "tools")
+	if tools := nativeProviderToolsFromOption(protocolKey, raw, allowedTools, useDefaults); len(tools) > 0 {
+		items := make([]any, len(tools))
+		for index, tool := range tools {
+			items[index] = tool
+		}
+		options["tools"] = items
 	}
 
 	filtered := options
@@ -71,7 +107,13 @@ func applyModelOptionPolicy(options map[string]any, protocolKey string, cfg mode
 
 	if tools, exists := filtered["tools"]; exists {
 		delete(filtered, "tools")
-		if payloads := providerToolOptionPayloads(tools); len(payloads) > 0 {
+		var payloads []map[string]any
+		for _, payload := range providerToolOptionPayloads(tools) {
+			if len(payload) > 0 {
+				payloads = append(payloads, payload)
+			}
+		}
+		if len(payloads) > 0 {
 			filtered["tools"] = payloads
 		}
 	}
@@ -82,20 +124,15 @@ func applyModelOptionPolicy(options map[string]any, protocolKey string, cfg mode
 }
 
 // nativeProviderToolsFromOption 将用户 options.tools 收敛为当前协议允许的官方原生工具。
-// 普通参数白名单不处理 tools，避免用户通过自由 JSON 绕过官方工具控制。
-func nativeProviderToolsFromOption(protocolKey string, raw any, capabilitiesJSON string) []map[string]any {
+func nativeProviderToolsFromOption(protocolKey string, raw any, allowedTools []nativeToolCapability, useDefaults bool) []map[string]any {
 	rawTools := providerToolOptionPayloads(raw)
-	if len(rawTools) == 0 {
-		return nil
-	}
-	allowedTools := nativeToolCapabilitiesFromConfig(capabilitiesJSON, protocolKey)
-	if len(allowedTools) == 0 {
+	if len(rawTools) == 0 || len(allowedTools) == 0 {
 		return nil
 	}
 	seen := make(map[string]struct{}, len(rawTools))
 	tools := make([]map[string]any, 0, len(rawTools))
 	for _, rawTool := range rawTools {
-		tool, identity, ok := nativeProviderToolPayload(protocolKey, rawTool, allowedTools)
+		tool, identity, ok := nativeProviderToolPayload(protocolKey, rawTool, allowedTools, useDefaults)
 		if !ok {
 			continue
 		}
@@ -108,27 +145,34 @@ func nativeProviderToolsFromOption(protocolKey string, raw any, capabilitiesJSON
 	return tools
 }
 
-func nativeProviderToolPayload(protocolKey string, rawTool map[string]any, allowedTools []nativeToolCapability) (map[string]any, string, bool) {
+func nativeProviderToolPayload(protocolKey string, rawTool map[string]any, allowedTools []nativeToolCapability, useDefaults bool) (map[string]any, string, bool) {
 	definition, tool, ok := nativetool.PayloadFromOption(protocolKey, rawTool)
 	if ok {
 		if capability, allowed := nativeToolCapabilityByDefinition(allowedTools, definition); allowed {
-			return nativetool.CanonicalPayload(definition, mergeNativeToolPayload(tool, capability.Payload)), capability.Identity(), true
+			if useDefaults {
+				tool = nativetool.CanonicalPayload(definition, mergeNativeToolPayload(tool, capability.Payload))
+			}
+			return mergeNativeToolPayload(tool, nil), capability.Identity(), true
 		}
 	}
 	for _, capability := range allowedTools {
 		if !nativeToolCapabilityMatchesRawTool(capability, rawTool) {
 			continue
 		}
-		return mergeNativeToolPayload(rawTool, capability.Payload), capability.Identity(), true
+		if useDefaults {
+			return mergeNativeToolPayload(rawTool, capability.Payload), capability.Identity(), true
+		}
+		return mergeNativeToolPayload(rawTool, nil), capability.Identity(), true
 	}
 	return nil, "", false
 }
 
 type nativeToolCapability struct {
-	Key      string
-	Protocol string
-	Type     string
-	Payload  map[string]any
+	Key            string
+	Protocol       string
+	Type           string
+	Payload        map[string]any
+	DefaultEnabled bool
 }
 
 func (tool nativeToolCapability) Identity() string {
@@ -150,13 +194,14 @@ func nativeToolCapabilitiesFromConfig(raw string, protocolKey string) []nativeTo
 	}
 	var config struct {
 		NativeTools []struct {
-			Key       string         `json:"key"`
-			ToolKey   string         `json:"toolKey"`
-			Protocol  string         `json:"protocol"`
-			Protocols []string       `json:"protocols"`
-			Type      string         `json:"type"`
-			Enabled   *bool          `json:"enabled"`
-			Payload   map[string]any `json:"payload"`
+			Key            string         `json:"key"`
+			ToolKey        string         `json:"toolKey"`
+			Protocol       string         `json:"protocol"`
+			Protocols      []string       `json:"protocols"`
+			Type           string         `json:"type"`
+			Enabled        *bool          `json:"enabled"`
+			Payload        map[string]any `json:"payload"`
+			DefaultEnabled bool           `json:"defaultEnabled"`
 		} `json:"nativeTools"`
 		NativeToolKeys []string `json:"nativeToolKeys"`
 	}
@@ -171,6 +216,9 @@ func nativeToolCapabilitiesFromConfig(raw string, protocolKey string) []nativeTo
 		tool.Type = strings.TrimSpace(tool.Type)
 		if tool.Type == "" {
 			tool.Type = strings.TrimSpace(modelOptionStringValue(tool.Payload["type"]))
+		}
+		if tool.Type != "" && len(tool.Payload) == 0 {
+			tool.Payload = map[string]any{"type": tool.Type}
 		}
 		if tool.Protocol == "" {
 			tool.Protocol = protocolKey
@@ -207,28 +255,31 @@ func nativeToolCapabilitiesFromConfig(raw string, protocolKey string) []nativeTo
 				definition, ok := nativeToolDefinitionForProtocol(definitions, protocol)
 				if !ok {
 					addCapability(nativeToolCapability{
-						Key:      key,
-						Protocol: protocol,
-						Type:     item.Type,
-						Payload:  cloneModelOptionMap(item.Payload),
+						Key:            key,
+						Protocol:       protocol,
+						Type:           item.Type,
+						Payload:        cloneModelOptionMap(item.Payload),
+						DefaultEnabled: item.DefaultEnabled,
 					})
 					continue
 				}
 				addCapability(nativeToolCapability{
-					Key:      key,
-					Protocol: textutil.FirstNonEmpty(protocol, definition.Protocol, protocolKey),
-					Type:     textutil.FirstNonEmpty(item.Type, definition.Type),
-					Payload:  nativetool.CanonicalPayload(definition, item.Payload),
+					Key:            key,
+					Protocol:       textutil.FirstNonEmpty(protocol, definition.Protocol, protocolKey),
+					Type:           textutil.FirstNonEmpty(item.Type, definition.Type),
+					Payload:        nativetool.CanonicalPayload(definition, item.Payload),
+					DefaultEnabled: item.DefaultEnabled,
 				})
 			}
 			continue
 		}
 		for _, protocol := range protocols {
 			addCapability(nativeToolCapability{
-				Key:      key,
-				Protocol: textutil.FirstNonEmpty(protocol, protocolKey),
-				Type:     item.Type,
-				Payload:  cloneModelOptionMap(item.Payload),
+				Key:            key,
+				Protocol:       textutil.FirstNonEmpty(protocol, protocolKey),
+				Type:           item.Type,
+				Payload:        cloneModelOptionMap(item.Payload),
+				DefaultEnabled: item.DefaultEnabled,
 			})
 		}
 	}

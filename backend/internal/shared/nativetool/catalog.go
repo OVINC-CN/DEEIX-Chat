@@ -387,6 +387,9 @@ func CanonicalPayload(definition Definition, raw map[string]any) map[string]any 
 
 func buildPayload(definition Definition, raw map[string]any) map[string]any {
 	payload := cloneMap(raw)
+	if payload == nil {
+		payload = make(map[string]any)
+	}
 	for key := range nativeToolDeniedPayloadKeys {
 		delete(payload, key)
 	}
@@ -394,9 +397,17 @@ func buildPayload(definition Definition, raw map[string]any) map[string]any {
 		delete(payload, "type")
 	}
 	for _, key := range definition.rawTypeFieldKeys {
-		if _, canonical := definition.Payload[key]; !canonical {
-			delete(payload, key)
+		if _, canonical := definition.Payload[key]; canonical {
+			continue
 		}
+		if alias, ok := payload[key].(map[string]any); ok {
+			canonical := cloneMap(alias)
+			if configured, ok := payload[definition.Type].(map[string]any); ok {
+				mergePayload(canonical, configured)
+			}
+			payload[definition.Type] = canonical
+		}
+		delete(payload, key)
 	}
 	mergePayload(payload, definition.Payload)
 	return payload

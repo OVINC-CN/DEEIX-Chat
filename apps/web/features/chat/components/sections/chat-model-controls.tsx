@@ -23,7 +23,6 @@ import {
   MODEL_CONTROL_REASONING_AUTO,
   MODEL_CONTROL_TOGGLE_OFF,
   MODEL_CONTROL_TOGGLE_ON,
-  modelControlDefaultValue,
   modelControlNumberStep,
   type ModelControl,
   type ModelControlValue,
@@ -53,6 +52,7 @@ type ComposerItem =
 export type ChatModelControlsProps = {
   controls: ModelControl[];
   selections: ChatModelControlSelections;
+  useControlDefaults: boolean;
   nativeTools: NativeToolVisualOption[];
   isNativeToolEnabled: (tool: NativeToolVisualOption) => boolean;
   disabled: boolean;
@@ -110,6 +110,7 @@ function stopPopoverPropagation() {
 export function ChatModelControls({
   controls,
   selections,
+  useControlDefaults,
   nativeTools,
   isNativeToolEnabled,
   disabled,
@@ -168,9 +169,9 @@ export function ChatModelControls({
 
   const isItemActive = React.useCallback((item: ComposerItem) => {
     if (item.source === "tool") return isNativeToolEnabled(item.tool);
-    if (item.control.type === "toggle") return resolveControlValue(item.control, selections) === MODEL_CONTROL_TOGGLE_ON;
-    return resolveControlValue(item.control, selections) !== null;
-  }, [isNativeToolEnabled, selections]);
+    const value = resolveControlValue(item.control, selections, useControlDefaults);
+    return item.control.type === "toggle" ? value === MODEL_CONTROL_TOGGLE_ON : value !== null;
+  }, [isNativeToolEnabled, selections, useControlDefaults]);
 
   const [moreOpen, setMoreOpen] = React.useState(false);
   const moreTooltip = useMenuTriggerTooltip(moreOpen);
@@ -179,13 +180,12 @@ export function ChatModelControls({
   const isMobile = useIsMobile();
   const [drillID, setDrillID] = React.useState<string | null>(null);
 
-  const changedControls = editableControls.filter((control) => resolveControlValue(control, selections) !== null);
+  const changedControls = editableControls.filter((control) => Object.hasOwn(selections, control.id));
   const drillTarget = isMobile ? items.find((item) => item.id === drillID) : undefined;
   const drillItem = drillTarget?.source === "control" && drillTarget.control.type !== "toggle" ? drillTarget : null;
 
   const renderOptionRows = (control: ModelControl, close: () => void) => {
-    const value = resolveControlValue(control, selections);
-    const reference = modelControlDefaultValue(control);
+    const value = resolveControlValue(control, selections, useControlDefaults);
     if (control.type === "number") {
       return <ChatModelControlNumber control={control} value={value} onChange={(next) => onControlChange(control.id, next)} />;
     }
@@ -207,9 +207,6 @@ export function ChatModelControls({
           {option.value === control.default ? (
             <span className="shrink-0 text-[10px] leading-none text-muted-foreground">{t("default")}</span>
           ) : null}
-          {reference === option.value ? (
-            <span className="text-[11px] text-muted-foreground">{t("reference")}</span>
-          ) : null}
           <Check className={cn("size-3.5 shrink-0 text-primary transition-opacity", selected ? "opacity-100" : "opacity-0")} strokeWidth={2} />
         </button>
       );
@@ -219,7 +216,7 @@ export function ChatModelControls({
   // Value controls (select, number) open their options in a second-level panel.
   const renderValueRow = (item: ComposerItem & { source: "control" }) => {
     const { control } = item;
-    const value = resolveControlValue(control, selections);
+    const value = resolveControlValue(control, selections, useControlDefaults);
     const Icon = resolveModelControlIcon(control);
     const active = isItemActive(item);
     const row = (
@@ -251,9 +248,8 @@ export function ChatModelControls({
     const isTool = item.source === "tool";
     const Icon = isTool ? resolveNativeToolIcon(item.tool.primary.type) : resolveModelControlIcon(item.control);
     const active = isItemActive(item);
-    const checked = isTool ? active : resolveControlValue(item.control, selections) === MODEL_CONTROL_TOGGLE_ON;
+    const checked = active;
     const description = isTool ? item.description : item.control.description;
-    const reference = isTool ? null : modelControlDefaultValue(item.control);
     const toggle = () => {
       if (isTool) {
         onNativeToolChange(item.tool, !active);
@@ -274,11 +270,6 @@ export function ChatModelControls({
         >
           <Icon className={cn("size-3.5 shrink-0", active ? "text-primary" : "text-muted-foreground")} strokeWidth={1.6} />
           <span className="min-w-0 flex-1 truncate text-xs font-medium text-current">{item.label}</span>
-          {!isTool && reference !== null ? (
-            <span className="text-[11px] text-muted-foreground">
-              {t("referenceValue", { value: valueLabel(item.control, reference) })}
-            </span>
-          ) : null}
           <SwitchIndicator checked={checked} />
         </button>
       </div>

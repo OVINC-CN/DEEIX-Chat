@@ -14,8 +14,7 @@ const reasoningEffortOptionKey = "reasoning_effort"
 // 用于把 budget_tokens 钳制在 max_tokens 之内。
 const anthropicDefaultMaxTokens = 64000
 
-// resolveChatModelOptions 将显式控件选择转换成协议参数并合并本次提交的 JSON，最后执行站点透传策略。
-// 模型参考值由界面展示，未选择的控件不生成请求参数。
+// resolveChatModelOptions 仅在请求省略 options 时使用整份模型默认值，然后应用控件及站点透传策略。
 func resolveChatModelOptions(options map[string]any, protocol string, cfg modelOptionPolicyConfig) (map[string]any, string) {
 	if strings.TrimSpace(cfg.Mode) == modelOptionPolicyDisabled {
 		return nil, ""
@@ -23,19 +22,32 @@ func resolveChatModelOptions(options map[string]any, protocol string, cfg modelO
 	protocolKey := modelOptionPolicyProtocolKey(protocol)
 	capabilitiesJSON := cfg.ModelCapabilitiesJSON
 	capability, source := domainchannel.ResolveReasoningCapability(protocolKey, capabilitiesJSON, cfg.CatalogReasoning)
+	useDefaults := options == nil
 	result := make(map[string]any)
+	if useDefaults {
+		result = modelCapabilityDefaultOptions(capabilitiesJSON, protocolKey)
+	}
 	reasoningSelection, reasoningLevelFromPatch, reasoningPatched := "", "", false
+	reasoningDefault := ""
 	for _, control := range domainchannel.ResolveModelControls(capabilitiesJSON, []string{protocolKey}, capability, source) {
-		if control.Locked || control.Hidden {
-			continue
-		}
-		value, valid := control.NormalizeValue(cfg.Controls[control.ID])
-		if !valid {
-			continue
+		value, selected := control.NormalizeValue(cfg.Controls[control.ID])
+		selected = selected && !control.Locked && !control.Hidden
+		if !selected {
+			if !useDefaults {
+				continue
+			}
+			value = control.Default
 		}
 		if control.Kind == domainchannel.ModelControlKindReasoning {
 			if !modelControlUsesPatches(control) {
-				reasoningSelection = value
+				if selected {
+					reasoningSelection = value
+				} else if source != domainchannel.ReasoningSourceCatalog {
+					reasoningDefault = value
+				}
+				continue
+			}
+			if value == "" {
 				continue
 			}
 			reasoningPatched = true
@@ -55,6 +67,10 @@ func resolveChatModelOptions(options map[string]any, protocol string, cfg modelO
 			}
 		}
 		delete(rawOptions, reasoningEffortOptionKey)
+		if defaultLevel, valid := domainchannel.NormalizeReasoningLevel(modelOptionStringValue(result[reasoningEffortOptionKey])); valid {
+			reasoningDefault = defaultLevel
+		}
+		delete(result, reasoningEffortOptionKey)
 	}
 	mergeModelOptionMap(result, rawOptions)
 
@@ -67,9 +83,14 @@ func resolveChatModelOptions(options map[string]any, protocol string, cfg modelO
 			if nativeLevel := signal.LevelFor(capability); capability.HasLevel(nativeLevel) {
 				level = nativeLevel
 			}
+		} else if reasoningSelection == "" {
+			if defaultLevel, valid := domainchannel.NormalizeReasoningLevel(reasoningDefault); valid {
+				level = capability.ResolveLevel(defaultLevel)
+				result = applyReasoningEffortTranslation(result, protocolKey, *capability, level)
+			}
 		}
 	}
-	return applyModelOptionPolicy(result, protocolKey, cfg), level
+	return applyModelOptionPolicy(result, protocolKey, cfg, useDefaults), level
 }
 
 func isReasoningEffortNativeChatProtocol(protocolKey string) bool {

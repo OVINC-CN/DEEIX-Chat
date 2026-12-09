@@ -1,6 +1,7 @@
 import {
   type ModelControl,
   type ModelControlValue,
+  modelControlDefaultValue,
   normalizeModelControlValue,
 } from "@/entities/model";
 import type { ConversationOptions } from "@/shared/api/conversation-types";
@@ -65,12 +66,14 @@ export function pruneControlSelections(
   return result;
 }
 
-/** Explicit choice, or null when the user left the control unset. */
+/** Effective value, using the model default when no valid choice was saved. */
 export function resolveControlValue(
   control: ModelControl,
   selections: ChatModelControlSelections,
+  useDefault = true,
 ): ModelControlValue | null {
-  return control.locked ? null : normalizeModelControlValue(control, selections[control.id]);
+  return (control.locked ? null : normalizeModelControlValue(control, selections[control.id]))
+    ?? (useDefault ? modelControlDefaultValue(control) : null);
 }
 
 /** Request payload contains the user's valid choices. */
@@ -86,13 +89,17 @@ export function controlSelectionsForRequest(
 // queued submissions keep them; the API layer moves them to the
 // request's `controls` field and never sends this key upstream.
 export const CHAT_CONTROLS_OPTION_KEY = "__controls";
+// Queued requests carry an object even when no options were supplied.
+const CHAT_EMPTY_OPTIONS_KEY = "__emptyOptions";
 
 export function withControlSelections(
-  options: ConversationOptions,
+  options: ConversationOptions | null,
   controls: ChatModelControlSelections | undefined,
 ): ConversationOptions {
-  const { [CHAT_CONTROLS_OPTION_KEY]: _previous, ...rest } = options;
-  return controls && Object.keys(controls).length > 0 ? { ...rest, [CHAT_CONTROLS_OPTION_KEY]: controls } : rest;
+  const { [CHAT_CONTROLS_OPTION_KEY]: _controls, [CHAT_EMPTY_OPTIONS_KEY]: _empty, ...rest } = options ?? {};
+  if (options !== null) rest[CHAT_EMPTY_OPTIONS_KEY] = true;
+  if (controls && Object.keys(controls).length > 0) rest[CHAT_CONTROLS_OPTION_KEY] = controls;
+  return rest;
 }
 
 /** Splits the composer envelope into raw options and control selections for a request payload. */
@@ -101,10 +108,10 @@ export function splitControlSelections(options: ConversationOptions | undefined)
   controls: ChatModelControlSelections | undefined;
 } {
   if (!options) return { options: undefined, controls: undefined };
-  const { [CHAT_CONTROLS_OPTION_KEY]: rawControls, ...rest } = options;
+  const { [CHAT_CONTROLS_OPTION_KEY]: rawControls, [CHAT_EMPTY_OPTIONS_KEY]: configured, ...rest } = options;
   const controls = parseSelections(rawControls);
   return {
-    options: Object.keys(rest).length > 0 ? rest : undefined,
+    options: configured === true || Object.keys(rest).length > 0 ? rest : undefined,
     controls: Object.keys(controls).length > 0 ? controls : undefined,
   };
 }

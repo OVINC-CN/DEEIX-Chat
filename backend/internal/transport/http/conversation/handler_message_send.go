@@ -34,7 +34,7 @@ var reservedMessageOptionKeys = map[string]struct{}{
 }
 
 func sanitizeMessageOptions(options map[string]any) map[string]any {
-	if len(options) == 0 {
+	if options == nil {
 		return nil
 	}
 	sanitized := make(map[string]any, len(options))
@@ -43,9 +43,6 @@ func sanitizeMessageOptions(options map[string]any) map[string]any {
 			continue
 		}
 		sanitized[key] = value
-	}
-	if len(sanitized) == 0 {
-		return nil
 	}
 	return sanitized
 }

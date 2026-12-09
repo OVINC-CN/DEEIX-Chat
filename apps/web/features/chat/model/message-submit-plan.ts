@@ -1,3 +1,4 @@
+import { splitControlSelections } from "@/features/chat/model/chat-model-controls";
 import {
   type ChatSubmitBlockReason,
   type ChatSubmitTask,
@@ -110,7 +111,9 @@ export function planChatSubmission(input: {
   const imageHistory = queuedSubmission?.continueImageEdit ||
     (parentIndex >= 0 && hasGeneratedImage(input.visibleMessages.slice(0, parentIndex + 1)));
   const requestedModel = input.modelOptions.find((item) => item.platformModelName === requestedModelName) ?? null;
-  const continueImageEdit = shouldContinueImageEdit(imageHistory, requestedModel, currentAttachments, requestOptions);
+  const sanitizedOptions = sanitizeConversationOptions(requestOptions);
+  const { options: configuredOptions } = splitControlSelections(sanitizedOptions);
+  const continueImageEdit = shouldContinueImageEdit(imageHistory, requestedModel, currentAttachments, configuredOptions ?? requestedModel?.defaultOptions ?? {});
   const selectedModel = resolveImageContinuationModel(requestedModel, input.modelOptions, continueImageEdit);
   const platformModelName = selectedModel?.platformModelName ?? requestedModelName;
   const branchReason = input.branchReason ?? "default";
@@ -152,8 +155,8 @@ export function planChatSubmission(input: {
       ? currentAttachments.slice(0, input.maxFilesPerMessage)
       : currentAttachments;
   const attachmentsTruncated = effectiveAttachments.length < currentAttachments.length;
-  const sanitizedOptions = sanitizeConversationOptions(requestOptions);
-  const submitDecision = resolveChatSubmitDecision(selectedModel, effectiveAttachments, sanitizedOptions, continueImageEdit);
+  const effectiveOptions = configuredOptions ?? selectedModel?.defaultOptions ?? {};
+  const submitDecision = resolveChatSubmitDecision(selectedModel, effectiveAttachments, effectiveOptions, continueImageEdit);
   if (submitDecision.blockedReason) {
     return {
       ok: false,
@@ -186,7 +189,7 @@ export function planChatSubmission(input: {
     assistantOnlyBranch && resolvedParentPublicID ? resolvedParentPublicID : tempUserPublicID;
   const assistantImageAspectRatio =
     submitTask === "image_generation" || submitTask === "image_edit"
-      ? resolveImageLoadingAspectRatio(sanitizedOptions)
+      ? resolveImageLoadingAspectRatio(effectiveOptions)
       : undefined;
   const assistantContentType =
     submitTask === "chat"

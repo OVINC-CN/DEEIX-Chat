@@ -33,7 +33,11 @@ function providerToolMatchesDefinition(tool: Record<string, unknown>, definition
   if (toolType) {
     return toolType === definition.type;
   }
-  return Object.keys(definition.payload ?? {}).some((key) => key !== "type" && Object.hasOwn(tool, key));
+  return Object.keys(definition.payload ?? {}).some((key) => {
+    if (key === "type") return false;
+    const camelCase = key.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
+    return Object.hasOwn(tool, key) || Object.hasOwn(tool, camelCase);
+  });
 }
 
 function nativeToolDefinitionsFromKeys(
@@ -152,11 +156,6 @@ export function setProviderToolEnabled(
       seenPayloads.add(signature);
       nextTools.push({ ...payload });
     }
-  }
-
-  if (nextTools.length === 0) {
-    const { tools: _tools, ...rest } = options;
-    return rest;
   }
 
   return { ...options, tools: nextTools };

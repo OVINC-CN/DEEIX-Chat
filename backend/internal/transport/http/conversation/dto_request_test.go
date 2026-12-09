@@ -1,10 +1,27 @@
 package conversation
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/gin-gonic/gin/binding"
 )
+
+func TestMessageOptionsPreserveExplicitEmptyConfiguration(t *testing.T) {
+	var omitted SendMessageRequest
+	if got := sanitizeMessageOptions(omitted.Options); got != nil {
+		t.Fatalf("expected omitted options to remain nil, got %#v", got)
+	}
+	for _, body := range []string{`{"options":{}}`, `{"options":{"model":"reserved"}}`} {
+		var request SendMessageRequest
+		if err := json.Unmarshal([]byte(body), &request); err != nil {
+			t.Fatal(err)
+		}
+		if got := sanitizeMessageOptions(request.Options); got == nil || len(got) != 0 {
+			t.Fatalf("expected an explicit empty configuration after sanitizing %s, got %#v", body, got)
+		}
+	}
+}
 
 func TestRequiredConversationBooleanFieldsAcceptExplicitFalse(t *testing.T) {
 	falseValue := false

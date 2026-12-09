@@ -32,7 +32,7 @@ test("More keeps configured reasoning controls and omits read-only parameters", 
   ]);
 });
 
-test("control reference values are sent only when explicitly selected", async () => {
+test("controls display the default and submit only the saved selection", async () => {
   const model = await loadTypeScriptFixture("entities/model/lib/model-controls.ts", dependencies);
   const { controlSelectionsForRequest, resolveControlValue, withControlSelections, splitControlSelections } = await loadTypeScriptFixture(
     "features/chat/model/chat-model-controls.ts", { ...dependencies, "@/entities/model": model },
@@ -40,12 +40,31 @@ test("control reference values are sent only when explicitly selected", async ()
   const [control] = model.parseModelControls([
     { id: "reasoning.effort", type: "select", options: [{ value: "low" }, { value: "high" }], default: "low" },
   ]);
-  assert.equal(resolveControlValue(control, {}), null);
+  assert.equal(resolveControlValue(control, {}), "low");
+  assert.equal(resolveControlValue(control, {}, false), null);
   assert.equal(model.modelControlDefaultValue(control), "low");
   assert.equal(controlSelectionsForRequest([control], {}), undefined);
-  const choices = { [control.id]: "low" };
-  assert.equal(resolveControlValue(control, choices), "low");
+  const choices = { [control.id]: "high" };
+  assert.equal(resolveControlValue(control, choices), "high");
   const options = { temperature: 0.5 };
   const envelope = withControlSelections(options, controlSelectionsForRequest([control], choices));
   assert.deepEqual(splitControlSelections(envelope), { options, controls: choices });
+});
+
+test("native tool aliases keep their parameters and users can turn off default tools", async () => {
+  const policy = await loadTypeScriptFixture("entities/model/lib/model-option-policy.ts", dependencies);
+  const payload = await loadTypeScriptFixture("entities/model/lib/native-tool-payload.ts", {
+    "@/entities/model/lib/model-option-policy": policy,
+  });
+  const { hasProviderTool, ignoredProviderToolValues, setProviderToolEnabled } = await loadTypeScriptFixture(
+    "features/chat/model/chat-native-tools.ts", { "@/entities/model": { ...policy, ...payload } },
+  );
+  const definitions = [{ type: "google_search", payload: { google_search: {} } }];
+  const search = { googleSearch: { searchTypes: { imageSearch: {} } } };
+  const defaults = { tools: [search] };
+  assert.equal(hasProviderTool(defaults, definitions), true);
+  const unsupported = { type: "unknown" };
+  assert.deepEqual(ignoredProviderToolValues([search, unsupported], definitions), [unsupported]);
+  assert.deepEqual(setProviderToolEnabled(defaults, definitions, false), { tools: [] });
+  assert.deepEqual(defaults.tools, [search]);
 });

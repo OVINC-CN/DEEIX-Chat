@@ -179,10 +179,9 @@ export function useChatRunStream({
 
       // Control selections only apply to chat; media requests keep their raw task options.
       const { options: rawOptions, controls } = splitControlSelections(options);
-      const effectiveOptions = rawOptions ?? {};
       const commonStreamPayload = {
         model: platformModelName,
-        options: Object.keys(effectiveOptions).length > 0 ? effectiveOptions : undefined,
+        options: rawOptions,
         clientRunID,
         fileIDs: effectiveAttachments.length > 0 ? effectiveAttachments.map((item) => item.fileID) : undefined,
         parentMessagePublicID: parentMessagePublicID || undefined,

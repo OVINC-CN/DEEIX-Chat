@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { NESTED_VISUAL_OPTION_PATHS, NUMBER_OPTION_KEYS } from "@/features/chat/model/chat-option-controls";
+import { NESTED_VISUAL_OPTION_PATHS, NUMBER_OPTION_KEYS, resolveVisualSelectValue } from "@/features/chat/model/chat-option-controls";
 import {
   getOptionAtPath,
   hasOptionAtPath,
@@ -89,7 +89,7 @@ type OptionValueEntry = {
 
 
 type ChatModelConfigProps = {
-  options: ConversationOptions;
+  options: ConversationOptions | null;
   defaultOptions: ConversationOptions;
   optionControls: ModelOptionControl[];
   lockedOptionPaths: string[];
@@ -98,8 +98,7 @@ type ChatModelConfigProps = {
   modelOptionPolicy: ModelOptionPolicy | null;
   selectedProtocols: string[];
   selectedModelName: string;
-  onOptionsChange: React.Dispatch<React.SetStateAction<ConversationOptions>>;
-  onOptionsReset: () => void;
+  onOptionsChange: (options: ConversationOptions | null) => void;
   // The composer opens the dialog from its parameters popover.
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -316,9 +315,6 @@ const PROTOCOL_LABELS: Record<string, string> = {
 };
 
 function stringifyOptions(value: ConversationOptions): string {
-  if (Object.keys(value).length === 0) {
-    return "";
-  }
   return JSON.stringify(value, null, 2);
 }
 
@@ -642,32 +638,31 @@ function ModelOptionFilterBadge({
   status,
   inactiveLabel,
   ignoredLabel,
-  passedLabel,
+  lockedLabel,
   routeDependentLabel,
 }: {
   status: ModelOptionFilterStatus;
   inactiveLabel: string;
   ignoredLabel: string;
-  passedLabel: string;
+  lockedLabel?: string;
   routeDependentLabel: string;
 }) {
-  if (status === "unknown") {
+  const label = {
+    inactive: inactiveLabel,
+    filtered: ignoredLabel,
+    "route-dependent": routeDependentLabel,
+    passed: lockedLabel,
+    unknown: lockedLabel,
+  }[status];
+  if (!label) {
     return null;
   }
   return (
     <span
-      data-filtered={status === "filtered"}
-      data-inactive={status === "inactive"}
       data-route-dependent={status === "route-dependent"}
-      className="shrink-0 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[10px] leading-none text-emerald-700 data-[filtered=true]:bg-muted data-[filtered=true]:text-muted-foreground data-[inactive=true]:bg-muted data-[inactive=true]:text-muted-foreground data-[route-dependent=true]:bg-amber-500/10 data-[route-dependent=true]:text-amber-700"
+      className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[10px] leading-none text-muted-foreground data-[route-dependent=true]:bg-amber-500/10 data-[route-dependent=true]:text-amber-700"
     >
-      {status === "inactive"
-        ? inactiveLabel
-        : status === "filtered"
-          ? ignoredLabel
-          : status === "route-dependent"
-            ? routeDependentLabel
-            : passedLabel}
+      {label}
     </span>
   );
 }
@@ -721,7 +716,6 @@ export function ChatModelConfig({
   selectedProtocols,
   selectedModelName,
   onOptionsChange,
-  onOptionsReset,
   open: dialogOpen,
   onOpenChange,
 }: ChatModelConfigProps) {
@@ -734,6 +728,7 @@ export function ChatModelConfig({
   const [optionsObject, setOptionsObject] = React.useState<ConversationOptions>({});
   const [mobileView, setMobileView] = React.useState<OptionsViewMode>("visual");
   const initialOptionsDraftRef = React.useRef("");
+  const restoreDefaultsRef = React.useRef(false);
   const optionsObjectRef = React.useRef<ConversationOptions>({});
   const modelProtocolLabels = selectedProtocols.map(resolveProtocolLabel).join(" / ");
   const nativeToolVisualOptions = React.useMemo(
@@ -777,10 +772,6 @@ export function ChatModelConfig({
   const lockedOptionPathSet = React.useMemo(() => new Set(lockedOptionPaths), [lockedOptionPaths]);
   const hasRecognizedOptions = Boolean(nativeToolGroup) || visibleOptions.length > 0;
 
-  React.useEffect(() => {
-    optionsObjectRef.current = optionsObject;
-  }, [optionsObject]);
-
   // Load the draft when the composer opens the dialog.
   const dialogPreparedRef = React.useRef(false);
   React.useEffect(() => {
@@ -792,7 +783,8 @@ export function ChatModelConfig({
       return;
     }
     dialogPreparedRef.current = true;
-    const sanitized = sanitizeConversationOptions(options);
+    restoreDefaultsRef.current = false;
+    const sanitized = sanitizeConversationOptions(options ?? defaultOptions);
     const draft = stringifyOptions(sanitized);
     initialOptionsDraftRef.current = draft;
     optionsObjectRef.current = sanitized;
@@ -807,9 +799,10 @@ export function ChatModelConfig({
       hasReasoning: false,
     }) ? "visual" : "json");
     // Runs on the closed → open transition only; the ref makes prop changes while open a no-op.
-  }, [dialogOpen, modelOptionPolicy, nativeToolDefinitions, optionControls, options, selectedProtocols]);
+  }, [defaultOptions, dialogOpen, modelOptionPolicy, nativeToolDefinitions, optionControls, options, selectedProtocols]);
 
   const replaceOptionsDraft = React.useCallback((next: ConversationOptions) => {
+    restoreDefaultsRef.current = false;
     optionsObjectRef.current = next;
     setOptionsObject(next);
     setOptionsDraft(stringifyOptions(next));
@@ -830,6 +823,7 @@ export function ChatModelConfig({
   );
 
   const handleOptionsJSONChange = React.useCallback((value: string) => {
+    restoreDefaultsRef.current = false;
     setOptionsDraft(value);
 
     const parsed = parseOptionsDraft(value);
@@ -846,15 +840,13 @@ export function ChatModelConfig({
       toast.error(tComposer("saveFailed"));
       return;
     }
-    if (stringifyOptions(parsed.options) !== initialOptionsDraftRef.current) {
-      if (Object.keys(parsed.options).length === 0) {
-        onOptionsReset();
-      } else {
-        onOptionsChange(parsed.options);
-      }
+    if (restoreDefaultsRef.current) {
+      onOptionsChange(null);
+    } else if (stringifyOptions(parsed.options) !== initialOptionsDraftRef.current) {
+      onOptionsChange(parsed.options);
     }
     onOpenChange(false);
-  }, [onOpenChange, onOptionsChange, onOptionsReset, optionsDraft, tComposer]);
+  }, [onOpenChange, onOptionsChange, optionsDraft, tComposer]);
 
   const renderOptionsViewToggle = () => (
     <Tabs
@@ -900,9 +892,12 @@ export function ChatModelConfig({
               variant="ghost"
               size="sm"
               className="h-6 px-2 text-[11px]"
-              onClick={() => replaceOptionsDraft({})}
+              onClick={() => {
+                replaceOptionsDraft(sanitizeConversationOptions(defaultOptions));
+                restoreDefaultsRef.current = true;
+              }}
             >
-              {tComposer("clear")}
+              {tComposer("restoreModelDefaults")}
             </Button>
           }
         />
@@ -983,33 +978,34 @@ export function ChatModelConfig({
                             </span>
                           ) : null}
                         </span>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <span className="inline-flex shrink-0 flex-col items-end gap-1">
-                              <ModelOptionFilterBadge
-                                status={status}
-                                inactiveLabel={tComposer("notEnabled")}
-                                ignoredLabel={tComposer("ignored")}
-                                passedLabel={tComposer("willPass")}
-                                routeDependentLabel={tComposer("routeDependent")}
-                              />
-                            </span>
-                          </TooltipTrigger>
-                          <TooltipContent side="left" align="end" className="max-w-72 text-xs">
-                            <p>{description}</p>
-                            <p className="mt-1 text-muted-foreground">
-                              {tComposer("modelProtocols")}：{modelProtocolLabels || "-"}
-                            </p>
-                            <p className="text-muted-foreground">
-                              {tComposer("toolProtocols")}：{protocolLabels || "-"}
-                            </p>
-                            {status === "route-dependent" ? (
-                              <p className="mt-1 text-amber-700">{tComposer("routeDependentHelp")}</p>
-                            ) : status === "filtered" ? (
-                              <p className="mt-1 text-muted-foreground">{tComposer("ignoredHelp")}</p>
-                            ) : null}
-                          </TooltipContent>
-                        </Tooltip>
+                        {status !== "passed" ? (
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <span className="inline-flex shrink-0 flex-col items-end gap-1">
+                                <ModelOptionFilterBadge
+                                  status={status}
+                                  inactiveLabel={tComposer("notEnabled")}
+                                  ignoredLabel={tComposer("ignored")}
+                                  routeDependentLabel={tComposer("routeDependent")}
+                                />
+                              </span>
+                            </TooltipTrigger>
+                            <TooltipContent side="left" align="end" className="max-w-72 text-xs">
+                              <p>{description}</p>
+                              <p className="mt-1 text-muted-foreground">
+                                {tComposer("modelProtocols")}：{modelProtocolLabels || "-"}
+                              </p>
+                              <p className="text-muted-foreground">
+                                {tComposer("toolProtocols")}：{protocolLabels || "-"}
+                              </p>
+                              {status === "route-dependent" ? (
+                                <p className="mt-1 text-amber-700">{tComposer("routeDependentHelp")}</p>
+                              ) : status === "filtered" ? (
+                                <p className="mt-1 text-muted-foreground">{tComposer("ignoredHelp")}</p>
+                              ) : null}
+                            </TooltipContent>
+                          </Tooltip>
+                        ) : null}
                       </label>
                     );
                   })}
@@ -1022,6 +1018,8 @@ export function ChatModelConfig({
               const kind = configuredKind === "select" && selectValues.length === 0
                 ? "text"
                 : (configuredKind ?? resolveOptionKind(key, editableValue));
+              const selectedValue = resolveVisualSelectValue(editableValue, selectValues);
+              const selectPlaceholder = editableValue === null ? "" : String(editableValue);
               const title = resolveOptionTitle(key, label, tOptionLabels);
               const optionDescription = resolveOptionDescription(key, description, tOptionDescriptions);
               const detailText = optionDescription || key;
@@ -1053,7 +1051,7 @@ export function ChatModelConfig({
                         status={filterStatus}
                         inactiveLabel={tComposer("notEnabled")}
                         ignoredLabel={tComposer("ignored")}
-                        passedLabel={lockedByPath ? tComposer("locked") : tComposer("willPass")}
+                        lockedLabel={lockedByPath ? tComposer("locked") : undefined}
                         routeDependentLabel={tComposer("routeDependent")}
                       />
                     </div>
@@ -1078,8 +1076,12 @@ export function ChatModelConfig({
                     </code>
                   ) : kind === "boolean" ? (
                     <Select
-                      value={editableValue === true ? "true" : editableValue === false ? "false" : undefined}
-                      onValueChange={(nextValue) => updateOptionValue(path, nextValue === "true")}
+                      value={typeof editableValue === "boolean" ? String(editableValue) : ""}
+                      onValueChange={(nextValue) => {
+                        if (nextValue === "true" || nextValue === "false") {
+                          updateOptionValue(path, nextValue === "true");
+                        }
+                      }}
                     >
                       <SelectTrigger size="sm">
                         <SelectValue placeholder={placeholder ?? key} />
@@ -1091,13 +1093,16 @@ export function ChatModelConfig({
                     </Select>
                   ) : kind === "select" ? (
                     <Select
-                      value={(typeof editableValue === "string" || typeof editableValue === "number") && String(editableValue).trim()
-                        ? String(editableValue)
-                        : undefined}
-                      onValueChange={(nextValue) => updateOptionValue(path, resolveSelectOptionValue(key, nextValue, selectValues))}
+                      value={selectedValue}
+                      onValueChange={(nextValue) => {
+                        // Radix's native form control can emit an empty change while syncing values.
+                        if (resolveVisualSelectValue(nextValue, selectValues)) {
+                          updateOptionValue(path, resolveSelectOptionValue(key, nextValue, selectValues));
+                        }
+                      }}
                     >
                       <SelectTrigger size="sm">
-                        <SelectValue placeholder={placeholder ?? key} />
+                        <SelectValue placeholder={selectPlaceholder || placeholder || key} />
                       </SelectTrigger>
                       <SelectContent>
                         {selectValues.map((item) => (
@@ -1166,12 +1171,6 @@ export function ChatModelConfig({
                   </div>
                 </div>
               </div>
-              {Object.keys(defaultOptions).length > 0 ? (
-                <details className="shrink-0 text-xs">
-                  <summary className="cursor-pointer text-muted-foreground">{tComposer("referenceOptions")}</summary>
-                  <pre className="mt-2 max-h-[15dvh] overflow-auto rounded-md bg-muted p-2">{stringifyOptions(defaultOptions)}</pre>
-                </details>
-              ) : null}
               <DialogFooter className="shrink-0">
                 <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
                   {tCommon("cancel")}

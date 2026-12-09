@@ -33,8 +33,8 @@ func controlsPolicy(controls map[string]any) modelOptionPolicyConfig {
 
 func TestResolveChatModelOptionsAppliesControls(t *testing.T) {
 	got, level := resolveChatModelOptions(nil, llm.AdapterAnthropicMessages, controlsPolicy(nil))
-	if got != nil || level != "" {
-		t.Fatalf("expected no parameters without selections, got %#v (%q)", got, level)
+	if got["max_tokens"] != float64(64000) || level != "high" {
+		t.Fatalf("expected configured defaults without selections, got %#v (%q)", got, level)
 	}
 
 	got, level = resolveChatModelOptions(nil, llm.AdapterAnthropicMessages, controlsPolicy(map[string]any{
@@ -47,11 +47,11 @@ func TestResolveChatModelOptionsAppliesControls(t *testing.T) {
 	if level != "low" || got["max_tokens"] != int64(1024) || got["service_tier"] != "priority" || got["temperature"] != 0.3 {
 		t.Fatalf("expected user controls applied, got %#v (%q)", got, level)
 	}
-	if text := got["text"].(map[string]any); text["format"] != nil || text["verbosity"] != "low" {
-		t.Fatalf("expected only the selected text patch, got %#v", got["text"])
+	if text := got["text"].(map[string]any); text["format"] != "plain" || text["verbosity"] != "low" {
+		t.Fatalf("expected the selected text patch with defaults, got %#v", got["text"])
 	}
-	if got["metadata"] != nil {
-		t.Fatalf("expected locked control to have no effect, got %#v", got["metadata"])
+	if metadata := got["metadata"].(map[string]any); metadata["tier"] != "a" {
+		t.Fatalf("expected the locked control default, got %#v", metadata)
 	}
 
 	got, _ = resolveChatModelOptions(nil, llm.AdapterAnthropicMessages, controlsPolicy(map[string]any{"verbosity": "long"}))
@@ -59,15 +59,15 @@ func TestResolveChatModelOptionsAppliesControls(t *testing.T) {
 		t.Fatalf("expected protocol specific patch, got %#v", got)
 	}
 
-	// 无效的控件取值不生成请求参数。
+	// 无效的控件取值回退到已配置的默认值。
 	got, level = resolveChatModelOptions(nil, llm.AdapterAnthropicMessages, controlsPolicy(map[string]any{
 		"verbosity":   "huge",
 		"temperature": 5.0,
 		"reasoning":   "turbo",
 		"unknown":     "x",
 	}))
-	if got != nil || level != "" {
-		t.Fatalf("expected invalid selections to be ignored, got %#v (%q)", got, level)
+	if got["max_tokens"] != float64(64000) || got["temperature"] != nil || level != "high" {
+		t.Fatalf("expected defaults after invalid selections, got %#v (%q)", got, level)
 	}
 }
 
@@ -103,10 +103,7 @@ func TestConfiguredReasoningEffortControls(t *testing.T) {
 				got, level := resolveChatModelOptions(nil, tc.protocol, policy)
 				want := "high"
 				if locked {
-					if got != nil || level != "" {
-						t.Fatalf("expected no parameters for a locked control, got %#v (%q)", got, level)
-					}
-					continue
+					want = "low"
 				}
 				if value, _ := readModelOptionPath(got, splitModelOptionPath(tc.path)); value != want || level != want {
 					t.Fatalf("expected %s=%s, got %#v (%s)", tc.path, want, got, level)
