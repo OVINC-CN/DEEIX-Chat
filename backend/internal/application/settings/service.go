@@ -2,14 +2,12 @@ package settings
 
 import (
 	"context"
-	"encoding/json"
 	"strconv"
 	"strings"
 
 	appaudit "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/audit"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/extraction"
 	domainsettings "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/settings"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/config"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/pkg/secretbox"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/repository"
 )
@@ -89,7 +87,7 @@ func (s *Service) Seed(ctx context.Context) error {
 	if err := s.migrateDefaultAllowedMIMETypes(ctx); err != nil {
 		return err
 	}
-	return s.migrateDefaultModelOptionAllowedPaths(ctx)
+	return nil
 }
 
 // ListAll 查询全部配置，按 namespace 分组。
@@ -165,136 +163,6 @@ func (s *Service) resetToRegistryDefault(ctx context.Context, namespace string, 
 		return err
 	}
 	return s.repo.Upsert(ctx, updates)
-}
-
-func (s *Service) migrateDefaultModelOptionAllowedPaths(ctx context.Context) error {
-	items, err := s.repo.ListByNamespace(ctx, "chat")
-	if err != nil {
-		return err
-	}
-	for _, item := range items {
-		if item.Key != "model_option_allowed_paths" || !isLegacyDefaultModelOptionAllowedPaths(item.Value) {
-			continue
-		}
-		return s.resetToRegistryDefault(ctx, "chat", "model_option_allowed_paths")
-	}
-	return nil
-}
-
-func isLegacyDefaultModelOptionAllowedPaths(value string) bool {
-	current := map[string][]string{}
-	if err := json.Unmarshal([]byte(strings.TrimSpace(value)), &current); err != nil {
-		return false
-	}
-	latestDefault := map[string][]string{}
-	if err := json.Unmarshal([]byte(config.DefaultModelOptionAllowedPathsJSON()), &latestDefault); err != nil {
-		return false
-	}
-	previousGenerateContentDefault := cloneStringSliceMap(latestDefault)
-	previousGenerateContentDefault["gemini_generate_content"] = removeStringValue(
-		removeStringValue(
-			previousGenerateContentDefault["gemini_generate_content"],
-			"generationConfig.thinkingConfig.includeThoughts",
-		),
-		"generationConfig.thinkingConfig.thinkingLevel",
-	)
-	previousInteractionsDefault := cloneStringSliceMap(latestDefault)
-	previousInteractionsDefault["gemini_interactions"] = removeStringValue(
-		previousInteractionsDefault["gemini_interactions"],
-		"generation_config.thinking_summaries",
-	)
-	previousCombinedDefault := cloneStringSliceMap(previousGenerateContentDefault)
-	previousCombinedDefault["gemini_interactions"] = removeStringValue(
-		previousCombinedDefault["gemini_interactions"],
-		"generation_config.thinking_summaries",
-	)
-	legacyInteractionsDefault := cloneStringSliceMap(latestDefault)
-	legacyInteractionsDefault["gemini_interactions"] = append(
-		removeStringValue(legacyInteractionsDefault["gemini_interactions"], "response_format.schema"),
-		"responseFormat.type",
-		"responseFormat.aspectRatio",
-		"responseFormat.imageSize",
-		"responseFormat.mimeType",
-		"generationConfig.videoConfig.task",
-	)
-	legacyInteractionsWithoutSummaries := cloneStringSliceMap(legacyInteractionsDefault)
-	legacyInteractionsWithoutSummaries["gemini_interactions"] = removeStringValue(
-		legacyInteractionsWithoutSummaries["gemini_interactions"],
-		"generation_config.thinking_summaries",
-	)
-	legacyCombinedDefault := cloneStringSliceMap(legacyInteractionsWithoutSummaries)
-	legacyCombinedDefault["gemini_generate_content"] = previousGenerateContentDefault["gemini_generate_content"]
-	previousWithoutXAIVideoExtensions := cloneStringSliceMap(latestDefault)
-	delete(previousWithoutXAIVideoExtensions, "xai_video_extensions")
-	previousDefaults := []map[string][]string{
-		previousWithoutXAIVideoExtensions,
-		previousGenerateContentDefault,
-		previousInteractionsDefault,
-		previousCombinedDefault,
-		legacyInteractionsDefault,
-		legacyInteractionsWithoutSummaries,
-		legacyCombinedDefault,
-	}
-	for _, previousDefault := range previousDefaults {
-		if sameStringSliceMap(current, previousDefault) {
-			return true
-		}
-	}
-	olderDefaults := append([]map[string][]string{cloneStringSliceMap(latestDefault)}, previousDefaults...)
-	for _, olderDefault := range olderDefaults {
-		delete(olderDefault, "xai_video")
-		if sameStringSliceMap(current, olderDefault) {
-			return true
-		}
-		olderDefault["xai_responses"] = []string{"reasoning.effort"}
-		if sameStringSliceMap(current, olderDefault) {
-			return true
-		}
-	}
-	return false
-}
-
-func cloneStringSliceMap(value map[string][]string) map[string][]string {
-	result := make(map[string][]string, len(value))
-	for key, items := range value {
-		result[key] = append([]string(nil), items...)
-	}
-	return result
-}
-
-func removeStringValue(values []string, target string) []string {
-	result := make([]string, 0, len(values))
-	for _, value := range values {
-		if value != target {
-			result = append(result, value)
-		}
-	}
-	return result
-}
-
-func sameStringSliceMap(left map[string][]string, right map[string][]string) bool {
-	if len(left) != len(right) {
-		return false
-	}
-	for key, leftValues := range left {
-		rightValues, ok := right[key]
-		if !ok || len(leftValues) != len(rightValues) {
-			return false
-		}
-		values := make(map[string]int, len(leftValues))
-		for _, value := range leftValues {
-			values[value]++
-		}
-		for _, value := range rightValues {
-			values[value]--
-		}
-		for _, count := range values {
-			if count != 0 {
-				return false
-			}
-		}
-	}
-	return true
 }
 
 func sameCSVSet(left string, right string) bool {

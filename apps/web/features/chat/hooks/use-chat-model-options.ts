@@ -304,7 +304,7 @@ function resolveVideoExtensionConfig(raw: string, protocols: string[]): ChatMode
   const defaultOptions = isRecord(task?.defaultOptions)
     ? sanitizeConversationOptions(task.defaultOptions)
     : { duration: 6 };
-  const rawControls = Array.isArray(task?.optionControls) ? task.optionControls : [{ path: "duration", type: "select", label: "Duration", description: "2–10 seconds", options: ["2", "3", "4", "5", "6", "7", "8", "9", "10"] }];
+  const rawControls = Array.isArray(task?.optionControls) ? task.optionControls : [{ path: "duration", type: "number", label: "Duration" }];
   const controls = rawControls.flatMap((source: unknown): ModelOptionControl[] => {
     if (!isRecord(source)) return [];
     const path = normalizeOptionControlPath(source.path);

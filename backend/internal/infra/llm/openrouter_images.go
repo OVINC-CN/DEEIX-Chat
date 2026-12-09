@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"regexp"
 	"strings"
 
 	portllm "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/ports/llm"
@@ -13,9 +12,6 @@ import (
 
 // openRouterImageMaxInputReferences 是 OpenRouter Image API 文档给出的 input_references 上限。
 const openRouterImageMaxInputReferences = 16
-
-// openRouterImageSizePattern 匹配 size 的显式像素写法（如 2048x2048）。
-var openRouterImageSizePattern = regexp.MustCompile(`^[0-9]{2,5}x[0-9]{2,5}$`)
 
 // openRouterImagesAdapter 实现 OpenRouter 统一图片端点（POST /v1/images）。
 // 文生图与参考图编辑共用同一端点：编辑输入以 input_references 传入，因此该协议同时
@@ -89,7 +85,7 @@ func (c *Client) generateOpenRouterImage(
 	return c.postOpenAIImageJSON(ctx, route, requestURL, payload, debugBody, outputFormat)
 }
 
-// buildOpenRouterImageRequestBody 只允许 OpenRouter Image API 文档列出的字段进入上游。
+// buildOpenRouterImageRequestBody 组装已通过站点策略的 OpenRouter 图片选项。
 // 消息中的图片输入转换为 input_references；返回的 debugBody 用引用数量替代图片字节，避免快照泄漏原图。
 // Image API 没有掩码输入，与 xAI / Gemini 图片协议一致，input.ImageEditMask 不会被发送。
 func buildOpenRouterImageRequestBody(model string, input portllm.GenerateInput, stream bool) (map[string]any, []byte, error) {
@@ -113,7 +109,7 @@ func buildOpenRouterImageRequestBody(model string, input portllm.GenerateInput, 
 		}
 		payload["input_references"] = inputReferences
 	}
-	applyOpenRouterImageParams(payload, input.Options)
+	copyProviderOptions(payload, input.Options, "model", "prompt", "input_references", "stream")
 	if stream {
 		payload["stream"] = true
 	}
@@ -149,188 +145,3 @@ func openRouterImageReferencePayload(image portllm.ContentPart) map[string]any {
 
 // applyOpenRouterImageParams 从 options 中提取 OpenRouter Image API 的官方参数，
 // 枚举值按文档规范化，越界或未知取值直接丢弃而不是透传给上游。
-func applyOpenRouterImageParams(payload map[string]any, options map[string]any) {
-	if value, ok := portllm.IntegerOption(options, "n"); ok && value >= 1 && value <= 10 {
-		payload["n"] = value
-	}
-	if value := normalizeOpenRouterImageAspectRatio(modelParamString(options, "aspect_ratio")); value != "" {
-		payload["aspect_ratio"] = value
-	}
-	if value := normalizeOpenRouterImageResolution(modelParamString(options, "resolution")); value != "" {
-		payload["resolution"] = value
-	}
-	if value := normalizeOpenRouterImageSize(modelParamString(options, "size")); value != "" {
-		payload["size"] = value
-	}
-	if value := strings.ToLower(modelParamString(options, "quality")); isOpenRouterImageQuality(value) {
-		payload["quality"] = value
-	}
-	if value := normalizeOpenRouterImageOutputFormat(modelParamString(options, "output_format")); value != "" {
-		payload["output_format"] = value
-	}
-	if value := strings.ToLower(modelParamString(options, "background")); isOpenRouterImageBackground(value) {
-		payload["background"] = value
-	}
-	if value, ok := portllm.IntegerOption(options, "output_compression"); ok && value >= 0 && value <= 100 {
-		payload["output_compression"] = value
-	}
-	if value, ok := portllm.IntegerOption(options, "seed"); ok {
-		payload["seed"] = value
-	}
-	if value := modelParamString(options, "user"); value != "" {
-		payload["user"] = value
-	}
-	if provider := openRouterImageProviderPreferences(options); len(provider) > 0 {
-		payload["provider"] = provider
-	}
-}
-
-func normalizeOpenRouterImageAspectRatio(value string) string {
-	value = strings.ToLower(strings.TrimSpace(value))
-	switch value {
-	case "1:1", "1:2", "1:4", "1:8", "2:1", "2:3", "3:2", "3:4", "4:1", "4:3", "4:5", "5:4", "8:1",
-		"9:16", "16:9", "9:19.5", "19.5:9", "9:20", "20:9", "9:21", "21:9", "auto":
-		return value
-	default:
-		return ""
-	}
-}
-
-func normalizeOpenRouterImageResolution(value string) string {
-	switch strings.ToUpper(strings.TrimSpace(value)) {
-	case "512":
-		return "512"
-	case "1K":
-		return "1K"
-	case "2K":
-		return "2K"
-	case "4K":
-		return "4K"
-	default:
-		return ""
-	}
-}
-
-// normalizeOpenRouterImageSize 接受分辨率档位或显式像素（如 2048x2048）。
-func normalizeOpenRouterImageSize(value string) string {
-	trimmed := strings.TrimSpace(value)
-	if trimmed == "" {
-		return ""
-	}
-	if tier := normalizeOpenRouterImageResolution(trimmed); tier != "" {
-		return tier
-	}
-	lowered := strings.ToLower(trimmed)
-	if openRouterImageSizePattern.MatchString(lowered) {
-		return lowered
-	}
-	return ""
-}
-
-func isOpenRouterImageQuality(value string) bool {
-	switch value {
-	case "auto", "low", "medium", "high", "xhigh", "max":
-		return true
-	default:
-		return false
-	}
-}
-
-// normalizeOpenRouterImageOutputFormat 只放行媒体落库链路能持久化的栅格格式；
-// 文档中的 svg（矢量化模型）无法通过 detectGeneratedImageMIME 校验，请求时直接丢弃以免生成后入库失败。
-func normalizeOpenRouterImageOutputFormat(value string) string {
-	switch strings.ToLower(strings.TrimSpace(value)) {
-	case "png":
-		return "png"
-	case "jpeg", "jpg":
-		return "jpeg"
-	case "webp":
-		return "webp"
-	default:
-		return ""
-	}
-}
-
-func isOpenRouterImageBackground(value string) bool {
-	switch value {
-	case "auto", "transparent", "opaque":
-		return true
-	default:
-		return false
-	}
-}
-
-// isOpenRouterProviderSortStrategy 对应 OpenAPI ProviderSort 枚举。
-func isOpenRouterProviderSortStrategy(value string) bool {
-	switch value {
-	case "price", "throughput", "latency", "exacto":
-		return true
-	default:
-		return false
-	}
-}
-
-// openRouterImageProviderSort 同时接受文档中的两种写法：策略字符串（ProviderSort）或 {by, partition} 对象（ProviderSortConfig）。
-func openRouterImageProviderSort(raw any) any {
-	switch value := raw.(type) {
-	case string:
-		strategy := strings.ToLower(strings.TrimSpace(value))
-		if isOpenRouterProviderSortStrategy(strategy) {
-			return strategy
-		}
-		return nil
-	case map[string]any:
-		config := make(map[string]any, 2)
-		if by := strings.ToLower(strings.TrimSpace(getString(value["by"]))); isOpenRouterProviderSortStrategy(by) {
-			config["by"] = by
-		}
-		if partition := strings.ToLower(strings.TrimSpace(getString(value["partition"]))); partition == "model" || partition == "none" {
-			config["partition"] = partition
-		}
-		if len(config) == 0 {
-			return nil
-		}
-		return config
-	default:
-		return nil
-	}
-}
-
-// openRouterImageProviderPreferences 只保留 Image API 文档支持的 provider 路由字段。
-func openRouterImageProviderPreferences(options map[string]any) map[string]any {
-	source := asMap(options["provider"])
-	if len(source) == 0 {
-		return nil
-	}
-	provider := make(map[string]any, len(source))
-	for _, key := range []string{"only", "order", "ignore"} {
-		if values := stringSliceOption(source[key]); len(values) > 0 {
-			provider[key] = values
-		}
-	}
-	if sort := openRouterImageProviderSort(source["sort"]); sort != nil {
-		provider["sort"] = sort
-	}
-	if allowFallbacks, ok := source["allow_fallbacks"].(bool); ok {
-		provider["allow_fallbacks"] = allowFallbacks
-	}
-	if passthrough := asMap(source["options"]); len(passthrough) > 0 {
-		provider["options"] = passthrough
-	}
-	return provider
-}
-
-// stringSliceOption 把 options 中的字符串数组规范化为去空白、去空项的切片。
-func stringSliceOption(value any) []string {
-	items, ok := value.([]any)
-	if !ok {
-		return nil
-	}
-	result := make([]string, 0, len(items))
-	for _, item := range items {
-		if text := strings.TrimSpace(getString(item)); text != "" {
-			result = append(result, text)
-		}
-	}
-	return result
-}

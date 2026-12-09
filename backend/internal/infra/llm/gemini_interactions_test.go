@@ -60,8 +60,8 @@ func TestBuildGeminiInteractionRequestBody(t *testing.T) {
 	if !ok || responseFormat["type"] != "video" {
 		t.Fatalf("expected video response format, got %#v", payload["response_format"])
 	}
-	if responseFormat["delivery"] != "uri" {
-		t.Fatalf("expected video delivery to use URI downloads, got %#v", payload["response_format"])
+	if responseFormat["delivery"] != "b64_json" {
+		t.Fatalf("expected explicit video delivery, got %#v", payload["response_format"])
 	}
 	if responseFormat["aspect_ratio"] != "16:9" {
 		t.Fatalf("expected response_format aspect ratio, got %#v", payload["response_format"])
@@ -330,7 +330,7 @@ func TestBuildGeminiInteractionRequestBodyAcceptsTypedResponseFormatList(t *test
 	}
 }
 
-func TestBuildGeminiInteractionRequestBodyNormalizesVideoOptions(t *testing.T) {
+func TestBuildGeminiInteractionRequestBodyPreservesVideoOptions(t *testing.T) {
 	payload, err := buildGeminiInteractionRequestBody(portllm.RouteConfig{
 		Endpoint:      portllm.EndpointInteractions,
 		UpstreamModel: "gemini-omni-flash-preview",
@@ -347,8 +347,8 @@ func TestBuildGeminiInteractionRequestBodyNormalizesVideoOptions(t *testing.T) {
 		t.Fatalf("build Gemini interaction video body: %v", err)
 	}
 	responseFormat := asMap(payload["response_format"])
-	if _, ok := responseFormat["aspect_ratio"]; ok {
-		t.Fatalf("unsupported video aspect ratio should be dropped, got %#v", responseFormat)
+	if responseFormat["aspect_ratio"] != "1:1" {
+		t.Fatalf("explicit video aspect ratio should be forwarded, got %#v", responseFormat)
 	}
 	videoConfig := asMap(asMap(payload["generation_config"])["video_config"])
 	if videoConfig["task"] != "edit" {

@@ -386,11 +386,14 @@ func buildOpenAIImageGenerationRequestBody(model string, input portllm.GenerateI
 		"model":  strings.TrimSpace(model),
 		"prompt": prompt,
 	}
-	applyOpenAIImageGenerationParams(payload, strings.TrimSpace(model), input.Options)
+	copyProviderOptions(payload, input.Options, "model", "prompt", "stream")
+	if _, explicit := payload["response_format"]; !explicit && openAIImageGenerationModelSupportsResponseFormat(model) {
+		payload["response_format"] = "b64_json"
+	}
 	return payload, nil
 }
 
-// buildOpenAIImageGenerationStreamRequestBody 只在流式 adapter 内写入 stream / partial_images。
+// buildOpenAIImageGenerationStreamRequestBody sets the stream flag for the streaming endpoint.
 func buildOpenAIImageGenerationStreamRequestBody(model string, input portllm.GenerateInput) (map[string]any, error) {
 	payload, err := buildOpenAIImageGenerationRequestBody(model, input)
 	if err != nil {
@@ -400,7 +403,6 @@ func buildOpenAIImageGenerationStreamRequestBody(model string, input portllm.Gen
 		return nil, fmt.Errorf("%w: %s", portllm.ErrUnsupportedStream, portllm.AdapterOpenAIImageGenerations)
 	}
 	payload["stream"] = true
-	applyOpenAIImageGenerationStreamParams(payload, input.Options)
 	return payload, nil
 }
 
@@ -422,10 +424,29 @@ func buildOpenAIImageEditMultipartRequest(model string, input portllm.GenerateIn
 		"model":  strings.TrimSpace(model),
 		"prompt": prompt,
 	}
-	applyOpenAIImageEditParams(formFields, strings.TrimSpace(model), input.Options)
+	for key, value := range input.Options {
+		switch key {
+		case "model", "prompt", "stream", "image", "image[]", "mask":
+			continue
+		}
+		if value == nil {
+			continue
+		}
+		if text, ok := value.(string); ok {
+			formFields[key] = text
+			continue
+		}
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			return nil, "", nil, fmt.Errorf("encode image edit option %q: %w", key, err)
+		}
+		formFields[key] = string(encoded)
+	}
+	if _, explicit := formFields["response_format"]; !explicit && openAIImageGenerationModelSupportsResponseFormat(model) {
+		formFields["response_format"] = "b64_json"
+	}
 	if stream {
 		formFields["stream"] = "true"
-		applyOpenAIImageEditStreamParams(formFields, input.Options)
 	}
 
 	var body bytes.Buffer
@@ -462,40 +483,6 @@ func buildOpenAIImageEditMultipartRequest(model string, input portllm.GenerateIn
 	}
 	debugBody := buildOpenAIImageEditDebugBody(formFields, len(images), input.ImageEditMask != nil && len(input.ImageEditMask.Data) > 0)
 	return body.Bytes(), writer.FormDataContentType(), debugBody, nil
-}
-
-func applyOpenAIImageEditParams(fields map[string]string, model string, options map[string]any) {
-	if openAIImageGenerationModelSupportsResponseFormat(model) {
-		fields["response_format"] = defaultImageResponseFormat(options)
-	}
-	for _, key := range []string{"quality", "size", "user"} {
-		if value := modelParamString(options, key); value != "" {
-			fields[key] = value
-		}
-	}
-	if value := modelParamInt(options, "n"); value > 0 {
-		fields["n"] = fmt.Sprintf("%d", value)
-	}
-	if openAIImageEditModelSupportsGPTImageParams(model) {
-		for _, key := range []string{"background", "input_fidelity", "output_format"} {
-			if value := modelParamString(options, key); value != "" {
-				fields[key] = value
-			}
-		}
-		if value := modelParamInt(options, "output_compression"); value > 0 {
-			fields["output_compression"] = fmt.Sprintf("%d", value)
-		}
-	}
-}
-
-func applyOpenAIImageEditStreamParams(fields map[string]string, options map[string]any) {
-	value, ok := modelParamIntValue(options, "partial_images")
-	if !ok {
-		return
-	}
-	if value > 0 {
-		fields["partial_images"] = fmt.Sprintf("%d", value)
-	}
 }
 
 func writeOpenAIMultipartFile(writer *multipart.Writer, fieldName string, fileName string, mimeType string, data []byte) error {
@@ -536,62 +523,6 @@ func escapeMultipartQuote(value string) string {
 }
 
 // applyOpenAIImageGenerationParams 从 options 中提取官方 Images API 参数。
-func applyOpenAIImageGenerationParams(payload map[string]any, model string, options map[string]any) {
-	if openAIImageGenerationModelSupportsResponseFormat(model) {
-		payload["response_format"] = defaultImageResponseFormat(options)
-	}
-	for _, key := range []string{"quality", "size", "user"} {
-		if value := modelParamString(options, key); value != "" {
-			payload[key] = value
-		}
-	}
-	if value := modelParamInt(options, "n"); value > 0 {
-		payload["n"] = value
-	}
-	if openAIImageGenerationModelSupportsGPTImageParams(model) {
-		for _, key := range []string{"background", "output_format"} {
-			if value := modelParamString(options, key); value != "" {
-				payload[key] = value
-			}
-		}
-		if value := modelParamInt(options, "output_compression"); value > 0 {
-			payload["output_compression"] = value
-		}
-	}
-	if openAIImageGenerationModelSupportsStyle(model) {
-		if value := modelParamString(options, "style"); value != "" {
-			payload["style"] = value
-		}
-	}
-}
-
-func defaultImageResponseFormat(options map[string]any) string {
-	if value := modelParamString(options, "response_format"); value != "" {
-		return value
-	}
-	return "b64_json"
-}
-
-// applyOpenAIImageGenerationStreamParams 只处理流式图片端点支持的增量参数。
-func applyOpenAIImageGenerationStreamParams(payload map[string]any, options map[string]any) {
-	value, ok := modelParamIntValue(options, "partial_images")
-	if !ok {
-		return
-	}
-	if value > 0 {
-		payload["partial_images"] = value
-	}
-}
-
-func openAIImageGenerationModelSupportsGPTImageParams(model string) bool {
-	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(model)), "gpt-image-")
-}
-
-func openAIImageEditModelSupportsGPTImageParams(model string) bool {
-	normalized := strings.ToLower(strings.TrimSpace(model))
-	return strings.HasPrefix(normalized, "gpt-image-") || normalized == "chatgpt-image-latest"
-}
-
 func openAIImageGenerationModelSupportsResponseFormat(model string) bool {
 	switch strings.ToLower(strings.TrimSpace(model)) {
 	case "dall-e-2", "dall-e-3":
@@ -601,11 +532,6 @@ func openAIImageGenerationModelSupportsResponseFormat(model string) bool {
 	}
 }
 
-func openAIImageGenerationModelSupportsStyle(model string) bool {
-	return strings.EqualFold(strings.TrimSpace(model), "dall-e-3")
-}
-
-// buildOpenAIImageGenerationPrompt 使用最后一条用户文本作为图片提示词。
 func buildOpenAIImageGenerationPrompt(messages []portllm.Message) string {
 	for index := len(messages) - 1; index >= 0; index-- {
 		msg := messages[index]

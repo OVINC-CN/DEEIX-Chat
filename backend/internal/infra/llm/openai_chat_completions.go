@@ -86,7 +86,7 @@ func buildChatCompletionsRequestBody(
 	applyOpenAIPromptCacheRequestFields(payload, promptCache)
 	appendToolDeclarations(payload, providerTools, buildOpenAITools(toolDefinitions, true))
 	applyProviderOptions(payload, input.Options,
-		"contents", "input", "instructions", "messages", "model", "prompt", "prompt_cache_key", "prompt_cache_options", "prompt_cache_retention", "response_format", "stream", "stream_options", "system", "systemInstruction", "tools",
+		"contents", "input", "instructions", "max_output_tokens", "messages", "model", "prompt", "prompt_cache_key", "prompt_cache_options", "prompt_cache_retention", "response_format", "stream", "stream_options", "system", "systemInstruction", "tools",
 	)
 	return payload
 }

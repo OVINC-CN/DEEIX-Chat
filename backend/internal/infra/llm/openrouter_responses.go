@@ -60,12 +60,14 @@ func buildOpenRouterResponsesRequestBody(
 	}
 	if maxTokens := modelParamInt(input.Options, "max_output_tokens"); maxTokens > 0 {
 		payload["max_output_tokens"] = maxTokens
+	} else if maxTokens := modelParamInt(input.Options, "max_completion_tokens"); maxTokens > 0 {
+		payload["max_output_tokens"] = maxTokens
 	}
 	applyOpenAICompatibleSamplingParams(payload, input.Options, false)
 	applyOpenAIResponsesReasoningParams(payload, input.Options)
-	applyOpenAIResponsesTextParams(payload, input.Options, false)
+	applyOpenAIResponsesTextParams(payload, input.Options)
 	appendToolDeclarations(payload, providerTools, buildOpenAITools(toolDefinitions, false))
-	if streamOptions := responsesStreamOptions(providerStreamOptions); stream && len(streamOptions) > 0 {
+	if streamOptions := providerStreamOptions; stream && len(streamOptions) > 0 {
 		payload["stream_options"] = streamOptions
 	}
 	applyProviderOptions(payload, input.Options, responsesProtectedProviderOptionKeys(portllm.AdapterOpenRouterResponses, false)...)

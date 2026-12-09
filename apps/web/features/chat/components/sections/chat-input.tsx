@@ -329,22 +329,13 @@ function ChatInputComponent({
   const mediaPlaceholder = (blockedNotice ? "" : blockedDescription)
     || (isMediaMode ? tComposer(`mediaMode.placeholders.${submitTask}`) : "");
   const taskOptionConfig = submitTask === "video_extension" ? selectedModel?.videoExtension : null;
-  const modelConfigOptions = React.useMemo(() => {
-    if (!taskOptionConfig) {
-      return options;
-    }
-    const duration = Number(options.duration);
-    return {
-      ...options,
-      duration: Number.isInteger(duration) && duration >= 2 && duration <= 10 ? duration : 6,
-    };
-  }, [options, taskOptionConfig]);
+  const modelConfigOptions = options;
   const modelOptionPolicyDisabled = modelOptionPolicy?.mode?.trim() === "disabled";
   // Chat parameters: users pick values on the administrator's model controls; only administrators
   // get the advanced JSON dialog. Media task parameters are plain request options, open to everyone.
   const authSession = useOptionalAuthSession();
   const viewerIsAdmin = authSession?.user?.role === "admin" || authSession?.user?.role === "superadmin";
-  const showAdvancedOptions = isMediaMode ? !modelOptionPolicyDisabled : viewerIsAdmin;
+  const showAdvancedOptions = !modelOptionPolicyDisabled && (isMediaMode || viewerIsAdmin);
   // Parameter dialog (raw JSON), opened from the bottom of the controls popover.
   const advancedOptionsKey = showAdvancedOptions && selectedModel
     ? JSON.stringify([selectedModelName, submitTask])

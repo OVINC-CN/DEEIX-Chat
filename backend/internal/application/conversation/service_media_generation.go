@@ -650,14 +650,24 @@ func withGeminiInteractionResponseType(options map[string]any, responseType stri
 	for key, value := range options {
 		next[key] = value
 	}
-	format := map[string]any{}
-	if raw, ok := next["response_format"].(map[string]any); ok {
-		for key, value := range raw {
-			format[key] = value
+	switch supplied := next["response_format"].(type) {
+	case []any:
+		for _, item := range supplied {
+			if format, ok := item.(map[string]any); ok && modelOptionStringValue(format["type"]) == responseType {
+				return next
+			}
 		}
+		items := append([]any(nil), supplied...)
+		next["response_format"] = append(items, map[string]any{"type": responseType})
+	case map[string]any:
+		format := cloneModelOptionMap(supplied)
+		if _, explicit := format["type"]; !explicit {
+			format["type"] = responseType
+		}
+		next["response_format"] = format
+	default:
+		next["response_format"] = map[string]any{"type": responseType}
 	}
-	format["type"] = strings.TrimSpace(responseType)
-	next["response_format"] = format
 	return next
 }
 

@@ -44,14 +44,14 @@ func TestFilterModelOptionsAllowlistUsesDefaultAndProtocolPaths(t *testing.T) {
 		},
 	}, llm.AdapterOpenAIResponses, modelOptionPolicyConfig{
 		Mode:             modelOptionPolicyAllowlist,
-		AllowedPathsJSON: config.DefaultModelOptionAllowedPathsJSON(),
+		AllowedPathsJSON: `{"default":["temperature","model"],"openai_responses":["service_tier","reasoning.effort","reasoning.summary","text.verbosity"]}`,
 		DeniedPathsJSON:  `{"default":["reasoning.effort"]}`,
 	})
 
 	if filtered["temperature"] != 0.7 {
 		t.Fatalf("expected temperature to pass, got %#v", filtered)
 	}
-	if filtered["service_tier"] != "priority" {
+	if filtered["service_tier"] != "PRIORITY" {
 		t.Fatalf("expected service_tier to pass, got %#v", filtered)
 	}
 	if _, ok := filtered["model"]; ok {
@@ -85,9 +85,8 @@ func TestFilterModelOptionsAllowsGeminiInteractionResponseFormatArray(t *testing
 			map[string]any{"type": "image", "image_size": "1K", "delivery": "b64_json"},
 		},
 	}, llm.AdapterGeminiInteractions, modelOptionPolicyConfig{
-		Mode:             modelOptionPolicyAllowlist,
-		AllowedPathsJSON: config.DefaultModelOptionAllowedPathsJSON(),
-		DeniedPathsJSON:  config.DefaultModelOptionDeniedPathsJSON(),
+		Mode:            modelOptionPolicyDenylist,
+		DeniedPathsJSON: `{"gemini_interactions":["response_format.delivery"]}`,
 	})
 
 	formats, ok := filtered["response_format"].([]any)
@@ -104,7 +103,7 @@ func TestFilterModelOptionsAllowsGeminiInteractionResponseFormatArray(t *testing
 		t.Fatalf("expected whitelisted image_size to pass, got %#v", imageFormat)
 	}
 	if _, ok := imageFormat["delivery"]; ok {
-		t.Fatalf("expected non-whitelisted delivery to be filtered, got %#v", imageFormat)
+		t.Fatalf("expected denied delivery to be filtered, got %#v", imageFormat)
 	}
 }
 
@@ -114,9 +113,8 @@ func TestFilterModelOptionsAppliesCapabilityDefaultOptions(t *testing.T) {
 			"effort": "high",
 		},
 	}, llm.AdapterOpenAIResponses, modelOptionPolicyConfig{
-		Mode:             modelOptionPolicyAllowlist,
-		AllowedPathsJSON: config.DefaultModelOptionAllowedPathsJSON(),
-		DeniedPathsJSON:  config.DefaultModelOptionDeniedPathsJSON(),
+		Mode:            modelOptionPolicyDenylist,
+		DeniedPathsJSON: config.DefaultModelOptionDeniedPathsJSON(),
 		ModelCapabilitiesJSON: `{
 			"defaultOptions": {
 				"reasoning": {"effort": "medium", "summary": "auto"},
@@ -148,9 +146,8 @@ func TestFilterModelOptionsAppliesLockedCapabilityDefaultOptions(t *testing.T) {
 			"verbosity": "high",
 		},
 	}, llm.AdapterOpenAIResponses, modelOptionPolicyConfig{
-		Mode:             modelOptionPolicyAllowlist,
-		AllowedPathsJSON: config.DefaultModelOptionAllowedPathsJSON(),
-		DeniedPathsJSON:  config.DefaultModelOptionDeniedPathsJSON(),
+		Mode:            modelOptionPolicyDenylist,
+		DeniedPathsJSON: config.DefaultModelOptionDeniedPathsJSON(),
 		ModelCapabilitiesJSON: `{
 			"defaultOptions": {
 				"reasoning": {"effort": "low"},
@@ -176,8 +173,7 @@ func TestFilterModelOptionsAppliesLockedCapabilityDefaultOptions(t *testing.T) {
 
 func TestFilterModelOptionsOnlyInjectsDefaultToolsFromDefaultOptions(t *testing.T) {
 	allowedOnly := filterModelOptions(nil, llm.AdapterOpenAIResponses, modelOptionPolicyConfig{
-		Mode:                  modelOptionPolicyAllowlist,
-		AllowedPathsJSON:      config.DefaultModelOptionAllowedPathsJSON(),
+		Mode:                  modelOptionPolicyDenylist,
 		DeniedPathsJSON:       config.DefaultModelOptionDeniedPathsJSON(),
 		ModelCapabilitiesJSON: `{"nativeToolKeys":["openai.web_search_preview"]}`,
 	})
@@ -186,9 +182,8 @@ func TestFilterModelOptionsOnlyInjectsDefaultToolsFromDefaultOptions(t *testing.
 	}
 
 	withDefault := filterModelOptions(nil, llm.AdapterOpenAIResponses, modelOptionPolicyConfig{
-		Mode:             modelOptionPolicyAllowlist,
-		AllowedPathsJSON: config.DefaultModelOptionAllowedPathsJSON(),
-		DeniedPathsJSON:  config.DefaultModelOptionDeniedPathsJSON(),
+		Mode:            modelOptionPolicyDenylist,
+		DeniedPathsJSON: config.DefaultModelOptionDeniedPathsJSON(),
 		ModelCapabilitiesJSON: `{
 			"defaultOptions": {
 				"tools": [{"type": "web_search_preview", "search_context_size": "low"}]
@@ -210,9 +205,8 @@ func TestFilterModelOptionsInjectsLockedDefaultToolsThroughCapabilities(t *testi
 			map[string]any{"type": "web_search_preview", "search_context_size": "high"},
 		},
 	}, llm.AdapterOpenAIResponses, modelOptionPolicyConfig{
-		Mode:             modelOptionPolicyAllowlist,
-		AllowedPathsJSON: config.DefaultModelOptionAllowedPathsJSON(),
-		DeniedPathsJSON:  config.DefaultModelOptionDeniedPathsJSON(),
+		Mode:            modelOptionPolicyDenylist,
+		DeniedPathsJSON: config.DefaultModelOptionDeniedPathsJSON(),
 		ModelCapabilitiesJSON: `{
 			"defaultOptions": {
 				"tools": [{"type": "web_search_preview", "search_context_size": "low"}]
@@ -230,20 +224,19 @@ func TestFilterModelOptionsInjectsLockedDefaultToolsThroughCapabilities(t *testi
 	}
 }
 
-func TestFilterModelOptionsRejectsUnsupportedOpenAIServiceTier(t *testing.T) {
+func TestFilterModelOptionsPreservesServiceTierValues(t *testing.T) {
 	for _, serviceTier := range []string{"auto", "scale", "unknown"} {
 		t.Run(serviceTier, func(t *testing.T) {
 			filtered := filterModelOptions(map[string]any{
 				"temperature":  0.7,
 				"service_tier": serviceTier,
 			}, llm.AdapterOpenAIResponses, modelOptionPolicyConfig{
-				Mode:             modelOptionPolicyAllowlist,
-				AllowedPathsJSON: config.DefaultModelOptionAllowedPathsJSON(),
-				DeniedPathsJSON:  config.DefaultModelOptionDeniedPathsJSON(),
+				Mode:            modelOptionPolicyDenylist,
+				DeniedPathsJSON: config.DefaultModelOptionDeniedPathsJSON(),
 			})
 
-			if _, ok := filtered["service_tier"]; ok {
-				t.Fatalf("expected unsupported service_tier to be removed, got %#v", filtered)
+			if filtered["service_tier"] != serviceTier {
+				t.Fatalf("expected service_tier to pass, got %#v", filtered)
 			}
 			if filtered["temperature"] != 0.7 {
 				t.Fatalf("expected other allowed options to remain, got %#v", filtered)
@@ -275,13 +268,13 @@ func TestFilterModelOptionsRejectsUserOpenAIPromptCacheFields(t *testing.T) {
 	}
 }
 
-func TestFilterModelOptionsKeepsOpenRouterChatServiceTierOutOfDefaultAllowlist(t *testing.T) {
+func TestFilterModelOptionsAppliesOpenRouterChatConfiguredAllowlist(t *testing.T) {
 	filtered := filterModelOptions(map[string]any{
 		"service_tier":     "priority",
 		"reasoning_effort": "high",
 	}, llm.AdapterOpenRouterChat, modelOptionPolicyConfig{
 		Mode:             modelOptionPolicyAllowlist,
-		AllowedPathsJSON: config.DefaultModelOptionAllowedPathsJSON(),
+		AllowedPathsJSON: `{"openrouter_chat_completions":["reasoning_effort"]}`,
 		DeniedPathsJSON:  config.DefaultModelOptionDeniedPathsJSON(),
 	})
 
@@ -303,7 +296,7 @@ func TestFilterModelOptionsDenylistAllowsUnlistedAndRemovesDenied(t *testing.T) 
 		},
 	}, llm.AdapterXAIResponses, modelOptionPolicyConfig{
 		Mode:             modelOptionPolicyDenylist,
-		AllowedPathsJSON: config.DefaultModelOptionAllowedPathsJSON(),
+		AllowedPathsJSON: config.EmptyModelOptionPathsJSON,
 		DeniedPathsJSON:  `{"default":["reasoning.effort"]}`,
 	})
 
@@ -328,7 +321,7 @@ func TestFilterModelOptionsOpenAIChatCompletionsAllowsThinkingType(t *testing.T)
 		},
 	}, llm.AdapterOpenAIChatCompletions, modelOptionPolicyConfig{
 		Mode:             modelOptionPolicyAllowlist,
-		AllowedPathsJSON: config.DefaultModelOptionAllowedPathsJSON(),
+		AllowedPathsJSON: `{"openai_chat_completions":["thinking.type"]}`,
 		DeniedPathsJSON:  config.DefaultModelOptionDeniedPathsJSON(),
 	})
 
@@ -341,7 +334,7 @@ func TestFilterModelOptionsOpenAIChatCompletionsAllowsThinkingType(t *testing.T)
 	}
 }
 
-func TestFilterModelOptionsPreservesOfficialNativeToolsOutsidePathPolicy(t *testing.T) {
+func TestFilterModelOptionsPreservesOfficialNativeToolsAllowedByPolicy(t *testing.T) {
 	filtered := filterModelOptions(map[string]any{
 		"temperature": 0.4,
 		"tools": []any{
@@ -352,7 +345,7 @@ func TestFilterModelOptionsPreservesOfficialNativeToolsOutsidePathPolicy(t *test
 		},
 	}, llm.AdapterAnthropicMessages, modelOptionPolicyConfig{
 		Mode:                  modelOptionPolicyAllowlist,
-		AllowedPathsJSON:      `{"default":["temperature"]}`,
+		AllowedPathsJSON:      `{"default":["temperature","tools"]}`,
 		DeniedPathsJSON:       config.DefaultModelOptionDeniedPathsJSON(),
 		ModelCapabilitiesJSON: `{"nativeToolKeys":["anthropic.web_search_20260209"]}`,
 	})
@@ -372,7 +365,7 @@ func TestFilterModelOptionsPreservesOfficialNativeToolsOutsidePathPolicy(t *test
 	}
 }
 
-func TestFilterModelOptionsPreservesXAINativeToolsWhenToolsIsExplicitlyDenied(t *testing.T) {
+func TestFilterModelOptionsDeniesNativeToolsWhenConfigured(t *testing.T) {
 	filtered := filterModelOptions(map[string]any{
 		"tools": []any{
 			map[string]any{
@@ -384,24 +377,13 @@ func TestFilterModelOptionsPreservesXAINativeToolsWhenToolsIsExplicitlyDenied(t 
 		},
 	}, llm.AdapterXAIResponses, modelOptionPolicyConfig{
 		Mode:                  modelOptionPolicyDenylist,
-		AllowedPathsJSON:      config.DefaultModelOptionAllowedPathsJSON(),
+		AllowedPathsJSON:      config.EmptyModelOptionPathsJSON,
 		DeniedPathsJSON:       `{"default":["tools"]}`,
 		ModelCapabilitiesJSON: `{"nativeToolKeys":["xai.x_search"]}`,
 	})
 
-	tools, ok := filtered["tools"].([]map[string]any)
-	if !ok || len(tools) != 1 {
-		t.Fatalf("expected official xAI native tool to bypass option denylist, got %#v", filtered)
-	}
-	if tools[0]["type"] != "x_search" {
-		t.Fatalf("expected sanitized x_search tool, got %#v", tools[0])
-	}
-	if tools[0]["enable_image_understanding"] != true {
-		t.Fatalf("expected xAI native tool parameters to pass, got %#v", tools[0])
-	}
-	domains, ok := tools[0]["allowed_domains"].([]any)
-	if !ok || len(domains) != 1 || domains[0] != "x.com" {
-		t.Fatalf("expected xAI domain parameters to pass, got %#v", tools[0])
+	if _, passed := filtered["tools"]; passed {
+		t.Fatalf("expected tools to be denied, got %#v", filtered)
 	}
 }
 
@@ -428,7 +410,7 @@ func TestFilterModelOptionsPreservesAllowedXAINativeToolParameters(t *testing.T)
 		},
 	}, llm.AdapterXAIResponses, modelOptionPolicyConfig{
 		Mode:                  modelOptionPolicyAllowlist,
-		AllowedPathsJSON:      `{"default":["store"]}`,
+		AllowedPathsJSON:      `{"default":["store","tools"]}`,
 		DeniedPathsJSON:       config.DefaultModelOptionDeniedPathsJSON(),
 		ModelCapabilitiesJSON: `{"nativeToolKeys":["xai.x_search","xai.web_search","xai.code_interpreter"]}`,
 	})
@@ -475,7 +457,7 @@ func TestFilterModelOptionsPreservesConfiguredNativeToolsAndDropsExternalTools(t
 		},
 	}, llm.AdapterXAIResponses, modelOptionPolicyConfig{
 		Mode:             modelOptionPolicyAllowlist,
-		AllowedPathsJSON: `{"default":["store"]}`,
+		AllowedPathsJSON: `{"default":["store","tools"]}`,
 		DeniedPathsJSON:  config.DefaultModelOptionDeniedPathsJSON(),
 		ModelCapabilitiesJSON: `{
 			"nativeTools": [
@@ -542,7 +524,7 @@ func TestFilterModelOptionsPreservesNativeToolAcrossConfiguredProtocols(t *testi
 				},
 			}, adapter, modelOptionPolicyConfig{
 				Mode:                  modelOptionPolicyAllowlist,
-				AllowedPathsJSON:      `{"default":[]}`,
+				AllowedPathsJSON:      `{"default":["tools"]}`,
 				DeniedPathsJSON:       config.DefaultModelOptionDeniedPathsJSON(),
 				ModelCapabilitiesJSON: capabilitiesJSON,
 			})
@@ -579,7 +561,7 @@ func TestFilterModelOptionsDerivesNativeToolKeysFromCapabilityDefaultTools(t *te
 		},
 	}, llm.AdapterXAIResponses, modelOptionPolicyConfig{
 		Mode:             modelOptionPolicyAllowlist,
-		AllowedPathsJSON: `{"default":["store"]}`,
+		AllowedPathsJSON: `{"default":["store","tools"]}`,
 		DeniedPathsJSON:  config.DefaultModelOptionDeniedPathsJSON(),
 		ModelCapabilitiesJSON: `{
 			"defaultOptions": {
@@ -616,7 +598,7 @@ func TestFilterModelOptionsDropsProviderNativeToolsDisabledByPolicy(t *testing.T
 		},
 	}, llm.AdapterAnthropicMessages, modelOptionPolicyConfig{
 		Mode:                  modelOptionPolicyAllowlist,
-		AllowedPathsJSON:      `{"default":["temperature"]}`,
+		AllowedPathsJSON:      `{"default":["temperature","tools"]}`,
 		DeniedPathsJSON:       config.DefaultModelOptionDeniedPathsJSON(),
 		ModelCapabilitiesJSON: `{"nativeToolKeys":[]}`,
 	})
@@ -637,7 +619,7 @@ func TestFilterModelOptionsPreservesOpenAIResponsesNativeTools(t *testing.T) {
 		},
 	}, llm.AdapterOpenAIResponses, modelOptionPolicyConfig{
 		Mode:                  modelOptionPolicyAllowlist,
-		AllowedPathsJSON:      `{"default":[]}`,
+		AllowedPathsJSON:      `{"default":["tools"]}`,
 		DeniedPathsJSON:       config.DefaultModelOptionDeniedPathsJSON(),
 		ModelCapabilitiesJSON: `{"nativeToolKeys":["openai.web_search_preview","openai.shell"]}`,
 	})
@@ -665,8 +647,7 @@ func TestFilterModelOptionsPreservesNativeToolsForcedByModelCapabilitiesAcrossPr
 			map[string]any{"type": "web_search_preview", "search_context_size": "medium"},
 		},
 	}, llm.AdapterOpenAIImageEdits, modelOptionPolicyConfig{
-		Mode:                  modelOptionPolicyAllowlist,
-		AllowedPathsJSON:      config.DefaultModelOptionAllowedPathsJSON(),
+		Mode:                  modelOptionPolicyDenylist,
 		DeniedPathsJSON:       config.DefaultModelOptionDeniedPathsJSON(),
 		ModelCapabilitiesJSON: `{"nativeToolKeys":["openai.web_search_preview"]}`,
 	})
@@ -702,7 +683,7 @@ func TestFilterModelOptionsGeminiPolicyKeyMatchesGoogleAdapter(t *testing.T) {
 		},
 	}, llm.AdapterGoogleGenerateContent, modelOptionPolicyConfig{
 		Mode:                  modelOptionPolicyAllowlist,
-		AllowedPathsJSON:      config.DefaultModelOptionAllowedPathsJSON(),
+		AllowedPathsJSON:      `{"gemini_generate_content":["generationConfig.temperature","generationConfig.responseMimeType","generationConfig.thinkingConfig","tools"]}`,
 		DeniedPathsJSON:       config.DefaultModelOptionDeniedPathsJSON(),
 		ModelCapabilitiesJSON: `{"nativeToolKeys":["google.google_search"]}`,
 	})
@@ -746,7 +727,7 @@ func TestFilterModelOptionsGoogleImageAllowsImageConfigAndGoogleSearch(t *testin
 		},
 	}, llm.AdapterGoogleImageGeneration, modelOptionPolicyConfig{
 		Mode:                  modelOptionPolicyAllowlist,
-		AllowedPathsJSON:      config.DefaultModelOptionAllowedPathsJSON(),
+		AllowedPathsJSON:      `{"default":["temperature","tools"],"google_image_generation":["generationConfig.imageConfig","generationConfig.responseModalities"]}`,
 		DeniedPathsJSON:       config.DefaultModelOptionDeniedPathsJSON(),
 		ModelCapabilitiesJSON: `{"nativeToolKeys":["google.google_search"]}`,
 	})
@@ -790,8 +771,7 @@ func TestFilterModelOptionsPreservesGoogleSearchImageSearchParameters(t *testing
 			},
 		},
 	}, llm.AdapterGoogleImageGeneration, modelOptionPolicyConfig{
-		Mode:                  modelOptionPolicyAllowlist,
-		AllowedPathsJSON:      config.DefaultModelOptionAllowedPathsJSON(),
+		Mode:                  modelOptionPolicyDenylist,
 		DeniedPathsJSON:       config.DefaultModelOptionDeniedPathsJSON(),
 		ModelCapabilitiesJSON: `{"nativeToolKeys":["google.google_search"]}`,
 	})
@@ -817,8 +797,7 @@ func TestFilterModelOptionsPreservesGoogleNativeToolFieldPayloads(t *testing.T) 
 			map[string]any{"url_context": map[string]any{}},
 		},
 	}, llm.AdapterGoogleGenerateContent, modelOptionPolicyConfig{
-		Mode:                  modelOptionPolicyAllowlist,
-		AllowedPathsJSON:      config.DefaultModelOptionAllowedPathsJSON(),
+		Mode:                  modelOptionPolicyDenylist,
 		DeniedPathsJSON:       config.DefaultModelOptionDeniedPathsJSON(),
 		ModelCapabilitiesJSON: `{"nativeToolKeys":["google.code_execution","google.url_context"]}`,
 	})
@@ -850,9 +829,8 @@ func TestFilterModelOptionsCanonicalizesExistingGoogleNativeToolConfigs(t *testi
 			map[string]any{"type": "url_context"},
 		},
 	}, llm.AdapterGoogleGenerateContent, modelOptionPolicyConfig{
-		Mode:             modelOptionPolicyAllowlist,
-		AllowedPathsJSON: config.DefaultModelOptionAllowedPathsJSON(),
-		DeniedPathsJSON:  config.DefaultModelOptionDeniedPathsJSON(),
+		Mode:            modelOptionPolicyDenylist,
+		DeniedPathsJSON: config.DefaultModelOptionDeniedPathsJSON(),
 		ModelCapabilitiesJSON: `{
 			"nativeTools": [
 				{
@@ -897,9 +875,8 @@ func TestFilterModelOptionsMergesGoogleNativeToolEmptyObjectPayloads(t *testing.
 			map[string]any{"code_execution": map[string]any{}},
 		},
 	}, llm.AdapterGoogleGenerateContent, modelOptionPolicyConfig{
-		Mode:             modelOptionPolicyAllowlist,
-		AllowedPathsJSON: config.DefaultModelOptionAllowedPathsJSON(),
-		DeniedPathsJSON:  config.DefaultModelOptionDeniedPathsJSON(),
+		Mode:            modelOptionPolicyDenylist,
+		DeniedPathsJSON: config.DefaultModelOptionDeniedPathsJSON(),
 		ModelCapabilitiesJSON: `{
 			"nativeTools": [
 				{
@@ -932,9 +909,8 @@ func TestFilterModelOptionsOpenAIImageGenerationsAllowsImageParams(t *testing.T)
 		"prompt":             "override",
 		"stream":             true,
 	}, llm.AdapterOpenAIImageGenerations, modelOptionPolicyConfig{
-		Mode:             modelOptionPolicyAllowlist,
-		AllowedPathsJSON: config.DefaultModelOptionAllowedPathsJSON(),
-		DeniedPathsJSON:  config.DefaultModelOptionDeniedPathsJSON(),
+		Mode:            modelOptionPolicyDenylist,
+		DeniedPathsJSON: config.DefaultModelOptionDeniedPathsJSON(),
 	})
 
 	if filtered["size"] != "1024x1024" || filtered["quality"] != "high" || filtered["response_format"] != "b64_json" {
@@ -967,9 +943,8 @@ func TestFilterModelOptionsOpenAIImageEditsAllowsEditParams(t *testing.T) {
 		"prompt":             "override",
 		"stream":             true,
 	}, llm.AdapterOpenAIImageEdits, modelOptionPolicyConfig{
-		Mode:             modelOptionPolicyAllowlist,
-		AllowedPathsJSON: config.DefaultModelOptionAllowedPathsJSON(),
-		DeniedPathsJSON:  config.DefaultModelOptionDeniedPathsJSON(),
+		Mode:            modelOptionPolicyDenylist,
+		DeniedPathsJSON: config.DefaultModelOptionDeniedPathsJSON(),
 	})
 
 	if filtered["background"] != "transparent" || filtered["input_fidelity"] != "high" {
@@ -1006,7 +981,7 @@ func TestFilterModelOptionsGeminiInteractionsAllowsVideoParams(t *testing.T) {
 		"input": "override",
 	}, llm.AdapterGeminiInteractions, modelOptionPolicyConfig{
 		Mode:             modelOptionPolicyAllowlist,
-		AllowedPathsJSON: config.DefaultModelOptionAllowedPathsJSON(),
+		AllowedPathsJSON: `{"gemini_interactions":["response_format.aspect_ratio","response_format.mime_type","response_format.image_size","generation_config.video_config.task","generation_config.thinking_summaries","generation_config.thinking_level","generation_config.temperature","generation_config.max_output_tokens"]}`,
 		DeniedPathsJSON:  config.DefaultModelOptionDeniedPathsJSON(),
 	})
 
@@ -1047,8 +1022,7 @@ func TestFilterModelOptionsGeminiInteractionsPreservesConfiguredNativeTools(t *t
 			map[string]any{"type": "external_function", "name": "not_allowed"},
 		},
 	}, llm.AdapterGeminiInteractions, modelOptionPolicyConfig{
-		Mode:                  modelOptionPolicyAllowlist,
-		AllowedPathsJSON:      config.DefaultModelOptionAllowedPathsJSON(),
+		Mode:                  modelOptionPolicyDenylist,
 		DeniedPathsJSON:       config.DefaultModelOptionDeniedPathsJSON(),
 		ModelCapabilitiesJSON: `{"nativeToolKeys":["google.google_search","google.code_execution","google.url_context"]}`,
 	})
@@ -1088,8 +1062,7 @@ func TestFilterModelOptionsSelectsGeminiToolsForResolvedRouteProtocol(t *testing
 	}`
 
 	generateContent := filterModelOptions(options, llm.AdapterGoogleGenerateContent, modelOptionPolicyConfig{
-		Mode:                  modelOptionPolicyAllowlist,
-		AllowedPathsJSON:      config.DefaultModelOptionAllowedPathsJSON(),
+		Mode:                  modelOptionPolicyDenylist,
 		DeniedPathsJSON:       config.DefaultModelOptionDeniedPathsJSON(),
 		ModelCapabilitiesJSON: capabilities,
 	})
@@ -1118,8 +1091,7 @@ func TestFilterModelOptionsSelectsGeminiToolsForResolvedRouteProtocol(t *testing
 	}
 
 	interactions := filterModelOptions(options, llm.AdapterGeminiInteractions, modelOptionPolicyConfig{
-		Mode:                  modelOptionPolicyAllowlist,
-		AllowedPathsJSON:      config.DefaultModelOptionAllowedPathsJSON(),
+		Mode:                  modelOptionPolicyDenylist,
 		DeniedPathsJSON:       config.DefaultModelOptionDeniedPathsJSON(),
 		ModelCapabilitiesJSON: capabilities,
 	})
@@ -1156,7 +1128,7 @@ func TestFilterModelOptionsGeminiInteractionsRejectsLegacyCamelCaseConfig(t *tes
 		},
 	}, llm.AdapterGeminiInteractions, modelOptionPolicyConfig{
 		Mode:             modelOptionPolicyAllowlist,
-		AllowedPathsJSON: config.DefaultModelOptionAllowedPathsJSON(),
+		AllowedPathsJSON: `{"gemini_interactions":["generation_config.video_config.task"]}`,
 		DeniedPathsJSON:  config.DefaultModelOptionDeniedPathsJSON(),
 	})
 
@@ -1176,7 +1148,7 @@ func TestFilterModelOptionsXAIImageAllowsImageParams(t *testing.T) {
 		"quality":         "high",
 	}, llm.AdapterXAIImage, modelOptionPolicyConfig{
 		Mode:             modelOptionPolicyAllowlist,
-		AllowedPathsJSON: config.DefaultModelOptionAllowedPathsJSON(),
+		AllowedPathsJSON: `{"xai_image":["aspect_ratio","n","resolution","response_format"]}`,
 		DeniedPathsJSON:  config.DefaultModelOptionDeniedPathsJSON(),
 	})
 
@@ -1203,11 +1175,11 @@ func TestFilterModelOptionsXAIVideoAllowsVideoParams(t *testing.T) {
 		"output":       "must not pass through",
 	}, llm.AdapterXAIVideo, modelOptionPolicyConfig{
 		Mode:             modelOptionPolicyAllowlist,
-		AllowedPathsJSON: config.DefaultModelOptionAllowedPathsJSON(),
+		AllowedPathsJSON: `{"xai_video":["aspect_ratio","duration","resolution"]}`,
 		DeniedPathsJSON:  config.DefaultModelOptionDeniedPathsJSON(),
 	})
 
-	if filtered["aspect_ratio"] != "16:9" || filtered["duration"] != 8 || filtered["resolution"] != "720p" {
+	if filtered["aspect_ratio"] != " 16:9 " || filtered["duration"] != float64(8) || filtered["resolution"] != "720P" {
 		t.Fatalf("expected xAI video params to pass, got %#v", filtered)
 	}
 	for _, key := range []string{"prompt", "image", "output"} {
@@ -1217,22 +1189,18 @@ func TestFilterModelOptionsXAIVideoAllowsVideoParams(t *testing.T) {
 	}
 }
 
-func TestFilterModelOptionsXAIVideoDropsInvalidBillableParams(t *testing.T) {
+func TestFilterModelOptionsXAIVideoLeavesValidationToProvider(t *testing.T) {
 	filtered := filterModelOptions(map[string]any{
 		"aspect_ratio": "21:9",
 		"duration":     999,
 		"resolution":   "4k",
 	}, llm.AdapterXAIVideo, modelOptionPolicyConfig{
-		Mode:             modelOptionPolicyAllowlist,
-		AllowedPathsJSON: config.DefaultModelOptionAllowedPathsJSON(),
-		DeniedPathsJSON:  config.DefaultModelOptionDeniedPathsJSON(),
+		Mode:            modelOptionPolicyDenylist,
+		DeniedPathsJSON: config.DefaultModelOptionDeniedPathsJSON(),
 	})
 
-	if len(filtered) != 0 {
-		t.Fatalf("expected invalid xAI video params to be removed, got %#v", filtered)
-	}
-	if duration := mediaDurationSecondsFromOptions(filtered); duration != 0 {
-		t.Fatalf("expected removed duration not to affect billing, got %d", duration)
+	if filtered["duration"] != 999 || filtered["aspect_ratio"] != "21:9" || filtered["resolution"] != "4k" {
+		t.Fatalf("expected the provider to validate the options, got %#v", filtered)
 	}
 }
 

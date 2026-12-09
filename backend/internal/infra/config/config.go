@@ -66,168 +66,34 @@ const (
 	EmbeddingProtocolJina = "jina"
 )
 
-// DefaultModelOptionAllowedPathsJSON 返回用户可透传模型参数的默认白名单。
-func DefaultModelOptionAllowedPathsJSON() string {
-	return `{
-  "default": [
-    "temperature",
-    "top_p",
-    "max_tokens",
-    "max_output_tokens",
-    "max_completion_tokens",
-    "stop",
-    "response_format.type"
-  ],
-  "openai_chat_completions": [
-    "service_tier",
-    "presence_penalty",
-    "frequency_penalty",
-    "reasoning_effort",
-    "verbosity",
-    "thinking.type",
-    "stream_options.include_usage"
-  ],
-  "openai_responses": [
-    "service_tier",
-    "reasoning.effort",
-    "reasoning.summary",
-    "text.verbosity"
-  ],
-  "openai_image_generations": [
-    "background",
-    "n",
-    "output_compression",
-    "output_format",
-    "partial_images",
-    "quality",
-    "response_format",
-    "size",
-    "style",
-    "user"
-  ],
-  "openai_image_edits": [
-    "background",
-    "input_fidelity",
-    "n",
-    "output_compression",
-    "output_format",
-    "partial_images",
-    "quality",
-    "response_format",
-    "size",
-    "user"
-  ],
-  "anthropic_messages": [
-    "speed",
-    "top_k",
-    "thinking.type",
-    "thinking.budget_tokens"
-  ],
-  "gemini_generate_content": [
-    "generationConfig.temperature",
-    "generationConfig.topP",
-    "generationConfig.maxOutputTokens",
-    "generationConfig.responseMimeType",
-    "generationConfig.thinkingConfig.includeThoughts",
-    "generationConfig.thinkingConfig.thinkingLevel"
-  ],
-  "google_image_generation": [
-    "generationConfig.responseModalities",
-    "generationConfig.imageConfig.aspectRatio",
-    "generationConfig.imageConfig.imageSize"
-  ],
-  "gemini_interactions": [
-    "generation_config.temperature",
-    "generation_config.top_p",
-    "generation_config.max_output_tokens",
-    "generation_config.thinking_level",
-    "generation_config.thinking_summaries",
-    "response_format.type",
-    "response_format.aspect_ratio",
-    "response_format.image_size",
-    "response_format.mime_type",
-    "response_format.schema",
-    "generation_config.video_config.task"
-  ],
-  "xai_responses": [
-    "reasoning.effort",
-    "min_p",
-    "parallel_tool_calls",
-    "store",
-    "top_k"
-  ],
-  "xai_image": [
-    "aspect_ratio",
-    "n",
-    "resolution",
-    "response_format"
-  ],
-  "xai_image_edits": [
-    "aspect_ratio",
-    "n",
-    "resolution",
-    "response_format"
-  ],
-  "xai_video": [
-    "aspect_ratio",
-    "duration",
-    "resolution"
-  ],
-  "xai_video_extensions": [
-    "duration"
-  ],
-  "openrouter_chat_completions": [
-    "presence_penalty",
-    "frequency_penalty",
-    "reasoning_effort",
-    "reasoning.effort",
-    "reasoning.summary",
-    "verbosity",
-    "thinking.type",
-    "stream_options.include_usage"
-  ],
-  "openrouter_responses": [
-    "reasoning.effort",
-    "reasoning.summary"
-  ],
-  "openrouter_images": [
-    "aspect_ratio",
-    "background",
-    "n",
-    "output_compression",
-    "output_format",
-    "provider.allow_fallbacks",
-    "provider.ignore",
-    "provider.only",
-    "provider.order",
-    "provider.sort",
-    "quality",
-    "resolution",
-    "seed",
-    "size",
-    "user"
-  ]
-}`
-}
+const DefaultModelOptionPolicyMode = "denylist"
+const EmptyModelOptionPathsJSON = "{}"
 
-// DefaultModelOptionDeniedPathsJSON 返回所有策略模式都会叠加拦截的默认黑名单。
+// DefaultModelOptionDeniedPathsJSON reserves fields owned by routing and request assembly.
 func DefaultModelOptionDeniedPathsJSON() string {
 	return `{
   "default": [
     "model",
     "messages",
+    "contents",
     "input",
     "instructions",
     "prompt",
     "system",
     "systemInstruction",
+    "system_instruction",
     "headers",
     "api_key",
     "apiKey",
     "base_url",
     "baseURL",
     "stream",
-    "previous_response_id"
+    "previous_response_id",
+    "previous_interaction_id",
+    "prompt_cache_key",
+    "prompt_cache_options",
+    "prompt_cache_breakpoint",
+    "prompt_cache_retention"
   ]
 }`
 }
@@ -637,9 +503,9 @@ func Load() Config {
 		ConversationTitlePrompt:           "",
 		ConversationLabelsPrompt:          "",
 		DefaultSystemPrompt:               "",
-		ModelOptionPolicyMode:             "allowlist",
-		ModelOptionAllowedPaths:           DefaultModelOptionAllowedPathsJSON(),
-		ModelOptionDeniedPaths:            DefaultModelOptionDeniedPathsJSON(),
+		ModelOptionPolicyMode:             DefaultModelOptionPolicyMode,
+		ModelOptionAllowedPaths:           EmptyModelOptionPathsJSON,
+		ModelOptionDeniedPaths:            EmptyModelOptionPathsJSON,
 		KnowledgeBaseEnabled:              false,
 		UserStorageQuotaBytes:             104857600,
 		MaxUploadFileBytes:                20971520,

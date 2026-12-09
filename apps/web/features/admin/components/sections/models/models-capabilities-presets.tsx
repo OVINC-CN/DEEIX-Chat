@@ -200,9 +200,6 @@ const OPENAI_IMAGE_OPTION_CONTROLS = [
   },
 ];
 
-// Values the Gemini image adapter accepts (backend gemini_images.go); gemini-2.5-flash-image ignores imageSize.
-const GOOGLE_IMAGE_ASPECT_RATIOS = ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9", "1:4", "4:1", "1:8", "8:1"];
-const GOOGLE_IMAGE_SIZES = ["1K", "2K", "4K"];
 
 const MODEL_CAPABILITY_PRESETS: CapabilityPreset[] = [
   {
@@ -444,15 +441,13 @@ const MODEL_CAPABILITY_PRESETS: CapabilityPreset[] = [
       optionControls: [
         {
           path: "generationConfig.imageConfig.aspectRatio",
-          type: "select",
+          type: "text",
           label: "Aspect Ratio",
-          options: GOOGLE_IMAGE_ASPECT_RATIOS,
         },
         {
           path: "generationConfig.imageConfig.imageSize",
-          type: "select",
+          type: "text",
           label: "Image Size",
-          options: GOOGLE_IMAGE_SIZES,
         },
       ],
     },

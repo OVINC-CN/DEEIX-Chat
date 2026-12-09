@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"maps"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -147,7 +146,7 @@ func buildXAIVideoExtensionRequestBody(model string, input portllm.GenerateInput
 			"url": "data:video/mp4;base64," + base64.StdEncoding.EncodeToString(source.Data),
 		},
 	}
-	applyXAIVideoExtensionParams(payload, input.Options)
+	copyProviderOptions(payload, input.Options, "model", "prompt", "video", "stream")
 	debugPayload := map[string]any{
 		"model":        payload["model"],
 		"prompt":       payload["prompt"],
@@ -194,7 +193,7 @@ func buildXAIVideoRequestBody(model string, input portllm.GenerateInput) (map[st
 	if len(images) == 1 {
 		payload["image"] = xAIVideoImagePayload(images[0])
 	}
-	applyXAIVideoParams(payload, input.Options)
+	copyProviderOptions(payload, input.Options, "model", "prompt", "image", "stream")
 
 	debugPayload := make(map[string]any, len(payload))
 	for key, value := range payload {
@@ -216,24 +215,6 @@ func xAIVideoImagePayload(image portllm.ContentPart) map[string]any {
 	}
 	return map[string]any{
 		"url": "data:" + mimeType + ";base64," + base64.StdEncoding.EncodeToString(image.Data),
-	}
-}
-
-func applyXAIVideoParams(payload map[string]any, options map[string]any) {
-	normalized := maps.Clone(options)
-	portllm.SanitizeXAIVideoOptions(normalized)
-	for _, key := range []string{"aspect_ratio", "duration", "resolution"} {
-		if value, ok := normalized[key]; ok {
-			payload[key] = value
-		}
-	}
-}
-
-func applyXAIVideoExtensionParams(payload map[string]any, options map[string]any) {
-	normalized := maps.Clone(options)
-	portllm.SanitizeXAIVideoExtensionOptions(normalized)
-	if duration, ok := normalized["duration"]; ok {
-		payload["duration"] = duration
 	}
 }
 

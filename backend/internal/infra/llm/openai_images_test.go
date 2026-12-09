@@ -22,7 +22,7 @@ func TestBuildOpenAIImageGenerationRequestBody(t *testing.T) {
 			"quality":            "high",
 			"response_format":    "b64_json",
 			"output_format":      "webp",
-			"output_compression": 80,
+			"output_compression": 0,
 			"partial_images":     2,
 			"stream":             true,
 			"prompt":             "override",
@@ -37,17 +37,17 @@ func TestBuildOpenAIImageGenerationRequestBody(t *testing.T) {
 	if payload["size"] != "1024x1024" || payload["quality"] != "high" {
 		t.Fatalf("expected official image params, got %#v", payload)
 	}
-	if payload["output_format"] != "webp" || payload["output_compression"] != 80 {
+	if payload["output_format"] != "webp" || payload["output_compression"] != 0 {
 		t.Fatalf("expected output params, got %#v", payload)
 	}
-	if _, ok := payload["response_format"]; ok {
-		t.Fatalf("response_format must not be sent for gpt-image models: %#v", payload)
+	if payload["response_format"] != "b64_json" {
+		t.Fatalf("expected explicit response format: %#v", payload)
 	}
 	if _, ok := payload["stream"]; ok {
 		t.Fatalf("stream must not be passed by non-streaming image adapter: %#v", payload)
 	}
-	if _, ok := payload["partial_images"]; ok {
-		t.Fatalf("partial_images must not be passed without upstream image streaming: %#v", payload)
+	if payload["partial_images"] != 2 {
+		t.Fatalf("expected explicit partial_images: %#v", payload)
 	}
 }
 
@@ -82,7 +82,7 @@ func TestBuildOpenAIImageGenerationStreamRequestBodyOmitsDefaultPartialImages(t 
 	}
 }
 
-func TestBuildOpenAIImageGenerationStreamRequestBodyOmitsZeroPartialImages(t *testing.T) {
+func TestBuildOpenAIImageGenerationStreamRequestBodyPreservesZeroPartialImages(t *testing.T) {
 	payload, err := buildOpenAIImageGenerationStreamRequestBody("gpt-image-1", portllm.GenerateInput{
 		Messages: []portllm.Message{{Role: "user", Content: "A clean product render"}},
 		Options:  map[string]any{"partial_images": 0},
@@ -90,8 +90,8 @@ func TestBuildOpenAIImageGenerationStreamRequestBodyOmitsZeroPartialImages(t *te
 	if err != nil {
 		t.Fatalf("build image stream request body: %v", err)
 	}
-	if _, ok := payload["partial_images"]; ok {
-		t.Fatalf("partial_images must only be sent when configured as a positive value, got %#v", payload)
+	if payload["partial_images"] != 0 {
+		t.Fatalf("expected explicit zero, got %#v", payload)
 	}
 }
 
@@ -112,10 +112,8 @@ func TestBuildOpenAIImageGenerationRequestBodyDallEParams(t *testing.T) {
 	if payload["response_format"] != "url" || payload["style"] != "natural" {
 		t.Fatalf("expected DALL-E params, got %#v", payload)
 	}
-	for _, key := range []string{"output_format", "output_compression", "background"} {
-		if _, ok := payload[key]; ok {
-			t.Fatalf("expected GPT-image-only param %q to be omitted for DALL-E, got %#v", key, payload)
-		}
+	if payload["output_format"] != "webp" || payload["output_compression"] != 80 || payload["background"] != "transparent" {
+		t.Fatalf("expected the provider to validate explicit options, got %#v", payload)
 	}
 }
 
@@ -170,8 +168,8 @@ func TestBuildOpenAIImageEditMultipartRequest(t *testing.T) {
 	if _, ok := form.Value["stream"]; ok {
 		t.Fatalf("stream must not be passed by non-streaming edit adapter: %#v", form.Value)
 	}
-	if _, ok := form.Value["partial_images"]; ok {
-		t.Fatalf("partial_images must not be passed without upstream image edit streaming: %#v", form.Value)
+	if req.FormValue("partial_images") != "2" {
+		t.Fatalf("expected explicit partial_images in the provider request: %#v", form.Value)
 	}
 	if len(form.File["image[]"]) != 1 || len(form.File["mask"]) != 1 {
 		t.Fatalf("expected image[] and mask files, got %#v", form.File)
@@ -232,7 +230,7 @@ func TestBuildOpenAIImageEditStreamMultipartRequest(t *testing.T) {
 	}
 }
 
-func TestBuildOpenAIImageEditStreamMultipartRequestOmitsZeroPartialImages(t *testing.T) {
+func TestBuildOpenAIImageEditStreamMultipartRequestPreservesZeroPartialImages(t *testing.T) {
 	body, contentType, _, err := buildOpenAIImageEditMultipartRequest("gpt-image-1", portllm.GenerateInput{
 		Messages: []portllm.Message{{
 			Role: "user",
@@ -251,8 +249,8 @@ func TestBuildOpenAIImageEditStreamMultipartRequestOmitsZeroPartialImages(t *tes
 	if err = req.ParseMultipartForm(10 << 20); err != nil {
 		t.Fatalf("parse multipart body: %v", err)
 	}
-	if _, ok := req.MultipartForm.Value["partial_images"]; ok {
-		t.Fatalf("partial_images must only be sent when configured as a positive value, got %#v", req.MultipartForm.Value)
+	if req.FormValue("partial_images") != "0" {
+		t.Fatalf("expected explicit zero, got %#v", req.MultipartForm.Value)
 	}
 }
 

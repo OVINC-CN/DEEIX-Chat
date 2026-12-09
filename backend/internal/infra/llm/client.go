@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptrace"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -192,6 +193,15 @@ func modelParamMap(params map[string]any, key string) map[string]any {
 	return asMap(value)
 }
 
+// copyProviderOptions copies provider fields while preserving request-owned fields.
+func copyProviderOptions(payload map[string]any, options map[string]any, managedKeys ...string) {
+	for key, value := range options {
+		if !slices.Contains(managedKeys, key) {
+			payload[key] = value
+		}
+	}
+}
+
 func applyProviderOptions(payload map[string]any, options map[string]any, protectedKeys ...string) {
 	if len(options) == 0 {
 		return
@@ -204,15 +214,14 @@ func applyProviderOptions(payload map[string]any, options map[string]any, protec
 		if _, ok := protected[key]; ok {
 			continue
 		}
-		if current, ok := payload[key].(map[string]any); ok {
-			if incoming, ok := value.(map[string]any); ok {
-				for nestedKey, nestedValue := range incoming {
-					current[nestedKey] = nestedValue
+		if current, exists := payload[key]; exists {
+			currentMap, currentOK := current.(map[string]any)
+			incomingMap, incomingOK := value.(map[string]any)
+			if currentOK && incomingOK {
+				for nestedKey, nestedValue := range incomingMap {
+					currentMap[nestedKey] = nestedValue
 				}
-				continue
 			}
-		}
-		if shouldSkipNormalizedProviderOption(key, value) {
 			continue
 		}
 		payload[key] = value
@@ -360,45 +369,6 @@ func normalizedJSONResponseFormat(options map[string]any) (any, bool) {
 	return format, true
 }
 
-func shouldSkipNormalizedProviderOption(key string, value any) bool {
-	if _, ok := value.(map[string]any); ok {
-		return false
-	}
-	switch key {
-	case "temperature",
-		"top_p",
-		"top_k",
-		"frequency_penalty",
-		"presence_penalty",
-		"seed",
-		"stop",
-		"reasoning_effort",
-		"verbosity",
-		"max_output_tokens",
-		"max_completion_tokens",
-		"response_format",
-		"web_search",
-		"prompt_cache",
-		"prompt_cache_retention",
-		"enable_cache",
-		"cache_timeout",
-		"enable_thinking",
-		"thinking_display",
-		"effort",
-		"budget_tokens",
-		"thinking_budget",
-		"thinking_level":
-		return true
-	case "thinking":
-		_, ok := value.(bool)
-		return ok
-	default:
-		return false
-	}
-}
-
-// nonCachedInputTokens 从提示词侧总量中扣除已按缓存价计费的 token（缓存读取与缓存写入），
-// 得到按普通输入价计费的非缓存输入。上游各字段是未对齐的前缀计数，差值可能为负，钳制为 0。
 func nonCachedInputTokens(totalInputTokens int64, cachedTokens int64) int64 {
 	if totalInputTokens <= 0 {
 		return 0

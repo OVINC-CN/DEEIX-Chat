@@ -9,7 +9,6 @@ import { mergeProcessTraceSnapshot, toPendingProcessTrace } from "@/features/cha
 import { settleCompletedExchange } from "@/features/chat/model/message-submit-exchange";
 import {
   resolveMediaStatusLabel,
-  resolveVideoExtensionOptions,
 } from "@/features/chat/model/message-submit-media";
 import type { PendingAttachment, PendingExchange } from "@/features/chat/types/chat-runtime";
 import {
@@ -180,8 +179,7 @@ export function useChatRunStream({
 
       // Control selections only apply to chat; media requests keep their raw task options.
       const { options: rawOptions, controls } = splitControlSelections(options);
-      const baseOptions = rawOptions ?? {};
-      const effectiveOptions = submitTask === "video_extension" ? resolveVideoExtensionOptions(baseOptions) : baseOptions;
+      const effectiveOptions = rawOptions ?? {};
       const commonStreamPayload = {
         model: platformModelName,
         options: Object.keys(effectiveOptions).length > 0 ? effectiveOptions : undefined,

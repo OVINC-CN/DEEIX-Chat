@@ -267,12 +267,6 @@ func (s *Service) StreamMediaVideo(ctx context.Context, input MediaVideoInput) (
 	if llm.NormalizeAdapter(route.Protocol) == llm.AdapterGeminiInteractions {
 		filteredOptions = withGeminiInteractionResponseType(filteredOptions, "video")
 	}
-	if llm.NormalizeAdapter(route.Protocol) == llm.AdapterXAIVideoExtensions {
-		llm.SanitizeXAIVideoExtensionOptions(filteredOptions)
-	} else if llm.NormalizeAdapter(route.Protocol) == llm.AdapterXAIVideo {
-		llm.SanitizeXAIVideoOptions(filteredOptions)
-	}
-	filteredOptions = withDefaultMediaVideoDuration(filteredOptions, route.Protocol)
 	durationSeconds := mediaDurationSecondsFromOptions(filteredOptions)
 	buildFailureResult := func(failure error, usage llm.Usage) *SendMessageResult {
 		result := buildFailedMediaBillingResult(failedMediaBillingResultInput{

@@ -153,15 +153,15 @@ func (h *Handler) GetModelOptionPolicy(c *gin.Context) {
 	}
 	mode := strings.TrimSpace(items["model_option_policy_mode"])
 	if mode == "" {
-		mode = "allowlist"
+		mode = config.DefaultModelOptionPolicyMode
 	}
 	allowedPathsJSON := strings.TrimSpace(items["model_option_allowed_paths"])
 	if allowedPathsJSON == "" {
-		allowedPathsJSON = config.DefaultModelOptionAllowedPathsJSON()
+		allowedPathsJSON = config.EmptyModelOptionPathsJSON
 	}
 	deniedPathsJSON := strings.TrimSpace(items["model_option_denied_paths"])
 	if deniedPathsJSON == "" {
-		deniedPathsJSON = config.DefaultModelOptionDeniedPathsJSON()
+		deniedPathsJSON = config.EmptyModelOptionPathsJSON
 	}
 	nativeTools := nativetool.Definitions()
 	if h.nativeTools != nil {

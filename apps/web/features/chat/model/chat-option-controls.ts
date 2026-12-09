@@ -52,49 +52,6 @@ export const NUMBER_OPTION_KEYS = new Set([
   "top_p",
 ]);
 
-/** Built-in choices of well-known parameters, used when the administrator lists none. */
-export const OPTION_SELECT_VALUES: Record<string, string[]> = {
-  cache_timeout: ["5m", "1h"],
-  effort: ["low", "medium", "high", "xhigh", "max"],
-  service_tier: ["default", "priority", "flex"],
-  speed: ["fast"],
-  "generationConfig.mediaResolution": ["MEDIA_RESOLUTION_UNSPECIFIED", "MEDIA_RESOLUTION_LOW", "MEDIA_RESOLUTION_MEDIUM", "MEDIA_RESOLUTION_HIGH"],
-  "generationConfig.responseModalities": ["TEXT", "IMAGE"],
-  "generationConfig.responseMimeType": ["text/plain", "application/json", "text/x.enum"],
-  "generationConfig.imageConfig.aspectRatio": ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"],
-  "generationConfig.imageConfig.imageSize": ["1K", "2K", "4K"],
-  background: ["auto", "opaque", "transparent"],
-  "generationConfig.thinkingConfig.thinkingLevel": ["low", "medium", "high"],
-  "imageConfig.aspectRatio": ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"],
-  "imageConfig.imageSize": ["1K", "2K", "4K"],
-  input_fidelity: ["low", "high"],
-  "output_config.effort": ["low", "medium", "high"],
-  "output_config.format.type": ["json_object", "json_schema", "text"],
-  output_format: ["png", "jpeg", "webp"],
-  quality: ["auto", "low", "medium", "high", "standard", "hd"],
-  "reasoning.effort": ["low", "medium", "high"],
-  "reasoning.summary": ["auto", "concise", "detailed"],
-  reasoning_effort: ["minimal", "low", "medium", "high", "xhigh"],
-  reasoning_summary: ["auto", "concise", "detailed"],
-  response_format: ["url", "b64_json"],
-  "response_format.type": ["json_object", "json_schema", "text"],
-  resolution: ["1k", "2k"],
-  size: ["auto", "1024x1024", "1024x1536", "1536x1024", "2048x2048", "2048x1152", "3840x2160", "2160x3840"],
-  aspect_ratio: ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"],
-  aspectRatio: ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"],
-  image_size: ["1K", "2K", "4K"],
-  imageSize: ["1K", "2K", "4K"],
-  "thinking.display": ["summarized", "omitted"],
-  "thinking.thinking_level": ["low", "medium", "high"],
-  "thinking.thinkingLevel": ["low", "medium", "high"],
-  "thinking.type": ["enabled", "adaptive", "disabled"],
-  "thinkingConfig.thinkingLevel": ["low", "medium", "high"],
-  "tool_config.functionCallingConfig.mode": ["AUTO", "ANY", "NONE"],
-  "toolConfig.functionCallingConfig.mode": ["AUTO", "ANY", "NONE"],
-  "tool_choice.type": ["auto", "any", "none"],
-  verbosity: ["low", "medium", "high"],
-};
-
 /** Nested parameters shown as fields of their own; other nested values stay in the JSON. */
 export const NESTED_VISUAL_OPTION_PATHS = [
   ["thinking", "type"],
@@ -240,8 +197,7 @@ export function applyOptionControlValue(
 
 /**
  * Controls for parameters that are set (in the defaults or the current options) without a declared
- * option control, inferred the way the parameter dialog shows them: booleans, numbers, and strings
- * of parameters with built-in choices. `sources` lists the defaults first.
+ * option control. Boolean and number values can be edited from the composer. `sources` lists the defaults first.
  */
 export function inferOptionControls(
   sources: readonly ConversationOptions[],
@@ -262,10 +218,6 @@ export function inferOptionControls(
   return Array.from(found).flatMap(([path, values]): ModelOptionControl[] => {
     if (typeof values[0] === "boolean") return [{ path, type: "boolean" }];
     if (typeof values[0] === "number" || NUMBER_OPTION_KEYS.has(path)) return [{ path, type: "number" }];
-    const choices = OPTION_SELECT_VALUES[path];
-    if (!choices) return [];
-    // Values in use that the built-in list lacks (such as "auto") stay selectable, ahead of the list.
-    const used = values.flatMap((value) => (typeof value === "string" && value.trim() ? [value.trim()] : []));
-    return [{ path, type: "select", options: Array.from(new Set([...used.filter((value) => !choices.includes(value)), ...choices])) }];
+    return [];
   });
 }

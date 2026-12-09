@@ -12,8 +12,7 @@ import (
 
 func reasoningPolicy(capabilities string) modelOptionPolicyConfig {
 	return modelOptionPolicyConfig{
-		Mode:                  modelOptionPolicyAllowlist,
-		AllowedPathsJSON:      config.DefaultModelOptionAllowedPathsJSON(),
+		Mode:                  modelOptionPolicyDenylist,
 		DeniedPathsJSON:       config.DefaultModelOptionDeniedPathsJSON(),
 		ModelCapabilitiesJSON: capabilities,
 	}
@@ -286,16 +285,22 @@ func TestResolveChatModelOptionsLocked(t *testing.T) {
 	}
 }
 
-func TestResolveChatModelOptionsIgnoresLegacyPolicy(t *testing.T) {
+func TestResolveChatModelOptionsHonorsAdministratorPolicy(t *testing.T) {
 	capabilities := explicitReasoning("anthropic_effort", `["low","high"]`, "high", "")
 	for _, mode := range []string{modelOptionPolicyAllowlist, modelOptionPolicyDenylist, modelOptionPolicyDisabled} {
 		policy := reasoningPolicy(capabilities)
 		policy.Mode = mode
-		policy.AllowedPathsJSON = `{"default":[]}`
-		policy.DeniedPathsJSON = `{"default":["reasoning_effort","temperature"]}`
-		got, level := resolveChatModelOptions(map[string]any{"reasoning_effort": "low", "temperature": 0.3}, llm.AdapterAnthropicMessages, policy)
-		if level != "low" || got["temperature"] != 0.3 || got["output_config"].(map[string]any)["effort"] != "low" {
-			t.Fatalf("%s: expected chat options to ignore the legacy policy, got %q %#v", mode, level, got)
+		policy.AllowedPathsJSON = `{"anthropic_messages":["output_config.effort"]}`
+		policy.DeniedPathsJSON = `{"anthropic_messages":["temperature"]}`
+		got, _ := resolveChatModelOptions(map[string]any{"reasoning_effort": "low", "temperature": 0.3}, llm.AdapterAnthropicMessages, policy)
+		if mode == modelOptionPolicyDisabled {
+			if len(got) != 0 {
+				t.Fatalf("disabled: got %#v", got)
+			}
+			continue
+		}
+		if _, passed := got["temperature"]; passed || got["output_config"].(map[string]any)["effort"] != "low" {
+			t.Fatalf("%s: expected only permitted fields, got %#v", mode, got)
 		}
 	}
 	// 系统字段依旧被硬拒绝。
@@ -324,6 +329,9 @@ func TestResolveChatModelOptionsWithoutCapabilityIsUnchanged(t *testing.T) {
 	for _, tt := range cases {
 		cfg := reasoningPolicy(tt.capabilities)
 		want := filterModelOptions(tt.options, tt.protocol, cfg)
+		if tt.protocol == llm.AdapterAnthropicMessages {
+			delete(want, "reasoning_effort")
+		}
 		got, level := resolveChatModelOptions(tt.options, tt.protocol, cfg)
 		if level != "" {
 			t.Fatalf("%s: expected no reasoning level, got %q", tt.protocol, level)

@@ -702,8 +702,8 @@ func TestBuildOpenAIResponsesNestedProviderOptionsMergeAndOfficialFields(t *test
 	if !ok || streamOptions["include_obfuscation"] != true {
 		t.Fatalf("expected official responses stream_options, got %#v", payload["stream_options"])
 	}
-	if _, ok := streamOptions["include_usage"]; ok {
-		t.Fatalf("expected chat-only include_usage to be omitted for responses, got %#v", streamOptions)
+	if streamOptions["include_usage"] != true {
+		t.Fatalf("expected explicit stream option to pass through, got %#v", streamOptions)
 	}
 }
 
@@ -731,7 +731,7 @@ func TestBuildOpenAIResponsesUsesManagedInstructions(t *testing.T) {
 	}
 }
 
-func TestBuildXAIResponsesOmitsUnsupportedSystemMetadata(t *testing.T) {
+func TestBuildXAIResponsesPreservesProviderMetadata(t *testing.T) {
 	payload := mustBuildRequestBody(t, portllm.AdapterXAIResponses, "grok-4.3", portllm.EndpointResponses, portllm.GenerateInput{
 		RequestID:      "req-123",
 		ConversationID: 42,
@@ -746,8 +746,8 @@ func TestBuildXAIResponsesOmitsUnsupportedSystemMetadata(t *testing.T) {
 		},
 	}, true)
 
-	if _, ok := payload["metadata"]; ok {
-		t.Fatalf("expected xAI responses payload to omit unsupported metadata, got %#v", payload["metadata"])
+	if asMap(payload["metadata"])["user_tag"] != "debug" {
+		t.Fatalf("expected explicit provider metadata, got %#v", payload["metadata"])
 	}
 	if _, ok := payload["instructions"]; ok {
 		t.Fatalf("expected xAI responses payload to omit unsupported instructions, got %#v", payload["instructions"])

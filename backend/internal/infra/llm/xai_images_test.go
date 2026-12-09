@@ -33,32 +33,28 @@ func TestBuildXAIImageRequestBody(t *testing.T) {
 	if payload["model"] != "grok-imagine-image-quality" || payload["prompt"] != "A clean product render" {
 		t.Fatalf("unexpected model or prompt: %#v", payload)
 	}
-	if payload["aspect_ratio"] != "16:9" || payload["n"] != 2 || payload["resolution"] != "2k" || payload["response_format"] != "b64_json" {
+	if payload["aspect_ratio"] != "16:9" || payload["n"] != 2 || payload["resolution"] != "2k" || payload["response_format"] != "b64_json" || payload["quality"] != "high" {
 		t.Fatalf("expected xAI image params, got %#v", payload)
 	}
-	for _, key := range []string{"stream", "quality"} {
-		if _, ok := payload[key]; ok {
-			t.Fatalf("unexpected xAI image param %q in payload %#v", key, payload)
-		}
+	if _, exists := payload["stream"]; exists {
+		t.Fatalf("request streaming is managed by the adapter: %#v", payload)
 	}
 }
 
-func TestBuildXAIImageRequestBodyDropsUnsupportedParams(t *testing.T) {
+func TestBuildXAIImageRequestBodyPreservesCustomParams(t *testing.T) {
 	payload, err := buildXAIImageRequestBody("grok-imagine-image-quality", portllm.GenerateInput{
 		Messages: []portllm.Message{{Role: "user", Content: "A clean product render"}},
 		Options: map[string]any{
 			"aspect_ratio": "21:9",
 			"n":            2.5,
-			"resolution":   "4k",
+			"resolution":   "1.5k",
 		},
 	})
 	if err != nil {
 		t.Fatalf("build xAI image request body: %v", err)
 	}
-	for _, key := range []string{"aspect_ratio", "n", "resolution"} {
-		if _, ok := payload[key]; ok {
-			t.Fatalf("unsupported xAI image param %q must be removed: %#v", key, payload)
-		}
+	if payload["aspect_ratio"] != "21:9" || payload["resolution"] != "1.5k" || payload["n"] != 2.5 {
+		t.Fatalf("expected the provider to validate explicit options: %#v", payload)
 	}
 }
 

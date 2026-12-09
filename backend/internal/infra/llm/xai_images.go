@@ -146,7 +146,7 @@ func buildXAIImageRequest(model string, endpoint string, input portllm.GenerateI
 	return payload, nil, err
 }
 
-// buildXAIImageRequestBody 只允许 xAI 图片生成端点支持的字段进入上游。
+// buildXAIImageRequestBody 保留站点策略放行的 xAI 图片选项。
 func buildXAIImageRequestBody(model string, input portllm.GenerateInput) (map[string]any, error) {
 	prompt := buildOpenAIImageGenerationPrompt(input.Messages)
 	if strings.TrimSpace(prompt) == "" {
@@ -156,11 +156,11 @@ func buildXAIImageRequestBody(model string, input portllm.GenerateInput) (map[st
 		"model":  strings.TrimSpace(model),
 		"prompt": prompt,
 	}
-	applyXAIImageParams(payload, input.Options)
+	copyProviderOptions(payload, input.Options, "model", "prompt", "image", "images", "stream")
 	return payload, nil
 }
 
-// buildXAIImageEditRequestBody 只允许 xAI 图片编辑端点支持的字段进入上游。
+// buildXAIImageEditRequestBody 组装编辑图片与已放行的选项。
 func buildXAIImageEditRequestBody(model string, input portllm.GenerateInput) (map[string]any, []byte, error) {
 	prompt := buildOpenAIImageGenerationPrompt(input.Messages)
 	if strings.TrimSpace(prompt) == "" {
@@ -186,7 +186,7 @@ func buildXAIImageEditRequestBody(model string, input portllm.GenerateInput) (ma
 	} else {
 		payload["images"] = imageInputs
 	}
-	applyXAIImageParams(payload, input.Options)
+	copyProviderOptions(payload, input.Options, "model", "prompt", "image", "images", "stream")
 	debugBody, _ := json.Marshal(map[string]any{
 		"model":       payload["model"],
 		"prompt":      payload["prompt"],
@@ -208,45 +208,6 @@ func xAIImageURLPayload(image portllm.ContentPart) map[string]any {
 }
 
 // applyXAIImageParams 从 options 中提取 xAI 图片生成官方参数。
-func applyXAIImageParams(payload map[string]any, options map[string]any) {
-	if value := xAIImageResponseFormat(options); value != "" {
-		payload["response_format"] = value
-	}
-	if value := strings.ToLower(modelParamString(options, "aspect_ratio")); isXAIImageAspectRatio(value) {
-		payload["aspect_ratio"] = value
-	}
-	if value := strings.ToLower(modelParamString(options, "resolution")); isXAIImageResolution(value) {
-		payload["resolution"] = value
-	}
-	if value, ok := portllm.IntegerOption(options, "n"); ok && value >= 1 && value <= 10 {
-		payload["n"] = value
-	}
-}
-
-func isXAIImageAspectRatio(value string) bool {
-	switch value {
-	case "1:1", "3:4", "4:3", "9:16", "16:9", "2:3", "3:2", "9:19.5", "19.5:9", "9:20", "20:9", "1:2", "2:1", "auto":
-		return true
-	default:
-		return false
-	}
-}
-
-func isXAIImageResolution(value string) bool {
-	return value == "1k" || value == "2k"
-}
-
-func xAIImageResponseFormat(options map[string]any) string {
-	switch strings.ToLower(modelParamString(options, "response_format")) {
-	case "url":
-		return "url"
-	case "b64_json":
-		return "b64_json"
-	default:
-		return ""
-	}
-}
-
 // parseXAIImageOutput 解析 xAI 图片响应；图片字节只进入 GeneratedImages。
 func parseXAIImageOutput(body []byte, protocol string) (*portllm.GenerateOutput, error) {
 	parsed := make(map[string]any)

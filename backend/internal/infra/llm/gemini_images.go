@@ -46,7 +46,7 @@ func (c *Client) generateGeminiImageGeneration(ctx context.Context, route portll
 	model := strings.TrimSpace(route.UpstreamModel)
 	requestURL := buildGeminiGenerateURL(base, model)
 
-	requestBody, err := buildGeminiImageGenerationRequestBody(model, input)
+	requestBody, err := buildGeminiImageGenerationRequestBody(input)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +91,7 @@ func (c *Client) generateGeminiImageGenerationStream(
 	model := strings.TrimSpace(route.UpstreamModel)
 	requestURL := buildGeminiStreamURL(base, model)
 
-	requestBody, err := buildGeminiImageGenerationRequestBody(model, input)
+	requestBody, err := buildGeminiImageGenerationRequestBody(input)
 	if err != nil {
 		return nil, err
 	}
@@ -139,7 +139,7 @@ func (c *Client) generateGeminiImageGenerationStream(
 }
 
 // buildGeminiImageGenerationRequestBody 构造 Gemini 图片生成/编辑请求字段。
-func buildGeminiImageGenerationRequestBody(model string, input portllm.GenerateInput) (map[string]any, error) {
+func buildGeminiImageGenerationRequestBody(input portllm.GenerateInput) (map[string]any, error) {
 	prompt := buildOpenAIImageGenerationPrompt(input.Messages)
 	if strings.TrimSpace(prompt) == "" {
 		return nil, fmt.Errorf("image generation prompt required")
@@ -149,6 +149,11 @@ func buildGeminiImageGenerationRequestBody(model string, input portllm.GenerateI
 		return nil, err
 	}
 
+	generationConfig := map[string]any{"responseModalities": []string{"TEXT", "IMAGE"}}
+	applyGeminiGenerationOptions(generationConfig, input.Options)
+	if modality, ok := generationConfig["responseModalities"].(string); ok {
+		generationConfig["responseModalities"] = []string{strings.ToUpper(strings.TrimSpace(modality))}
+	}
 	payload := map[string]any{
 		"contents": []map[string]any{
 			{
@@ -156,7 +161,7 @@ func buildGeminiImageGenerationRequestBody(model string, input portllm.GenerateI
 				"parts": buildGeminiImageGenerationParts(prompt, collectImageInputParts(input.Messages)),
 			},
 		},
-		"generationConfig": buildGeminiImageGenerationConfig(model, input.Options),
+		"generationConfig": generationConfig,
 	}
 	if toolsEnabled {
 		tools := buildGeminiProviderTools(providerTools)
@@ -164,111 +169,9 @@ func buildGeminiImageGenerationRequestBody(model string, input portllm.GenerateI
 			payload["tools"] = tools
 		}
 	}
+	applyGeminiRootOptions(payload, input.Options)
+	applyProviderOptions(payload, input.Options, geminiProtectedProviderOptionKeys()...)
 	return payload, nil
-}
-
-func buildGeminiImageGenerationConfig(model string, options map[string]any) map[string]any {
-	generationConfig := map[string]any{
-		"responseModalities": []string{"TEXT", "IMAGE"},
-	}
-	if len(options) == 0 {
-		return generationConfig
-	}
-	rawConfig := modelParamMap(options, "generationConfig")
-	if modalities := geminiImageResponseModalities(rawConfig["responseModalities"]); len(modalities) > 0 {
-		generationConfig["responseModalities"] = modalities
-	}
-	if imageConfig := buildGeminiImageConfig(model, modelParamMap(rawConfig, "imageConfig")); len(imageConfig) > 0 {
-		generationConfig["imageConfig"] = imageConfig
-	}
-	return generationConfig
-}
-
-func buildGeminiImageConfig(model string, raw map[string]any) map[string]any {
-	if len(raw) == 0 {
-		return nil
-	}
-	imageConfig := map[string]any{}
-	if aspectRatio := geminiImageAspectRatio(getString(raw["aspectRatio"])); aspectRatio != "" {
-		imageConfig["aspectRatio"] = aspectRatio
-	}
-	if imageSize := geminiImageSize(getString(raw["imageSize"]), model); imageSize != "" {
-		imageConfig["imageSize"] = imageSize
-	}
-	if len(imageConfig) == 0 {
-		return nil
-	}
-	return imageConfig
-}
-
-func geminiImageResponseModalities(raw any) []string {
-	switch value := raw.(type) {
-	case string:
-		return geminiImageResponseModalitiesList([]any{value})
-	case []string:
-		items := make([]any, 0, len(value))
-		for _, item := range value {
-			items = append(items, item)
-		}
-		return geminiImageResponseModalitiesList(items)
-	case []any:
-		return geminiImageResponseModalitiesList(value)
-	default:
-		return nil
-	}
-}
-
-func geminiImageResponseModalitiesList(raw []any) []string {
-	result := make([]string, 0, len(raw))
-	seen := map[string]struct{}{}
-	for _, item := range raw {
-		switch strings.ToLower(strings.TrimSpace(getString(item))) {
-		case "text":
-			if _, ok := seen["TEXT"]; !ok {
-				result = append(result, "TEXT")
-				seen["TEXT"] = struct{}{}
-			}
-		case "image":
-			if _, ok := seen["IMAGE"]; !ok {
-				result = append(result, "IMAGE")
-				seen["IMAGE"] = struct{}{}
-			}
-		}
-	}
-	return result
-}
-
-func geminiImageAspectRatio(value string) string {
-	normalized := strings.TrimSpace(value)
-	switch normalized {
-	case "1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9", "1:4", "4:1", "1:8", "8:1":
-		return normalized
-	default:
-		return ""
-	}
-}
-
-func geminiImageSize(value string, model string) string {
-	normalized := strings.ToUpper(strings.TrimSpace(value))
-	if normalized == "" || geminiImageModelDisallowsImageSize(model) {
-		return ""
-	}
-	switch normalized {
-	case "512":
-		if strings.Contains(strings.ToLower(strings.TrimSpace(model)), "3-pro-image") {
-			return ""
-		}
-		return normalized
-	case "1K", "2K", "4K":
-		return normalized
-	default:
-		return ""
-	}
-}
-
-func geminiImageModelDisallowsImageSize(model string) bool {
-	normalized := strings.ToLower(strings.TrimSpace(model))
-	return strings.Contains(normalized, "gemini-2.5-flash-image")
 }
 
 // buildGeminiImageGenerationParts 按 Google GenerateContent 格式组合文本提示词和编辑输入图。

@@ -227,7 +227,7 @@ func mediaDurationSecondsFromOptions(options map[string]any) int64 {
 // 其他协议仍以其返回的真实媒体时长为准，避免发送未声明的厂商参数。
 func withDefaultMediaVideoDuration(options map[string]any, protocol string) map[string]any {
 	adapter := llm.NormalizeAdapter(protocol)
-	if mediaDurationSecondsFromOptions(options) > 0 || (adapter != llm.AdapterXAIVideo && adapter != llm.AdapterXAIVideoExtensions) {
+	if _, explicit := options["duration"]; explicit || (adapter != llm.AdapterXAIVideo && adapter != llm.AdapterXAIVideoExtensions) {
 		return options
 	}
 	next := make(map[string]any, len(options)+1)

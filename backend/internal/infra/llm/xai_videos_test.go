@@ -22,11 +22,11 @@ func TestBuildXAIVideoRequestBody(t *testing.T) {
 			},
 		}},
 		Options: map[string]any{
-			"aspect_ratio": "16:9",
-			"duration":     6,
-			"resolution":   "720P",
-			"prompt":       "must not override messages",
-			"output":       "must not pass through",
+			"aspect_ratio":   "16:9",
+			"duration":       6,
+			"resolution":     "720P",
+			"prompt":         "must not override messages",
+			"generate_audio": false,
 		},
 	})
 	if err != nil {
@@ -35,17 +35,15 @@ func TestBuildXAIVideoRequestBody(t *testing.T) {
 	if payload["model"] != "grok-imagine-video" || payload["prompt"] != "Animate the scene" {
 		t.Fatalf("unexpected model or prompt: %#v", payload)
 	}
-	if payload["aspect_ratio"] != "16:9" || payload["duration"] != 6 || payload["resolution"] != "720p" {
+	if payload["aspect_ratio"] != "16:9" || payload["duration"] != 6 || payload["resolution"] != "720P" {
 		t.Fatalf("expected documented xAI video params, got %#v", payload)
 	}
 	image := asMap(payload["image"])
 	if !strings.HasPrefix(getString(image["url"]), "data:image/png;base64,c291cmNl") {
 		t.Fatalf("expected data URL image input, got %#v", image)
 	}
-	for _, key := range []string{"output"} {
-		if _, ok := payload[key]; ok {
-			t.Fatalf("unexpected xAI video param %q in %#v", key, payload)
-		}
+	if payload["generate_audio"] != false {
+		t.Fatalf("expected false to pass through: %#v", payload)
 	}
 	if strings.Contains(string(debugBody), "c291cmNl") || !strings.Contains(string(debugBody), `"image_count":1`) {
 		t.Fatalf("debug body must summarize without source bytes: %s", debugBody)
@@ -68,7 +66,7 @@ func TestBuildXAIVideoRequestBodyRejectsMultipleImages(t *testing.T) {
 	}
 }
 
-func TestBuildXAIVideoRequestBodyDropsUnsupportedParams(t *testing.T) {
+func TestBuildXAIVideoRequestBodyLeavesValidationToProvider(t *testing.T) {
 	payload, _, err := buildXAIVideoRequestBody("grok-imagine-video", portllm.GenerateInput{
 		Messages: []portllm.Message{{Role: "user", Content: "Animate the scene"}},
 		Options: map[string]any{
@@ -80,10 +78,8 @@ func TestBuildXAIVideoRequestBodyDropsUnsupportedParams(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build xAI video request body: %v", err)
 	}
-	for _, key := range []string{"aspect_ratio", "duration", "resolution"} {
-		if _, ok := payload[key]; ok {
-			t.Fatalf("unsupported xAI video param %q must be removed: %#v", key, payload)
-		}
+	if payload["aspect_ratio"] != "21:9" || payload["resolution"] != "4k" || payload["duration"] != 8.5 {
+		t.Fatalf("expected the provider to validate explicit options: %#v", payload)
 	}
 }
 
@@ -99,8 +95,8 @@ func TestBuildXAIVideoExtensionRequestBody(t *testing.T) {
 	if payload["duration"] != 8 || payload["prompt"] != "Continue the camera movement" {
 		t.Fatalf("unexpected video extension payload: %#v", payload)
 	}
-	if _, ok := payload["aspect_ratio"]; ok {
-		t.Fatalf("video extension must not forward generation-only options: %#v", payload)
+	if payload["aspect_ratio"] != "16:9" {
+		t.Fatalf("expected explicit extension options: %#v", payload)
 	}
 	video := asMap(payload["video"])
 	if !strings.HasPrefix(getString(video["url"]), "data:video/mp4;base64,") {
@@ -111,18 +107,13 @@ func TestBuildXAIVideoExtensionRequestBody(t *testing.T) {
 	}
 }
 
-func TestBuildXAIVideoExtensionRequestBodyRejectsInvalidSourceAndDuration(t *testing.T) {
+func TestBuildXAIVideoExtensionRequestBodyRejectsInvalidSource(t *testing.T) {
 	payload, _, err := buildXAIVideoExtensionRequestBody("grok-imagine-video", portllm.GenerateInput{
 		Messages:             []portllm.Message{{Role: "user", Content: "Continue"}},
 		VideoExtensionSource: &portllm.ContentPart{Kind: portllm.ContentPartVideo, MimeType: "video/webm", Data: []byte("source")},
 	})
 	if err == nil || payload != nil {
 		t.Fatalf("expected invalid source error, got payload=%#v err=%v", payload, err)
-	}
-	options := map[string]any{"duration": 11, "resolution": "720p"}
-	portllm.SanitizeXAIVideoExtensionOptions(options)
-	if len(options) != 0 {
-		t.Fatalf("unsupported extension options must be removed: %#v", options)
 	}
 }
 

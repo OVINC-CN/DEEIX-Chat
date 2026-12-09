@@ -2,7 +2,6 @@ package settings
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	domainsettings "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/settings"
@@ -122,177 +121,19 @@ func TestSeedAddsMistralOCRDefaults(t *testing.T) {
 	}
 }
 
-func TestSeedMigratesLegacyDefaultModelOptionAllowedPaths(t *testing.T) {
-	legacy := map[string][]string{}
-	if err := json.Unmarshal([]byte(config.DefaultModelOptionAllowedPathsJSON()), &legacy); err != nil {
-		t.Fatalf("decode current model option defaults: %v", err)
-	}
-	delete(legacy, "xai_video")
-	legacy["xai_responses"] = []string{"reasoning.effort"}
-	legacyJSON, err := json.Marshal(legacy)
-	if err != nil {
-		t.Fatalf("encode legacy model option defaults: %v", err)
-	}
-	repo := newSettingsSeedRepo(domainsettings.SystemSetting{
-		Namespace: "chat",
-		Key:       "model_option_allowed_paths",
-		Value:     string(legacyJSON),
-		ValueType: "json",
-	})
+func TestSeedDefaultsToDenylistWithoutEditableRules(t *testing.T) {
+	repo := newSettingsSeedRepo()
 	service := NewService(repo, nil)
-
-	if err := service.Seed(context.Background()); err != nil {
-		t.Fatalf("seed settings: %v", err)
+	if err := service.Seed(t.Context()); err != nil {
+		t.Fatal(err)
 	}
-	got := repo.items["chat:model_option_allowed_paths"].Value
-	if got != config.DefaultModelOptionAllowedPathsJSON() {
-		t.Fatalf("expected legacy model option defaults to migrate, got %q", got)
-	}
-}
-
-func TestSeedAddsXAIVideoToPreviousDefaultModelOptionAllowedPaths(t *testing.T) {
-	previousDefault := map[string][]string{}
-	if err := json.Unmarshal([]byte(config.DefaultModelOptionAllowedPathsJSON()), &previousDefault); err != nil {
-		t.Fatalf("decode current model option defaults: %v", err)
-	}
-	delete(previousDefault, "xai_video")
-	previousJSON, err := json.Marshal(previousDefault)
+	items, err := service.RuntimeValuesByNamespace(t.Context(), "chat")
 	if err != nil {
-		t.Fatalf("encode previous model option defaults: %v", err)
+		t.Fatal(err)
 	}
-	repo := newSettingsSeedRepo(domainsettings.SystemSetting{
-		Namespace: "chat",
-		Key:       "model_option_allowed_paths",
-		Value:     string(previousJSON),
-		ValueType: "json",
-	})
-	service := NewService(repo, nil)
-
-	if err := service.Seed(context.Background()); err != nil {
-		t.Fatalf("seed settings: %v", err)
-	}
-	if got := repo.items["chat:model_option_allowed_paths"].Value; got != config.DefaultModelOptionAllowedPathsJSON() {
-		t.Fatalf("expected xAI video defaults to be added, got %q", got)
-	}
-}
-
-func TestSeedAddsXAIVideoExtensionsToPreviousDefaultModelOptionAllowedPaths(t *testing.T) {
-	previousDefault := map[string][]string{}
-	if err := json.Unmarshal([]byte(config.DefaultModelOptionAllowedPathsJSON()), &previousDefault); err != nil {
-		t.Fatalf("decode current model option defaults: %v", err)
-	}
-	delete(previousDefault, "xai_video_extensions")
-	previousJSON, err := json.Marshal(previousDefault)
-	if err != nil {
-		t.Fatalf("encode previous model option defaults: %v", err)
-	}
-	repo := newSettingsSeedRepo(domainsettings.SystemSetting{
-		Namespace: "chat",
-		Key:       "model_option_allowed_paths",
-		Value:     string(previousJSON),
-		ValueType: "json",
-	})
-	service := NewService(repo, nil)
-
-	if err := service.Seed(context.Background()); err != nil {
-		t.Fatalf("seed settings: %v", err)
-	}
-	if got := repo.items["chat:model_option_allowed_paths"].Value; got != config.DefaultModelOptionAllowedPathsJSON() {
-		t.Fatalf("expected xAI video extensions defaults to be added, got %q", got)
-	}
-}
-
-func TestSeedAddsGeminiThinkingSummariesToPreviousDefaultModelOptionAllowedPaths(t *testing.T) {
-	previousDefault := map[string][]string{}
-	if err := json.Unmarshal([]byte(config.DefaultModelOptionAllowedPathsJSON()), &previousDefault); err != nil {
-		t.Fatalf("decode current model option defaults: %v", err)
-	}
-	previousDefault["gemini_interactions"] = removeStringValue(
-		previousDefault["gemini_interactions"],
-		"generation_config.thinking_summaries",
-	)
-	previousJSON, err := json.Marshal(previousDefault)
-	if err != nil {
-		t.Fatalf("encode previous model option defaults: %v", err)
-	}
-	repo := newSettingsSeedRepo(domainsettings.SystemSetting{
-		Namespace: "chat",
-		Key:       "model_option_allowed_paths",
-		Value:     string(previousJSON),
-		ValueType: "json",
-	})
-	service := NewService(repo, nil)
-
-	if err := service.Seed(context.Background()); err != nil {
-		t.Fatalf("seed settings: %v", err)
-	}
-	if got := repo.items["chat:model_option_allowed_paths"].Value; got != config.DefaultModelOptionAllowedPathsJSON() {
-		t.Fatalf("expected Gemini thinking summaries default to be added, got %q", got)
-	}
-}
-
-func TestSeedReplacesLegacyGeminiInteractionsOptionPaths(t *testing.T) {
-	previousDefault := map[string][]string{}
-	if err := json.Unmarshal([]byte(config.DefaultModelOptionAllowedPathsJSON()), &previousDefault); err != nil {
-		t.Fatalf("decode current model option defaults: %v", err)
-	}
-	previousDefault["gemini_interactions"] = append(
-		removeStringValue(previousDefault["gemini_interactions"], "response_format.schema"),
-		"responseFormat.type",
-		"responseFormat.aspectRatio",
-		"responseFormat.imageSize",
-		"responseFormat.mimeType",
-		"generationConfig.videoConfig.task",
-	)
-	previousJSON, err := json.Marshal(previousDefault)
-	if err != nil {
-		t.Fatalf("encode previous model option defaults: %v", err)
-	}
-	repo := newSettingsSeedRepo(domainsettings.SystemSetting{
-		Namespace: "chat",
-		Key:       "model_option_allowed_paths",
-		Value:     string(previousJSON),
-		ValueType: "json",
-	})
-	service := NewService(repo, nil)
-
-	if err := service.Seed(context.Background()); err != nil {
-		t.Fatalf("seed settings: %v", err)
-	}
-	if got := repo.items["chat:model_option_allowed_paths"].Value; got != config.DefaultModelOptionAllowedPathsJSON() {
-		t.Fatalf("expected legacy Gemini Interactions paths to migrate, got %q", got)
-	}
-}
-
-func TestSeedAddsGeminiGenerateContentThinkingPathsToPreviousDefaultModelOptionAllowedPaths(t *testing.T) {
-	previousDefault := map[string][]string{}
-	if err := json.Unmarshal([]byte(config.DefaultModelOptionAllowedPathsJSON()), &previousDefault); err != nil {
-		t.Fatalf("decode current model option defaults: %v", err)
-	}
-	previousDefault["gemini_generate_content"] = removeStringValue(
-		removeStringValue(
-			previousDefault["gemini_generate_content"],
-			"generationConfig.thinkingConfig.includeThoughts",
-		),
-		"generationConfig.thinkingConfig.thinkingLevel",
-	)
-	previousJSON, err := json.Marshal(previousDefault)
-	if err != nil {
-		t.Fatalf("encode previous model option defaults: %v", err)
-	}
-	repo := newSettingsSeedRepo(domainsettings.SystemSetting{
-		Namespace: "chat",
-		Key:       "model_option_allowed_paths",
-		Value:     string(previousJSON),
-		ValueType: "json",
-	})
-	service := NewService(repo, nil)
-
-	if err := service.Seed(context.Background()); err != nil {
-		t.Fatalf("seed settings: %v", err)
-	}
-	if got := repo.items["chat:model_option_allowed_paths"].Value; got != config.DefaultModelOptionAllowedPathsJSON() {
-		t.Fatalf("expected Gemini Generate Content thinking defaults to be added, got %q", got)
+	if items["model_option_policy_mode"] != config.DefaultModelOptionPolicyMode ||
+		items["model_option_allowed_paths"] != "{}" || items["model_option_denied_paths"] != "{}" {
+		t.Fatalf("unexpected defaults: %#v", items)
 	}
 }
 

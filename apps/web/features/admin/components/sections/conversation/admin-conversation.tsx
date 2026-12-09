@@ -402,7 +402,7 @@ export function AdminConversationPage() {
     () => visibleConversationSettingsFields.filter(isModelOptionPolicyField),
     [visibleConversationSettingsFields],
   );
-  const modelOptionMode = settingsMap["chat.model_option_policy_mode"] || "allowlist";
+  const modelOptionMode = settingsMap["chat.model_option_policy_mode"] || "denylist";
   const modelOptionModeField = React.useMemo(
     () => modelOptionFields.find((field) => field.key === "model_option_policy_mode") ?? null,
     [modelOptionFields],

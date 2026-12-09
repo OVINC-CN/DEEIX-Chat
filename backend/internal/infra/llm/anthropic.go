@@ -174,7 +174,7 @@ func buildAnthropicRequestBody(model string, input portllm.GenerateInput, stream
 	}
 	applyProviderOptions(payload, input.Options,
 		"anthropic-beta", "anthropic_beta", "betas", "cache_control", "contents", "input", "instructions", "max_output_tokens", "max_tokens", "messages", "model", "output_config", "output_format", "prompt", "prompt_cache", "response_format", "speed", "stream", "stream_options", "system", "systemInstruction", "thinking", "tool_choice", "tools",
-		"enable_cache", "cache_timeout", "enable_thinking", "thinking_display", "effort",
+		"enable_cache", "cache_timeout", "enable_thinking", "thinking_display", "effort", "budget_tokens", "stop", "web_search",
 	)
 	normalizeAnthropicNativeTools(payload)
 	return payload, nil
@@ -247,14 +247,7 @@ func anthropicCacheControlFromOptions(options map[string]any) map[string]any {
 }
 
 func anthropicPromptCacheTTL(options map[string]any) string {
-	switch strings.TrimSpace(strings.ToLower(modelParamString(options, "cache_timeout"))) {
-	case "5m":
-		return "5m"
-	case "1h":
-		return "1h"
-	default:
-		return ""
-	}
+	return strings.ToLower(modelParamString(options, "cache_timeout"))
 }
 
 func anthropicThinkingFromOptions(options map[string]any, maxTokens int) map[string]any {

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	domainchannel "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/channel"
+	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/config"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/ports/llm"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/nativetool"
 )
@@ -16,26 +17,8 @@ const (
 	modelOptionPolicyDisabled  = "disabled"
 )
 
-var hardDeniedModelOptionPaths = [][]string{
-	{"model"},
-	{"messages"},
-	{"input"},
-	{"instructions"},
-	{"prompt"},
-	{"system"},
-	{"systemInstruction"},
-	{"headers"},
-	{"api_key"},
-	{"apiKey"},
-	{"base_url"},
-	{"baseURL"},
-	{"stream"},
-	{"previous_response_id"},
-	{"prompt_cache_key"},
-	{"prompt_cache_options"},
-	{"prompt_cache_breakpoint"},
-	{"prompt_cache_retention"},
-}
+// hardDeniedModelOptionPaths always protects request-owned fields, even in allowlist mode.
+var hardDeniedModelOptionPaths = modelOptionPathsForProtocol(config.DefaultModelOptionDeniedPathsJSON(), "")
 
 type modelOptionPolicyConfig struct {
 	Mode                  string
@@ -49,49 +32,50 @@ type modelOptionPolicyConfig struct {
 }
 
 func filterModelOptions(options map[string]any, protocol string, cfg modelOptionPolicyConfig) map[string]any {
+	options = mergeModelOptionDefaults(modelCapabilityDefaultOptions(cfg.ModelCapabilitiesJSON), options,
+		modelCapabilityLockedOptionPaths(cfg.ModelCapabilitiesJSON))
+	return applyModelOptionPolicy(withDefaultMediaVideoDuration(options, protocol), modelOptionPolicyProtocolKey(protocol), cfg)
+}
+
+func applyModelOptionPolicy(options map[string]any, protocolKey string, cfg modelOptionPolicyConfig) map[string]any {
 	mode := strings.TrimSpace(cfg.Mode)
-	if mode == "" {
-		mode = modelOptionPolicyAllowlist
-	}
-	if mode == modelOptionPolicyDisabled {
+	if mode == modelOptionPolicyDisabled || len(options) == 0 {
 		return nil
 	}
 
-	protocolKey := modelOptionPolicyProtocolKey(protocol)
-	defaultOptions := modelCapabilityDefaultOptions(cfg.ModelCapabilitiesJSON)
-	policyOptions := mergeModelOptionDefaults(
-		defaultOptions,
-		options,
-		modelCapabilityLockedOptionPaths(cfg.ModelCapabilitiesJSON),
-	)
-	if len(policyOptions) == 0 {
-		return nil
+	if raw, exists := options["tools"]; exists {
+		delete(options, "tools")
+		if tools := nativeProviderToolsFromOption(protocolKey, raw, cfg.ModelCapabilitiesJSON); len(tools) > 0 {
+			items := make([]any, len(tools))
+			for index, tool := range tools {
+				items[index] = tool
+			}
+			options["tools"] = items
+		}
 	}
-	nativeTools := nativeProviderToolsFromOption(protocolKey, policyOptions["tools"], cfg.ModelCapabilitiesJSON)
-	delete(policyOptions, "tools")
-	denied := append([][]string{}, hardDeniedModelOptionPaths...)
 
-	var filtered map[string]any
-	switch mode {
-	case modelOptionPolicyDenylist:
-		denied = append(denied, modelOptionPathsForProtocol(cfg.DeniedPathsJSON, protocolKey)...)
-		filtered = policyOptions
-	default:
+	filtered := options
+	if mode == modelOptionPolicyAllowlist {
 		filtered = make(map[string]any)
 		for _, path := range modelOptionPathsForProtocol(cfg.AllowedPathsJSON, protocolKey) {
-			copyModelOptionPath(filtered, policyOptions, path)
+			copyModelOptionPath(filtered, options, path)
 		}
 	}
 
-	for _, path := range denied {
+	for _, path := range hardDeniedModelOptionPaths {
 		deleteModelOptionPath(filtered, path)
 	}
-	sanitizeModelOptionValues(filtered, protocolKey)
-	if len(nativeTools) > 0 {
-		if filtered == nil {
-			filtered = make(map[string]any)
+	if mode != modelOptionPolicyAllowlist {
+		for _, path := range modelOptionPathsForProtocol(cfg.DeniedPathsJSON, protocolKey) {
+			deleteModelOptionPath(filtered, path)
 		}
-		filtered["tools"] = nativeTools
+	}
+
+	if tools, exists := filtered["tools"]; exists {
+		delete(filtered, "tools")
+		if payloads := providerToolOptionPayloads(tools); len(payloads) > 0 {
+			filtered["tools"] = payloads
+		}
 	}
 	if len(filtered) == 0 {
 		return nil
@@ -486,47 +470,6 @@ func providerToolOptionPayloads(raw any) []map[string]any {
 	}
 }
 
-func sanitizeModelOptionValues(options map[string]any, protocolKey string) {
-	if len(options) == 0 {
-		return
-	}
-	switch protocolKey {
-	case "openai_chat_completions", "openai_responses", "openrouter_responses":
-		sanitizeOpenAIServiceTier(options)
-	case "xai_video":
-		llm.SanitizeXAIVideoOptions(options)
-	case "xai_video_extensions":
-		llm.SanitizeXAIVideoExtensionOptions(options)
-	case "openai_image_generations", "openai_image_edits":
-		value, ok := modelParamIntFromOption(options["partial_images"])
-		if !ok {
-			delete(options, "partial_images")
-			return
-		}
-		if value < 0 || value > 3 {
-			delete(options, "partial_images")
-		}
-	}
-}
-
-func sanitizeOpenAIServiceTier(options map[string]any) {
-	serviceTier, ok := options["service_tier"]
-	if !ok {
-		return
-	}
-	value, ok := serviceTier.(string)
-	if !ok {
-		delete(options, "service_tier")
-		return
-	}
-	switch strings.TrimSpace(strings.ToLower(value)) {
-	case "default", "flex", "priority":
-		options["service_tier"] = strings.TrimSpace(strings.ToLower(value))
-	default:
-		delete(options, "service_tier")
-	}
-}
-
 func modelParamIntFromOption(value any) (int, bool) {
 	switch typed := value.(type) {
 	case int:
@@ -545,12 +488,12 @@ func modelOptionPolicyProtocolKey(protocol string) string {
 }
 
 func modelOptionPathsForProtocol(raw string, protocol string) [][]string {
-	var config map[string][]string
-	if err := json.Unmarshal([]byte(strings.TrimSpace(raw)), &config); err != nil {
+	var rules map[string][]string
+	if err := json.Unmarshal([]byte(strings.TrimSpace(raw)), &rules); err != nil {
 		return nil
 	}
-	paths := make([][]string, 0, len(config["default"])+len(config[protocol]))
-	for _, value := range append(config["default"], config[protocol]...) {
+	paths := make([][]string, 0, len(rules["default"])+len(rules[protocol]))
+	for _, value := range append(rules["default"], rules[protocol]...) {
 		if path := splitModelOptionPath(value); len(path) > 0 {
 			paths = append(paths, path)
 		}
@@ -701,21 +644,21 @@ func writeModelOptionPath(dst map[string]any, path []string, value any) {
 	}
 }
 
-func deleteModelOptionPath(dst map[string]any, path []string) {
-	if len(path) == 0 || len(dst) == 0 {
+func deleteModelOptionPath(value any, path []string) {
+	if len(path) == 0 {
 		return
 	}
-	current := dst
-	for index, segment := range path {
-		if index == len(path)-1 {
-			delete(current, segment)
+	switch typed := value.(type) {
+	case map[string]any:
+		if len(path) == 1 {
+			delete(typed, path[0])
 			return
 		}
-		next, ok := current[segment].(map[string]any)
-		if !ok {
-			return
+		deleteModelOptionPath(typed[path[0]], path[1:])
+	case []any:
+		for _, item := range typed {
+			deleteModelOptionPath(item, path)
 		}
-		current = next
 	}
 }
 

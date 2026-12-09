@@ -373,7 +373,7 @@ func applyOpenAICompatibleSamplingParams(payload map[string]any, params map[stri
 		if value, ok := modelParamFloat(params, "presence_penalty"); ok {
 			payload["presence_penalty"] = value
 		}
-		if seed := modelParamInt(params, "seed"); seed > 0 {
+		if seed, ok := modelParamIntValue(params, "seed"); ok {
 			payload["seed"] = seed
 		}
 		if stops := modelParamStringList(params, "stop"); len(stops) == 1 {

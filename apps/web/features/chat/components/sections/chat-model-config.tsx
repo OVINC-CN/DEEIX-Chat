@@ -27,7 +27,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useChatModelDefaultRestore } from "@/features/chat/hooks/use-chat-model-default-restore";
-import { NESTED_VISUAL_OPTION_PATHS, NUMBER_OPTION_KEYS, OPTION_SELECT_VALUES } from "@/features/chat/model/chat-option-controls";
+import { NESTED_VISUAL_OPTION_PATHS, NUMBER_OPTION_KEYS } from "@/features/chat/model/chat-option-controls";
 import {
   getOptionAtPath,
   hasOptionAtPath,
@@ -603,18 +603,14 @@ function resolveOptionKind(key: string, value: EditableOptionValue): "boolean" |
   if (typeof value === "boolean") {
     return "boolean";
   }
-  const selectValues = OPTION_SELECT_VALUES[key] ?? [];
-  if (typeof value === "string" && selectValues.includes(value.trim())) {
-    return "select";
-  }
   if (typeof value === "number" || (value === null && NUMBER_OPTION_KEYS.has(key))) {
     return "number";
   }
   return "text";
 }
 
-function resolveSelectValues(key: string, configuredValues?: string[]): string[] {
-  const sourceValues = configuredValues === undefined ? OPTION_SELECT_VALUES[key] : configuredValues;
+function resolveSelectValues(configuredValues?: string[]): string[] {
+  const sourceValues = configuredValues;
   return Array.from(new Set((sourceValues ?? []).map((item) => item.trim()).filter(Boolean)));
 }
 
@@ -1129,7 +1125,7 @@ export function ChatModelConfig({
             ) : null}
             {visibleOptions.map(({ key, path, value, active, editable, locked, forcedFilterStatus, label, description, kind: configuredKind, selectValues: configuredSelectValues, placeholder }) => {
               const editableValue = isEditableOptionValue(value) ? value : null;
-              const selectValues = resolveSelectValues(key, configuredSelectValues);
+              const selectValues = resolveSelectValues(configuredSelectValues);
               const kind = configuredKind === "select" && selectValues.length === 0
                 ? "text"
                 : (configuredKind ?? resolveOptionKind(key, editableValue));

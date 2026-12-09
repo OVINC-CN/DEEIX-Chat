@@ -119,13 +119,13 @@ func (r *RuntimeSettings) normalizeConfig(cfg *config.Config) {
 	switch strings.TrimSpace(cfg.ModelOptionPolicyMode) {
 	case "allowlist", "denylist", "disabled":
 	default:
-		cfg.ModelOptionPolicyMode = "allowlist"
+		cfg.ModelOptionPolicyMode = config.DefaultModelOptionPolicyMode
 	}
 	if strings.TrimSpace(cfg.ModelOptionAllowedPaths) == "" {
-		cfg.ModelOptionAllowedPaths = config.DefaultModelOptionAllowedPathsJSON()
+		cfg.ModelOptionAllowedPaths = config.EmptyModelOptionPathsJSON
 	}
 	if strings.TrimSpace(cfg.ModelOptionDeniedPaths) == "" {
-		cfg.ModelOptionDeniedPaths = config.DefaultModelOptionDeniedPathsJSON()
+		cfg.ModelOptionDeniedPaths = config.EmptyModelOptionPathsJSON
 	}
 	if cfg.ContextWindowFallbackTokens < config.MinContextWindowFallbackTokens || cfg.ContextWindowFallbackTokens > config.MaxContextWindowFallbackTokens {
 		cfg.ContextWindowFallbackTokens = config.DefaultContextWindowFallbackTokens

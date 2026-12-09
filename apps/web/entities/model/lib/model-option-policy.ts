@@ -67,11 +67,13 @@ export const MODEL_OPTION_POLICY_PROTOCOL_LABELS: Record<ModelOptionPolicyProtoc
 export const HARD_DENIED_MODEL_OPTION_PATHS = [
   "model",
   "messages",
+  "contents",
   "input",
   "instructions",
   "prompt",
   "system",
   "systemInstruction",
+  "system_instruction",
   "headers",
   "api_key",
   "apiKey",
@@ -79,6 +81,7 @@ export const HARD_DENIED_MODEL_OPTION_PATHS = [
   "baseURL",
   "stream",
   "previous_response_id",
+  "previous_interaction_id",
   "prompt_cache_key",
   "prompt_cache_options",
   "prompt_cache_breakpoint",
@@ -185,7 +188,7 @@ export function isModelOptionPathFiltered({
   protocol: string;
   path: string;
 }): boolean {
-  const mode = policy.mode?.trim() || "allowlist";
+  const mode = policy.mode?.trim() || "denylist";
   if (mode === "disabled") {
     return true;
   }

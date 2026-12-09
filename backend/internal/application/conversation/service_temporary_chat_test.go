@@ -157,8 +157,8 @@ func TestStreamTemporaryChatSendsRequestScopedImageWithoutPersistence(t *testing
 		MaxMessageFiles:          10,
 		FileAllowedMIMETypes:     "image/png",
 		ImageMaxDimension:        1024,
-		ModelOptionPolicyMode:    modelOptionPolicyAllowlist,
-		ModelOptionAllowedPaths:  config.DefaultModelOptionAllowedPathsJSON(),
+		ModelOptionPolicyMode:    modelOptionPolicyDenylist,
+		ModelOptionAllowedPaths:  config.EmptyModelOptionPathsJSON,
 		ModelOptionDeniedPaths:   config.DefaultModelOptionDeniedPathsJSON(),
 		FileFullContextMaxBytes:  config.DefaultFileFullContextMaxBytes,
 		FileFullContextMaxTokens: 65536,
@@ -221,8 +221,8 @@ func TestStreamTemporaryChatExtractsDocumentAndReleasesUploadSourceBeforeGenerat
 		MaxUploadFileBytes:       1024 * 1024,
 		MaxMessageFiles:          10,
 		FileAllowedMIMETypes:     "text/plain",
-		ModelOptionPolicyMode:    modelOptionPolicyAllowlist,
-		ModelOptionAllowedPaths:  config.DefaultModelOptionAllowedPathsJSON(),
+		ModelOptionPolicyMode:    modelOptionPolicyDenylist,
+		ModelOptionAllowedPaths:  config.EmptyModelOptionPathsJSON,
 		ModelOptionDeniedPaths:   config.DefaultModelOptionDeniedPathsJSON(),
 		FileFullContextMaxBytes:  config.DefaultFileFullContextMaxBytes,
 		FileFullContextMaxTokens: 65536,
@@ -357,8 +357,8 @@ func TestStreamTemporaryChatPreservesProviderNativeToolsWithoutMCPTools(t *testi
 			gateway := &temporaryLLMGatewayStub{}
 			service := &Service{
 				cfg: config.NewRuntime(config.Config{
-					ModelOptionPolicyMode:   modelOptionPolicyAllowlist,
-					ModelOptionAllowedPaths: config.DefaultModelOptionAllowedPathsJSON(),
+					ModelOptionPolicyMode:   modelOptionPolicyDenylist,
+					ModelOptionAllowedPaths: config.EmptyModelOptionPathsJSON,
 					ModelOptionDeniedPaths:  config.DefaultModelOptionDeniedPathsJSON(),
 				}),
 				routeResolver: &textTaskRouteResolverStub{routes: map[string]*channel.ResolvedRoute{
@@ -413,8 +413,8 @@ func TestStreamTemporaryChatKeepsFullyCachedInputTokensObserved(t *testing.T) {
 	}}
 	service := &Service{
 		cfg: config.NewRuntime(config.Config{
-			ModelOptionPolicyMode:   modelOptionPolicyAllowlist,
-			ModelOptionAllowedPaths: config.DefaultModelOptionAllowedPathsJSON(),
+			ModelOptionPolicyMode:   modelOptionPolicyDenylist,
+			ModelOptionAllowedPaths: config.EmptyModelOptionPathsJSON,
 			ModelOptionDeniedPaths:  config.DefaultModelOptionDeniedPathsJSON(),
 		}),
 		routeResolver: &textTaskRouteResolverStub{routes: map[string]*channel.ResolvedRoute{

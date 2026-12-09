@@ -15,7 +15,7 @@ const reasoningEffortOptionKey = "reasoning_effort"
 const anthropicDefaultMaxTokens = 64000
 
 // resolveChatModelOptions 是消息发送与临时对话共用的参数管线。管理员在模型能力 JSON 中声明能力，用户只通过
-// cfg.Controls 选择控件取值，因此这里不再应用参数白名单/黑名单，只保留系统字段的硬拒绝。步骤：
+// cfg.Controls 选择控件取值，最终参数统一应用站点透传策略。步骤：
 //
 //  1. 管理员 defaultOptions 作为基础参数。
 //  2. 依次应用每个控件的取值（用户取值无效、未提交或控件被锁定时用默认值）：选项对应的参数片段
@@ -24,10 +24,13 @@ const anthropicDefaultMaxTokens = 64000
 //  4. 重新写入管理员锁定的默认参数。
 //  5. 思考强度：锁定 > 用户选择的档位（auto 表示不下发）> 参数中已有的原生思考参数（原样透传）
 //     > models.dev 目录（不下发）> 管理员默认档（翻译为协议原生参数）。
-//  6. 原生工具按模型配置收敛，删除系统字段，按协议规范取值。
+//  6. 执行站点透传策略和默认黑名单，原生工具继续遵循模型能力。
 //
 // 返回最终参数与本次生效的推理档位（无法得出时为空）。媒体生成链路不走这里。
 func resolveChatModelOptions(options map[string]any, protocol string, cfg modelOptionPolicyConfig) (map[string]any, string) {
+	if strings.TrimSpace(cfg.Mode) == modelOptionPolicyDisabled {
+		return nil, ""
+	}
 	protocolKey := modelOptionPolicyProtocolKey(protocol)
 	capabilitiesJSON := cfg.ModelCapabilitiesJSON
 	defaults := modelCapabilityDefaultOptions(capabilitiesJSON)
@@ -90,17 +93,9 @@ func resolveChatModelOptions(options map[string]any, protocol string, cfg modelO
 		result, level = resolveChatReasoning(result, protocolKey, *capability, source, reasoningSelection, reasoningLocked)
 	}
 
-	nativeTools := nativeProviderToolsFromOption(protocolKey, result["tools"], capabilitiesJSON)
-	delete(result, "tools")
-	for _, path := range hardDeniedModelOptionPaths {
-		deleteModelOptionPath(result, path)
-	}
-	sanitizeModelOptionValues(result, protocolKey)
-	if len(nativeTools) > 0 {
-		result["tools"] = nativeTools
-	}
+	result = applyModelOptionPolicy(result, protocolKey, cfg)
 	if len(result) == 0 {
-		return nil, level
+		return nil, ""
 	}
 	return result, level
 }

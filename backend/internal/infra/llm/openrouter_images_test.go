@@ -47,29 +47,29 @@ func TestBuildOpenRouterImageRequestBody(t *testing.T) {
 	if payload["model"] != "openai/gpt-image-1" || payload["prompt"] != "a red panda astronaut floating in space" {
 		t.Fatalf("unexpected model or prompt: %#v", payload)
 	}
-	if payload["n"] != 2 || payload["aspect_ratio"] != "16:9" || payload["resolution"] != "2K" {
-		t.Fatalf("expected normalized dimension params, got %#v", payload)
+	if payload["n"] != 2 || payload["aspect_ratio"] != "16:9" || payload["resolution"] != "2k" {
+		t.Fatalf("expected configured dimension params, got %#v", payload)
 	}
-	if payload["quality"] != "high" || payload["output_format"] != "jpeg" || payload["background"] != "opaque" {
-		t.Fatalf("expected normalized rendering params, got %#v", payload)
+	if payload["quality"] != "High" || payload["output_format"] != "jpg" || payload["background"] != "opaque" {
+		t.Fatalf("expected configured rendering params, got %#v", payload)
 	}
 	if payload["output_compression"] != 80 || payload["seed"] != 42 || payload["user"] != "end-user-1" {
 		t.Fatalf("expected passthrough scalar params, got %#v", payload)
 	}
 	provider := payload["provider"].(map[string]any)
-	if only := provider["only"].([]string); len(only) != 1 || only[0] != "openai" {
-		t.Fatalf("expected trimmed provider.only, got %#v", provider)
+	if only := provider["only"].([]any); len(only) != 2 || only[0] != "openai" {
+		t.Fatalf("expected configured provider.only, got %#v", provider)
 	}
 	if provider["sort"] != "price" || provider["allow_fallbacks"] != false {
 		t.Fatalf("expected provider routing fields, got %#v", provider)
 	}
-	if _, ok := provider["unknown"]; ok {
-		t.Fatalf("unknown provider fields must be dropped: %#v", provider)
+	if provider["unknown"] != "dropped" {
+		t.Fatalf("expected custom provider fields: %#v", provider)
 	}
 	if _, ok := provider["options"].(map[string]any)["openai"]; !ok {
 		t.Fatalf("expected provider.options passthrough, got %#v", provider)
 	}
-	for _, key := range []string{"stream", "partial_images", "response_format", "input_references"} {
+	for _, key := range []string{"stream", "input_references"} {
 		if _, ok := payload[key]; ok {
 			t.Fatalf("unexpected param %q in payload %#v", key, payload)
 		}
@@ -79,7 +79,7 @@ func TestBuildOpenRouterImageRequestBody(t *testing.T) {
 	}
 }
 
-func TestBuildOpenRouterImageRequestBodyDropsInvalidParams(t *testing.T) {
+func TestBuildOpenRouterImageRequestBodyLeavesValidationToUpstream(t *testing.T) {
 	payload, _, err := buildOpenRouterImageRequestBody("openai/gpt-image-1", portllm.GenerateInput{
 		Messages: []portllm.Message{{Role: "user", Content: "a product photo"}},
 		Options: map[string]any{
@@ -98,10 +98,8 @@ func TestBuildOpenRouterImageRequestBodyDropsInvalidParams(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build OpenRouter image request body: %v", err)
 	}
-	for _, key := range []string{"n", "aspect_ratio", "resolution", "size", "quality", "output_format", "background", "output_compression", "seed", "provider"} {
-		if _, ok := payload[key]; ok {
-			t.Fatalf("invalid param %q must be removed: %#v", key, payload)
-		}
+	if payload["resolution"] != "8K" || payload["output_format"] != "svg" || payload["quality"] != "ultra" {
+		t.Fatalf("expected explicit options to pass through: %#v", payload)
 	}
 }
 
@@ -110,10 +108,10 @@ func TestBuildOpenRouterImageRequestBodyProviderSortForms(t *testing.T) {
 		sort any
 		want any
 	}{
-		"strategy string":       {sort: "Exacto", want: "exacto"},
-		"unknown strategy":      {sort: "cheapest", want: nil},
+		"strategy string":       {sort: "Exacto", want: "Exacto"},
+		"unknown strategy":      {sort: "cheapest", want: "cheapest"},
 		"config object":         {sort: map[string]any{"by": "latency", "partition": "none"}, want: map[string]any{"by": "latency", "partition": "none"}},
-		"config object invalid": {sort: map[string]any{"by": "random", "partition": "half"}, want: nil},
+		"config object invalid": {sort: map[string]any{"by": "random", "partition": "half"}, want: map[string]any{"by": "random", "partition": "half"}},
 	}
 	for name, testCase := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -126,12 +124,6 @@ func TestBuildOpenRouterImageRequestBodyProviderSortForms(t *testing.T) {
 			}
 			provider, _ := payload["provider"].(map[string]any)
 			got := provider["sort"]
-			if testCase.want == nil {
-				if got != nil {
-					t.Fatalf("expected sort to be dropped, got %#v", got)
-				}
-				return
-			}
 			gotJSON, _ := json.Marshal(got)
 			wantJSON, _ := json.Marshal(testCase.want)
 			if string(gotJSON) != string(wantJSON) {
@@ -142,7 +134,7 @@ func TestBuildOpenRouterImageRequestBodyProviderSortForms(t *testing.T) {
 }
 
 func TestBuildOpenRouterImageRequestBodySizeAcceptsTierAndPixels(t *testing.T) {
-	for raw, expected := range map[string]string{"4k": "4K", "2048x2048": "2048x2048", "1024X768": "1024x768"} {
+	for raw, expected := range map[string]string{"8K": "8K", "2048x2048": "2048x2048", "2.5K": "2.5K"} {
 		payload, _, err := buildOpenRouterImageRequestBody("openai/gpt-image-1", portllm.GenerateInput{
 			Messages: []portllm.Message{{Role: "user", Content: "a product photo"}},
 			Options:  map[string]any{"size": raw},

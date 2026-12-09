@@ -68,10 +68,12 @@ func buildResponsesRequestBody(request responsesRequestInput) map[string]any {
 	}
 	if maxTokens := modelParamInt(input.Options, "max_output_tokens"); maxTokens > 0 {
 		payload["max_output_tokens"] = maxTokens
+	} else if maxTokens := modelParamInt(input.Options, "max_completion_tokens"); maxTokens > 0 {
+		payload["max_output_tokens"] = maxTokens
 	}
 	applyOpenAICompatibleSamplingParams(payload, input.Options, false)
 	applyOpenAIResponsesReasoningParams(payload, input.Options)
-	applyOpenAIResponsesTextParams(payload, input.Options, adapter == portllm.AdapterOpenAIResponses)
+	applyOpenAIResponsesTextParams(payload, input.Options)
 	webSearchTools := []map[string]any{}
 	if request.ToolsEnabled && modelParamBool(input.Options, "web_search") && adapter == portllm.AdapterOpenAIResponses {
 		webSearchTools = append(webSearchTools, map[string]any{"type": "web_search"})
@@ -85,7 +87,7 @@ func buildResponsesRequestBody(request responsesRequestInput) map[string]any {
 	if prevID := strings.TrimSpace(input.PreviousResponseID); !input.Ephemeral && prevID != "" {
 		payload["previous_response_id"] = prevID
 	}
-	if streamOptions := responsesStreamOptions(request.ProviderStreamOptions); request.Stream && len(streamOptions) > 0 {
+	if streamOptions := request.ProviderStreamOptions; request.Stream && len(streamOptions) > 0 {
 		payload["stream_options"] = streamOptions
 	}
 	applyProviderOptions(payload, input.Options, responsesProtectedProviderOptionKeys(adapter, strings.TrimSpace(input.Instructions) != "")...)
@@ -110,6 +112,8 @@ func responsesProtectedProviderOptionKeys(adapter string, hasManagedInstructions
 		"prompt_cache_retention",
 		"previous_response_id",
 		"reasoning",
+		"reasoning_effort",
+		"reasoning_summary",
 		"response_format",
 		"stream",
 		"stream_options",
@@ -117,27 +121,19 @@ func responsesProtectedProviderOptionKeys(adapter string, hasManagedInstructions
 		"systemInstruction",
 		"text",
 		"tools",
+		"verbosity",
+		"web_search",
+		"max_completion_tokens",
 	}
 	if adapter == portllm.AdapterOpenAIResponses {
 		keys = append(keys, "background", "store")
 	}
 	if adapter != portllm.AdapterOpenAIResponses {
-		keys = append(keys, "instructions", "metadata", "prompt")
+		keys = append(keys, "instructions", "prompt")
 	} else if hasManagedInstructions {
 		keys = append(keys, "instructions")
 	}
 	return keys
-}
-
-func responsesStreamOptions(options map[string]any) map[string]any {
-	if len(options) == 0 {
-		return nil
-	}
-	result := map[string]any{}
-	if value, ok := options["include_obfuscation"]; ok {
-		result["include_obfuscation"] = value
-	}
-	return result
 }
 
 func applyOpenAIResponsesReasoningParams(payload map[string]any, options map[string]any) {
@@ -156,7 +152,7 @@ func applyOpenAIResponsesReasoningParams(payload map[string]any, options map[str
 	mergeObjectParam(payload, "reasoning", reasoning)
 }
 
-func applyOpenAIResponsesTextParams(payload map[string]any, options map[string]any, allowVerbosity bool) {
+func applyOpenAIResponsesTextParams(payload map[string]any, options map[string]any) {
 	text := map[string]any{}
 	if existing := modelParamMap(options, "text"); len(existing) > 0 {
 		for key, value := range existing {
@@ -166,7 +162,7 @@ func applyOpenAIResponsesTextParams(payload map[string]any, options map[string]a
 	if format, ok := normalizedJSONResponseFormat(options); ok {
 		text["format"] = format
 	}
-	if verbosity := modelParamString(options, "verbosity"); verbosity != "" && allowVerbosity {
+	if verbosity := modelParamString(options, "verbosity"); verbosity != "" {
 		text["verbosity"] = verbosity
 	}
 	mergeObjectParam(payload, "text", text)

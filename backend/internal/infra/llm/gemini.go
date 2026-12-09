@@ -207,6 +207,7 @@ func geminiProtectedProviderOptionKeys() []string {
 		"instructions",
 		"logprobs",
 		"max_completion_tokens",
+		"max_tokens",
 		"max_output_tokens",
 		"maxOutputTokens",
 		"media_resolution",
@@ -239,6 +240,7 @@ func geminiProtectedProviderOptionKeys() []string {
 		"stream_options",
 		"system",
 		"systemInstruction",
+		"temperature",
 		"thinking",
 		"thinkingBudget",
 		"thinkingConfig",
@@ -252,6 +254,7 @@ func geminiProtectedProviderOptionKeys() []string {
 		"topP",
 		"top_k",
 		"top_p",
+		"web_search",
 	}
 }
 
@@ -277,7 +280,7 @@ func applyGeminiGenerationOptions(generationConfig map[string]any, options map[s
 			}
 		}
 	}
-	if maxTokens, ok := firstGeminiIntOption(options, "max_output_tokens", "max_completion_tokens", "maxOutputTokens"); ok && maxTokens > 0 {
+	if maxTokens, ok := firstGeminiIntOption(options, "max_output_tokens", "max_completion_tokens", "maxOutputTokens", "max_tokens"); ok && maxTokens > 0 {
 		generationConfig["maxOutputTokens"] = maxTokens
 	}
 	if value, ok := modelParamFloat(options, "temperature"); ok {

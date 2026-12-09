@@ -33,13 +33,6 @@ export function resolveImageLoadingAspectRatio(
   return "square";
 }
 
-export function resolveVideoExtensionOptions(options: ConversationOptions): ConversationOptions {
-  const duration = Number(options.duration);
-  return {
-    duration: Number.isInteger(duration) && duration >= 2 && duration <= 10 ? duration : 6,
-  };
-}
-
 export function streamEventErrorToApiError(
   event: Extract<StreamMessageEvent, { type: "error" }>,
   fallback: string,

@@ -34,164 +34,9 @@ export type ConversationSettingsField = {
 export const CONVERSATION_TASK_MODEL_FOLLOW = "follow";
 export const CONVERSATION_DEFAULT_MODEL_SYSTEM = "";
 
-export const DEFAULT_MODEL_OPTION_ALLOWED_PATHS = `{
-  "default": [
-    "temperature",
-    "top_p",
-    "max_tokens",
-    "max_output_tokens",
-    "max_completion_tokens",
-    "stop",
-    "tools",
-    "response_format.type"
-  ],
-  "openai_chat_completions": [
-    "service_tier",
-    "presence_penalty",
-    "frequency_penalty",
-    "reasoning_effort",
-    "verbosity",
-    "thinking.type",
-    "stream_options.include_usage"
-  ],
-  "openai_responses": [
-    "service_tier",
-    "store",
-    "reasoning.effort",
-    "reasoning.summary",
-    "text.verbosity"
-  ],
-  "openai_image_generations": [
-    "background",
-    "n",
-    "output_compression",
-    "output_format",
-    "partial_images",
-    "quality",
-    "response_format",
-    "size",
-    "style",
-    "user"
-  ],
-  "openai_image_edits": [
-    "background",
-    "input_fidelity",
-    "n",
-    "output_compression",
-    "output_format",
-    "partial_images",
-    "quality",
-    "response_format",
-    "size",
-    "user"
-  ],
-  "anthropic_messages": [
-    "speed",
-    "top_k",
-    "cache_control",
-    "thinking.type",
-    "thinking.budget_tokens"
-  ],
-  "gemini_generate_content": [
-    "generationConfig.temperature",
-    "generationConfig.topP",
-    "generationConfig.maxOutputTokens",
-    "generationConfig.responseMimeType",
-    "generationConfig.thinkingConfig.includeThoughts",
-    "generationConfig.thinkingConfig.thinkingLevel"
-  ],
-  "google_image_generation": [
-    "generationConfig.responseModalities",
-    "generationConfig.imageConfig.aspectRatio",
-    "generationConfig.imageConfig.imageSize"
-  ],
-  "gemini_interactions": [
-    "generation_config.temperature",
-    "generation_config.top_p",
-    "generation_config.max_output_tokens",
-    "generation_config.thinking_level",
-    "generation_config.thinking_summaries",
-    "response_format.type",
-    "response_format.aspect_ratio",
-    "response_format.image_size",
-    "response_format.mime_type",
-    "response_format.schema",
-    "generation_config.video_config.task"
-  ],
-  "xai_responses": [
-    "reasoning.effort",
-    "min_p",
-    "parallel_tool_calls",
-    "store",
-    "top_k"
-  ],
-  "xai_image": [
-    "aspect_ratio",
-    "n",
-    "resolution",
-    "response_format"
-  ],
-  "xai_image_edits": [
-    "aspect_ratio",
-    "n",
-    "resolution",
-    "response_format"
-  ],
-  "xai_video": [
-    "aspect_ratio",
-    "duration",
-    "resolution"
-  ],
-  "xai_video_extensions": [
-    "duration"
-  ],
-  "openrouter_chat_completions": [
-    "presence_penalty",
-    "frequency_penalty",
-    "reasoning_effort",
-    "reasoning.effort",
-    "reasoning.summary",
-    "verbosity",
-    "thinking.type",
-    "stream_options.include_usage"
-  ],
-  "openrouter_images": [
-    "aspect_ratio",
-    "background",
-    "n",
-    "output_compression",
-    "output_format",
-    "provider.allow_fallbacks",
-    "provider.ignore",
-    "provider.only",
-    "provider.order",
-    "provider.sort",
-    "quality",
-    "resolution",
-    "seed",
-    "size",
-    "user"
-  ]
-}`;
+export const DEFAULT_MODEL_OPTION_ALLOWED_PATHS = "{}";
 
-export const DEFAULT_MODEL_OPTION_DENIED_PATHS = `{
-  "default": [
-    "model",
-    "messages",
-    "input",
-    "instructions",
-    "prompt",
-    "system",
-    "systemInstruction",
-    "headers",
-    "api_key",
-    "apiKey",
-    "base_url",
-    "baseURL",
-    "stream",
-    "previous_response_id"
-  ]
-}`;
+export const DEFAULT_MODEL_OPTION_DENIED_PATHS = "{}";
 
 type ConversationSettingsTranslator = (key: string) => string;
 
@@ -302,7 +147,7 @@ export function applyConversationDefaults(settings: Record<string, string>): Rec
     result["chat.conversation_task_model"] = CONVERSATION_TASK_MODEL_FOLLOW;
   }
   if (!(result["chat.model_option_policy_mode"] ?? "").trim()) {
-    result["chat.model_option_policy_mode"] = "allowlist";
+    result["chat.model_option_policy_mode"] = "denylist";
   }
   if (!(result["chat.model_option_allowed_paths"] ?? "").trim()) {
     result["chat.model_option_allowed_paths"] = DEFAULT_MODEL_OPTION_ALLOWED_PATHS;

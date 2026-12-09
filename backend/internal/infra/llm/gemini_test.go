@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 
 	portllm "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/ports/llm"
@@ -116,7 +117,7 @@ func TestParseGeminiResponseCapturesFunctionCallThoughtSignature(t *testing.T) {
 }
 
 func TestBuildGeminiImageGenerationRequestBody(t *testing.T) {
-	payload, err := buildGeminiImageGenerationRequestBody("gemini-3.1-flash-image", portllm.GenerateInput{
+	payload, err := buildGeminiImageGenerationRequestBody(portllm.GenerateInput{
 		Messages: []portllm.Message{
 			{Role: "system", Content: "ignore"},
 			{Role: "user", Content: "A clean product render"},
@@ -158,7 +159,7 @@ func TestBuildGeminiImageGenerationRequestBody(t *testing.T) {
 }
 
 func TestBuildGeminiImageGenerationRequestBodySupportsResponseModalitiesAndTools(t *testing.T) {
-	payload, err := buildGeminiImageGenerationRequestBody("gemini-3-pro-image", portllm.GenerateInput{
+	payload, err := buildGeminiImageGenerationRequestBody(portllm.GenerateInput{
 		Messages: []portllm.Message{{Role: "user", Content: "A clean product render"}},
 		Options: map[string]any{
 			"generationConfig": map[string]any{
@@ -184,7 +185,7 @@ func TestBuildGeminiImageGenerationRequestBodySupportsResponseModalitiesAndTools
 }
 
 func TestBuildGeminiImageGenerationRequestBodyPreservesGoogleImageSearchOptions(t *testing.T) {
-	payload, err := buildGeminiImageGenerationRequestBody("gemini-3-pro-image", portllm.GenerateInput{
+	payload, err := buildGeminiImageGenerationRequestBody(portllm.GenerateInput{
 		Messages: []portllm.Message{{Role: "user", Content: "Find current product imagery"}},
 		Options: map[string]any{
 			"tools": []any{
@@ -411,34 +412,29 @@ func TestApplyGeminiStreamChunkKeepsMultipleCodeExecutionTraces(t *testing.T) {
 	}
 }
 
-func TestBuildGeminiImageGenerationRequestBodyDropsUnsupportedImageSize(t *testing.T) {
-	payload, err := buildGeminiImageGenerationRequestBody("gemini-2.5-flash-image", portllm.GenerateInput{
-		Messages: []portllm.Message{{Role: "user", Content: "A clean product render"}},
-		Options: map[string]any{
-			"aspectRatio": "1:1",
-			"imageSize":   "1K",
-			"generationConfig": map[string]any{
-				"imageConfig": map[string]any{
-					"aspectRatio": "1:1",
-					"imageSize":   "1K",
-				},
-			},
-		},
-	})
-	if err != nil {
-		t.Fatalf("build gemini image request body: %v", err)
-	}
-	imageConfig := asMap(payload["generationConfig"].(map[string]any)["imageConfig"])
-	if imageConfig["aspectRatio"] != "1:1" {
-		t.Fatalf("expected supported aspect ratio, got %#v", imageConfig)
-	}
-	if _, ok := imageConfig["imageSize"]; ok {
-		t.Fatalf("expected imageSize to be omitted for Gemini 2.5 image model, got %#v", imageConfig)
+func TestBuildGeminiImageGenerationRequestBodyPreservesCustomImageOptions(t *testing.T) {
+	for _, size := range []string{"8K", "1920x1080"} {
+		config := map[string]any{
+			"imageConfig":    map[string]any{"imageSize": size, "background": "auto"},
+			"thinkingConfig": map[string]any{"includeThoughts": true, "thinkingLevel": "high"},
+		}
+		payload, err := buildGeminiImageGenerationRequestBody(portllm.GenerateInput{
+			Messages: []portllm.Message{{Role: "user", Content: "A clean product render"}},
+			Options:  map[string]any{"generationConfig": config},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := asMap(payload["generationConfig"])
+		if !reflect.DeepEqual(got["imageConfig"], config["imageConfig"]) ||
+			!reflect.DeepEqual(got["thinkingConfig"], config["thinkingConfig"]) {
+			t.Fatalf("expected upstream options to match request, got %#v", payload)
+		}
 	}
 }
 
 func TestBuildGeminiImageGenerationRequestBodyIncludesInlineImages(t *testing.T) {
-	payload, err := buildGeminiImageGenerationRequestBody("gemini-3.1-flash-image", portllm.GenerateInput{
+	payload, err := buildGeminiImageGenerationRequestBody(portllm.GenerateInput{
 		Messages: []portllm.Message{
 			{
 				Role: "user",

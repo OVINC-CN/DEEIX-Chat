@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"strings"
 	"time"
@@ -363,34 +364,19 @@ func buildGeminiInteractionResponseFormat(route portllm.RouteConfig, options map
 }
 
 func normalizeGeminiInteractionResponseFormat(route portllm.RouteConfig, raw map[string]any) map[string]any {
-	responseType := geminiInteractionResponseType(getString(raw["type"]))
-	if responseType == "" {
+	format := maps.Clone(raw)
+	if format == nil {
+		format = make(map[string]any)
+	}
+	if _, exists := format["type"]; !exists {
 		switch normalizeEndpoint(route.Endpoint) {
 		case portllm.EndpointImageGenerations, portllm.EndpointImageEdits:
-			responseType = "image"
+			format["type"] = "image"
 		}
 	}
-	if responseType == "" {
-		return nil
-	}
-	format := map[string]any{
-		"type": responseType,
-	}
-	if responseType == "video" {
-		format["delivery"] = "uri"
-	}
-	if aspectRatio := geminiInteractionAspectRatio(getString(raw["aspect_ratio"]), responseType); aspectRatio != "" {
-		format["aspect_ratio"] = aspectRatio
-	}
-	if imageSize := geminiInteractionImageSize(getString(raw["image_size"])); imageSize != "" {
-		format["image_size"] = imageSize
-	}
-	if mimeType := geminiInteractionMIMEType(getString(raw["mime_type"]), responseType); mimeType != "" {
-		format["mime_type"] = mimeType
-	}
-	if responseType == "text" && format["mime_type"] == "application/json" {
-		if schema := asMap(raw["schema"]); len(schema) > 0 {
-			format["schema"] = schema
+	if getString(format["type"]) == "video" {
+		if _, exists := format["delivery"]; !exists {
+			format["delivery"] = "uri"
 		}
 	}
 	return format
@@ -424,102 +410,23 @@ func firstGeminiInteractionResponseFormatList(options map[string]any) ([]map[str
 	}
 }
 
-func geminiInteractionResponseType(value string) string {
-	switch strings.TrimSpace(strings.ToLower(value)) {
-	case "image":
-		return "image"
-	case "video":
-		return "video"
-	case "text":
-		return "text"
-	default:
-		return ""
-	}
-}
-
 func buildGeminiInteractionGenerationConfig(options map[string]any) map[string]any {
-	config := map[string]any{}
-	raw := modelParamMap(options, "generation_config")
-	for key, value := range raw {
-		if strings.TrimSpace(key) != "" && key != "video_config" {
-			config[key] = value
+	config := maps.Clone(modelParamMap(options, "generation_config"))
+	if config == nil {
+		config = make(map[string]any)
+	}
+	for _, key := range []string{"temperature", "top_p", "max_output_tokens"} {
+		if _, native := config[key]; !native {
+			copyGeminiOption(config, options, key, key)
 		}
 	}
-	if videoConfig := buildGeminiInteractionVideoConfig(modelParamMap(raw, "video_config")); len(videoConfig) > 0 {
-		config["video_config"] = videoConfig
+	if video := maps.Clone(modelParamMap(config, "video_config")); video != nil {
+		if task, ok := video["task"].(string); ok {
+			video["task"] = strings.ToLower(strings.TrimSpace(task))
+		}
+		config["video_config"] = video
 	}
 	return config
-}
-
-func buildGeminiInteractionVideoConfig(raw map[string]any) map[string]any {
-	config := map[string]any{}
-	if task := geminiInteractionVideoTask(getString(raw["task"])); task != "" {
-		config["task"] = task
-	}
-	return config
-}
-
-func geminiInteractionAspectRatio(value string, responseType string) string {
-	normalized := strings.TrimSpace(value)
-	switch responseType {
-	case "video":
-		switch normalized {
-		case "9:16", "16:9":
-			return normalized
-		default:
-			return ""
-		}
-	default:
-		switch normalized {
-		case "1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9", "1:4", "4:1", "1:8", "8:1":
-			return normalized
-		default:
-			return ""
-		}
-	}
-}
-
-func geminiInteractionVideoTask(value string) string {
-	switch strings.TrimSpace(strings.ToLower(value)) {
-	case "text_to_video":
-		return "text_to_video"
-	case "image_to_video":
-		return "image_to_video"
-	case "reference_to_video":
-		return "reference_to_video"
-	case "edit":
-		return "edit"
-	default:
-		return ""
-	}
-}
-
-func geminiInteractionImageSize(value string) string {
-	switch strings.ToUpper(strings.TrimSpace(value)) {
-	case "512", "1K", "2K", "4K":
-		return strings.ToUpper(strings.TrimSpace(value))
-	default:
-		return ""
-	}
-}
-
-func geminiInteractionMIMEType(value string, responseType string) string {
-	normalized := strings.ToLower(strings.TrimSpace(value))
-	if normalized == "" {
-		return ""
-	}
-	switch responseType {
-	case "text":
-		switch normalized {
-		case "application/json", "text/plain":
-			return normalized
-		}
-	case "image":
-		if normalized == "image/jpeg" {
-			return normalized
-		}
-	}
-	return ""
 }
 
 func buildGeminiInteractionTools(tools []portllm.ToolDefinition) []map[string]any {
@@ -548,6 +455,9 @@ func geminiInteractionsProtectedProviderOptionKeys() []string {
 		"model",
 		"response_format",
 		"generation_config",
+		"temperature",
+		"top_p",
+		"max_output_tokens",
 		"previous_interaction_id",
 		"stream",
 		"system_instruction",
