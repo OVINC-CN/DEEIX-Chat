@@ -13,6 +13,16 @@ const RESERVED_CONVERSATION_OPTION_KEYS = new Set([
   "systemInstruction",
 ]);
 
+const ASPECT_RATIO_OPTION_PATHS = [
+  ["aspectRatio"],
+  ["aspect_ratio"],
+  ["generationConfig", "imageConfig", "aspectRatio"],
+  ["imageConfig", "aspectRatio"],
+  ["responseFormat", "aspectRatio"],
+  ["responseFormat", "image", "aspectRatio"],
+  ["response_format", "aspect_ratio"],
+];
+
 export function isConversationOptionsObject(value: unknown): value is ConversationOptions {
   return isRecord(value);
 }
@@ -21,10 +31,18 @@ export function isReservedConversationOptionKey(key: string): boolean {
   return RESERVED_CONVERSATION_OPTION_KEYS.has(key);
 }
 
+export function isBlankOptionString(value: unknown): boolean {
+  return typeof value === "string" && value.trim().length === 0;
+}
+
 export function sanitizeConversationOptions(options: ConversationOptions): ConversationOptions {
-  return Object.fromEntries(
+  const sanitized: ConversationOptions = Object.fromEntries(
     Object.entries(options).filter(([key]) => !isReservedConversationOptionKey(key)),
   );
+  // A blank aspect ratio is unset, including in parameter drafts saved by older clients.
+  return ASPECT_RATIO_OPTION_PATHS.reduce((result, path) => (
+    isBlankOptionString(getOptionAtPath(result, path)) ? removeOptionAtPath(result, path) : result
+  ), sanitized);
 }
 
 export function cloneConversationOptions(options: ConversationOptions): ConversationOptions {
@@ -81,6 +99,16 @@ export function setOptionAtPath(options: ConversationOptions, path: string[], va
   };
 }
 
+export function setVisualOptionAtPath(
+  options: ConversationOptions,
+  path: string[],
+  value: boolean | number | string | null,
+): ConversationOptions {
+  return value === null || isBlankOptionString(value)
+    ? removeOptionAtPath(options, path)
+    : setOptionAtPath(options, path, value);
+}
+
 /** Removes the value at a path, along with parent objects it leaves empty. */
 export function removeOptionAtPath(options: ConversationOptions, path: string[]): ConversationOptions {
   const [segment, ...rest] = path;
@@ -88,9 +116,15 @@ export function removeOptionAtPath(options: ConversationOptions, path: string[])
     return options;
   }
   const { [segment]: current, ...others } = options;
-  if (rest.length === 0 || !isRecord(current)) {
+  if (rest.length === 0) {
     return others;
   }
+  if (!isRecord(current)) {
+    return options;
+  }
   const child = removeOptionAtPath(current, rest);
+  if (child === current) {
+    return options;
+  }
   return Object.keys(child).length === 0 ? others : { ...others, [segment]: child };
 }

@@ -10,11 +10,6 @@ type ChatPreferences = {
   autoExpandThinking: boolean;
   autoExpandToolCalls: boolean;
   deleteFilesByDefault: boolean;
-  reuseModelOptions: boolean;
-};
-
-type ChatPreferencesState = ChatPreferences & {
-  loaded: boolean;
 };
 
 const DEFAULT_CHAT_PREFERENCES: ChatPreferences = {
@@ -23,7 +18,6 @@ const DEFAULT_CHAT_PREFERENCES: ChatPreferences = {
   autoExpandThinking: false,
   autoExpandToolCalls: false,
   deleteFilesByDefault: false,
-  reuseModelOptions: false,
 };
 
 function resolveChatPreferences(settings: Record<string, string>): ChatPreferences {
@@ -33,15 +27,13 @@ function resolveChatPreferences(settings: Record<string, string>): ChatPreferenc
     autoExpandThinking: false,
     autoExpandToolCalls: false,
     deleteFilesByDefault: settings["chat.delete_conversation_files_by_default"] === "true",
-    reuseModelOptions: false,
   };
 }
 
-export function useSettingsChatPreferences(): ChatPreferencesState {
+export function useSettingsChatPreferences(): ChatPreferences {
   const { settings, loaded } = useUserSettings();
-  const preferences = React.useMemo(
+  return React.useMemo(
     () => loaded ? resolveChatPreferences(settings) : DEFAULT_CHAT_PREFERENCES,
     [loaded, settings],
   );
-  return { ...preferences, loaded };
 }

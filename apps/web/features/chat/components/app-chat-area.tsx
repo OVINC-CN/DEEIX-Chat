@@ -123,8 +123,6 @@ export function AppChatArea() {
     autoExpandToolCalls,
     autoGenerateLabels,
     deleteFilesByDefault,
-    loaded: chatPreferencesLoaded,
-    reuseModelOptions,
   } = useSettingsChatPreferences();
   const items = useSidebarConversationField("items");
   const prependNewConversation = useSidebarConversationField("prependNewConversation");
@@ -236,9 +234,6 @@ export function AppChatArea() {
     restoreBackendDefaultModelOptions,
   } = useChatModelOptionState({
     selectedModel,
-    selectedPlatformModelName,
-    chatPreferencesLoaded,
-    reuseModelOptions,
     refreshModelOption,
   });
   const {

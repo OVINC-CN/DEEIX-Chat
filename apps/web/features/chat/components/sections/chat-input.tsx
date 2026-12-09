@@ -1,6 +1,6 @@
 "use client";
 
-import { CodeXml, ArrowUp, Square, CircleAlert, CornerDownRight, Eye, EyeOff, HatGlasses, LoaderCircle, PencilLine, TextQuote, Trash2 } from "lucide-react";
+import { CodeXml, ArrowUp, Square, CircleAlert, CornerDownRight, HatGlasses, LoaderCircle, PencilLine, TextQuote, Trash2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -52,7 +52,6 @@ import {
 import { useOptionalAuthSession } from "@/shared/auth/auth-session-context";
 import { ChatMentionMenuPortal } from "@/features/chat/components/shared/chat-mention-menu";
 import { useChatMentionMenu } from "@/features/chat/hooks/use-chat-mention-menu";
-import { useChatPreviewSync } from "@/features/chat/hooks/use-chat-preview-sync";
 import { isMediaSubmitTask, resolveChatSubmitDecision } from "@/features/chat/model/chat-task";
 import type {
   ChatModelOption,
@@ -67,7 +66,6 @@ import type { SendShortcut } from "@/features/settings";
 import { cn } from "@/lib/utils";
 import type { ConversationOptions } from "@/shared/api/conversation-types";
 import type { FileObjectDTO } from "@/shared/api/file-types";
-import { StreamdownRender } from "@/shared/components/markdown/streamdown-render";
 import { useDialogSnapshot } from "@/shared/hooks/use-dialog-snapshot";
 import { useScrollFadeFallbackRef } from "@/shared/hooks/use-scroll-fade-fallback-ref";
 import type { BillingDisplayCurrency } from "@/entities/billing";
@@ -126,7 +124,7 @@ type ChatInputProps = {
   // Model control selections of the selected model (remembered per model by the caller).
   controlSelections: ChatModelControlSelections;
   onControlChange: (controlID: string, value: ModelControlValue | null) => void;
-  onOptionsReset: (defaults?: ConversationOptions) => void;
+  onOptionsReset: () => void;
   onOptionsDefaultRestore: () => Promise<ConversationOptions | null>;
   onAttachExistingFile: (file: FileObjectDTO) => void | Promise<void>;
   onUploadFiles: (files: File[]) => Promise<PendingAttachment[]>;
@@ -223,7 +221,6 @@ function ChatInputComponent({
   const [editingQueuedMessageContent, setEditingQueuedMessageContent] = React.useState("");
   const [_hoveredTool, setHoveredTool] = React.useState<"upload" | "screenshot" | null>(null);
   const [previewAttachment, setPreviewAttachment] = React.useState<PendingAttachment | null>(null);
-  const [markdownPreview, setMarkdownPreview] = React.useState(false);
   const stablePreviewAttachment = useDialogSnapshot(previewAttachment);
   const previewLocalFile = stablePreviewAttachment?.localFile;
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -231,7 +228,6 @@ function ChatInputComponent({
   const inputGroupMeasureRef = React.useRef<HTMLDivElement | null>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
   const lastAutoFocusKeyRef = React.useRef("");
-  const markdownPreviewRef = React.useRef<HTMLDivElement | null>(null);
   const attachmentScrollFadeRef = useScrollFadeFallbackRef<HTMLDivElement>();
   const composingRef = React.useRef(false);
   // Original text of attachments created from a long paste, keyed by fileID, so it can be put back in the draft.
@@ -243,28 +239,14 @@ function ChatInputComponent({
   const submitActionLabel = hasSubmitContent
     ? sending ? tComposer("queueMessage") : tChat("send")
     : sending ? tComposer("pauseGeneration") : tChat("send");
-  const showMarkdownPreview = markdownPreview && hasDraftText;
   const inputHeightClassName =
     inputHeight === "compact" ? "max-h-32" : inputHeight === "loose" ? "max-h-64" : "max-h-44";
-  const { onPreviewScroll, onSourceScroll } = useChatPreviewSync({
-    enabled: showMarkdownPreview,
-    previewRef: markdownPreviewRef,
-    source: draft,
-    textareaRef,
-  });
-
 
   const closePreviewDialog = React.useCallback((open: boolean) => {
     if (!open) {
       setPreviewAttachment(null);
     }
   }, []);
-
-  React.useEffect(() => {
-    if (!hasDraftText) {
-      setMarkdownPreview(false);
-    }
-  }, [hasDraftText]);
 
   React.useEffect(() => {
     if (loading || lastAutoFocusKeyRef.current === autoFocusKey) {
@@ -364,7 +346,13 @@ function ChatInputComponent({
   const viewerIsAdmin = authSession?.user?.role === "admin" || authSession?.user?.role === "superadmin";
   const showAdvancedOptions = isMediaMode ? !modelOptionPolicyDisabled : viewerIsAdmin;
   // Parameter dialog (raw JSON), opened from the bottom of the controls popover.
-  const [advancedOptionsOpen, setAdvancedOptionsOpen] = React.useState(false);
+  const advancedOptionsKey = showAdvancedOptions && selectedModel
+    ? JSON.stringify([selectedModelName, submitTask])
+    : null;
+  const [openAdvancedOptionsKey, setOpenAdvancedOptionsKey] = React.useState<string | null>(null);
+  React.useLayoutEffect(() => {
+    setOpenAdvancedOptionsKey(null);
+  }, [advancedOptionsKey]);
   // Media tasks have no server-side controls; their option controls are shown as composer controls
   // and write straight into the request options.
   const taskDefaultOptions = taskOptionConfig?.defaultOptions ?? defaultOptions;
@@ -668,26 +656,6 @@ function ChatInputComponent({
         </div>
       ) : null}
 
-      <AnimatePresence initial={false}>
-        {showMarkdownPreview && inputGroupHeight !== null ? (
-          <motion.div
-            ref={markdownPreviewRef}
-            key="markdown-preview"
-            role="region"
-            aria-label={tComposer("markdownPreview")}
-            className="absolute inset-x-0 z-[60] max-h-[40dvh] min-h-16 overflow-y-auto rounded-xl border-[0.5px] border-border/70 bg-pure/85 px-5 py-4 text-[15px] text-foreground shadow-xs backdrop-blur-xl"
-            style={{ bottom: inputGroupHeight + 8 }}
-            initial={{ opacity: 0, scale: 0.99, y: 4 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.99, y: 4 }}
-            transition={{ duration: 0.12, ease: "easeOut" }}
-            onScroll={onPreviewScroll}
-          >
-            <StreamdownRender content={draft} variant="user" sourcePositions />
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
-
       <InputGroup
         ref={inputGroupRef}
         className={cn(
@@ -869,7 +837,6 @@ function ChatInputComponent({
             onClick={handleMentionSelectionChange}
             onKeyUp={handleMentionSelectionChange}
             onSelect={handleMentionSelectionChange}
-            onScroll={onSourceScroll}
             onPaste={(event) => {
               const files = clipboardFilesFromPaste(event);
               const markdownPaste = resolveClipboardMarkdownPaste(event.clipboardData);
@@ -1025,44 +992,18 @@ function ChatInputComponent({
                   placementPreference={isConversationMode ? "top" : "bottom"}
                   onControlChange={isMediaMode ? handleMediaControlChange : onControlChange}
                   onNativeToolChange={handleNativeToolChange}
-                  advancedOptions={showAdvancedOptions ? { label: tComposer("advancedOptions"), onOpen: () => setAdvancedOptionsOpen(true) } : undefined}
+                  advancedOptions={advancedOptionsKey ? { label: tComposer("advancedOptions"), onOpen: () => setOpenAdvancedOptionsKey(advancedOptionsKey) } : undefined}
                   labels={isMediaMode ? { title: mediaParametersLabel, more: mediaParametersLabel } : undefined}
                 />
-              ) : null}
-              {hasDraftText ? (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <InputGroupButton
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      className={cn(
-                        "size-7 rounded-md text-muted-foreground hover:text-foreground sm:size-8",
-                        showMarkdownPreview && "bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary",
-                      )}
-                      aria-label={showMarkdownPreview ? tComposer("hideMarkdownPreview") : tComposer("previewMarkdown")}
-                      aria-pressed={showMarkdownPreview}
-                      onClick={() => setMarkdownPreview((visible) => !visible)}
-                    >
-                      {showMarkdownPreview ? (
-                        <EyeOff className="size-4" strokeWidth={1.6} />
-                      ) : (
-                        <Eye className="size-4" strokeWidth={1.6} />
-                      )}
-                    </InputGroupButton>
-                  </TooltipTrigger>
-                  <TooltipContent side="top" className="text-xs">
-                    {showMarkdownPreview ? tComposer("hideMarkdownPreview") : tComposer("previewMarkdown")}
-                  </TooltipContent>
-                </Tooltip>
               ) : null}
             </div>
 
             <div className="flex min-w-0 flex-1 items-center justify-end gap-1 overflow-hidden sm:gap-1.5">
-              {showAdvancedOptions ? (
+              {advancedOptionsKey ? (
                 <ChatModelConfig
-                  open={advancedOptionsOpen}
-                  onOpenChange={setAdvancedOptionsOpen}
+                  key={advancedOptionsKey}
+                  open={advancedOptionsKey === openAdvancedOptionsKey}
+                  onOpenChange={(open) => setOpenAdvancedOptionsKey(open ? advancedOptionsKey : null)}
                   options={modelConfigOptions}
                   defaultOptions={taskDefaultOptions}
                   optionControls={taskOptionControls}

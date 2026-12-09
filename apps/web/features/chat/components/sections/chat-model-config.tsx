@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useChatModelDefaultRestore } from "@/features/chat/hooks/use-chat-model-default-restore";
 import { NESTED_VISUAL_OPTION_PATHS, NUMBER_OPTION_KEYS, OPTION_SELECT_VALUES } from "@/features/chat/model/chat-option-controls";
 import {
   getOptionAtPath,
@@ -34,6 +35,7 @@ import {
   optionPathSegments,
   sanitizeConversationOptions,
   setOptionAtPath,
+  setVisualOptionAtPath,
 } from "@/features/chat/model/conversation-options";
 import {
   hasProviderTool,
@@ -99,7 +101,7 @@ type ChatModelConfigProps = {
   selectedProtocols: string[];
   selectedModelName: string;
   onOptionsChange: React.Dispatch<React.SetStateAction<ConversationOptions>>;
-  onOptionsReset: (defaults?: ConversationOptions) => void;
+  onOptionsReset: () => void;
   onDefaultOptionsRestore: () => Promise<ConversationOptions | null>;
   // The composer opens the dialog from its parameters popover.
   open: boolean;
@@ -751,7 +753,7 @@ export function ChatModelConfig({
   onOptionsReset,
   onDefaultOptionsRestore,
   open: dialogOpen,
-  onOpenChange: setDialogOpen,
+  onOpenChange,
 }: ChatModelConfigProps) {
   const tCommon = useTranslations("common.actions");
   const tComposer = useTranslations("chat.composer");
@@ -761,8 +763,8 @@ export function ChatModelConfig({
   const [optionsDraft, setOptionsDraft] = React.useState("");
   const [optionsObject, setOptionsObject] = React.useState<ConversationOptions>({});
   const [mobileView, setMobileView] = React.useState<OptionsViewMode>("visual");
-  const [defaultRestorePending, setDefaultRestorePending] = React.useState(false);
   const [restoredDefaultOptions, setRestoredDefaultOptions] = React.useState<ConversationOptions | null>(null);
+  const initialOptionsDraftRef = React.useRef("");
   const optionsObjectRef = React.useRef<ConversationOptions>({});
   const effectiveDefaultOptions = restoredDefaultOptions ?? defaultOptions;
   const modelProtocolLabels = selectedProtocols.map(resolveProtocolLabel).join(" / ");
@@ -824,12 +826,14 @@ export function ChatModelConfig({
     dialogPreparedRef.current = true;
     const sanitized = applyLockedDefaultOptions(
       sanitizeConversationOptions(options),
-      effectiveDefaultOptions,
+      defaultOptions,
       lockedOptionPaths,
     );
+    const draft = stringifyOptions(sanitized);
+    initialOptionsDraftRef.current = draft;
     optionsObjectRef.current = sanitized;
     setOptionsObject(sanitized);
-    setOptionsDraft(stringifyOptions(sanitized));
+    setOptionsDraft(draft);
     setMobileView(hasVisualConfigurationContent({
       nativeToolDefinitions,
       optionControls,
@@ -840,12 +844,12 @@ export function ChatModelConfig({
     }) ? "visual" : "json");
     setRestoredDefaultOptions(null);
     // Runs on the closed → open transition only; the ref makes prop changes while open a no-op.
-  }, [dialogOpen, effectiveDefaultOptions, lockedOptionPaths, modelOptionPolicy, nativeToolDefinitions, optionControls, options, selectedProtocols]);
+  }, [defaultOptions, dialogOpen, lockedOptionPaths, modelOptionPolicy, nativeToolDefinitions, optionControls, options, selectedProtocols]);
 
-  const replaceOptionsDraft = React.useCallback((next: ConversationOptions) => {
+  const replaceOptionsDraft = React.useCallback((next: ConversationOptions, defaults = effectiveDefaultOptions) => {
     const sanitized = applyLockedDefaultOptions(
       sanitizeConversationOptions(next),
-      effectiveDefaultOptions,
+      defaults,
       lockedOptionPaths,
     );
     optionsObjectRef.current = sanitized;
@@ -866,8 +870,8 @@ export function ChatModelConfig({
   }, [effectiveDefaultOptions, lockedOptionPaths]);
 
   const updateOptionValue = React.useCallback(
-    (path: string[], value: unknown) => {
-      replaceRawOptionsDraft(setOptionAtPath(optionsObjectRef.current, path, value));
+    (path: string[], value: EditableOptionValue) => {
+      replaceRawOptionsDraft(setVisualOptionAtPath(optionsObjectRef.current, path, value));
     },
     [replaceRawOptionsDraft],
   );
@@ -890,28 +894,33 @@ export function ChatModelConfig({
     }
   }, [effectiveDefaultOptions, lockedOptionPaths]);
 
-  const handleRestoreDefaultOptions = React.useCallback(async () => {
-    if (defaultRestorePending) {
-      return;
-    }
-    setDefaultRestorePending(true);
-    try {
-      const latestDefaults = await onDefaultOptionsRestore();
-      if (!latestDefaults) {
-        toast.error(tComposer("defaultModelUnavailable"));
-        return;
-      }
+  const {
+    cancel: cancelDefaultRestore,
+    pending: defaultRestorePending,
+    restore: restoreDefaultOptions,
+  } = useChatModelDefaultRestore({
+    open: dialogOpen,
+    loadDefaults: onDefaultOptionsRestore,
+    onRestore: (latestDefaults) => {
       const sanitized = sanitizeConversationOptions(latestDefaults);
       setRestoredDefaultOptions(sanitized);
-      replaceOptionsDraft(sanitized);
-    } catch {
-      toast.error(tComposer("defaultLoadFailed"), { description: tComposer("retryLater") });
-    } finally {
-      setDefaultRestorePending(false);
-    }
-  }, [defaultRestorePending, onDefaultOptionsRestore, replaceOptionsDraft, tComposer]);
+      replaceOptionsDraft(sanitized, sanitized);
+    },
+    onError: (reason) => {
+      if (reason === "unavailable") {
+        toast.error(tComposer("defaultModelUnavailable"));
+      } else {
+        toast.error(tComposer("defaultLoadFailed"), { description: tComposer("retryLater") });
+      }
+    },
+  });
+  const setDialogOpen = React.useCallback((open: boolean) => {
+    if (!open) cancelDefaultRestore();
+    onOpenChange(open);
+  }, [cancelDefaultRestore, onOpenChange]);
 
   const saveOptionsDraft = React.useCallback(() => {
+    if (defaultRestorePending) return;
     const parsed = parseOptionsDraft(optionsDraft);
     if (!parsed.options) {
       setMobileView("json");
@@ -928,14 +937,14 @@ export function ChatModelConfig({
       setOptionsObject(nextOptions);
       optionsObjectRef.current = nextOptions;
     }
-    if (JSON.stringify(nextOptions) === JSON.stringify(effectiveDefaultOptions)) {
-      onOptionsReset(effectiveDefaultOptions);
-      setDialogOpen(false);
-      return;
+    const draft = stringifyOptions(nextOptions);
+    if (restoredDefaultOptions && draft === stringifyOptions(restoredDefaultOptions)) {
+      onOptionsReset();
+    } else if (draft !== initialOptionsDraftRef.current) {
+      onOptionsChange(nextOptions);
     }
-    onOptionsChange(nextOptions);
     setDialogOpen(false);
-  }, [effectiveDefaultOptions, lockedOptionPaths, onOptionsChange, onOptionsReset, optionsDraft, setDialogOpen, tComposer]);
+  }, [defaultRestorePending, effectiveDefaultOptions, lockedOptionPaths, onOptionsChange, onOptionsReset, optionsDraft, restoredDefaultOptions, setDialogOpen, tComposer]);
 
   const renderOptionsViewToggle = () => (
     <Tabs
@@ -992,7 +1001,7 @@ export function ChatModelConfig({
                 size="sm"
                 className="h-6 px-2 text-[11px]"
                 disabled={defaultRestorePending}
-                onClick={() => void handleRestoreDefaultOptions()}
+                onClick={() => void restoreDefaultOptions()}
               >
                 {tComposer("default")}
               </Button>
@@ -1216,15 +1225,9 @@ export function ChatModelConfig({
                       placeholder={placeholder ?? (kind === "number" ? (NUMBER_OPTION_PLACEHOLDERS[key] ?? "0.7") : key)}
                       onChange={(event) => {
                         const nextValue = event.target.value;
-                        if (kind === "number") {
-                          updateOptionValue(path, parseVisualNumberInput(nextValue));
-                          return;
-                        }
-                        if (NUMBER_OPTION_KEYS.has(key)) {
-                          updateOptionValue(path, parseVisualNumberInput(nextValue));
-                          return;
-                        }
-                        updateOptionValue(path, nextValue);
+                        updateOptionValue(path, kind === "number" || NUMBER_OPTION_KEYS.has(key)
+                          ? parseVisualNumberInput(nextValue)
+                          : nextValue);
                       }}
                     />
                   )}
@@ -1278,7 +1281,7 @@ export function ChatModelConfig({
                 <Button type="button" variant="ghost" onClick={() => setDialogOpen(false)}>
                   {tCommon("cancel")}
                 </Button>
-                <Button type="submit">
+                <Button type="submit" disabled={defaultRestorePending}>
                   {tCommon("save")}
                 </Button>
               </DialogFooter>

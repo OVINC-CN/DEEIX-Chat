@@ -7,6 +7,7 @@ import {
 import type { ChatModelControlSelections } from "@/features/chat/model/chat-model-controls";
 import {
   getOptionAtPath,
+  isBlankOptionString,
   isReservedConversationOptionKey,
   optionPathSegments,
   removeOptionAtPath,
@@ -222,7 +223,9 @@ export function applyOptionControlValue(
   const path = optionPathSegments(control.id);
   const defaultValue = getOptionAtPath(defaultOptions, path);
   if (value === null) {
-    return defaultValue === undefined ? removeOptionAtPath(options, path) : setOptionAtPath(options, path, defaultValue);
+    return defaultValue === undefined || isBlankOptionString(defaultValue)
+      ? removeOptionAtPath(options, path)
+      : setOptionAtPath(options, path, defaultValue);
   }
   if (control.type === "toggle") {
     return setOptionAtPath(options, path, value === MODEL_CONTROL_TOGGLE_ON);
