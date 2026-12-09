@@ -223,19 +223,14 @@ func mediaDurationSecondsFromOptions(options map[string]any) int64 {
 	return 0
 }
 
-// withDefaultMediaVideoDuration 仅向明确支持 duration 参数的视频协议补齐产品缺省值。
-// 其他协议仍以其返回的真实媒体时长为准，避免发送未声明的厂商参数。
-func withDefaultMediaVideoDuration(options map[string]any, protocol string) map[string]any {
+// mediaVideoDurationForBilling 仅在计费估算或上游未返回时长时使用产品缺省时长。
+func mediaVideoDurationForBilling(options map[string]any, protocol string) int64 {
+	duration := mediaDurationSecondsFromOptions(options)
 	adapter := llm.NormalizeAdapter(protocol)
-	if _, explicit := options["duration"]; explicit || (adapter != llm.AdapterXAIVideo && adapter != llm.AdapterXAIVideoExtensions) {
-		return options
+	if duration == 0 && (adapter == llm.AdapterXAIVideo || adapter == llm.AdapterXAIVideoExtensions) {
+		return defaultXAIVideoDurationSeconds
 	}
-	next := make(map[string]any, len(options)+1)
-	for key, value := range options {
-		next[key] = value
-	}
-	next["duration"] = defaultXAIVideoDurationSeconds
-	return next
+	return duration
 }
 
 func resolveGeneratedVideoDurations(videos []llm.GeneratedVideo, fallbackSeconds int64) ([]int64, int64) {

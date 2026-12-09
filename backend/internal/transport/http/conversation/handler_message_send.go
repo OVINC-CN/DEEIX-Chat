@@ -13,7 +13,6 @@ import (
 
 	appconversation "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/conversation"
 	model "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
-	domainuser "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/user"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/background"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/response"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/middleware"
@@ -84,11 +83,6 @@ func sanitizeMessageControls(controls map[string]any) map[string]any {
 	return sanitized
 }
 
-// requestAllowsRawOptions 判断请求者能否提交高级参数 JSON（仅管理员）。
-func requestAllowsRawOptions(c *gin.Context) bool {
-	return domainuser.IsAdminRole(middleware.MustUserRole(c))
-}
-
 // parseSendMessageInput 解析消息发送请求的公共参数。
 func (h *Handler) parseSendMessageInput(c *gin.Context) (appconversation.SendMessageInput, *model.Conversation, *SendMessageRequest, error) {
 	userID := middleware.MustUserID(c)
@@ -127,7 +121,6 @@ func (h *Handler) parseSendMessageInput(c *gin.Context) (appconversation.SendMes
 		PlatformModelName:       req.Model,
 		Options:                 req.Options,
 		Controls:                req.Controls,
-		AllowRawOptions:         requestAllowsRawOptions(c),
 		ClientRunID:             req.ClientRunID,
 		FileIDs:                 req.FileIDs,
 		HTMLVisualPromptEnabled: req.HTMLVisualPromptEnabled,

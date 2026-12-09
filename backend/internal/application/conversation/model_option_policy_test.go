@@ -1,6 +1,7 @@
 package conversation
 
 import (
+	"reflect"
 	"testing"
 
 	domainconversation "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/conversation"
@@ -107,120 +108,56 @@ func TestFilterModelOptionsAllowsGeminiInteractionResponseFormatArray(t *testing
 	}
 }
 
-func TestFilterModelOptionsAppliesCapabilityDefaultOptions(t *testing.T) {
-	filtered := filterModelOptions(map[string]any{
-		"reasoning": map[string]any{
-			"effort": "high",
-		},
-	}, llm.AdapterOpenAIResponses, modelOptionPolicyConfig{
-		Mode:            modelOptionPolicyDenylist,
-		DeniedPathsJSON: config.DefaultModelOptionDeniedPathsJSON(),
+func TestFilterModelOptionsKeepsOnlySubmittedImageParameters(t *testing.T) {
+	cfg := modelOptionPolicyConfig{
+		Mode: modelOptionPolicyDenylist,
 		ModelCapabilitiesJSON: `{
 			"defaultOptions": {
-				"reasoning": {"effort": "medium", "summary": "auto"},
-				"text": {"verbosity": "low"},
-				"model": "blocked"
-			}
-		}`,
-	})
-
-	reasoning := filtered["reasoning"].(map[string]any)
-	if reasoning["effort"] != "high" || reasoning["summary"] != "auto" {
-		t.Fatalf("expected explicit option to override default and default summary to remain, got %#v", reasoning)
-	}
-	text := filtered["text"].(map[string]any)
-	if text["verbosity"] != "low" {
-		t.Fatalf("expected default text verbosity to pass, got %#v", filtered)
-	}
-	if _, ok := filtered["model"]; ok {
-		t.Fatalf("expected hard-denied default option to be removed, got %#v", filtered)
-	}
-}
-
-func TestFilterModelOptionsAppliesLockedCapabilityDefaultOptions(t *testing.T) {
-	filtered := filterModelOptions(map[string]any{
-		"reasoning": map[string]any{
-			"effort": "high",
-		},
-		"text": map[string]any{
-			"verbosity": "high",
-		},
-	}, llm.AdapterOpenAIResponses, modelOptionPolicyConfig{
-		Mode:            modelOptionPolicyDenylist,
-		DeniedPathsJSON: config.DefaultModelOptionDeniedPathsJSON(),
-		ModelCapabilitiesJSON: `{
-			"defaultOptions": {
-				"reasoning": {"effort": "low"},
-				"text": {"verbosity": "low"},
-				"previous_response_id": "resp_blocked"
+				"generationConfig": {
+					"thinkingConfig": {"thinkingLevel":"low"},
+					"imageConfig": {"aspectRatio":"16:9","imageSize":"1K"}
+				}
 			},
-			"lockedOptionPaths": ["reasoning.effort", "text.verbosity", "previous_response_id"]
+			"lockedOptionPaths": ["generationConfig.imageConfig.imageSize"]
 		}`,
-	})
-
-	reasoning := filtered["reasoning"].(map[string]any)
-	if reasoning["effort"] != "low" {
-		t.Fatalf("expected locked default reasoning effort to override explicit option, got %#v", reasoning)
 	}
-	text := filtered["text"].(map[string]any)
-	if text["verbosity"] != "low" {
-		t.Fatalf("expected locked default text verbosity to override explicit option, got %#v", text)
-	}
-	if _, ok := filtered["previous_response_id"]; ok {
-		t.Fatalf("expected hard-denied locked default option to be removed, got %#v", filtered)
-	}
-}
-
-func TestFilterModelOptionsOnlyInjectsDefaultToolsFromDefaultOptions(t *testing.T) {
-	allowedOnly := filterModelOptions(nil, llm.AdapterOpenAIResponses, modelOptionPolicyConfig{
-		Mode:                  modelOptionPolicyDenylist,
-		DeniedPathsJSON:       config.DefaultModelOptionDeniedPathsJSON(),
-		ModelCapabilitiesJSON: `{"nativeToolKeys":["openai.web_search_preview"]}`,
-	})
-	if _, ok := allowedOnly["tools"]; ok {
-		t.Fatalf("expected nativeToolKeys to allow but not inject tools, got %#v", allowedOnly)
-	}
-
-	withDefault := filterModelOptions(nil, llm.AdapterOpenAIResponses, modelOptionPolicyConfig{
-		Mode:            modelOptionPolicyDenylist,
-		DeniedPathsJSON: config.DefaultModelOptionDeniedPathsJSON(),
-		ModelCapabilitiesJSON: `{
-			"defaultOptions": {
-				"tools": [{"type": "web_search_preview", "search_context_size": "low"}]
-			}
-		}`,
-	})
-	tools, ok := withDefault["tools"].([]map[string]any)
-	if !ok || len(tools) != 1 {
-		t.Fatalf("expected default tool to be injected through capability defaults, got %#v", withDefault)
-	}
-	if tools[0]["type"] != "web_search_preview" || tools[0]["search_context_size"] != "low" {
-		t.Fatalf("expected default tool parameters to pass, got %#v", tools[0])
-	}
-}
-
-func TestFilterModelOptionsInjectsLockedDefaultToolsThroughCapabilities(t *testing.T) {
-	filtered := filterModelOptions(map[string]any{
-		"tools": []any{
-			map[string]any{"type": "web_search_preview", "search_context_size": "high"},
+	options := map[string]any{
+		"generationConfig": map[string]any{
+			"thinkingConfig": map[string]any{"includeThoughts": true, "thinkingLevel": "high"},
+			"imageConfig":    map[string]any{"background": "auto", "imageSize": "8K", "task": "upscale"},
 		},
-	}, llm.AdapterOpenAIResponses, modelOptionPolicyConfig{
-		Mode:            modelOptionPolicyDenylist,
-		DeniedPathsJSON: config.DefaultModelOptionDeniedPathsJSON(),
-		ModelCapabilitiesJSON: `{
-			"defaultOptions": {
-				"tools": [{"type": "web_search_preview", "search_context_size": "low"}]
-			},
-			"lockedOptionPaths": ["tools"]
-		}`,
-	})
-
-	tools, ok := filtered["tools"].([]map[string]any)
-	if !ok || len(tools) != 1 {
-		t.Fatalf("expected locked default tool to be injected through capabilities, got %#v", filtered)
 	}
-	if tools[0]["type"] != "web_search_preview" || tools[0]["search_context_size"] != "low" {
-		t.Fatalf("expected locked default tool to override explicit tool parameters, got %#v", tools[0])
+	for _, protocol := range []string{llm.AdapterGoogleImageGeneration, llm.AdapterGoogleGenerateContent} {
+		if got := filterModelOptions(nil, protocol, cfg); got != nil {
+			t.Fatalf("%s: expected no model reference parameters, got %#v", protocol, got)
+		}
+		if got := filterModelOptions(options, protocol, cfg); !reflect.DeepEqual(got, options) {
+			t.Fatalf("%s: expected only submitted image options, got %#v", protocol, got)
+		}
+	}
+	if got, _ := resolveChatModelOptions(options, llm.AdapterGoogleGenerateContent, cfg); !reflect.DeepEqual(got, options) {
+		t.Fatalf("expected only submitted chat options, got %#v", got)
+	}
+}
+
+func TestFilterModelOptionsNativeToolsRequireSelection(t *testing.T) {
+	cfg := modelOptionPolicyConfig{
+		Mode: modelOptionPolicyDenylist,
+		ModelCapabilitiesJSON: `{
+			"nativeToolKeys":["openai.web_search_preview"],
+			"defaultOptions":{"tools":[{"type":"web_search_preview","search_context_size":"low"}]},
+			"lockedOptionPaths":["tools"]
+		}`,
+	}
+	if got := filterModelOptions(nil, llm.AdapterOpenAIResponses, cfg); got != nil {
+		t.Fatalf("expected no tool without a selection, got %#v", got)
+	}
+	got := filterModelOptions(map[string]any{
+		"tools": []any{map[string]any{"type": "web_search_preview", "search_context_size": "high"}},
+	}, llm.AdapterOpenAIResponses, cfg)
+	tools, ok := got["tools"].([]map[string]any)
+	if !ok || len(tools) != 1 || tools[0]["search_context_size"] != "high" {
+		t.Fatalf("expected the selected tool's parameters, got %#v", got)
 	}
 }
 
@@ -540,53 +477,15 @@ func TestFilterModelOptionsPreservesNativeToolAcrossConfiguredProtocols(t *testi
 	}
 }
 
-func TestFilterModelOptionsDerivesNativeToolKeysFromCapabilityDefaultTools(t *testing.T) {
-	filtered := filterModelOptions(map[string]any{
-		"store": false,
-		"tools": []any{
-			map[string]any{
-				"type":                       "x_search",
-				"enable_image_understanding": true,
-			},
-			map[string]any{
-				"type":                       "web_search",
-				"enable_image_understanding": true,
-			},
-			map[string]any{
-				"type": "code_interpreter",
-				"container": map[string]any{
-					"type": "auto",
-				},
-			},
-		},
+func TestFilterModelOptionsReferenceToolsDoNotGrantCapabilities(t *testing.T) {
+	got := filterModelOptions(map[string]any{
+		"tools": []any{map[string]any{"type": "x_search"}},
 	}, llm.AdapterXAIResponses, modelOptionPolicyConfig{
-		Mode:             modelOptionPolicyAllowlist,
-		AllowedPathsJSON: `{"default":["store","tools"]}`,
-		DeniedPathsJSON:  config.DefaultModelOptionDeniedPathsJSON(),
-		ModelCapabilitiesJSON: `{
-			"defaultOptions": {
-				"tools": [
-					{"type": "x_search"},
-					{"type": "web_search"},
-					{"type": "code_interpreter"}
-				]
-			}
-		}`,
+		Mode:                  modelOptionPolicyDenylist,
+		ModelCapabilitiesJSON: `{"defaultOptions":{"tools":[{"type":"x_search"}]}}`,
 	})
-
-	tools, ok := filtered["tools"].([]map[string]any)
-	if !ok || len(tools) != 3 {
-		t.Fatalf("expected native tool keys to be derived from capability default tools, got %#v", filtered)
-	}
-	if tools[0]["type"] != "x_search" || tools[0]["enable_image_understanding"] != true {
-		t.Fatalf("expected derived x_search to preserve parameters, got %#v", tools[0])
-	}
-	if tools[1]["type"] != "web_search" || tools[1]["enable_image_understanding"] != true {
-		t.Fatalf("expected derived web_search to preserve parameters, got %#v", tools[1])
-	}
-	container, ok := tools[2]["container"].(map[string]any)
-	if tools[2]["type"] != "code_interpreter" || !ok || container["type"] != "auto" {
-		t.Fatalf("expected derived code_interpreter to preserve parameters, got %#v", tools[2])
+	if got != nil {
+		t.Fatalf("expected the tool to require a declared capability, got %#v", got)
 	}
 }
 
@@ -1271,39 +1170,31 @@ func TestWithReasoningPassbackRequestOptions(t *testing.T) {
 	required := map[string]any{"preserve_thinking": true}
 
 	got := withReasoningPassbackRequestOptions(
-		map[string]any{"temperature": 0.7}, required, nil, "")
+		map[string]any{"temperature": 0.7}, required, nil)
 	if got["preserve_thinking"] != true || got["temperature"] != 0.7 {
 		t.Fatalf("expected injection alongside existing options, got %#v", got)
 	}
 
 	// 策略模式 disabled 时过滤结果为 nil，需要新建 map 而不是 panic。
-	if fromNil := withReasoningPassbackRequestOptions(nil, required, nil, ""); fromNil["preserve_thinking"] != true {
+	if fromNil := withReasoningPassbackRequestOptions(nil, required, nil); fromNil["preserve_thinking"] != true {
 		t.Fatalf("expected a new map to be allocated, got %#v", fromNil)
 	}
 
-	if noop := withReasoningPassbackRequestOptions(nil, nil, nil, ""); noop != nil {
+	if noop := withReasoningPassbackRequestOptions(nil, nil, nil); noop != nil {
 		t.Fatalf("expected untouched nil when nothing is required, got %#v", noop)
 	}
 
 	// 用户显式设的值不被覆盖——包括已被白名单丢掉、只存在于原始入参里的那种。
 	kept := withReasoningPassbackRequestOptions(
-		map[string]any{"preserve_thinking": false}, required, nil, "")
+		map[string]any{"preserve_thinking": false}, required, nil)
 	if kept["preserve_thinking"] != false {
 		t.Fatalf("expected explicit user value to survive, got %#v", kept)
 	}
 	rawOptions := map[string]any{"preserve_thinking": false}
 	dropped := withReasoningPassbackRequestOptions(
-		map[string]any{}, required, rawOptions, "")
+		map[string]any{}, required, rawOptions)
 	if _, exists := dropped["preserve_thinking"]; exists {
 		t.Fatalf("expected allowlist-dropped user value to block injection, got %#v", dropped)
-	}
-
-	// 管理员在模型能力里设的默认值同样是显式意图。
-	capabilities := `{"defaultOptions":{"preserve_thinking":false}}`
-	fromCapabilities := withReasoningPassbackRequestOptions(
-		map[string]any{}, required, nil, capabilities)
-	if _, exists := fromCapabilities["preserve_thinking"]; exists {
-		t.Fatalf("expected capability default to block injection, got %#v", fromCapabilities)
 	}
 
 	// 入参不得被就地修改。

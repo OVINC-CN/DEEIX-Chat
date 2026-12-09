@@ -138,9 +138,7 @@ type SendMessageInput struct {
 	PlatformModelName string
 	Options           map[string]any
 	// Controls 是用户在模型控件上的选择 {控件 id: 取值}；参数片段由管理员在模型能力中声明。
-	Controls map[string]any
-	// AllowRawOptions 为 true（管理员）时 Options 可携带高级 JSON；否则只保留原生工具选择。
-	AllowRawOptions         bool
+	Controls                map[string]any
 	ClientRunID             string
 	FileIDs                 []string
 	HTMLVisualPromptEnabled bool

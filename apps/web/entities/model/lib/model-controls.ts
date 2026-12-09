@@ -92,7 +92,7 @@ export function normalizeModelControlValue(control: ModelControl, value: unknown
   return control.options.some((option) => option.value === raw) ? raw : null;
 }
 
-/** Default value of a control; null means the control leaves the request untouched. */
+/** Reference value displayed for a control. */
 export function modelControlDefaultValue(control: ModelControl): ModelControlValue | null {
   return control.default === null ? null : normalizeModelControlValue(control, control.default);
 }

@@ -49,7 +49,6 @@ func (h *Handler) StreamTemporaryChatMessage(c *gin.Context) {
 		Model:                    strings.TrimSpace(req.Model),
 		Options:                  req.Options,
 		Controls:                 req.Controls,
-		AllowRawOptions:          requestAllowsRawOptions(c),
 		HTMLVisualPromptEnabled:  req.HTMLVisualPrompt,
 		Messages:                 make([]appconversation.TemporaryChatMessage, 0, len(req.Messages)),
 		Attachments:              attachments,

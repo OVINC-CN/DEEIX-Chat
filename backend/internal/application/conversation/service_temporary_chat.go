@@ -31,7 +31,6 @@ type TemporaryChatInput struct {
 	Model                    string
 	Options                  map[string]any
 	Controls                 map[string]any
-	AllowRawOptions          bool
 	HTMLVisualPromptEnabled  bool
 	Messages                 []TemporaryChatMessage
 	Attachments              []TemporaryChatAttachment
@@ -51,7 +50,6 @@ func (s *Service) StreamTemporaryChat(
 	if err := ValidateTemporaryChatInput(input); err != nil {
 		return nil, err
 	}
-	input.Options, input.Controls = restrictUserChatOptions(input.Options, input.Controls, input.AllowRawOptions)
 	if s.routeResolver == nil || s.llmClient == nil {
 		return nil, ErrModelRouteNotConfigured
 	}

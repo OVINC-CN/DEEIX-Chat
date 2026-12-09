@@ -49,7 +49,6 @@ import {
   nativeToolVisualOptionsFromConfigs,
   setProviderToolEnabled,
 } from "@/features/chat/model/chat-native-tools";
-import { useOptionalAuthSession } from "@/shared/auth/auth-session-context";
 import { ChatMentionMenuPortal } from "@/features/chat/components/shared/chat-mention-menu";
 import { useChatMentionMenu } from "@/features/chat/hooks/use-chat-mention-menu";
 import { isMediaSubmitTask, resolveChatSubmitDecision } from "@/features/chat/model/chat-task";
@@ -125,7 +124,6 @@ type ChatInputProps = {
   controlSelections: ChatModelControlSelections;
   onControlChange: (controlID: string, value: ModelControlValue | null) => void;
   onOptionsReset: () => void;
-  onOptionsDefaultRestore: () => Promise<ConversationOptions | null>;
   onAttachExistingFile: (file: FileObjectDTO) => void | Promise<void>;
   onUploadFiles: (files: File[]) => Promise<PendingAttachment[]>;
   onCaptureScreenshot: () => void | Promise<void>;
@@ -201,7 +199,6 @@ function ChatInputComponent({
   controlSelections,
   onControlChange,
   onOptionsReset,
-  onOptionsDefaultRestore,
   onAttachExistingFile,
   onUploadFiles,
   onCaptureScreenshot,
@@ -331,11 +328,7 @@ function ChatInputComponent({
   const taskOptionConfig = submitTask === "video_extension" ? selectedModel?.videoExtension : null;
   const modelConfigOptions = options;
   const modelOptionPolicyDisabled = modelOptionPolicy?.mode?.trim() === "disabled";
-  // Chat parameters: users pick values on the administrator's model controls; only administrators
-  // get the advanced JSON dialog. Media task parameters are plain request options, open to everyone.
-  const authSession = useOptionalAuthSession();
-  const viewerIsAdmin = authSession?.user?.role === "admin" || authSession?.user?.role === "superadmin";
-  const showAdvancedOptions = !modelOptionPolicyDisabled && (isMediaMode || viewerIsAdmin);
+  const showAdvancedOptions = !modelOptionPolicyDisabled;
   // Parameter dialog (raw JSON), opened from the bottom of the controls popover.
   const advancedOptionsKey = showAdvancedOptions && selectedModel
     ? JSON.stringify([selectedModelName, submitTask])
@@ -372,9 +365,9 @@ function ChatInputComponent({
   const handleMediaControlChange = React.useCallback((controlID: string, value: ModelControlValue | null) => {
     const control = mediaControls.find((item) => item.id === controlID);
     if (control) {
-      onOptionsChange((current) => applyOptionControlValue(current, taskDefaultOptions, control, value));
+      onOptionsChange((current) => applyOptionControlValue(current, control, value));
     }
-  }, [mediaControls, onOptionsChange, taskDefaultOptions]);
+  }, [mediaControls, onOptionsChange]);
   const mediaParametersLabel = isMediaMode ? tComposer(`mediaMode.parameters.${submitTask}`) : "";
   const nativeToolOptions = React.useMemo(
     () => (isMediaMode || !selectedModel
@@ -1006,7 +999,6 @@ function ChatInputComponent({
                   selectedModelName={selectedModelName}
                   onOptionsChange={onOptionsChange}
                   onOptionsReset={onOptionsReset}
-                  onDefaultOptionsRestore={onOptionsDefaultRestore}
                 />
               ) : null}
               <ChatModelPicker

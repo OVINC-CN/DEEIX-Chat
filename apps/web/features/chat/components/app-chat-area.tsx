@@ -31,7 +31,7 @@ import { useChatFileDrag } from "@/features/chat/hooks/use-chat-file-drag";
 import { useChatMediaAttachmentActions } from "@/features/chat/hooks/use-chat-media-attachment-actions";
 import { useChatModelControlState } from "@/features/chat/hooks/use-chat-model-control-state";
 import { useChatModelOptionState } from "@/features/chat/hooks/use-chat-model-option-state";
-import { chatOptionsForSelectedControls, withControlSelections } from "@/features/chat/model/chat-model-controls";
+import { withControlSelections } from "@/features/chat/model/chat-model-controls";
 import { useChatScreenshotPreview } from "@/features/chat/hooks/use-chat-screenshot-preview";
 import {
   useChatComposerState,
@@ -182,7 +182,6 @@ export function AppChatArea() {
   const {
     modelOptions,
     refreshModelCatalog,
-    refreshModelOption,
     modelsLoading,
     modelsErrorMsg,
     sendShortcut,
@@ -231,18 +230,15 @@ export function AppChatArea() {
     options,
     setModelOptions,
     resetModelOptions,
-    restoreBackendDefaultModelOptions,
   } = useChatModelOptionState({
     selectedModel,
-    refreshModelOption,
   });
   const {
     selections: controlSelections,
     setControlValue,
     requestControls,
   } = useChatModelControlState(selectedModel);
-  // Requests carry the raw options (native tools; advanced JSON for administrators) plus the model
-  // control selections, which the server resolves into the administrator's parameter patches.
+  // Requests carry the user’s raw options and explicit model control selections.
   const requestOptions = React.useMemo(
     () => withControlSelections(modelOptionPolicyDisabled ? EMPTY_CONVERSATION_OPTIONS : options, requestControls),
     [modelOptionPolicyDisabled, options, requestControls],
@@ -484,15 +480,11 @@ export function AppChatArea() {
   }, [conversationID, modelsErrorMsg, t, visibleMessages]);
 
   const effectiveOptions = modelOptionPolicyDisabled ? EMPTY_CONVERSATION_OPTIONS : options;
-  const temporaryRequestOptions = React.useMemo(
-    () => chatOptionsForSelectedControls(requestOptions, selectedModel?.defaultOptions),
-    [requestOptions, selectedModel],
-  );
   const temporaryRuntime = useChatTemporaryRuntime({
     active: temporaryMode,
     draft,
     model: selectedPlatformModelName,
-    options: temporaryRequestOptions,
+    options: requestOptions,
     htmlVisualPromptEnabled: htmlVisualPrompt.enabled,
     attachments,
     onDraftChange: setDraft,
@@ -572,7 +564,6 @@ export function AppChatArea() {
     controlSelections,
     onControlChange: setControlValue,
     onOptionsReset: resetModelOptions,
-    onOptionsDefaultRestore: restoreBackendDefaultModelOptions,
     onAttachExistingFile,
     onUploadFiles,
     onCaptureScreenshot,

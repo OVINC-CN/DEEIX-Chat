@@ -32,9 +32,7 @@ type modelOptionPolicyConfig struct {
 }
 
 func filterModelOptions(options map[string]any, protocol string, cfg modelOptionPolicyConfig) map[string]any {
-	options = mergeModelOptionDefaults(modelCapabilityDefaultOptions(cfg.ModelCapabilitiesJSON), options,
-		modelCapabilityLockedOptionPaths(cfg.ModelCapabilitiesJSON))
-	return applyModelOptionPolicy(withDefaultMediaVideoDuration(options, protocol), modelOptionPolicyProtocolKey(protocol), cfg)
+	return applyModelOptionPolicy(cloneModelOptionMap(options), modelOptionPolicyProtocolKey(protocol), cfg)
 }
 
 func applyModelOptionPolicy(options map[string]any, protocolKey string, cfg modelOptionPolicyConfig) map[string]any {
@@ -81,59 +79,6 @@ func applyModelOptionPolicy(options map[string]any, protocolKey string, cfg mode
 		return nil
 	}
 	return filtered
-}
-
-// modelCapabilityDefaultOptions 提取管理员在模型能力 JSON 中声明的默认请求参数。
-func modelCapabilityDefaultOptions(raw string) map[string]any {
-	value := strings.TrimSpace(raw)
-	if value == "" {
-		return nil
-	}
-	var config struct {
-		DefaultOptions map[string]any `json:"defaultOptions"`
-	}
-	if err := json.Unmarshal([]byte(value), &config); err != nil {
-		return nil
-	}
-	return cloneModelOptionMap(config.DefaultOptions)
-}
-
-func modelCapabilityLockedOptionPaths(raw string) [][]string {
-	value := strings.TrimSpace(raw)
-	if value == "" {
-		return nil
-	}
-	var config struct {
-		LockedOptionPaths []string `json:"lockedOptionPaths"`
-	}
-	if err := json.Unmarshal([]byte(value), &config); err != nil {
-		return nil
-	}
-	paths := make([][]string, 0, len(config.LockedOptionPaths))
-	for _, value := range config.LockedOptionPaths {
-		if path := splitModelOptionPath(value); len(path) > 0 {
-			paths = append(paths, path)
-		}
-	}
-	return paths
-}
-
-// mergeModelOptionDefaults 以能力默认值为基础合并本次显式参数，并对锁定路径恢复默认值。
-func mergeModelOptionDefaults(defaults map[string]any, options map[string]any, lockedPaths [][]string) map[string]any {
-	merged := cloneModelOptionMap(defaults)
-	if merged == nil {
-		merged = make(map[string]any, len(options))
-	}
-	mergeModelOptionMap(merged, options)
-	for _, path := range lockedPaths {
-		if value, ok := readModelOptionPath(defaults, path); ok {
-			writeModelOptionPath(merged, path, cloneModelOptionValue(value))
-		}
-	}
-	if len(merged) == 0 {
-		return nil
-	}
-	return merged
 }
 
 // nativeProviderToolsFromOption 将用户 options.tools 收敛为当前协议允许的官方原生工具。
@@ -205,17 +150,15 @@ func nativeToolCapabilitiesFromConfig(raw string, protocolKey string) []nativeTo
 	}
 	var config struct {
 		NativeTools []struct {
-			Key            string         `json:"key"`
-			ToolKey        string         `json:"toolKey"`
-			Protocol       string         `json:"protocol"`
-			Protocols      []string       `json:"protocols"`
-			Type           string         `json:"type"`
-			Enabled        *bool          `json:"enabled"`
-			Payload        map[string]any `json:"payload"`
-			DefaultEnabled bool           `json:"defaultEnabled"`
+			Key       string         `json:"key"`
+			ToolKey   string         `json:"toolKey"`
+			Protocol  string         `json:"protocol"`
+			Protocols []string       `json:"protocols"`
+			Type      string         `json:"type"`
+			Enabled   *bool          `json:"enabled"`
+			Payload   map[string]any `json:"payload"`
 		} `json:"nativeTools"`
-		NativeToolKeys []string       `json:"nativeToolKeys"`
-		DefaultOptions map[string]any `json:"defaultOptions"`
+		NativeToolKeys []string `json:"nativeToolKeys"`
 	}
 	if err := json.Unmarshal([]byte(value), &config); err != nil {
 		return nil
@@ -308,17 +251,6 @@ func nativeToolCapabilitiesFromConfig(raw string, protocolKey string) []nativeTo
 		}
 	}
 
-	for _, tool := range providerToolOptionPayloads(config.DefaultOptions["tools"]) {
-		definition, _, ok := nativetool.PayloadFromOption(protocolKey, tool)
-		if ok {
-			addCapability(nativeToolCapability{
-				Key:      definition.Key,
-				Protocol: definition.Protocol,
-				Type:     definition.Type,
-				Payload:  nativetool.CanonicalPayload(definition, tool),
-			})
-		}
-	}
 	return capabilities
 }
 
@@ -719,27 +651,21 @@ func promptCarriesAssistantReasoning(messages []llm.Message) bool {
 // withReasoningPassbackRequestOptions 补齐厂商要求的回传配套入参。
 //
 // 该入参属于协议正确性而非用户偏好，因此绕过管理员选项白名单——白名单收窄时不应让回传
-// 静默退化成「传了字段但模型不读」。但用户或管理员显式声明过的值一律不覆盖：除了已过滤
-// 结果，还需回看 rawOptions 与模型能力 defaultOptions，因为白名单模式会把未放行的键丢掉，
-// 只看 options 会把管理员刻意设的 false 覆盖成 true。
+// 静默退化成「传了字段但模型不读」。但用户明确提交的值一律不覆盖，原始请求也要检查，
+// 因为白名单可能已经过滤了用户声明的值。
 func withReasoningPassbackRequestOptions(
 	options map[string]any,
 	required map[string]any,
 	rawOptions map[string]any,
-	capabilitiesJSON string,
 ) map[string]any {
 	if len(required) == 0 {
 		return options
 	}
-	defaults := modelCapabilityDefaultOptions(capabilitiesJSON)
 	for key, value := range required {
 		if _, ok := options[key]; ok {
 			continue
 		}
 		if _, ok := rawOptions[key]; ok {
-			continue
-		}
-		if _, ok := defaults[key]; ok {
 			continue
 		}
 		if options == nil {

@@ -177,9 +177,20 @@ func (s *Service) StreamMediaVideo(ctx context.Context, input MediaVideoInput) (
 	run.ModelVendor = route.ModelVendor
 	run.ModelIcon = route.ModelIcon
 	run.UpstreamModelName = route.UpstreamModel
-	if err = s.ensureUsageBudgetCoversEstimate(ctx, input.UsageAuthorization, route, input.Options, usageBudgetEstimate{
+	cfg := s.cfg.Snapshot()
+	filteredOptions := filterModelOptions(input.Options, route.Protocol, modelOptionPolicyConfig{
+		Mode:                  cfg.ModelOptionPolicyMode,
+		AllowedPathsJSON:      cfg.ModelOptionAllowedPaths,
+		DeniedPathsJSON:       cfg.ModelOptionDeniedPaths,
+		ModelCapabilitiesJSON: route.ModelCapabilitiesJSON,
+	})
+	if llm.NormalizeAdapter(route.Protocol) == llm.AdapterGeminiInteractions {
+		filteredOptions = withGeminiInteractionResponseType(filteredOptions, "video")
+	}
+	durationSeconds := mediaVideoDurationForBilling(filteredOptions, route.Protocol)
+	if err = s.ensureUsageBudgetCoversEstimate(ctx, input.UsageAuthorization, route, filteredOptions, usageBudgetEstimate{
 		CallCount:       1,
-		DurationSeconds: mediaDurationSecondsFromOptions(withDefaultMediaVideoDuration(input.Options, route.Protocol)),
+		DurationSeconds: durationSeconds,
 	}); err != nil {
 		return nil, err
 	}
@@ -255,19 +266,8 @@ func (s *Service) StreamMediaVideo(ctx context.Context, input MediaVideoInput) (
 	}()
 	emitMediaEvent(input.OnEvent, "queued", "video task queued", "video")
 
-	cfg := s.cfg.Snapshot()
 	attributionReferer, attributionTitle := s.llmAttribution()
 	routeConfig := routeConfigFromResolved(route, videoEndpoint, attributionReferer, attributionTitle)
-	filteredOptions := filterModelOptions(input.Options, route.Protocol, modelOptionPolicyConfig{
-		Mode:                  cfg.ModelOptionPolicyMode,
-		AllowedPathsJSON:      cfg.ModelOptionAllowedPaths,
-		DeniedPathsJSON:       cfg.ModelOptionDeniedPaths,
-		ModelCapabilitiesJSON: route.ModelCapabilitiesJSON,
-	})
-	if llm.NormalizeAdapter(route.Protocol) == llm.AdapterGeminiInteractions {
-		filteredOptions = withGeminiInteractionResponseType(filteredOptions, "video")
-	}
-	durationSeconds := mediaDurationSecondsFromOptions(filteredOptions)
 	buildFailureResult := func(failure error, usage llm.Usage) *SendMessageResult {
 		result := buildFailedMediaBillingResult(failedMediaBillingResultInput{
 			UserMessage:      userMessage,

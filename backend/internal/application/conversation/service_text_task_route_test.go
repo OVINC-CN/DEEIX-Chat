@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/channel"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/config"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/ports/llm"
 )
 
@@ -101,19 +100,13 @@ func TestResolveTextTaskRouteCandidatesFollowFallsBackWhenCurrentRouteFails(t *t
 	}
 }
 
-func TestBuildTextTaskGenerateInputAppliesDefaultsAndInstructions(t *testing.T) {
+func TestBuildTextTaskGenerateInputUsesInstructionsWithoutModelReferenceOptions(t *testing.T) {
 	route := &channel.ResolvedRoute{
 		Protocol:              llm.AdapterOpenAIResponses,
 		BaseURL:               "https://api.openai.com/v1",
 		ModelCapabilitiesJSON: `{"defaultOptions":{"reasoning":{"effort":"medium"}}}`,
 	}
-	input := buildTextTaskGenerateInput(route, config.Config{
-		ModelOptionPolicyMode: modelOptionPolicyAllowlist,
-		ModelOptionAllowedPaths: `{
-			"openai_responses": ["reasoning.effort"]
-		}`,
-		ModelOptionDeniedPaths: config.DefaultModelOptionDeniedPathsJSON(),
-	}, []llm.Message{
+	input := buildTextTaskGenerateInput(route, []llm.Message{
 		{Role: "system", Content: "summarize carefully"},
 		{Role: "user", Content: "hello"},
 	})
@@ -124,9 +117,8 @@ func TestBuildTextTaskGenerateInputAppliesDefaultsAndInstructions(t *testing.T) 
 	if len(input.Messages) != 1 || input.Messages[0].Role != "user" {
 		t.Fatalf("expected system message to be removed from input, got %#v", input.Messages)
 	}
-	reasoning := input.Options["reasoning"].(map[string]any)
-	if reasoning["effort"] != "medium" {
-		t.Fatalf("expected default reasoning effort, got %#v", input.Options)
+	if len(input.Options) != 0 {
+		t.Fatalf("expected no model reference options, got %#v", input.Options)
 	}
 }
 
@@ -136,7 +128,7 @@ func TestBuildTextTaskGenerateInputInlinesSystemWhenCapabilitiesDisableSystemPro
 		BaseURL:               "https://api.openai.com/v1",
 		ModelCapabilitiesJSON: `{"supportsSystemPrompt":false}`,
 	}
-	input := buildTextTaskGenerateInput(route, config.Config{}, []llm.Message{
+	input := buildTextTaskGenerateInput(route, []llm.Message{
 		{Role: "system", Content: "title only"},
 		{Role: "user", Content: "hello"},
 	})

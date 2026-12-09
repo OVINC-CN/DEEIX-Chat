@@ -476,17 +476,6 @@ export function useChatModelOptions({
     return catalog;
   }, [applyModelCatalog, loadModelCatalog]);
 
-  const refreshModelOption = React.useCallback(async (platformModelName: string): Promise<ChatModelOption | null> => {
-    const normalizedName = platformModelName.trim();
-    if (!normalizedName) {
-      return null;
-    }
-
-    const catalog = await refreshModelCatalog();
-    const nextModel = catalog.models.find((item) => item.platformModelName === normalizedName);
-    return nextModel ? toChatModelOption(nextModel, catalog.modelOptionPolicy?.nativeTools ?? []) : null;
-  }, [refreshModelCatalog]);
-
   React.useEffect(() => {
     let cancelled = false;
 
@@ -640,7 +629,6 @@ export function useChatModelOptions({
   return {
     modelOptions,
     refreshModelCatalog,
-    refreshModelOption,
     modelsLoading: modelsLoading || defaultModelResolving,
     modelsErrorMsg,
     sendShortcut,

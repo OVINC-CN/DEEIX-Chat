@@ -45,15 +45,6 @@ export function sanitizeConversationOptions(options: ConversationOptions): Conve
   ), sanitized);
 }
 
-export function cloneConversationOptions(options: ConversationOptions): ConversationOptions {
-  try {
-    const cloned: unknown = JSON.parse(JSON.stringify(options));
-    return sanitizeConversationOptions(isConversationOptionsObject(cloned) ? cloned : { ...options });
-  } catch {
-    return sanitizeConversationOptions({ ...options });
-  }
-}
-
 /** Splits a dotted parameter path ("imageConfig.aspectRatio") into its segments. */
 export function optionPathSegments(path: string): string[] {
   return path

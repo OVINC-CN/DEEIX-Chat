@@ -328,18 +328,18 @@ func TestStreamTemporaryChatPreservesProviderNativeToolsWithoutMCPTools(t *testi
 		expectedType     string
 	}{
 		{
-			name: "model default",
+			name: "model reference",
 			capabilitiesJSON: `{
 				"defaultOptions": {
 					"tools": [{"type": "web_search", "enable_image_understanding": true}]
 				}
 			}`,
-			expectedType: "web_search",
 		},
 		{
 			name:             "user option",
 			capabilitiesJSON: `{"nativeToolKeys":["xai.x_search"]}`,
 			options: map[string]any{
+				"temperature": 0.3,
 				"tools": []any{
 					map[string]any{
 						"type":                       "x_search",
@@ -396,8 +396,17 @@ func TestStreamTemporaryChatPreservesProviderNativeToolsWithoutMCPTools(t *testi
 				t.Fatalf("expected no MCP tool declarations, got %#v", generateInput.Tools)
 			}
 			tools, ok := generateInput.Options["tools"].([]map[string]any)
+			if test.expectedType == "" {
+				if len(generateInput.Options) != 0 {
+					t.Fatalf("expected no model reference parameters, got %#v", generateInput.Options)
+				}
+				return
+			}
 			if !ok || len(tools) != 1 || tools[0]["type"] != test.expectedType {
 				t.Fatalf("expected %s provider-native tool, got %#v", test.expectedType, generateInput.Options["tools"])
+			}
+			if generateInput.Options["temperature"] != 0.3 {
+				t.Fatalf("expected the submitted temperature, got %#v", generateInput.Options)
 			}
 			if tools[0]["enable_image_understanding"] != true {
 				t.Fatalf("expected provider-native tool parameters to remain, got %#v", tools[0])

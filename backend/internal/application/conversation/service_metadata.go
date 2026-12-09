@@ -585,7 +585,7 @@ func (s *Service) callConversationMetadataLLM(ctx context.Context, input convers
 		}
 		routeConfig := routeConfigFromResolved(route, llm.DefaultEndpointForAdapter(route.Protocol), attributionReferer, attributionTitle)
 		startedAt := time.Now()
-		generateInput := buildTextTaskGenerateInput(route, s.cfg.Snapshot(), messages)
+		generateInput := buildTextTaskGenerateInput(route, messages)
 		authorization, authorizeErr := s.authorizeBasicServiceUsage(ctx, input.UserID, route.PlatformModelName, input.ServiceCode)
 		if authorizeErr != nil {
 			lastErr = fmt.Errorf("metadata usage authorization: %w", authorizeErr)

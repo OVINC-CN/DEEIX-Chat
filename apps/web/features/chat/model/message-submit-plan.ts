@@ -6,7 +6,6 @@ import {
   shouldContinueImageEdit,
   resolveChatSubmitDecision,
 } from "@/features/chat/model/chat-task";
-import { chatOptionsForSelectedControls } from "@/features/chat/model/chat-model-controls";
 import { sanitizeConversationOptions } from "@/features/chat/model/conversation-options";
 import { resolvePersistedPublicID } from "@/features/chat/model/message-submit";
 import {
@@ -203,7 +202,7 @@ export function planChatSubmission(input: {
       payloadContent,
       platformModelName,
       htmlVisualPromptEnabled,
-      sanitizedOptions: submitTask === "chat" ? chatOptionsForSelectedControls(sanitizedOptions, selectedModel?.defaultOptions) : sanitizedOptions,
+      sanitizedOptions,
       submitTask,
       branchReason,
       clientRunID,

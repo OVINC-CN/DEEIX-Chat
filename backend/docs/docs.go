@@ -18863,7 +18863,7 @@ const docTemplate = `{
                     "maxLength": 128
                 },
                 "options": {
-                    "description": "Options 为高级参数 JSON：仅管理员生效；普通用户只保留原生工具选择（tools）。",
+                    "description": "Options 为本次请求的模型参数，按站点透传策略过滤。",
                     "type": "object",
                     "additionalProperties": {}
                 },

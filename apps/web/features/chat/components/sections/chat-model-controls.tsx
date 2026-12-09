@@ -10,7 +10,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Slider } from "@/components/ui/slider";
 import {
   type ChatModelControlSelections,
-  isControlChanged,
   resolveControlValue,
 } from "@/features/chat/model/chat-model-controls";
 import type { NativeToolVisualOption } from "@/features/chat/model/chat-native-tools";
@@ -24,6 +23,7 @@ import {
   MODEL_CONTROL_REASONING_AUTO,
   MODEL_CONTROL_TOGGLE_OFF,
   MODEL_CONTROL_TOGGLE_ON,
+  modelControlDefaultValue,
   modelControlNumberStep,
   type ModelControl,
   type ModelControlValue,
@@ -169,7 +169,7 @@ export function ChatModelControls({
   const isItemActive = React.useCallback((item: ComposerItem) => {
     if (item.source === "tool") return isNativeToolEnabled(item.tool);
     if (item.control.type === "toggle") return resolveControlValue(item.control, selections) === MODEL_CONTROL_TOGGLE_ON;
-    return isControlChanged(item.control, selections);
+    return resolveControlValue(item.control, selections) !== null;
   }, [isNativeToolEnabled, selections]);
 
   const [moreOpen, setMoreOpen] = React.useState(false);
@@ -179,12 +179,13 @@ export function ChatModelControls({
   const isMobile = useIsMobile();
   const [drillID, setDrillID] = React.useState<string | null>(null);
 
-  const changedControls = editableControls.filter((control) => isControlChanged(control, selections));
+  const changedControls = editableControls.filter((control) => resolveControlValue(control, selections) !== null);
   const drillTarget = isMobile ? items.find((item) => item.id === drillID) : undefined;
   const drillItem = drillTarget?.source === "control" && drillTarget.control.type !== "toggle" ? drillTarget : null;
 
   const renderOptionRows = (control: ModelControl, close: () => void) => {
     const value = resolveControlValue(control, selections);
+    const reference = modelControlDefaultValue(control);
     if (control.type === "number") {
       return <ChatModelControlNumber control={control} value={value} onChange={(next) => onControlChange(control.id, next)} />;
     }
@@ -205,6 +206,9 @@ export function ChatModelControls({
           <span className="min-w-0 flex-1 truncate text-xs font-medium text-current">{valueLabel(control, option.value)}</span>
           {option.value === control.default ? (
             <span className="shrink-0 text-[10px] leading-none text-muted-foreground">{t("default")}</span>
+          ) : null}
+          {reference === option.value ? (
+            <span className="text-[11px] text-muted-foreground">{t("reference")}</span>
           ) : null}
           <Check className={cn("size-3.5 shrink-0 text-primary transition-opacity", selected ? "opacity-100" : "opacity-0")} strokeWidth={2} />
         </button>
@@ -249,6 +253,7 @@ export function ChatModelControls({
     const active = isItemActive(item);
     const checked = isTool ? active : resolveControlValue(item.control, selections) === MODEL_CONTROL_TOGGLE_ON;
     const description = isTool ? item.description : item.control.description;
+    const reference = isTool ? null : modelControlDefaultValue(item.control);
     const toggle = () => {
       if (isTool) {
         onNativeToolChange(item.tool, !active);
@@ -269,6 +274,11 @@ export function ChatModelControls({
         >
           <Icon className={cn("size-3.5 shrink-0", active ? "text-primary" : "text-muted-foreground")} strokeWidth={1.6} />
           <span className="min-w-0 flex-1 truncate text-xs font-medium text-current">{item.label}</span>
+          {!isTool && reference !== null ? (
+            <span className="text-[11px] text-muted-foreground">
+              {t("referenceValue", { value: valueLabel(item.control, reference) })}
+            </span>
+          ) : null}
           <SwitchIndicator checked={checked} />
         </button>
       </div>
@@ -437,7 +447,7 @@ function decimalPlaces(value: number): number {
 
 /**
  * Number control: a native number input with steppers (and a slider when the administrator set a
- * range). Typing commits on Enter / blur, Escape reverts; clearing the input returns to the default.
+ * range). Typing commits on Enter / blur, Escape reverts; clearing the input removes the value.
  */
 function ChatModelControlNumber({
   control,

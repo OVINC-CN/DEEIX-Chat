@@ -2,7 +2,6 @@ package conversation
 
 import (
 	"fmt"
-	"reflect"
 	"testing"
 
 	domainchannel "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/domain/channel"
@@ -34,15 +33,8 @@ func controlsPolicy(controls map[string]any) modelOptionPolicyConfig {
 
 func TestResolveChatModelOptionsAppliesControls(t *testing.T) {
 	got, level := resolveChatModelOptions(nil, llm.AdapterAnthropicMessages, controlsPolicy(nil))
-	want := map[string]any{
-		"max_tokens":    64000,
-		"text":          map[string]any{"format": "plain"},
-		"metadata":      map[string]any{"tier": "a"},
-		"output_config": map[string]any{"effort": "high"},
-		"thinking":      map[string]any{"type": "adaptive"},
-	}
-	if level != "high" || !reflect.DeepEqual(normalizeTestNumbers(got), normalizeTestNumbers(want)) {
-		t.Fatalf("unexpected defaults:\n got %#v (%q)\nwant %#v", got, level, want)
+	if got != nil || level != "" {
+		t.Fatalf("expected no parameters without selections, got %#v (%q)", got, level)
 	}
 
 	got, level = resolveChatModelOptions(nil, llm.AdapterAnthropicMessages, controlsPolicy(map[string]any{
@@ -55,11 +47,11 @@ func TestResolveChatModelOptionsAppliesControls(t *testing.T) {
 	if level != "low" || got["max_tokens"] != int64(1024) || got["service_tier"] != "priority" || got["temperature"] != 0.3 {
 		t.Fatalf("expected user controls applied, got %#v (%q)", got, level)
 	}
-	if text := got["text"].(map[string]any); text["format"] != "plain" || text["verbosity"] != "low" {
-		t.Fatalf("expected patch to deep merge into defaults, got %#v", got["text"])
+	if text := got["text"].(map[string]any); text["format"] != nil || text["verbosity"] != "low" {
+		t.Fatalf("expected only the selected text patch, got %#v", got["text"])
 	}
-	if got["metadata"].(map[string]any)["tier"] != "a" {
-		t.Fatalf("expected locked control to keep its default, got %#v", got["metadata"])
+	if got["metadata"] != nil {
+		t.Fatalf("expected locked control to have no effect, got %#v", got["metadata"])
 	}
 
 	got, _ = resolveChatModelOptions(nil, llm.AdapterAnthropicMessages, controlsPolicy(map[string]any{"verbosity": "long"}))
@@ -67,15 +59,15 @@ func TestResolveChatModelOptionsAppliesControls(t *testing.T) {
 		t.Fatalf("expected protocol specific patch, got %#v", got)
 	}
 
-	// 无效取值回退默认值。
+	// 无效的控件取值不生成请求参数。
 	got, level = resolveChatModelOptions(nil, llm.AdapterAnthropicMessages, controlsPolicy(map[string]any{
 		"verbosity":   "huge",
 		"temperature": 5.0,
 		"reasoning":   "turbo",
 		"unknown":     "x",
 	}))
-	if fmt.Sprint(got["max_tokens"]) != "64000" || got["temperature"] != nil || level != "high" || got["unknown"] != nil {
-		t.Fatalf("expected invalid selections to fall back to defaults, got %#v (%q)", got, level)
+	if got != nil || level != "" {
+		t.Fatalf("expected invalid selections to be ignored, got %#v (%q)", got, level)
 	}
 }
 
@@ -111,7 +103,10 @@ func TestConfiguredReasoningEffortControls(t *testing.T) {
 				got, level := resolveChatModelOptions(nil, tc.protocol, policy)
 				want := "high"
 				if locked {
-					want = "low"
+					if got != nil || level != "" {
+						t.Fatalf("expected no parameters for a locked control, got %#v (%q)", got, level)
+					}
+					continue
 				}
 				if value, _ := readModelOptionPath(got, splitModelOptionPath(tc.path)); value != want || level != want {
 					t.Fatalf("expected %s=%s, got %#v (%s)", tc.path, want, got, level)
@@ -121,68 +116,6 @@ func TestConfiguredReasoningEffortControls(t *testing.T) {
 	}
 }
 
-func TestRestrictUserChatOptions(t *testing.T) {
-	options := map[string]any{
-		"temperature":      2,
-		"tools":            []any{map[string]any{"type": "web_search"}},
-		"reasoning_effort": "low",
-	}
-	restricted, controls := restrictUserChatOptions(options, nil, false)
-	if !reflect.DeepEqual(restricted, map[string]any{"tools": options["tools"]}) {
-		t.Fatalf("expected only tools to remain for users, got %#v", restricted)
-	}
-	if controls["reasoning"] != "low" {
-		t.Fatalf("expected legacy reasoning_effort to become a control selection, got %#v", controls)
-	}
-	_, controls = restrictUserChatOptions(options, map[string]any{"reasoning": "high"}, false)
-	if controls["reasoning"] != "high" {
-		t.Fatalf("expected explicit control selection to win, got %#v", controls)
-	}
-	admin, _ := restrictUserChatOptions(options, nil, true)
-	if !reflect.DeepEqual(admin, options) {
-		t.Fatalf("expected admins to keep raw options, got %#v", admin)
-	}
-	if restricted, _ := restrictUserChatOptions(map[string]any{"temperature": 1}, nil, false); restricted != nil {
-		t.Fatalf("expected nil options without tools, got %#v", restricted)
-	}
-}
-
 func testCatalogCapability() *domainchannel.ReasoningCapability {
 	return &domainchannel.ReasoningCapability{Format: "anthropic_effort", Levels: []string{"low", "high"}, Default: "high"}
-}
-
-func normalizeTestNumbers(value any) any {
-	switch typed := value.(type) {
-	case map[string]any:
-		result := make(map[string]any, len(typed))
-		for key, item := range typed {
-			result[key] = normalizeTestNumbers(item)
-		}
-		return result
-	case int:
-		return float64(typed)
-	case int64:
-		return float64(typed)
-	}
-	return value
-}
-
-func TestResolveChatModelOptionsPatchedReasoningAndHiddenControls(t *testing.T) {
-	capabilities := `{
-		"reasoning": {"format": "openai", "levels": ["low", "high"], "default": "high"},
-		"controls": [
-			{"kind": "reasoning", "default": "high", "options": [
-				{"value": "low", "patch": {"reasoning": {"effort": "low", "summary": "auto"}}},
-				{"value": "high", "patch": {"reasoning": {"effort": "high", "summary": "detailed"}}}
-			]},
-			{"id": "internal", "type": "toggle", "hidden": true, "default": true, "on": {"patch": {"store": false}}}
-		]
-	}`
-	policy := reasoningPolicy(capabilities)
-	policy.Controls = map[string]any{"reasoning": "low", "internal": false}
-	got, level := resolveChatModelOptions(nil, llm.AdapterOpenAIResponses, policy)
-	want := map[string]any{"reasoning": map[string]any{"effort": "low", "summary": "auto"}, "store": false}
-	if level != "low" || !reflect.DeepEqual(got, want) {
-		t.Fatalf("expected patched reasoning and hidden default, got %#v (%q)", got, level)
-	}
 }

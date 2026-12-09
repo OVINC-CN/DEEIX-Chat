@@ -7,7 +7,6 @@ import {
 import type { ChatModelControlSelections } from "@/features/chat/model/chat-model-controls";
 import {
   getOptionAtPath,
-  isBlankOptionString,
   isReservedConversationOptionKey,
   optionPathSegments,
   removeOptionAtPath,
@@ -170,26 +169,22 @@ export function optionControlSelections(
   return selections;
 }
 
-/** Options after the user picks a value; null restores the administrator default. */
+/** Options after the user picks a value; null removes the parameter. */
 export function applyOptionControlValue(
   options: ConversationOptions,
-  defaultOptions: ConversationOptions,
   control: ModelControl,
   value: ModelControlValue | null,
 ): ConversationOptions {
   const path = optionPathSegments(control.id);
-  const defaultValue = getOptionAtPath(defaultOptions, path);
   if (value === null) {
-    return defaultValue === undefined || isBlankOptionString(defaultValue)
-      ? removeOptionAtPath(options, path)
-      : setOptionAtPath(options, path, defaultValue);
+    return removeOptionAtPath(options, path);
   }
   if (control.type === "toggle") {
     return setOptionAtPath(options, path, value === MODEL_CONTROL_TOGGLE_ON);
   }
   // Same rule as the parameter dialog: a list of numbers on a numeric parameter is sent as numbers.
   const numeric = control.type === "number" || (
-    (NUMBER_OPTION_KEYS.has(control.id) || typeof defaultValue === "number") &&
+    (NUMBER_OPTION_KEYS.has(control.id) || typeof getOptionAtPath(options, path) === "number") &&
     control.options.every((option) => isNumericText(option.value))
   );
   return setOptionAtPath(options, path, numeric ? Number(value) : String(value));

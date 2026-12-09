@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/channel"
-	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/infra/config"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/ports/llm"
 )
 
@@ -109,19 +108,13 @@ func textTaskRouteExists(routes []*channel.ResolvedRoute, route *channel.Resolve
 	return false
 }
 
-// buildTextTaskGenerateInput 为标题、标签、压缩等内部文本任务统一应用模型能力策略。
-func buildTextTaskGenerateInput(route *channel.ResolvedRoute, cfg config.Config, messages []llm.Message) llm.GenerateInput {
+// buildTextTaskGenerateInput 为标题和标签等内部文本任务应用系统提示词策略。
+func buildTextTaskGenerateInput(route *channel.ResolvedRoute, messages []llm.Message) llm.GenerateInput {
 	if route == nil {
 		return llm.GenerateInput{Messages: cloneLLMMessages(messages)}
 	}
 	input := llm.GenerateInput{
 		Messages: normalizeTextTaskSystemMessages(route, messages),
-		Options: filterModelOptions(nil, route.Protocol, modelOptionPolicyConfig{
-			Mode:                  cfg.ModelOptionPolicyMode,
-			AllowedPathsJSON:      cfg.ModelOptionAllowedPaths,
-			DeniedPathsJSON:       cfg.ModelOptionDeniedPaths,
-			ModelCapabilitiesJSON: route.ModelCapabilitiesJSON,
-		}),
 	}
 	applyOpenAIResponsesInstructions(route, llm.DefaultEndpointForAdapter(route.Protocol), &input)
 	return input

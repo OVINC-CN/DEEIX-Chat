@@ -1,7 +1,6 @@
 package conversation
 
 import (
-	"fmt"
 	"reflect"
 	"testing"
 
@@ -52,12 +51,12 @@ func TestResolveChatModelOptionsTranslationTable(t *testing.T) {
 			want:         map[string]any{"reasoning_effort": "xhigh"},
 		},
 		{
-			name:         "openrouter chat drops conflicting unified reasoning effort",
+			name:         "openrouter chat preserves explicit native and provider parameters",
 			protocol:     llm.AdapterOpenRouterChat,
 			capabilities: explicitReasoning("openai", allLevels, "high", ""),
 			options:      map[string]any{"reasoning_effort": "low", "reasoning": map[string]any{"effort": "high"}},
 			wantLevel:    "low",
-			want:         map[string]any{"reasoning_effort": "low"},
+			want:         map[string]any{"reasoning_effort": "low", "reasoning": map[string]any{"effort": "high"}},
 		},
 		{
 			name:         "openai responses none keeps summary",
@@ -127,7 +126,7 @@ func TestResolveChatModelOptionsTranslationTable(t *testing.T) {
 			name:         "gemini level on generate content drops conflicting budget",
 			protocol:     llm.AdapterGoogleGenerateContent,
 			capabilities: `{"reasoning":{"format":"gemini_level","levels":["low","medium","high"],"default":"high"},"defaultOptions":{"generationConfig":{"thinkingConfig":{"includeThoughts":true,"thinkingBudget":1024}}}}`,
-			options:      map[string]any{"reasoning_effort": "low"},
+			options:      map[string]any{"reasoning_effort": "low", "generationConfig": map[string]any{"thinkingConfig": map[string]any{"includeThoughts": true, "thinkingBudget": 1024}}},
 			wantLevel:    "low",
 			want:         map[string]any{"generationConfig": map[string]any{"thinkingConfig": map[string]any{"includeThoughts": true, "thinkingLevel": "low"}}},
 		},
@@ -209,15 +208,15 @@ func TestResolveChatModelOptionsTranslationTable(t *testing.T) {
 	}
 }
 
-func TestResolveChatModelOptionsDegradesAndDefaults(t *testing.T) {
+func TestResolveChatModelOptionsLegacyAlias(t *testing.T) {
 	capabilities := explicitReasoning("openai", `["low","high","max"]`, "high", "")
 	tests := map[string]struct {
 		options map[string]any
 		want    string
 	}{
-		"absent uses default":         {options: nil, want: "high"},
-		"unknown string uses default": {options: map[string]any{"reasoning_effort": "turbo"}, want: "high"},
-		"non string uses default":     {options: map[string]any{"reasoning_effort": 3}, want: "high"},
+		"absent":                      {options: nil},
+		"unknown string":              {options: map[string]any{"reasoning_effort": "turbo"}},
+		"non string":                  {options: map[string]any{"reasoning_effort": 3}},
 		"undeclared none uses lowest": {options: map[string]any{"reasoning_effort": "none"}, want: "low"},
 		"tie degrades lower":          {options: map[string]any{"reasoning_effort": "medium"}, want: "low"},
 		"nearest declared":            {options: map[string]any{"reasoning_effort": "xhigh"}, want: "high"},
@@ -227,6 +226,12 @@ func TestResolveChatModelOptionsDegradesAndDefaults(t *testing.T) {
 			got, level := resolveChatModelOptions(tt.options, llm.AdapterOpenAIResponses, reasoningPolicy(capabilities))
 			if level != tt.want {
 				t.Fatalf("expected level %q, got %q", tt.want, level)
+			}
+			if tt.want == "" {
+				if got != nil {
+					t.Fatalf("expected no translated options, got %#v", got)
+				}
+				return
 			}
 			if effort := got["reasoning"].(map[string]any)["effort"]; effort != tt.want {
 				t.Fatalf("expected translated effort %q, got %#v", tt.want, got)
@@ -251,7 +256,7 @@ func TestResolveChatModelOptionsPrecedence(t *testing.T) {
 	if level != "low" {
 		t.Fatalf("expected canonical key to win over native path, got %q", level)
 	}
-	// 管理员高级 JSON 中的原生档位原样透传（聊天链路不再应用参数白名单）。
+	// 提交的原生档位原样透传。
 	got, level := resolveChatModelOptions(map[string]any{
 		"output_config": map[string]any{"effort": "MEDIUM"},
 	}, llm.AdapterAnthropicMessages, reasoningPolicy(inferred))
@@ -263,10 +268,10 @@ func TestResolveChatModelOptionsPrecedence(t *testing.T) {
 	if level != "medium" || got["output_config"].(map[string]any)["effort"] != "medium" {
 		t.Fatalf("expected request to override default, got %q %#v", level, got)
 	}
-	// 管理员原生默认值通过推断默认档位下发（修复白名单曾丢弃 output_config.effort 默认值的问题）。
+	// 推断的默认档位只供显示。
 	got, level = resolveChatModelOptions(nil, llm.AdapterAnthropicMessages, reasoningPolicy(inferred))
-	if level != "high" || got["output_config"].(map[string]any)["effort"] != "high" {
-		t.Fatalf("expected inferred default to be sent, got %q %#v", level, got)
+	if level != "" || got != nil {
+		t.Fatalf("expected inferred default to stay out of requests, got %q %#v", level, got)
 	}
 }
 
@@ -278,8 +283,8 @@ func TestResolveChatModelOptionsLocked(t *testing.T) {
 				"reasoning_effort": "high",
 				"reasoning":        map[string]any{"effort": "low"},
 			}, llm.AdapterOpenAIResponses, reasoningPolicy(capabilities))
-			if level != "medium" || got["reasoning"].(map[string]any)["effort"] != "medium" {
-				t.Fatalf("expected locked default, got %q %#v", level, got)
+			if level != "high" || got["reasoning"].(map[string]any)["effort"] != "high" {
+				t.Fatalf("expected explicitly submitted parameters to apply, got %q %#v", level, got)
 			}
 		})
 	}
@@ -369,18 +374,18 @@ func TestResolveChatModelOptionsCatalogCapabilityOnlyOnRequest(t *testing.T) {
 		t.Fatalf("expected canonical key to be consumed, got %#v", got)
 	}
 
-	// 锁定档位时即使未选择也按默认档位下发。
+	// 锁定档位只影响控件。
 	locked := policy
 	locked.ModelCapabilitiesJSON = `{"lockedOptionPaths":["reasoning_effort"]}`
-	if _, level := resolveChatModelOptions(map[string]any{}, llm.AdapterAnthropicMessages, locked); level != "medium" {
-		t.Fatalf("expected locked catalog capability to apply its default, got %q", level)
+	if got, level := resolveChatModelOptions(nil, llm.AdapterAnthropicMessages, locked); got != nil || level != "" {
+		t.Fatalf("expected locked catalog default to stay out of requests, got %#v (%q)", got, level)
 	}
 
 	// 显式声明优先于目录能力。
 	explicit := policy
 	explicit.ModelCapabilitiesJSON = explicitReasoning("anthropic_effort", `["low","high"]`, "high", "")
-	if _, level := resolveChatModelOptions(map[string]any{}, llm.AdapterAnthropicMessages, explicit); level != "high" {
-		t.Fatalf("expected explicit capability default to apply, got %q", level)
+	if got, level := resolveChatModelOptions(nil, llm.AdapterAnthropicMessages, explicit); got != nil || level != "" {
+		t.Fatalf("expected declared default to stay out of requests, got %#v (%q)", got, level)
 	}
 }
 
@@ -410,12 +415,12 @@ func TestResolveChatModelOptionsLayeredPriority(t *testing.T) {
 		t.Fatalf("expected user native thinking to pass through, got %q %#v", level, got)
 	}
 
-	// 3. 管理员 defaultOptions 原生参数优先于声明的默认档，同样原样透传。
+	// 3. 模型参考参数不随请求发送。
 	withAdminDefault := `{"reasoning":{"format":"anthropic_budget","levels":["none","low","high"],"default":"high","budgets":{"low":2048,"high":16000}},
 		"defaultOptions":{"thinking":{"type":"enabled","budget_tokens":12000}}}`
 	got, level = resolveChatModelOptions(nil, llm.AdapterAnthropicMessages, allowAnthropicThinking(withAdminDefault, nil))
-	if fmt.Sprint(got["thinking"].(map[string]any)["budget_tokens"]) != "12000" || level != "high" {
-		t.Fatalf("expected admin native default to pass through, got %q %#v", level, got)
+	if got != nil || level != "" {
+		t.Fatalf("expected no native reference parameters, got %q %#v", level, got)
 	}
 	// 用户原生参数覆盖管理员原生默认值。
 	got, _ = resolveChatModelOptions(map[string]any{"thinking": map[string]any{"type": "disabled"}}, llm.AdapterAnthropicMessages, allowAnthropicThinking(withAdminDefault, nil))
@@ -423,10 +428,10 @@ func TestResolveChatModelOptionsLayeredPriority(t *testing.T) {
 		t.Fatalf("expected user native value to override admin default, got %#v", got)
 	}
 
-	// 4. 没有任何原生参数时翻译管理员声明的默认档。
+	// 4. 未选择档位时省略推理参数。
 	got, level = resolveChatModelOptions(nil, llm.AdapterAnthropicMessages, allowAnthropicThinking(declared, nil))
-	if level != "high" || got["thinking"].(map[string]any)["budget_tokens"] != 16000 {
-		t.Fatalf("expected declared default to be translated, got %q %#v", level, got)
+	if got != nil || level != "" {
+		t.Fatalf("expected no declared default in request, got %q %#v", level, got)
 	}
 
 	// 5. 只有目录能力时不下发；用户手写原生参数仍透传。

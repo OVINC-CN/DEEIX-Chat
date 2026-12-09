@@ -32,17 +32,20 @@ test("More keeps configured reasoning controls and omits read-only parameters", 
   ]);
 });
 
-test("chat control selections reach the request without echoed defaults overriding their patches", async () => {
+test("control reference values are sent only when explicitly selected", async () => {
   const model = await loadTypeScriptFixture("entities/model/lib/model-controls.ts", dependencies);
-  const { withControlSelections, splitControlSelections, chatOptionsForSelectedControls } = await loadTypeScriptFixture(
+  const { controlSelectionsForRequest, resolveControlValue, withControlSelections, splitControlSelections } = await loadTypeScriptFixture(
     "features/chat/model/chat-model-controls.ts", { ...dependencies, "@/entities/model": model },
   );
-  const defaults = { reasoning_effort: "low", reasoning: { effort: "low", summary: "auto" }, tools: [] };
-  const options = { ...defaults, reasoning: { ...defaults.reasoning, summary: "detailed" } };
-  for (const id of ["reasoning_effort", "reasoning.effort"]) {
-    const envelope = withControlSelections(options, { [id]: "high" });
-    assert.deepEqual(splitControlSelections(chatOptionsForSelectedControls(envelope, defaults)), {
-      options: { reasoning: { summary: "detailed" }, tools: [] }, controls: { [id]: "high" },
-    });
-  }
+  const [control] = model.parseModelControls([
+    { id: "reasoning.effort", type: "select", options: [{ value: "low" }, { value: "high" }], default: "low" },
+  ]);
+  assert.equal(resolveControlValue(control, {}), null);
+  assert.equal(model.modelControlDefaultValue(control), "low");
+  assert.equal(controlSelectionsForRequest([control], {}), undefined);
+  const choices = { [control.id]: "low" };
+  assert.equal(resolveControlValue(control, choices), "low");
+  const options = { temperature: 0.5 };
+  const envelope = withControlSelections(options, controlSelectionsForRequest([control], choices));
+  assert.deepEqual(splitControlSelections(envelope), { options, controls: choices });
 });

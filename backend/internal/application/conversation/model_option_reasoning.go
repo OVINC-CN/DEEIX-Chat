@@ -14,122 +14,62 @@ const reasoningEffortOptionKey = "reasoning_effort"
 // 用于把 budget_tokens 钳制在 max_tokens 之内。
 const anthropicDefaultMaxTokens = 64000
 
-// resolveChatModelOptions 是消息发送与临时对话共用的参数管线。管理员在模型能力 JSON 中声明能力，用户只通过
-// cfg.Controls 选择控件取值，最终参数统一应用站点透传策略。步骤：
-//
-//  1. 管理员 defaultOptions 作为基础参数。
-//  2. 依次应用每个控件的取值（用户取值无效、未提交或控件被锁定时用默认值）：选项对应的参数片段
-//     按协议深度合并，数值控件写入声明的路径。
-//  3. options 原样合并：普通用户只剩原生工具选择（由传输层收敛），管理员可提交高级 JSON。
-//  4. 重新写入管理员锁定的默认参数。
-//  5. 思考强度：锁定 > 用户选择的档位（auto 表示不下发）> 参数中已有的原生思考参数（原样透传）
-//     > models.dev 目录（不下发）> 管理员默认档（翻译为协议原生参数）。
-//  6. 执行站点透传策略和默认黑名单，原生工具继续遵循模型能力。
-//
-// 返回最终参数与本次生效的推理档位（无法得出时为空）。媒体生成链路不走这里。
+// resolveChatModelOptions 将显式控件选择转换成协议参数并合并本次提交的 JSON，最后执行站点透传策略。
+// 模型参考值由界面展示，未选择的控件不生成请求参数。
 func resolveChatModelOptions(options map[string]any, protocol string, cfg modelOptionPolicyConfig) (map[string]any, string) {
 	if strings.TrimSpace(cfg.Mode) == modelOptionPolicyDisabled {
 		return nil, ""
 	}
 	protocolKey := modelOptionPolicyProtocolKey(protocol)
 	capabilitiesJSON := cfg.ModelCapabilitiesJSON
-	defaults := modelCapabilityDefaultOptions(capabilitiesJSON)
-	result := cloneModelOptionMap(defaults)
-	if result == nil {
-		result = make(map[string]any)
-	}
-
 	capability, source := domainchannel.ResolveReasoningCapability(protocolKey, capabilitiesJSON, cfg.CatalogReasoning)
-	reasoningSelection, reasoningLocked, reasoningLevelFromPatch, reasoningPatched := "", false, "", false
+	result := make(map[string]any)
+	reasoningSelection, reasoningLevelFromPatch, reasoningPatched := "", "", false
 	for _, control := range domainchannel.ResolveModelControls(capabilitiesJSON, []string{protocolKey}, capability, source) {
-		value, requested := control.Default, false
-		// 锁定或隐藏的控件不接受用户取值，固定使用管理员默认值。
-		if !control.Locked && !control.Hidden {
-			if raw, ok := cfg.Controls[control.ID]; ok {
-				if normalized, valid := control.NormalizeValue(raw); valid {
-					value, requested = normalized, true
-				}
-			}
+		if control.Locked || control.Hidden {
+			continue
 		}
-		if control.Kind == domainchannel.ModelControlKindReasoning && !modelControlUsesPatches(control) {
-			// 思考强度档位交给推理能力翻译；未选择且未锁定时不在这里决定。
-			if control.Locked {
-				reasoningSelection, reasoningLocked = value, true
-			} else if requested {
-				reasoningSelection = value
-			}
+		value, valid := control.NormalizeValue(cfg.Controls[control.ID])
+		if !valid {
 			continue
 		}
 		if control.Kind == domainchannel.ModelControlKindReasoning {
-			// 管理员为思考强度写了参数片段：由片段决定原生参数，不再按推理能力翻译。
+			if !modelControlUsesPatches(control) {
+				reasoningSelection = value
+				continue
+			}
 			reasoningPatched = true
-			if _, canonical := domainchannel.NormalizeReasoningLevel(value); canonical {
-				reasoningLevelFromPatch = strings.ToLower(value)
+			if level, canonical := domainchannel.NormalizeReasoningLevel(value); canonical {
+				reasoningLevelFromPatch = level
 			}
 		}
 		applyModelControlValue(result, protocolKey, control, value)
 	}
 
 	rawOptions := cloneModelOptionMap(options)
-	if reasoningSelection == "" {
-		// 兼容旧客户端与「以指定档位重新生成」：options.reasoning_effort 视为思考强度选择。
-		if text, ok := rawOptions[reasoningEffortOptionKey].(string); ok {
-			reasoningSelection = strings.ToLower(strings.TrimSpace(text))
+	if !isReasoningEffortNativeChatProtocol(protocolKey) || (capability != nil && capability.Format != domainchannel.ReasoningFormatOpenAI) {
+		if reasoningSelection == "" {
+			// 兼容旧客户端与「以指定档位重新生成」使用的协议无关档位。
+			if text, ok := rawOptions[reasoningEffortOptionKey].(string); ok {
+				reasoningSelection, _ = domainchannel.NormalizeReasoningLevel(text)
+			}
 		}
-	}
-	// 规范键只在 OpenAI 兼容 Chat 协议上同时是原生参数；其他协议或已有推理能力时由翻译接管。
-	if capability != nil || reasoningPatched || !isReasoningEffortNativeChatProtocol(protocolKey) {
 		delete(rawOptions, reasoningEffortOptionKey)
 	}
 	mergeModelOptionMap(result, rawOptions)
-	for _, path := range modelCapabilityLockedOptionPaths(capabilitiesJSON) {
-		if value, ok := readModelOptionPath(defaults, path); ok {
-			writeModelOptionPath(result, path, cloneModelOptionValue(value))
-		}
-	}
 
 	level := reasoningLevelFromPatch
 	if capability != nil && !reasoningPatched {
-		result, level = resolveChatReasoning(result, protocolKey, *capability, source, reasoningSelection, reasoningLocked)
-	}
-
-	result = applyModelOptionPolicy(result, protocolKey, cfg)
-	if len(result) == 0 {
-		return nil, ""
-	}
-	return result, level
-}
-
-// resolveChatReasoning 按优先级决定思考参数，返回参数与生效档位。
-func resolveChatReasoning(
-	options map[string]any,
-	protocolKey string,
-	capability domainchannel.ReasoningCapability,
-	source string,
-	selection string,
-	locked bool,
-) (map[string]any, string) {
-	switch {
-	case locked:
-		level := capability.ResolveLevel(selection)
-		return applyReasoningEffortTranslation(options, protocolKey, capability, level), level
-	case selection == domainchannel.ModelControlReasoningAuto:
-		return options, ""
-	case selection != "":
-		level := capability.ResolveLevel(selection)
-		return applyReasoningEffortTranslation(options, protocolKey, capability, level), level
-	}
-	if signal, ok := domainchannel.DetectReasoningNativeSignal(protocolKey, options); ok {
-		level := signal.LevelFor(&capability)
-		if !capability.HasLevel(level) {
-			level = ""
+		if selectedLevel, valid := domainchannel.NormalizeReasoningLevel(reasoningSelection); valid {
+			level = capability.ResolveLevel(selectedLevel)
+			result = applyReasoningEffortTranslation(result, protocolKey, *capability, level)
+		} else if signal, ok := domainchannel.DetectReasoningNativeSignal(protocolKey, result); ok {
+			if nativeLevel := signal.LevelFor(capability); capability.HasLevel(nativeLevel) {
+				level = nativeLevel
+			}
 		}
-		return options, level
 	}
-	if source == domainchannel.ReasoningSourceCatalog {
-		return options, ""
-	}
-	return applyReasoningEffortTranslation(options, protocolKey, capability, capability.Default), capability.Default
+	return applyModelOptionPolicy(result, protocolKey, cfg), level
 }
 
 func isReasoningEffortNativeChatProtocol(protocolKey string) bool {
@@ -146,7 +86,7 @@ func modelControlUsesPatches(control domainchannel.ModelControl) bool {
 	return false
 }
 
-// applyModelControlValue 把控件取值写入参数；取值为空（无默认值且用户未选择）时不修改。
+// applyModelControlValue 把用户选择的控件值写入参数。
 func applyModelControlValue(options map[string]any, protocolKey string, control domainchannel.ModelControl, value string) {
 	if value == "" {
 		return
@@ -188,7 +128,7 @@ func applyModelControlPatch(options map[string]any, patch map[string]any) {
 }
 
 // modelControlPatchValue 复制片段中的值，并把能力 JSON 解析得到的 json.Number 还原为整数或浮点数，
-// 与用户参数与 defaultOptions 的数值表示一致。
+// 与用户参数的数值表示一致。
 func modelControlPatchValue(value any) any {
 	switch typed := value.(type) {
 	case json.Number:

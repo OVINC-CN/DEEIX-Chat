@@ -2511,7 +2511,7 @@ export interface SendMessageRequest {
   htmlVisualPrompt?: boolean;
   /** @maxLength 128 */
   model?: string;
-  /** Options 为高级参数 JSON：仅管理员生效；普通用户只保留原生工具选择（tools）。 */
+  /** Options 为本次请求的模型参数，按站点透传策略过滤。 */
   options?: Record<string, any>;
   /** @maxLength 32 */
   parentMessagePublicID?: string;

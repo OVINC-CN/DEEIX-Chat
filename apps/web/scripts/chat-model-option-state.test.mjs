@@ -25,23 +25,18 @@ function useTestStorage(t) {
   return entries;
 }
 
-async function loadModelOptionState(refreshModelOption = async () => null) {
+async function loadModelOptionState() {
   const cache = await loadTypeScriptFixture("features/chat/model/chat-model-options-cache.ts", optionDependencies);
   const { useChatModelOptionState: readModelState } = await loadTypeScriptFixture("features/chat/hooks/use-chat-model-option-state.ts", {
     ...optionDependencies,
     "@/features/chat/model/chat-model-options-cache": cache,
     react: { ...sharedReact, useSyncExternalStore: (_subscribe, getSnapshot) => getSnapshot() },
   });
-  return (selectedModel) => readModelState({ selectedModel, refreshModelOption });
+  return (selectedModel) => readModelState({ selectedModel });
 }
 
 async function loadChatSubmissionPlan() {
   const task = await loadTypeScriptFixture("features/chat/model/chat-task.ts", guardDependencies);
-  const model = await loadTypeScriptFixture("entities/model/lib/model-controls.ts", guardDependencies);
-  const controls = await loadTypeScriptFixture("features/chat/model/chat-model-controls.ts", {
-    ...guardDependencies,
-    "@/entities/model": model,
-  });
   const messageSubmit = await loadTypeScriptFixture("features/chat/model/message-submit.ts");
   const branching = await loadTypeScriptFixture("features/chat/model/message-submit-branching.ts", {
     "@/features/chat/model/chat-thread": { toBranchKey: assert.fail },
@@ -51,7 +46,6 @@ async function loadChatSubmissionPlan() {
   const { planChatSubmission } = await loadTypeScriptFixture("features/chat/model/message-submit-plan.ts", {
     ...optionDependencies,
     "@/features/chat/model/chat-task": task,
-    "@/features/chat/model/chat-model-controls": controls,
     "@/features/chat/model/message-submit": messageSubmit,
     "@/features/chat/model/message-submit-branching": branching,
     "@/features/chat/model/message-submit-media": { resolveImageLoadingAspectRatio: assert.fail },
@@ -70,7 +64,8 @@ test("saved parameters follow their model across switches, new conversations, an
   const state = await loadModelOptionState();
   const submit = await loadChatSubmissionPlan();
   assert.deepEqual(state(alpha).options, { temperature: 0.2 });
-  assert.deepEqual(state(beta).options, beta.defaultOptions);
+  assert.deepEqual(state(beta).options, {});
+  assert.deepEqual(submit(state, beta).plan.sanitizedOptions, {});
   state(beta).setModelOptions({ temperature: 0.9, top_p: 0.8 });
   const editAlpha = state(alpha).setModelOptions;
   editAlpha((current) => ({ ...current, top_p: 0.6 }));
@@ -88,73 +83,18 @@ test("saved parameters follow their model across switches, new conversations, an
   assert.deepEqual(reloaded(alpha).options, state(alpha).options);
 });
 
-test("loading defaults leaves saved options intact until only that model's reset is saved", async (t) => {
+test("resetting explicit parameters does not submit model reference values", async (t) => {
   const storage = useTestStorage(t);
-  const latestAlpha = { ...alpha, defaultOptions: { temperature: 0.4 } };
-  const state = await loadModelOptionState(async (name) => {
-    assert.equal(name, alpha.platformModelName);
-    return latestAlpha;
-  });
-  state(alpha).setModelOptions({ temperature: 0.2 });
+  const state = await loadModelOptionState();
+  const submit = await loadChatSubmissionPlan();
+  state(alpha).setModelOptions({ temperature: 0.5 });
   state(beta).setModelOptions({ temperature: 0.9 });
-  const openedAlpha = state(alpha);
-  assert.deepEqual(await openedAlpha.restoreBackendDefaultModelOptions(), latestAlpha.defaultOptions);
-  assert.deepEqual(state(latestAlpha).options, { temperature: 0.2 });
-  assert.deepEqual(state(beta).options, { temperature: 0.9 });
+  assert.deepEqual(submit(state, alpha).plan.sanitizedOptions, { temperature: 0.5 });
 
-  openedAlpha.resetModelOptions();
+  state(alpha).resetModelOptions();
   assert.equal(storage.has(alphaStorageKey), false);
   assert.equal(storage.get(betaStorageKey), '{"temperature":0.9}');
-  assert.deepEqual(state(latestAlpha).options, latestAlpha.defaultOptions);
-});
-
-test("closing or switching models discards pending defaults and active failures can be retried", async () => {
-  const restored = [];
-  const errors = [];
-  async function mountDialog(loadDefaults) {
-    let dispose;
-    const { useChatModelDefaultRestore: initializeRestore } = await loadTypeScriptFixture("features/chat/hooks/use-chat-model-default-restore.ts", {
-      react: {
-        ...sharedReact,
-        useRef: (current) => ({ current }),
-        useState: (current) => [current, () => {}],
-        useLayoutEffect: (effect) => { dispose = effect(); },
-      },
-    });
-    const actions = initializeRestore({
-      open: true, loadDefaults, onRestore: (value) => restored.push(value), onError: (reason) => errors.push(reason),
-    });
-    return { ...actions, dispose };
-  }
-
-  const canceled = Promise.withResolvers();
-  const closedDialog = await mountDialog(() => canceled.promise);
-  const closedRequest = closedDialog.restore();
-  closedDialog.cancel();
-  canceled.resolve(alpha.defaultOptions);
-  await closedRequest;
-
-  const delayed = Promise.withResolvers();
-  const alphaDialog = await mountDialog(() => delayed.promise);
-  const alphaRequest = alphaDialog.restore();
-  alphaDialog.dispose();
-  const betaDialog = await mountDialog(async () => beta.defaultOptions);
-  await betaDialog.restore();
-  delayed.resolve(alpha.defaultOptions);
-  await alphaRequest;
-  assert.deepEqual(restored, [beta.defaultOptions]);
-
-  let attempt = 0;
-  const failingDialog = await mountDialog(async () => {
-    if (attempt++ === 0) throw new Error("request failed");
-    if (attempt === 2) return null;
-    return beta.defaultOptions;
-  });
-  await failingDialog.restore();
-  await failingDialog.restore();
-  await failingDialog.restore();
-  assert.deepEqual(errors, ["failed", "unavailable"]);
-  assert.deepEqual(restored, [beta.defaultOptions, beta.defaultOptions]);
+  assert.deepEqual(submit(state, alpha).plan.sanitizedOptions, {});
 });
 
 test("deleting an aspect ratio omits it from overrides and submitted options", async (t) => {
@@ -183,4 +123,20 @@ test("deleting an aspect ratio omits it from overrides and submitted options", a
   state(withDefaultRatio).setModelOptions(cleared);
   assert.deepEqual(state(withDefaultRatio).options, {});
   assert.deepEqual(submit(state, withDefaultRatio).plan.sanitizedOptions, {});
+});
+
+test("clearing a media control removes the selected field and keeps sibling parameters", async () => {
+  const model = await loadTypeScriptFixture("entities/model/lib/model-controls.ts", guardDependencies);
+  const { modelControlsFromOptionControls, applyOptionControlValue } = await loadTypeScriptFixture(
+    "features/chat/model/chat-option-controls.ts", { ...optionDependencies, "@/entities/model": model },
+  );
+  const [ratio] = modelControlsFromOptionControls(
+    [{ path: "generationConfig.imageConfig.aspectRatio", type: "select", options: ["16:9", "1:1"] }],
+    { generationConfig: { imageConfig: { aspectRatio: "16:9" } } },
+  );
+  assert.equal(ratio.default, "16:9");
+  const userOptions = { generationConfig: { imageConfig: { imageSize: "8K", task: "upscale" } } };
+  const selected = applyOptionControlValue(userOptions, ratio, "16:9");
+  assert.deepEqual(selected.generationConfig.imageConfig, { imageSize: "8K", task: "upscale", aspectRatio: "16:9" });
+  assert.deepEqual(applyOptionControlValue(selected, ratio, null), userOptions);
 });

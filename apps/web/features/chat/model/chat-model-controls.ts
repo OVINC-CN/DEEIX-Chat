@@ -1,7 +1,6 @@
 import {
   type ModelControl,
   type ModelControlValue,
-  modelControlDefaultValue,
   normalizeModelControlValue,
 } from "@/entities/model";
 import type { ConversationOptions } from "@/shared/api/conversation-types";
@@ -66,26 +65,15 @@ export function pruneControlSelections(
   return result;
 }
 
-/** Effective value shown for a control: the user's selection, else the administrator default. */
+/** Explicit choice, or null when the user left the control unset. */
 export function resolveControlValue(
   control: ModelControl,
   selections: ChatModelControlSelections,
 ): ModelControlValue | null {
-  if (!control.locked && control.id in selections) {
-    const value = normalizeModelControlValue(control, selections[control.id]);
-    if (value !== null) return value;
-  }
-  return modelControlDefaultValue(control);
+  return control.locked ? null : normalizeModelControlValue(control, selections[control.id]);
 }
 
-/** True when the user's value differs from the default (used to highlight changed controls). */
-export function isControlChanged(control: ModelControl, selections: ChatModelControlSelections): boolean {
-  if (control.locked || !(control.id in selections)) return false;
-  const value = normalizeModelControlValue(control, selections[control.id]);
-  return value !== null && value !== modelControlDefaultValue(control);
-}
-
-/** Request payload: the user's valid choices; the server applies defaults for everything else. */
+/** Request payload contains the user's valid choices. */
 export function controlSelectionsForRequest(
   controls: readonly ModelControl[],
   selections: ChatModelControlSelections,
@@ -105,29 +93,6 @@ export function withControlSelections(
 ): ConversationOptions {
   const { [CHAT_CONTROLS_OPTION_KEY]: _previous, ...rest } = options;
   return controls && Object.keys(controls).length > 0 ? { ...rest, [CHAT_CONTROLS_OPTION_KEY]: controls } : rest;
-}
-
-// The backend applies model defaults before control patches. Sending an unchanged form value as
-// an advanced override would undo the user's selection. Keep native tool choices explicit.
-export function chatOptionsForSelectedControls(options: ConversationOptions, defaults?: ConversationOptions): ConversationOptions {
-  if (!defaults || !isRecord(options[CHAT_CONTROLS_OPTION_KEY])) return options;
-  const overrides = changedOptionFields(options, defaults);
-  if ("tools" in options) overrides.tools = options.tools;
-  return overrides;
-}
-
-function changedOptionFields(options: ConversationOptions, defaults: ConversationOptions): ConversationOptions {
-  const result: ConversationOptions = {};
-  for (const [key, value] of Object.entries(options)) {
-    const base = defaults[key];
-    if (isRecord(value) && isRecord(base)) {
-      const nested = changedOptionFields(value, base);
-      if (Object.keys(nested).length > 0) result[key] = nested;
-    } else if (value !== base && !(Array.isArray(value) && Array.isArray(base) && JSON.stringify(value) === JSON.stringify(base))) {
-      result[key] = value;
-    }
-  }
-  return result;
 }
 
 /** Splits the composer envelope into raw options and control selections for a request payload. */

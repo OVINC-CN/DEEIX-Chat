@@ -497,17 +497,18 @@ func TestMediaDurationSecondsFromOptions(t *testing.T) {
 	}
 }
 
-func TestWithDefaultMediaVideoDurationInjectsOnlySupportedProtocol(t *testing.T) {
-	xaiOptions := withDefaultMediaVideoDuration(nil, llm.AdapterXAIVideo)
-	if got := mediaDurationSecondsFromOptions(xaiOptions); got != 6 {
-		t.Fatalf("expected xAI request default duration, got %d", got)
+func TestMediaVideoDurationFallbackIsOnlyForBilling(t *testing.T) {
+	if got := filterModelOptions(nil, llm.AdapterXAIVideo, modelOptionPolicyConfig{}); got != nil {
+		t.Fatalf("expected no implicit video duration in provider options, got %#v", got)
 	}
-	explicit := map[string]any{"duration": 9}
-	if got := withDefaultMediaVideoDuration(explicit, llm.AdapterXAIVideo); got["duration"] != 9 {
-		t.Fatalf("explicit duration was overwritten: %#v", got)
+	if got := mediaVideoDurationForBilling(nil, llm.AdapterXAIVideo); got != 6 {
+		t.Fatalf("expected xAI billing fallback duration, got %d", got)
 	}
-	if got := withDefaultMediaVideoDuration(nil, llm.AdapterGeminiInteractions); got != nil {
-		t.Fatalf("unsupported duration parameter was injected: %#v", got)
+	if got := mediaVideoDurationForBilling(map[string]any{"duration": 9}, llm.AdapterXAIVideo); got != 9 {
+		t.Fatalf("expected explicit duration, got %d", got)
+	}
+	if got := mediaVideoDurationForBilling(nil, llm.AdapterGeminiInteractions); got != 0 {
+		t.Fatalf("unexpected billing fallback for Gemini: %d", got)
 	}
 }
 

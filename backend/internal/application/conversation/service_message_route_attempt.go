@@ -43,7 +43,6 @@ func withMessageRouteReasoningPassbackOptions(
 		options,
 		route.ReasoningPassbackRequestOptions,
 		inputOptions,
-		route.ModelCapabilitiesJSON,
 	)
 }
 
